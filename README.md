@@ -1,34 +1,32 @@
 <div align="center">
 
-  <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />
+  <img src="./assets/brand/navplay_mark_512.png" alt="NavPlay" width="144" />
+
+  <h1>NavPlay</h1>
 
   <p>
-    A free, open-source media app for your phone, your desktop, and the TV you already own.
+    A premium, customizable entertainment hub powered by a flexible addon ecosystem.
     <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
+    Designed with iOS &amp; visionOS-inspired Liquid Glass surfaces, AMOLED Black contrast, and deep visual customization while preserving full multi-engine playback and addon compatibility.
   </p>
-
-  [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioMobile/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
 
 </div>
 
-## Get Nuvio Mobile
+## Overview
 
-- [Android on Google Play](https://play.google.com/store/apps/details?id=com.nuvio.app)
-- [Android APK](https://github.com/NuvioMedia/NuvioMobile/releases/latest)
-- iOS via AltStore or SideStore: add [this source URL](https://raw.githubusercontent.com/NuvioMedia/NuvioMobile/cmp-rewrite/store.json) in the app's Sources section, then install Nuvio.
-- iOS beta builds: add [the beta source URL](https://raw.githubusercontent.com/NuvioMedia/NuvioMobile/cmp-rewrite/store-beta.json) instead to get pre-releases as well.
+**NavPlay** is an independent Kotlin Multiplatform &amp; Compose Multiplatform fork of [NuvioMobile](https://github.com/NuvioMedia/NuvioMobile), featuring:
+
+- **Original NavPlay Brand Identity &amp; Liquid Glass Design System** (`GlassSurface`, `GlassCard`, `GlassButton`, `GlassSlider`, `GlassNavigationBar`, `GlassPlayerControls`, and real backdrop blur via Haze with automatic low-transparency fallbacks).
+- **Appearance Studio** in Settings: AMOLED Black / Dark / Light / System themes, 8+ curated accent palettes + custom HSV/Hex mixer, Liquid Glass blur/opacity/border/radius controls, Motion &amp; Haptic tuning, Poster size/ratio/density/layout toggles, Typography family/scale/weight controls, Player overlay customization, and JSON theme export/import.
+- **Full Core Feature Parity**: Stremio-compatible addons, QuickJS/WASM plugins, Media3/ExoPlayer + MPVKit + libass subtitles, Usenet/P2P/Debrid/Trakt/Simkl/MDBList/Plex/Jellyfin/Emby integrations, Downloads, Profiles, Watch Party, and 30+ localizations.
 
 ## Build from source
 
-```bash
-git clone https://github.com/NuvioMedia/NuvioMobile.git
-cd NuvioMobile
-```
+Configure `local.properties` with your `sdk.dir` (and optional `TMDB_API_KEY`).
 
 ### Android
 
-Android development requires Android Studio and the Android SDK.
+Requires Android Studio / Android SDK:
 
 ```bash
 ./gradlew :androidApp:assembleFullDebug
@@ -36,7 +34,7 @@ Android development requires Android Studio and the Android SDK.
 
 ### iOS
 
-iOS development requires macOS and Xcode.
+Requires macOS and Xcode:
 
 ```bash
 env NUVIO_IOS_DISTRIBUTION=full xcodebuild \
@@ -49,8 +47,7 @@ env NUVIO_IOS_DISTRIBUTION=full xcodebuild \
   build
 ```
 
-The shared app is built with Kotlin Multiplatform and Compose Multiplatform.
+## License & Attribution
 
-## License
-
-[GNU General Public License v3.0](./LICENSE)
+Licensed under the [GNU General Public License v3.0](./LICENSE).
+Independent fork based on upstream [NuvioMedia/NuvioMobile](https://github.com/NuvioMedia/NuvioMobile).
