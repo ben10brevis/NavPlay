@@ -578,7 +578,12 @@ private fun BoxScope.RenderPlaybackOverlays(
                 snapshot = playbackSnapshot,
             )
         } else null,
-        p2pInitialLoadingProgress = p2pInitialLoadingProgress,
+        p2pInitialLoadingProgress = p2pInitialLoadingProgress ?: if (playerSettingsUiState.showPlayerLoadingStatus) {
+            playerLoadingProgressFraction(
+                controllerReady = playerController != null,
+                snapshot = playbackSnapshot,
+            )
+        } else null,
         showP2pRebufferStats = showP2pRebufferStats,
         p2pRebufferMessage = p2pRebufferMessage,
         p2pRebufferProgress = p2pRebufferProgress,

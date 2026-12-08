@@ -481,7 +481,7 @@ fun NuvioTheme(
         navPlayTypeTokens(fontFamily, appearance.fontWeightPreference)
     }
     val animationTokens = rememberAnimationTokens(appearance)
-    val glassStyle = rememberNavPlayGlassStyle(appearance)
+    val glassStyle = rememberNavPlayGlassStyle(appearance = appearance, isDark = isDark)
 
     val density = LocalDensity.current
     CompositionLocalProvider(

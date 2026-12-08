@@ -50,8 +50,8 @@ val LocalNavPlayHazeState = compositionLocalOf<HazeState?> { null }
 @Composable
 fun rememberNavPlayGlassStyle(
     appearance: AppearanceSettings = LocalAppearanceSettings.current,
+    isDark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
 ): GlassStyle {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val primaryAccent = MaterialTheme.nuvio.colors.accent
     val secondaryAccent = MaterialTheme.nuvio.colors.accentStrong
     return remember(appearance, isDark, primaryAccent, secondaryAccent) {

@@ -14,6 +14,8 @@ import nuvio.composeapp.generated.resources.player_loading_subtitles_addon
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
+import kotlin.math.roundToInt
+
 /**
  * The player start-up steps, as NuvioTV shows them: the engine is created, then it opens the
  * source and reads its tracks, then it buffers until it can play.
@@ -29,13 +31,43 @@ internal fun playerLoadingStatusResource(
     else -> Res.string.player_loading_buffering
 }
 
+internal fun playerLoadingProgressFraction(
+    controllerReady: Boolean,
+    snapshot: PlayerPlaybackSnapshot,
+): Float = when {
+    !controllerReady -> 0.18f
+    snapshot.isLoading && snapshot.isOpening -> {
+        if (snapshot.durationMs > 0L && snapshot.bufferedPositionMs > 0L) {
+            (0.42f + (snapshot.bufferedPositionMs.toFloat() / snapshot.durationMs).coerceIn(0f, 0.52f))
+        } else {
+            0.45f
+        }
+    }
+    snapshot.isLoading -> {
+        val bufferedAheadMs = (snapshot.bufferedPositionMs - snapshot.positionMs).coerceAtLeast(0L)
+        when {
+            bufferedAheadMs > 0L -> (bufferedAheadMs.toFloat() / 8_000f).coerceIn(0.08f, 0.99f)
+            snapshot.durationMs > 0L && snapshot.bufferedPositionMs > 0L ->
+                (snapshot.bufferedPositionMs.toFloat() / snapshot.durationMs).coerceIn(0.12f, 0.99f)
+            else -> 0.72f
+        }
+    }
+    else -> 1f
+}
+
 @Composable
 internal fun playerLoadingStatusMessage(
     showStatus: Boolean,
     controllerReady: Boolean,
     snapshot: PlayerPlaybackSnapshot,
-): String? = playerLoadingStatusResource(showStatus, controllerReady, snapshot)
-    ?.let { stringResource(it) }
+): String? {
+    val base = playerLoadingStatusResource(showStatus, controllerReady, snapshot)
+        ?.let { stringResource(it) } ?: return null
+    val percent = (playerLoadingProgressFraction(controllerReady, snapshot) * 100f)
+        .roundToInt()
+        .coerceIn(1, 99)
+    return "$base • $percent%"
+}
 
 @Composable
 internal fun subtitleLoadingStatusMessage(): String {

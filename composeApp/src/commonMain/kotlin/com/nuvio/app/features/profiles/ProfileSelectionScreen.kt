@@ -1,5 +1,7 @@
 package com.nuvio.app.features.profiles
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -59,6 +61,9 @@ import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioToastHost
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
+import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.membership.CosmeticEntitlement
 import com.nuvio.app.features.settings.MemberBrandWordmark
 import kotlinx.coroutines.delay
@@ -81,9 +86,10 @@ fun ProfileSelectionScreen(
     var pinDialogProfile by remember { mutableStateOf<NuvioProfile?>(null) }
     var isEditMode by remember { mutableStateOf(false) }
 
-    val titleAlpha = remember { Animatable(0f) }
-    val titleOffset = remember { Animatable(20f) }
-    val manageAlpha = remember { Animatable(0f) }
+    val anim = LocalAnimationTokens.current
+    val titleAlpha = remember(anim.isMotionActive) { Animatable(if (anim.isMotionActive) 0f else 1f) }
+    val titleOffset = remember(anim.isMotionActive) { Animatable(if (anim.isMotionActive) 20f else 0f) }
+    val manageAlpha = remember(anim.isMotionActive) { Animatable(if (anim.isMotionActive) 0f else 1f) }
     val onProfileClick: (NuvioProfile) -> Unit = { profile ->
         if (interactionEnabled) {
             routeProfileSelection(
@@ -102,11 +108,17 @@ fun ProfileSelectionScreen(
         AvatarRepository.refreshAvatars()
     }
 
-    LaunchedEffect(Unit) {
-        launch { titleAlpha.animateTo(1f, tween(600, easing = FastOutSlowInEasing)) }
-        launch { titleOffset.animateTo(0f, tween(600, easing = FastOutSlowInEasing)) }
-        delay(300)
-        manageAlpha.animateTo(1f, tween(500))
+    LaunchedEffect(anim.isMotionActive) {
+        if (!anim.isMotionActive) {
+            titleAlpha.snapTo(1f)
+            titleOffset.snapTo(0f)
+            manageAlpha.snapTo(1f)
+        } else {
+            launch { titleAlpha.animateTo(1f, tween(anim.scaleMillis(420), easing = FastOutSlowInEasing)) }
+            launch { titleOffset.animateTo(0f, tween(anim.scaleMillis(420), easing = FastOutSlowInEasing)) }
+            delay(anim.scaleMillis(180).toLong())
+            manageAlpha.animateTo(1f, tween(anim.scaleMillis(350)))
+        }
     }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -116,22 +128,23 @@ fun ProfileSelectionScreen(
             .fillMaxSize(),
     ) {
         val isTabletLayout = maxWidth >= 768.dp
+        val isCompactHeight = maxHeight < 580.dp
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = statusBarTop)
                 .then(
-                    if (isTabletLayout) {
+                    if (isTabletLayout && !isCompactHeight) {
                         Modifier
                     } else {
                         Modifier.verticalScroll(rememberScrollState())
                     },
                 )
                 .padding(horizontal = 24.dp),
-            verticalArrangement = if (isTabletLayout) Arrangement.Center else Arrangement.Top,
+            verticalArrangement = if (isTabletLayout && !isCompactHeight) Arrangement.Center else Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(modifier = Modifier.height(if (isTabletLayout) 0.dp else 60.dp))
+            Spacer(modifier = Modifier.height(if (isTabletLayout && !isCompactHeight) 0.dp else 36.dp))
 
             MemberBrandWordmark(
                 height = if (isTabletLayout) 42.dp else 34.dp,
@@ -240,20 +253,31 @@ fun ProfileSelectionScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(if (isTabletLayout) 28.dp else 48.dp))
+            Spacer(modifier = Modifier.height(if (isTabletLayout && !isCompactHeight) 28.dp else 32.dp))
 
+            val glassStyle = LocalGlassStyle.current
+            val tokens = MaterialTheme.nuvio
             Box(
                 modifier = Modifier
                     .graphicsLayer { alpha = manageAlpha.value }
                     .clip(RoundedCornerShape(24.dp))
                     .background(
-                        if (isEditMode) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                        else Color.Transparent,
+                        if (isEditMode) {
+                            tokens.colors.accent.copy(alpha = 0.18f)
+                        } else if (glassStyle.enabled) {
+                            glassStyle.backgroundTint.copy(alpha = glassStyle.tintOpacity.coerceIn(0.42f, 0.88f))
+                        } else {
+                            Color.Transparent
+                        },
                     )
                     .border(
-                        width = 1.dp,
-                        color = if (isEditMode) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                        border = if (isEditMode) {
+                            BorderStroke(1.dp, tokens.colors.accentStrong.copy(alpha = 0.65f))
+                        } else if (glassStyle.enabled) {
+                            BorderStroke(0.75.dp, glassStyle.borderGradient)
+                        } else {
+                            BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
+                        },
                         shape = RoundedCornerShape(24.dp),
                     )
                     .clickable(enabled = interactionEnabled) { isEditMode = !isEditMode }
@@ -266,13 +290,13 @@ fun ProfileSelectionScreen(
                         stringResource(Res.string.profile_manage_profiles)
                     },
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (isEditMode) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (isEditMode) tokens.colors.accentStrong
+                    else tokens.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
 
-            Spacer(modifier = Modifier.height(if (isTabletLayout) 0.dp else 32.dp))
+            Spacer(modifier = Modifier.height(if (isTabletLayout && !isCompactHeight) 0.dp else 32.dp))
         }
 
         if (onBack != null && interactionEnabled) {
@@ -322,20 +346,31 @@ private fun ProfileAvatarCard(
         profileAvatarImageUrl(profile, avatarItem)
     }
 
-    val animAlpha = remember { Animatable(0f) }
-    val animScale = remember { Animatable(0.85f) }
-    val animOffset = remember { Animatable(30f) }
+    val anim = LocalAnimationTokens.current
+    val animAlpha = remember(anim.isMotionActive) { Animatable(if (anim.isMotionActive) 0f else 1f) }
+    val animScale = remember(anim.isMotionActive) { Animatable(if (anim.isMotionActive) 0.88f else 1f) }
+    val animOffset = remember(anim.isMotionActive) { Animatable(if (anim.isMotionActive) 22f else 0f) }
 
-    LaunchedEffect(Unit) {
-        delay(animDelay.toLong() + 150)
-        launch { animAlpha.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
-        launch { animScale.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
-        launch { animOffset.animateTo(0f, tween(500, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(anim.isMotionActive) {
+        if (!anim.isMotionActive) {
+            animAlpha.snapTo(1f)
+            animScale.snapTo(1f)
+            animOffset.snapTo(0f)
+        } else {
+            delay(anim.scaleMillis(animDelay.coerceAtMost(240) + 80).toLong())
+            launch { animAlpha.animateTo(1f, tween(anim.scaleMillis(340), easing = FastOutSlowInEasing)) }
+            launch { animScale.animateTo(1f, tween(anim.scaleMillis(380), easing = FastOutSlowInEasing)) }
+            launch { animOffset.animateTo(0f, tween(anim.scaleMillis(380), easing = FastOutSlowInEasing)) }
+        }
     }
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale = if (isPressed) 0.95f else 1f
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) anim.pressScale else 1f,
+        animationSpec = anim.pressSpring(),
+        label = "profileCardScale",
+    )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -472,20 +507,31 @@ private fun AddProfileCard(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val animAlpha = remember { Animatable(0f) }
-    val animScale = remember { Animatable(0.85f) }
-    val animOffset = remember { Animatable(30f) }
+    val anim = LocalAnimationTokens.current
+    val animAlpha = remember(anim.isMotionActive) { Animatable(if (anim.isMotionActive) 0f else 1f) }
+    val animScale = remember(anim.isMotionActive) { Animatable(if (anim.isMotionActive) 0.88f else 1f) }
+    val animOffset = remember(anim.isMotionActive) { Animatable(if (anim.isMotionActive) 22f else 0f) }
 
-    LaunchedEffect(Unit) {
-        delay(animDelay.toLong() + 150)
-        launch { animAlpha.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
-        launch { animScale.animateTo(1f, tween(500, easing = FastOutSlowInEasing)) }
-        launch { animOffset.animateTo(0f, tween(500, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(anim.isMotionActive) {
+        if (!anim.isMotionActive) {
+            animAlpha.snapTo(1f)
+            animScale.snapTo(1f)
+            animOffset.snapTo(0f)
+        } else {
+            delay(anim.scaleMillis(animDelay.coerceAtMost(240) + 80).toLong())
+            launch { animAlpha.animateTo(1f, tween(anim.scaleMillis(340), easing = FastOutSlowInEasing)) }
+            launch { animScale.animateTo(1f, tween(anim.scaleMillis(380), easing = FastOutSlowInEasing)) }
+            launch { animOffset.animateTo(0f, tween(anim.scaleMillis(380), easing = FastOutSlowInEasing)) }
+        }
     }
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale = if (isPressed) 0.95f else 1f
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) anim.pressScale else 1f,
+        animationSpec = anim.pressSpring(),
+        label = "addProfileCardScale",
+    )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,

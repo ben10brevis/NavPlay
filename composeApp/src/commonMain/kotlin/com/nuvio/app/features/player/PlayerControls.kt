@@ -631,6 +631,11 @@ private fun CenterControls(
         PlayPauseControlButton(
             isPlaying = snapshot.isPlaying,
             isBuffering = snapshot.isLoading,
+            bufferingPercent = if (snapshot.isLoading) {
+                (playerLoadingProgressFraction(controllerReady = true, snapshot = snapshot) * 100f)
+                    .toInt()
+                    .coerceIn(1, 99)
+            } else null,
             metrics = metrics,
             onClick = onTogglePlayback,
         )
@@ -688,6 +693,7 @@ internal fun PlayPauseControlButton(
     isBuffering: Boolean,
     metrics: PlayerLayoutMetrics,
     onClick: () -> Unit,
+    bufferingPercent: Int? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     val appearance = LocalAppearanceSettings.current
@@ -723,9 +729,21 @@ internal fun PlayPauseControlButton(
         contentAlignment = Alignment.Center,
     ) {
         if (isBuffering) {
-            GlassLoadingIndicator(
-                size = metrics.playIconSize * buttonScale,
-            )
+            Box(contentAlignment = Alignment.Center) {
+                GlassLoadingIndicator(
+                    size = metrics.playIconSize * buttonScale,
+                )
+                if (bufferingPercent != null) {
+                    Text(
+                        text = "$bufferingPercent%",
+                        style = MaterialTheme.nuvioTypeScale.labelXs.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = Color.White,
+                    )
+                }
+            }
         } else {
             Icon(
                 painter = playPausePainter,
