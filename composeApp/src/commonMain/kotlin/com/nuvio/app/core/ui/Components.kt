@@ -8,8 +8,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Brush
+import com.nuvio.app.core.ui.glass.GlassSurface
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +52,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
+import com.nuvio.app.core.ui.glass.GlassCard
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -123,18 +130,12 @@ fun NuvioSurfaceCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    Surface(
+    GlassCard(
         modifier = modifier.fillMaxWidth(),
-        color = tokens.colors.surface,
         shape = tokens.shapes.card,
-        tonalElevation = tonalElevation.dp,
-        shadowElevation = tokens.elevation.flat,
-    ) {
-        Column(
-            modifier = Modifier.padding(tokens.spacing.cardPadding),
-            content = content,
-        )
-    }
+        contentPadding = PaddingValues(tokens.spacing.cardPadding),
+        content = content,
+    )
 }
 
 @Composable
@@ -314,15 +315,30 @@ fun NuvioPrimaryButton(
     onClick: () -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
+    val glassStyle = LocalGlassStyle.current
+    val gradient = Brush.horizontalGradient(listOf(tokens.colors.accent, tokens.colors.accentStrong))
     Button(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(NuvioTokens.Space.s48 + NuvioTokens.Space.s4),
+            .height(NuvioTokens.Space.s48 + NuvioTokens.Space.s4)
+            .then(
+                if (enabled && glassStyle.enabled) {
+                    Modifier
+                        .clip(tokens.shapes.button)
+                        .background(gradient, tokens.shapes.button)
+                        .border(
+                            BorderStroke(0.75.dp, Color.White.copy(alpha = 0.25f)),
+                            shape = tokens.shapes.button,
+                        )
+                } else {
+                    Modifier
+                },
+            ),
         enabled = enabled,
         shape = tokens.shapes.button,
         colors = ButtonDefaults.buttonColors(
-            containerColor = tokens.colors.accent,
+            containerColor = if (enabled && glassStyle.enabled) Color.Transparent else tokens.colors.accent,
             contentColor = tokens.colors.onAccent,
             disabledContainerColor = tokens.colors.accent.copy(alpha = tokens.opacity.disabled),
             disabledContentColor = tokens.colors.onAccent.copy(alpha = tokens.opacity.disabled),
@@ -353,6 +369,12 @@ fun NuvioInputField(
     trailingContent: (@Composable (() -> Unit))? = null,
 ) {
     val tokens = MaterialTheme.nuvio
+    val glassStyle = LocalGlassStyle.current
+    val containerColor = if (glassStyle.enabled) {
+        glassStyle.backgroundTint.copy(alpha = (glassStyle.tintOpacity + 0.08f).coerceAtMost(0.9f))
+    } else {
+        tokens.colors.surfaceCard
+    }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -369,11 +391,11 @@ fun NuvioInputField(
         textStyle = textStyle.copy(color = tokens.colors.textPrimary),
         trailingIcon = trailingContent,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = tokens.colors.borderFocus,
-            unfocusedBorderColor = tokens.colors.borderDefault,
-            focusedContainerColor = tokens.colors.surfaceCard,
-            unfocusedContainerColor = tokens.colors.surfaceCard,
-            cursorColor = tokens.colors.accent,
+            focusedBorderColor = tokens.colors.accentStrong,
+            unfocusedBorderColor = if (glassStyle.enabled) Color.White.copy(alpha = 0.16f) else tokens.colors.borderDefault,
+            focusedContainerColor = containerColor,
+            unfocusedContainerColor = containerColor,
+            cursorColor = tokens.colors.accentStrong,
         ),
     )
 }
@@ -384,11 +406,26 @@ fun NuvioInfoBadge(
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
+    val glassStyle = LocalGlassStyle.current
     Box(
         modifier = modifier
             .background(
-                color = tokens.colors.surfaceCard,
+                color = if (glassStyle.enabled) {
+                    glassStyle.backgroundTint.copy(alpha = glassStyle.tintOpacity)
+                } else {
+                    tokens.colors.surfaceCard
+                },
                 shape = tokens.shapes.chip,
+            )
+            .then(
+                if (glassStyle.enabled) {
+                    Modifier.border(
+                        BorderStroke(0.75.dp, glassStyle.borderGradient),
+                        shape = tokens.shapes.chip,
+                    )
+                } else {
+                    Modifier
+                },
             )
             .padding(horizontal = NuvioTokens.Space.s10, vertical = NuvioTokens.Space.s6),
     ) {
@@ -511,15 +548,15 @@ fun NuvioToastHost(
                 .padding(horizontal = tokens.spacing.screenHorizontal),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(NuvioTokens.Radius.xl),
-                color = tokens.colors.surfacePopover,
-                tonalElevation = tokens.elevation.raised,
-                shadowElevation = tokens.elevation.overlay,
+                tintColor = tokens.colors.surfacePopover,
+                tintAlpha = 0.84f,
+                elevation = tokens.elevation.overlay,
+                contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12),
             ) {
                 Text(
                     text = currentToast.message,
-                    modifier = Modifier.padding(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12),
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.colors.textPrimary,
                 )

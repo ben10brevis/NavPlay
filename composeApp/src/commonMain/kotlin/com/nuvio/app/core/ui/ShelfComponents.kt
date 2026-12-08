@@ -1,7 +1,14 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.appearance.NavPlayPosterRatio
+import com.nuvio.app.core.ui.appearance.NavPlayPosterSize
+import com.nuvio.app.core.ui.appearance.NavPlayRowDensity
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,12 +81,18 @@ fun <T> NuvioShelfSection(
     itemContent: @Composable (T) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val appearance = LocalAppearanceSettings.current
+    val densityAdjust = when (appearance.homeRowDensity) {
+        NavPlayRowDensity.COMPACT -> (-4).dp
+        NavPlayRowDensity.STANDARD -> 0.dp
+        NavPlayRowDensity.SPACIOUS -> 4.dp
+    }
     ScreenActivityEffect(state) { active ->
         if (!active) state.stopScroll()
     }
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap + NuvioTokens.Space.s2),
+        verticalArrangement = Arrangement.spacedBy((tokens.spacing.controlGap + NuvioTokens.Space.s2 + densityAdjust).coerceAtLeast(4.dp)),
     ) {
         if (title.isNotBlank()) {
             NuvioShelfSectionHeader(
@@ -135,14 +148,31 @@ fun NuvioPosterCard(
     onLongClick: (() -> Unit)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
+    val appearance = LocalAppearanceSettings.current
+    val glassStyle = LocalGlassStyle.current
     val tokens = MaterialTheme.nuvio
-    val cardWidth = shape.cardWidth(basePosterWidthDp = posterCardStyle.widthDp)
-    val cardShape = RoundedCornerShape(posterCardStyle.cornerRadiusDp.dp)
+    val scaledBaseWidthDp = when (appearance.posterSize) {
+        NavPlayPosterSize.SMALL -> (posterCardStyle.widthDp * 0.85f).toInt().coerceAtLeast(88)
+        NavPlayPosterSize.MEDIUM -> posterCardStyle.widthDp
+        NavPlayPosterSize.LARGE -> (posterCardStyle.widthDp * 1.18f).toInt()
+    }
+    val cardWidth = shape.cardWidth(basePosterWidthDp = scaledBaseWidthDp)
+    val effectiveRadiusDp = if (appearance.cardRadiusDp != 14) appearance.cardRadiusDp else posterCardStyle.cornerRadiusDp
+    val cardShape = RoundedCornerShape(effectiveRadiusDp.dp)
+    val effectiveAspectRatio = if (shape == NuvioPosterShape.Poster) {
+        when (appearance.posterRatio) {
+            NavPlayPosterRatio.RATIO_2_3 -> shape.aspectRatio
+            NavPlayPosterRatio.RATIO_16_9 -> PosterLandscapeAspectRatio
+            NavPlayPosterRatio.SQUARE -> 1f
+        }
+    } else {
+        shape.aspectRatio
+    }
     val catalogLogoOverlaySize = catalogLogoOverlaySize(
-        basePosterWidthDp = posterCardStyle.widthDp,
+        basePosterWidthDp = scaledBaseWidthDp,
         shape = shape,
     )
-    val shouldShowTitleBelow = showTitleBelow && !posterCardStyle.hideLabelsEnabled
+    val shouldShowTitleBelow = showTitleBelow && !posterCardStyle.hideLabelsEnabled && appearance.showTitles
 
     Column(
         modifier = modifier.width(cardWidth),
@@ -151,9 +181,16 @@ fun NuvioPosterCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(shape.aspectRatio)
+                .aspectRatio(effectiveAspectRatio)
                 .clip(cardShape)
                 .background(tokens.colors.surface)
+                .then(
+                    if (glassStyle.enabled && !glassStyle.reduceTransparency) {
+                        Modifier.border(BorderStroke(0.75.dp, glassStyle.borderGradient), cardShape)
+                    } else {
+                        Modifier
+                    },
+                )
                 .nuvioCardDepth(
                     shape = cardShape,
                     surface = NuvioCardDepthSurface.Posters,
@@ -162,7 +199,7 @@ fun NuvioPosterCard(
                     onClick = onClick,
                     onLongClick = onLongClick,
                     zoomImageUrl = imageUrl,
-                    zoomCornerRadius = posterCardStyle.cornerRadiusDp.dp,
+                    zoomCornerRadius = effectiveRadiusDp.dp,
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -317,16 +354,30 @@ private fun NuvioViewAllPill(
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
+    val glassStyle = LocalGlassStyle.current
     val actionSize = if (size == NuvioViewAllPillSize.Compact) NuvioTokens.Space.s32 else NuvioTokens.Space.s40
     val iconSize = if (size == NuvioViewAllPillSize.Compact) NuvioTokens.Icon.sm else tokens.icons.md
     val viewAllText = stringResource(Res.string.home_view_all)
+    val pillShape = RoundedCornerShape(NuvioTokens.Radius.xl)
 
     Box(
         modifier = modifier
             .size(actionSize)
+            .clip(pillShape)
             .background(
-                color = tokens.colors.surface,
-                shape = RoundedCornerShape(NuvioTokens.Radius.xl),
+                color = if (glassStyle.enabled) {
+                    glassStyle.backgroundTint.copy(alpha = glassStyle.tintOpacity)
+                } else {
+                    tokens.colors.surface
+                },
+                shape = pillShape,
+            )
+            .then(
+                if (glassStyle.enabled) {
+                    Modifier.border(BorderStroke(0.75.dp, glassStyle.borderGradient), pillShape)
+                } else {
+                    Modifier
+                },
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,

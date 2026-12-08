@@ -1,7 +1,12 @@
 package com.nuvio.app.features.home.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.appearance.NavPlayPosterRatio
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +61,9 @@ internal fun PosterGridRow(
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
+    val appearance = LocalAppearanceSettings.current
+    val effectiveRadiusDp = if (appearance.cardRadiusDp != 14) appearance.cardRadiusDp else posterCardStyle.cornerRadiusDp
+    val effectiveHideLabels = posterCardStyle.hideLabelsEnabled || !appearance.showTitles
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -65,8 +73,8 @@ internal fun PosterGridRow(
         items.forEach { item ->
             PosterGridTile(
                 item = item,
-                cornerRadiusDp = posterCardStyle.cornerRadiusDp,
-                hideLabels = posterCardStyle.hideLabelsEnabled,
+                cornerRadiusDp = effectiveRadiusDp,
+                hideLabels = effectiveHideLabels,
                 modifier = Modifier.weight(1f),
                 isWatched = WatchingState.isPosterWatched(
                     watchedKeys = watchedKeys,
@@ -115,6 +123,18 @@ private fun PosterGridTile(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val appearance = LocalAppearanceSettings.current
+    val glassStyle = LocalGlassStyle.current
+    val effectiveAspectRatio = if (item.posterShape == PosterShape.Poster) {
+        when (appearance.posterRatio) {
+            NavPlayPosterRatio.RATIO_2_3 -> item.posterShape.posterGridAspectRatio()
+            NavPlayPosterRatio.RATIO_16_9 -> 1.78f
+            NavPlayPosterRatio.SQUARE -> 1f
+        }
+    } else {
+        item.posterShape.posterGridAspectRatio()
+    }
+    val tileShape = RoundedCornerShape(cornerRadiusDp.dp)
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -122,11 +142,18 @@ private fun PosterGridTile(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(item.posterShape.posterGridAspectRatio())
-                .clip(RoundedCornerShape(cornerRadiusDp.dp))
+                .aspectRatio(effectiveAspectRatio)
+                .clip(tileShape)
                 .background(MaterialTheme.colorScheme.surface)
+                .then(
+                    if (glassStyle.enabled && !glassStyle.reduceTransparency) {
+                        Modifier.border(BorderStroke(0.75.dp, glassStyle.borderGradient), tileShape)
+                    } else {
+                        Modifier
+                    },
+                )
                 .nuvioCardDepth(
-                    shape = RoundedCornerShape(cornerRadiusDp.dp),
+                    shape = tileShape,
                     surface = NuvioCardDepthSurface.Posters,
                 )
                 .posterCardClickable(

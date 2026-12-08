@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.SkeletonBlock
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
 import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.usenet.isLabelBadge
 
@@ -70,7 +71,8 @@ internal fun StreamCard(
     outlined: Boolean = false,
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
-    val cardShape = RoundedCornerShape(12.dp)
+    val glassStyle = LocalGlassStyle.current
+    val cardShape = RoundedCornerShape(16.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
@@ -87,21 +89,25 @@ internal fun StreamCard(
             )
             .clip(cardShape)
             .background(
-                if (isCurrent) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                } else {
-                    Color.White.copy(alpha = 0.05f)
+                when {
+                    isCurrent -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                    glassStyle.enabled -> glassStyle.backgroundTint.copy(alpha = (glassStyle.tintOpacity * 0.72f).coerceIn(0.22f, 0.78f))
+                    else -> Color.White.copy(alpha = 0.05f)
                 },
             )
             .then(
-                if (isCurrent || outlined) {
-                    Modifier.border(
+                when {
+                    isCurrent || outlined -> Modifier.border(
                         width = 1.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.52f),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
                         shape = cardShape,
                     )
-                } else {
-                    Modifier
+                    glassStyle.enabled -> Modifier.border(
+                        width = 0.75.dp,
+                        brush = glassStyle.borderGradient,
+                        shape = cardShape,
+                    )
+                    else -> Modifier
                 },
             )
             .combinedClickable(

@@ -149,6 +149,11 @@ internal fun LazyListScope.appearanceSettingsContent(
             )
         }
     }
+
+    navPlayAppearanceStudioSections(
+        isTablet = isTablet,
+        onAmoledToggle = onAmoledToggle,
+    )
 }
 
 private data class AppLanguageSheetOption(

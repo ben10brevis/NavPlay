@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import com.nuvio.app.core.ui.glass.GlassCard
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -84,17 +87,12 @@ private fun SettingsCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    Surface(
+    GlassCard(
         modifier = modifier.fillMaxWidth(),
-        color = tokens.colors.surface,
         shape = tokens.shapes.card,
-        border = BorderStroke(
-            tokens.borders.hairline,
-            tokens.colors.borderSubtle,
-        ),
-    ) {
-        Column(content = content)
-    }
+        contentPadding = PaddingValues(0.dp),
+        content = content,
+    )
 }
 
 @Composable
@@ -118,9 +116,14 @@ internal fun Modifier.settingsCardSegment(
     isLifted: Boolean = false,
 ): Modifier {
     val tokens = MaterialTheme.nuvio
+    val glassStyle = LocalGlassStyle.current
     val gap = LocalNuvioListItemSpacing.current ?: tokens.spacing.listGap
     val radius = NuvioTokens.Radius.card
-    val surfaceColor = tokens.colors.surface
+    val surfaceColor = if (glassStyle.enabled) {
+        glassStyle.backgroundTint.copy(alpha = glassStyle.tintOpacity)
+    } else {
+        tokens.colors.surface
+    }
     val borderColor = tokens.colors.borderSubtle
     val borderWidth = tokens.borders.hairline
     val roundTop = isFirst || isLifted

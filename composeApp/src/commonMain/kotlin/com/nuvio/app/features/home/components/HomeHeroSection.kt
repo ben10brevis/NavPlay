@@ -18,8 +18,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.glass.GlassButton
+import com.nuvio.app.core.ui.glass.GlassButtonStyle
+import com.nuvio.app.core.ui.nuvio
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -311,11 +320,12 @@ fun HomeHeroSection(
                                         translationX = -layer.offset * heroWidthPx * HERO_CONTENT_PARALLAX
                                     },
                                 ) {
+                                    val appearance = LocalAppearanceSettings.current
                                     HeroContentBlock(
                                         item = item,
                                         layout = layout,
-                                        showImdbRating = showImdbRating,
-                                        showMdbListRatings = showMdbListRatings,
+                                        showImdbRating = showImdbRating && appearance.showRatings,
+                                        showMdbListRatings = showMdbListRatings && appearance.showRatings,
                                         onItemClick = onItemClick,
                                     )
                                 }
@@ -325,26 +335,53 @@ fun HomeHeroSection(
 
                     if (!layout.isTablet) {
                         Spacer(modifier = Modifier.height(14.dp))
-                        Surface(
-                            modifier = Modifier
-                                .clickable(enabled = onItemClick != null) {
-                                    onItemClick?.invoke(currentItem)
-                                },
-                            color = MaterialTheme.colorScheme.onBackground,
-                            contentColor = MaterialTheme.colorScheme.background,
-                            shape = RoundedCornerShape(40.dp),
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.home_view_details),
-                                modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
+                        val tokens = MaterialTheme.nuvio
+                        val appearance = LocalAppearanceSettings.current
+                        if (appearance.glassEnabled) {
+                            GlassButton(
+                                onClick = { onItemClick?.invoke(currentItem) },
+                                enabled = onItemClick != null,
+                                variant = GlassButtonStyle.ACCENT_GRADIENT,
+                                shape = RoundedCornerShape(40.dp),
+                                contentPadding = PaddingValues(horizontal = 26.dp, vertical = 12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(Res.string.home_view_details),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        } else {
+                            Surface(
+                                modifier = Modifier
+                                    .clickable(enabled = onItemClick != null) {
+                                        onItemClick?.invoke(currentItem)
+                                    },
+                                color = tokens.colors.accent,
+                                contentColor = tokens.colors.onAccent,
+                                shape = RoundedCornerShape(40.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.home_view_details),
+                                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
 
                     if (items.size > 1) {
                         Spacer(modifier = Modifier.height(if (layout.isTablet) 14.dp else 12.dp))
+                        val tokens = MaterialTheme.nuvio
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -363,9 +400,16 @@ fun HomeHeroSection(
                                             }
                                         }
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.onBackground)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                colors = listOf(
+                                                    tokens.colors.accentStrong,
+                                                    tokens.colors.accent,
+                                                ),
+                                            ),
+                                        )
                                         .graphicsLayer {
-                                            alpha = 0.35f + (0.57f * activeFraction)
+                                            alpha = 0.35f + (0.65f * activeFraction)
                                         }
                                         .width(8.dp + (24.dp * activeFraction))
                                         .height(8.dp),

@@ -47,3 +47,13 @@ internal fun AppTheme.wordmarkResource(fallback: AppIconOption): DrawableResourc
         AppTheme.GRAPHITE -> AppIconOption.GRAPHITE.wordmarkResource
         else -> fallback.wordmarkResource
     }
+
+internal fun AppTheme.previewResource(fallback: AppIconOption): DrawableResource =
+    when (this) {
+        AppTheme.GOLD -> AppIconOption.GOLD.previewResource
+        AppTheme.JADE -> AppIconOption.EMERALD.previewResource
+        AppTheme.ROSE_GOLD -> AppIconOption.ROSE_GOLD.previewResource
+        AppTheme.ARCTIC_BLUE -> AppIconOption.ARCTIC_BLUE.previewResource
+        AppTheme.GRAPHITE -> AppIconOption.GRAPHITE.previewResource
+        else -> fallback.previewResource
+    }

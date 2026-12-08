@@ -15,6 +15,7 @@ import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
 import com.nuvio.app.core.ui.NativeProfileSwitcherController
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository
+import com.nuvio.app.core.ui.appearance.NavPlayLandingTab
 import com.nuvio.app.core.ui.configurePlatformImageLoader
 import com.nuvio.app.core.ui.platformProvidesImageLoader
 import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
@@ -48,8 +49,17 @@ fun App(
     appGateController: AppGateController? = null,
 ) {
     AppEnvironment {
+        val resolvedInitialTab = if (initialTab == AppScreenTab.Home) {
+            when (AppearanceSettingsRepository.settings.value.defaultLandingTab) {
+                NavPlayLandingTab.HOME -> AppScreenTab.Home
+                NavPlayLandingTab.SEARCH -> AppScreenTab.Search
+                NavPlayLandingTab.LIBRARY -> AppScreenTab.Library
+            }
+        } else {
+            initialTab
+        }
         AppGate(
-            initialTab = initialTab,
+            initialTab = resolvedInitialTab,
             initialRoute = initialRoute,
             useNativeNavigation = useNativeNavigation,
             useNativeTabBar = useNativeTabBar,
