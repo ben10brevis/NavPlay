@@ -57,16 +57,19 @@ fun rememberNavPlayGlassStyle(
     return remember(appearance, isDark, primaryAccent, secondaryAccent) {
         val effectiveGlass = appearance.glassEnabled && !appearance.reduceTransparency
         val blur = if (effectiveGlass) (6f + 30f * appearance.glassBlurStrength).dp else 0.dp
-        val baseTint = if (isDark) Color(0xFF0D0F18) else Color(0xFFF6F8FC)
+        val baseTint = if (isDark) Color(0xFF0C0F1A) else Color(0xFFFDFEFF)
         val tintAlpha = if (appearance.reduceTransparency) {
-            0.94f
+            0.96f
         } else if (!appearance.glassEnabled) {
-            0.88f
+            0.92f
+        } else if (isDark) {
+            appearance.glassTintOpacity.coerceIn(0.35f, 0.92f)
         } else {
-            appearance.glassTintOpacity.coerceIn(0.15f, 0.92f)
+            appearance.glassTintOpacity.coerceIn(0.68f, 0.95f)
         }
-        val borderAlphaTop = (if (isDark) 0.34f else 0.65f) * appearance.glassBorderIntensity
-        val borderAlphaBottom = (if (isDark) 0.05f else 0.18f) * appearance.glassBorderIntensity
+        val borderAlphaTop = (if (isDark) 0.26f else 0.24f) * appearance.glassBorderIntensity
+        val borderAlphaBottom = (if (isDark) 0.05f else 0.14f) * appearance.glassBorderIntensity
+        val edgeBase = if (isDark) Color.White else Color(0xFF0F172A)
         GlassStyle(
             enabled = effectiveGlass,
             blurRadius = blur,
@@ -75,19 +78,19 @@ fun rememberNavPlayGlassStyle(
             saturation = appearance.glassSaturation,
             borderGradient = Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = borderAlphaTop.coerceIn(0f, 0.85f)),
-                    primaryAccent.copy(alpha = (0.22f * appearance.glassBorderIntensity).coerceIn(0f, 0.5f)),
-                    secondaryAccent.copy(alpha = (0.14f * appearance.glassBorderIntensity).coerceIn(0f, 0.4f)),
-                    Color.White.copy(alpha = borderAlphaBottom.coerceIn(0f, 0.5f)),
+                    edgeBase.copy(alpha = borderAlphaTop.coerceIn(0f, 0.55f)),
+                    primaryAccent.copy(alpha = (0.24f * appearance.glassBorderIntensity).coerceIn(0f, 0.5f)),
+                    secondaryAccent.copy(alpha = (0.16f * appearance.glassBorderIntensity).coerceIn(0f, 0.4f)),
+                    edgeBase.copy(alpha = borderAlphaBottom.coerceIn(0f, 0.35f)),
                 ),
             ),
             borderWidth = if (appearance.glassBorderIntensity > 0.05f) 0.8.dp else 0.dp,
-            innerHighlight = (if (isDark) Color.White else Color.White).copy(
-                alpha = (0.16f * appearance.glassBorderIntensity).coerceIn(0f, 0.3f),
+            innerHighlight = Color.White.copy(
+                alpha = ((if (isDark) 0.07f else 0.22f) * appearance.glassBorderIntensity).coerceIn(0f, 0.28f),
             ),
             specularLighting = appearance.glassBorderIntensity > 0.1f,
             cornerRadius = appearance.glassCornerRadiusDp.dp,
-            shadowElevation = if (isDark) 14.dp else 10.dp,
+            shadowElevation = 0.dp,
             transparency = 1f - tintAlpha,
             subtleNoiseTexture = appearance.subtleNoiseEnabled,
             reduceTransparency = appearance.reduceTransparency,

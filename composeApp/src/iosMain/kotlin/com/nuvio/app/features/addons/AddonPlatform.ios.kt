@@ -26,6 +26,7 @@ import platform.Foundation.NSUserDefaults
 actual object AddonStorage {
     private const val addonUrlsKey = "installed_manifest_urls"
     private const val addonEnabledStatesKey = "installed_manifest_enabled_states"
+    private const val defaultCatalogSeededKey = "default_catalog_addon_seeded_v1"
 
     actual fun loadInstalledAddonUrls(profileId: Int): List<String> =
         NSUserDefaults.standardUserDefaults
@@ -40,6 +41,10 @@ actual object AddonStorage {
         NSUserDefaults.standardUserDefaults.setObject(
             urls.joinToString(separator = "\n"),
             forKey = "${addonUrlsKey}_$profileId",
+        )
+        NSUserDefaults.standardUserDefaults.setBool(
+            true,
+            forKey = "${defaultCatalogSeededKey}_$profileId",
         )
     }
 
@@ -59,6 +64,13 @@ actual object AddonStorage {
             payload,
             forKey = "${addonEnabledStatesKey}_$profileId",
         )
+    }
+
+    actual fun hasSeededDefaultCatalogAddon(profileId: Int): Boolean =
+        NSUserDefaults.standardUserDefaults.boolForKey("${defaultCatalogSeededKey}_$profileId")
+
+    actual fun markDefaultCatalogAddonSeeded(profileId: Int) {
+        NSUserDefaults.standardUserDefaults.setBool(true, forKey = "${defaultCatalogSeededKey}_$profileId")
     }
 }
 

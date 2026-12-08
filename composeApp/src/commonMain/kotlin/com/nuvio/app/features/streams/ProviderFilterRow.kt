@@ -36,7 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import com.nuvio.app.core.ui.LocalOnBackdrop
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -152,11 +154,14 @@ private fun FilterChip(
         animationSpec = tween(durationMillis = 140),
         label = "filter_chip_scale",
     )
+    val onBackdrop = LocalOnBackdrop.current
     val containerColor by animateColorAsState(
         targetValue = if (isSelected) {
             MaterialTheme.colorScheme.primary
+        } else if (onBackdrop) {
+            Color.White.copy(alpha = 0.16f)
         } else {
-            backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+            backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f))
         },
         animationSpec = tween(durationMillis = 180),
         label = "filter_chip_container",
@@ -164,6 +169,8 @@ private fun FilterChip(
     val contentColor by animateColorAsState(
         targetValue = if (isSelected) {
             MaterialTheme.colorScheme.onPrimary
+        } else if (onBackdrop) {
+            Color.White
         } else {
             MaterialTheme.colorScheme.onSurface
         },

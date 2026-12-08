@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -370,10 +371,11 @@ fun NuvioInputField(
 ) {
     val tokens = MaterialTheme.nuvio
     val glassStyle = LocalGlassStyle.current
-    val containerColor = if (glassStyle.enabled) {
-        glassStyle.backgroundTint.copy(alpha = (glassStyle.tintOpacity + 0.08f).coerceAtMost(0.9f))
-    } else {
-        tokens.colors.surfaceCard
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val containerColor = when {
+        !isDark -> Color.White
+        glassStyle.enabled -> glassStyle.backgroundTint.copy(alpha = (glassStyle.tintOpacity + 0.12f).coerceAtMost(0.92f))
+        else -> tokens.colors.surfaceCard
     }
     OutlinedTextField(
         value = value,
@@ -392,7 +394,7 @@ fun NuvioInputField(
         trailingIcon = trailingContent,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = tokens.colors.accentStrong,
-            unfocusedBorderColor = if (glassStyle.enabled) Color.White.copy(alpha = 0.16f) else tokens.colors.borderDefault,
+            unfocusedBorderColor = if (!isDark || !glassStyle.enabled) tokens.colors.borderDefault else Color.White.copy(alpha = 0.18f),
             focusedContainerColor = containerColor,
             unfocusedContainerColor = containerColor,
             cursorColor = tokens.colors.accentStrong,

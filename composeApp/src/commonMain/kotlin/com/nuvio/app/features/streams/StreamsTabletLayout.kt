@@ -188,10 +188,10 @@ internal fun TabletStreamsLayout(
                         .fillMaxSize()
                         .clip(RoundedCornerShape(24.dp))
                         .hazeEffect(state = hazeState) {
-                            inputScale = HazeInputScale.Fixed(0.66f)
-                            blurRadius = 56.dp
+                            inputScale = HazeInputScale.Fixed(0.5f)
+                            blurRadius = 32.dp
                         }
-                        .background(Color.Black.copy(alpha = 0.36f)),
+                        .background(Color.Black.copy(alpha = 0.42f)),
                 ) {
                     CompositionLocalProvider(LocalOnBackdrop provides true) {
                         Column(

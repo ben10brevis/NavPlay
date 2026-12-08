@@ -33,8 +33,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,34 +73,38 @@ internal fun StreamCard(
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val glassStyle = LocalGlassStyle.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val cardShape = RoundedCornerShape(16.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
         (showFileSizeBadges && stream.behaviorHints.videoSize != null)
+    val cardContainerColor = when {
+        !isDark -> if (isCurrent) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+        } else {
+            Color(0xFFF8FAFC).copy(alpha = 0.94f)
+        }
+        isCurrent -> Color(0xFF131829).copy(alpha = 0.90f)
+        glassStyle.enabled -> Color(0xFF0C101B).copy(alpha = glassStyle.tintOpacity.coerceIn(0.62f, 0.88f))
+        else -> Color(0xFF121624).copy(alpha = 0.90f)
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
-            .shadow(
-                elevation = 2.dp,
-                shape = cardShape,
-                ambientColor = Color.Black.copy(alpha = 0.04f),
-                spotColor = Color.Black.copy(alpha = 0.04f),
-            )
             .clip(cardShape)
-            .background(
-                when {
-                    isCurrent -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                    glassStyle.enabled -> glassStyle.backgroundTint.copy(alpha = (glassStyle.tintOpacity * 0.72f).coerceIn(0.22f, 0.78f))
-                    else -> Color.White.copy(alpha = 0.05f)
-                },
-            )
+            .background(cardContainerColor)
             .then(
                 when {
                     isCurrent || outlined -> Modifier.border(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                        shape = cardShape,
+                    )
+                    !isDark -> Modifier.border(
+                        width = 0.75.dp,
+                        color = Color(0xFF0F172A).copy(alpha = 0.12f),
                         shape = cardShape,
                     )
                     glassStyle.enabled -> Modifier.border(

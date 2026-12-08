@@ -63,10 +63,10 @@ fun GlassSurface(
         style.blurRadius > 0.dp
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-    val effectiveAlpha = if (canBlur) {
-        (tintAlpha * 0.78f).coerceIn(0.18f, 0.85f)
-    } else {
-        tintAlpha
+    val effectiveAlpha = when {
+        canBlur -> (tintAlpha * 0.78f).coerceIn(0.18f, 0.85f)
+        !isDark -> tintAlpha.coerceAtLeast(0.88f)
+        else -> tintAlpha
     }
 
     val surfaceBrush = remember(tintColor, effectiveAlpha, isDark, style.specularLighting) {
@@ -95,18 +95,6 @@ fun GlassSurface(
 
     Box(
         modifier = modifier
-            .then(
-                if (elevation > 0.dp) {
-                    Modifier.shadow(
-                        elevation = elevation,
-                        shape = shape,
-                        ambientColor = Color.Black.copy(alpha = 0.45f),
-                        spotColor = Color.Black.copy(alpha = 0.55f),
-                    )
-                } else {
-                    Modifier
-                },
-            )
             .clip(shape)
             .then(blurModifier)
             .background(surfaceBrush)
@@ -201,7 +189,7 @@ fun GlassCard(
         hazeState = hazeState,
         useBackdropBlur = hazeState != null,
         shape = shape,
-        elevation = if (hazeState != null) style.shadowElevation else 4.dp,
+        elevation = 0.dp,
         contentPadding = contentPadding,
     ) {
         Column(

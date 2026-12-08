@@ -54,6 +54,7 @@ private data class AddonPushItem(
 )
 
 private const val ADDON_PUSH_DEBOUNCE_MS = 500L
+internal const val DEFAULT_CATALOG_ADDON_URL = "https://catalog.nuvio.tv/manifest.json"
 
 internal fun shouldPushAddonsToServer(authState: AuthState): Boolean =
     authState is AuthState.Authenticated && !authState.isAnonymous
@@ -77,7 +78,15 @@ object AddonRepository {
         currentProfileId = effectiveProfileId
         log.d { "initialize() — loading local addons for profile $currentProfileId" }
 
-        val storedUrls = dedupeManifestUrls(AddonStorage.loadInstalledAddonUrls(currentProfileId))
+        val storedUrlsRaw = dedupeManifestUrls(AddonStorage.loadInstalledAddonUrls(currentProfileId))
+        val storedUrls = if (storedUrlsRaw.isEmpty() && !AddonStorage.hasSeededDefaultCatalogAddon(currentProfileId)) {
+            AddonStorage.markDefaultCatalogAddonSeeded(currentProfileId)
+            val seeded = listOf(DEFAULT_CATALOG_ADDON_URL)
+            AddonStorage.saveInstalledAddonUrls(currentProfileId, seeded)
+            seeded
+        } else {
+            storedUrlsRaw
+        }
         val enabledByUrl = loadLocalEnabledStates()
         log.d { "initialize() — local addon count: ${storedUrls.size}" }
         if (storedUrls.isEmpty()) return
