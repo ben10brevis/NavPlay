@@ -1,11 +1,17 @@
 package com.nuvio.app
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -226,8 +232,13 @@ internal fun MainAppContent(
             MetaScreenSettingsRepository.ensureLoaded()
             MetaScreenSettingsRepository.uiState
         }.collectMappedAsState { it.posterTransitionEnabled }
+        val appearance = LocalAppearanceSettings.current
+        val animationTokens = LocalAnimationTokens.current
         val posterNavigationEnabled = supportsPosterNavigationMotion &&
-            posterTransitionEnabled && onNavigate == null
+            posterTransitionEnabled &&
+            appearance.animationsEnabled &&
+            appearance.sharedElementTransitions &&
+            onNavigate == null
         val routeDisposalDecorator = remember {
             RouteDisposalNavEntryDecorator<NavKey> { key ->
                 if (key is AppRoute) disposeRoute(key)
@@ -1353,6 +1364,58 @@ internal fun MainAppContent(
                         .fillMaxSize()
                         .padding(if (drawsUnderVerticalBar) PaddingValues() else verticalBarPadding),
                     onBack = { navController.popBackStack() },
+                    transitionSpec = {
+                        if (!animationTokens.isMotionActive) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            val dur = animationTokens.durationMillis(260)
+                            val enter = when {
+                                appearance.slideTransitions && appearance.fadeTransitions ->
+                                    fadeIn(tween(dur)) + slideInHorizontally(tween(dur)) { it / 6 }
+                                appearance.slideTransitions ->
+                                    slideInHorizontally(tween(dur)) { it / 4 }
+                                appearance.fadeTransitions ->
+                                    fadeIn(tween(dur))
+                                else -> EnterTransition.None
+                            }
+                            val exit = when {
+                                appearance.slideTransitions && appearance.fadeTransitions ->
+                                    fadeOut(tween(dur)) + slideOutHorizontally(tween(dur)) { -it / 8 }
+                                appearance.slideTransitions ->
+                                    slideOutHorizontally(tween(dur)) { -it / 4 }
+                                appearance.fadeTransitions ->
+                                    fadeOut(tween(dur))
+                                else -> ExitTransition.None
+                            }
+                            enter togetherWith exit
+                        }
+                    },
+                    popTransitionSpec = {
+                        if (!animationTokens.isMotionActive) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            val dur = animationTokens.durationMillis(240)
+                            val enter = when {
+                                appearance.slideTransitions && appearance.fadeTransitions ->
+                                    fadeIn(tween(dur)) + slideInHorizontally(tween(dur)) { -it / 8 }
+                                appearance.slideTransitions ->
+                                    slideInHorizontally(tween(dur)) { -it / 4 }
+                                appearance.fadeTransitions ->
+                                    fadeIn(tween(dur))
+                                else -> EnterTransition.None
+                            }
+                            val exit = when {
+                                appearance.slideTransitions && appearance.fadeTransitions ->
+                                    fadeOut(tween(dur)) + slideOutHorizontally(tween(dur)) { it / 6 }
+                                appearance.slideTransitions ->
+                                    slideOutHorizontally(tween(dur)) { it / 4 }
+                                appearance.fadeTransitions ->
+                                    fadeOut(tween(dur))
+                                else -> ExitTransition.None
+                            }
+                            enter togetherWith exit
+                        }
+                    },
                     entryDecorators = listOf(
                         rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
                         routeDisposalDecorator,
