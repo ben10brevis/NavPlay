@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
 
 @Composable
 internal fun PlayerOverlayScaffold(
@@ -29,11 +30,12 @@ internal fun PlayerOverlayScaffold(
     content: @Composable BoxScope.() -> Unit,
 ) {
     PlatformBackHandler(enabled = visible, onBack = onDismiss)
+    val anim = LocalAnimationTokens.current
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(250)),
-        exit = fadeOut(tween(200)),
+        enter = fadeIn(anim.fadeTween(250)),
+        exit = fadeOut(anim.fadeTween(200)),
         modifier = modifier,
     ) {
         val interactionSource = remember { MutableInteractionSource() }

@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_episode_title_format
 import nuvio.composeapp.generated.resources.detail_btn_play
@@ -112,13 +114,20 @@ fun NextEpisodeCard(
         modifier = modifier,
     ) {
         val shape = RoundedCornerShape(16.dp)
+        val appearance = LocalAppearanceSettings.current
+        val glassStyle = LocalGlassStyle.current
+        val cardAlpha = if (appearance.glassEnabled) (appearance.playerGlassOpacity + 0.25f).coerceIn(0.55f, 0.94f) else 0.90f
         Row(
             modifier = Modifier
                 .widthIn(max = if (stillWatchingCountdownSec != null) 360.dp else 292.dp)
                 .graphicsLayer { translationX = animatedOffsetX }
                 .clip(shape)
-                .background(Color(0xFF191919).copy(alpha = 0.89f))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+                .background(Color(0xFF0B0E18).copy(alpha = cardAlpha))
+                .border(
+                    width = 0.75.dp,
+                    brush = if (appearance.glassEnabled) glassStyle.borderGradient else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.16f))),
+                    shape = shape,
+                )
                 .pointerInput(nextEpisode.videoId, visible, dismissThreshold) {
                     if (!visible) return@pointerInput
                     detectHorizontalDragGestures(

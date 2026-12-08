@@ -1,6 +1,13 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.appearance.NavPlayPlayerLayout
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,38 +73,57 @@ internal fun PlayerToolbar(
     partyActive: Boolean = false,
     onSwitchEngineClick: (() -> Unit)? = null,
 ) {
+    val appearance = LocalAppearanceSettings.current
+    val glassStyle = LocalGlassStyle.current
+    val usePill = appearance.glassEnabled && appearance.playerControlLayout == NavPlayPlayerLayout.MODERN_GLASS
+    val toolbarShape = RoundedCornerShape(24.dp)
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.weight(1f))
-        if (onSwitchEngineClick != null) {
-            PlayerAction(
-                description = stringResource(Res.string.cd_switch_player_engine),
-                icon = Icons.Rounded.SwapHoriz,
-                onClick = onSwitchEngineClick,
+        Row(
+            modifier = if (usePill) {
+                Modifier
+                    .clip(toolbarShape)
+                    .background(Color(0xFF0A0F1A).copy(alpha = (appearance.playerGlassOpacity * 0.72f).coerceIn(0.24f, 0.86f)))
+                    .border(0.75.dp, glassStyle.borderGradient, toolbarShape)
+                    .padding(horizontal = 4.dp)
+            } else {
+                Modifier
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onSwitchEngineClick != null) {
+                PlayerAction(
+                    description = stringResource(Res.string.cd_switch_player_engine),
+                    icon = Icons.Rounded.SwapHoriz,
+                    onClick = onSwitchEngineClick,
+                )
+            }
+            if (onPartyClick != null) {
+                PlayerAction(
+                    description = stringResource(Res.string.party_title),
+                    icon = Icons.Rounded.Groups,
+                    onClick = onPartyClick,
+                    tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White,
+                )
+            }
+            if (appearance.playerShowLockButton) {
+                PlayerAction(
+                    description = stringResource(
+                        if (isLocked) Res.string.compose_player_unlock_controls else Res.string.compose_player_lock_controls,
+                    ),
+                    icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                    onClick = onLockToggle,
+                )
+            }
+            NuvioBackButton(
+                onClick = onBack,
+                containerColor = Color.Transparent,
+                contentColor = Color.White,
+                buttonSize = 48.dp,
+                iconSize = 24.dp,
+                contentDescription = stringResource(Res.string.compose_player_close),
             )
         }
-        if (onPartyClick != null) {
-            PlayerAction(
-                description = stringResource(Res.string.party_title),
-                icon = Icons.Rounded.Groups,
-                onClick = onPartyClick,
-                tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White,
-            )
-        }
-        PlayerAction(
-            description = stringResource(
-                if (isLocked) Res.string.compose_player_unlock_controls else Res.string.compose_player_lock_controls,
-            ),
-            icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-            onClick = onLockToggle,
-        )
-        NuvioBackButton(
-            onClick = onBack,
-            containerColor = Color.Transparent,
-            contentColor = Color.White,
-            buttonSize = 48.dp,
-            iconSize = 24.dp,
-            contentDescription = stringResource(Res.string.compose_player_close),
-        )
     }
 }
 
@@ -273,10 +299,14 @@ internal fun playerControlActions(
                 painter = appIconPainter(AppIconResource.PlayerEpisodes),
             )
         },
-        PlayerControlAction(
-            "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed)}",
-            onSpeedClick, icon = Icons.Rounded.Speed,
-        ),
+        if (LocalAppearanceSettings.current.playerShowSpeedButton) {
+            PlayerControlAction(
+                "${stringResource(Res.string.compose_player_speed)} ${formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed)}",
+                onSpeedClick, icon = Icons.Rounded.Speed,
+            )
+        } else {
+            null
+        },
         PlayerControlAction(
             stringResource(resizeMode.labelRes), onResizeModeClick,
             painter = appIconPainter(AppIconResource.PlayerAspectRatio),

@@ -35,6 +35,12 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Replay10
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.appearance.NavPlayButtonSize
+import com.nuvio.app.core.ui.appearance.NavPlayPlayerLayout
+import com.nuvio.app.core.ui.glass.GlassLoadingIndicator
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.nuvio
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -181,10 +187,14 @@ internal fun PlayerControlsShell(
         return
     }
     val density = LocalDensity.current
+    val appearance = LocalAppearanceSettings.current
+    val effectiveLegacyLayout = useLegacyLayout || appearance.playerControlLayout == NavPlayPlayerLayout.LEGACY
+    val isMinimalLayout = !effectiveLegacyLayout && appearance.playerControlLayout == NavPlayPlayerLayout.COMPACT_MINIMAL
+    val effectiveChapters = if (appearance.playerShowChapterMarks) chapters else emptyList()
     var timelineHeight by remember { mutableStateOf(0.dp) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val centerControlHeight = metrics.playIconSize + maxOf(metrics.playButtonPadding, metrics.sideButtonPadding) * 2
-        val centerBottomPadding = if (useLegacyLayout) metrics.centerLift else maxOf(
+        val centerBottomPadding = if (effectiveLegacyLayout) metrics.centerLift else maxOf(
             metrics.centerLift,
             timelineHeight * 2 + centerControlHeight + 16.dp - maxHeight,
         )
@@ -196,7 +206,7 @@ internal fun PlayerControlsShell(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = 0.7f),
+                            Color.Black.copy(alpha = 0.72f),
                             Color.Transparent,
                         ),
                     ),
@@ -206,13 +216,13 @@ internal fun PlayerControlsShell(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (useLegacyLayout) 220.dp else 260.dp)
+                .height(if (effectiveLegacyLayout) 220.dp else 260.dp)
                 .align(Alignment.BottomCenter)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            Color.Black.copy(alpha = if (useLegacyLayout) 0.7f else 0.8f),
+                            Color.Black.copy(alpha = if (effectiveLegacyLayout) 0.72f else 0.84f),
                         ),
                     ),
                 ),
@@ -223,7 +233,7 @@ internal fun PlayerControlsShell(
                 .fillMaxSize()
                 .padding(horizontal = horizontalSafePadding),
         ) {
-            if (useLegacyLayout) {
+            if (effectiveLegacyLayout) {
                 PlayerHeader(
                     title = title,
                     streamTitle = streamTitle,
@@ -280,21 +290,21 @@ internal fun PlayerControlsShell(
 
             if (showPlaybackControls) {
                 CompositionLocalProvider(
-                    LocalLayoutDirection provides if (useLegacyLayout) LocalLayoutDirection.current else LayoutDirection.Ltr,
+                    LocalLayoutDirection provides if (effectiveLegacyLayout) LocalLayoutDirection.current else LayoutDirection.Ltr,
                 ) {
                     CenterControls(
                         snapshot = playbackSnapshot,
                         metrics = metrics,
                         onSeekBack = {
-                            if (!useLegacyLayout) onInteraction()
+                            if (!effectiveLegacyLayout) onInteraction()
                             onSeekBack()
                         },
                         onSeekForward = {
-                            if (!useLegacyLayout) onInteraction()
+                            if (!effectiveLegacyLayout) onInteraction()
                             onSeekForward()
                         },
                         onTogglePlayback = {
-                            if (!useLegacyLayout) onInteraction()
+                            if (!effectiveLegacyLayout) onInteraction()
                             onTogglePlayback()
                         },
                         modifier = Modifier
@@ -304,7 +314,7 @@ internal fun PlayerControlsShell(
                 }
             }
 
-            if (showPlaybackControls && useLegacyLayout) {
+            if (showPlaybackControls && effectiveLegacyLayout) {
                 ProgressControls(
                     playbackSnapshot = playbackSnapshot,
                     displayedPositionMs = displayedPositionMs,
@@ -318,7 +328,7 @@ internal fun PlayerControlsShell(
                     onAudioClick = onAudioClick,
                     onSourcesClick = onSourcesClick,
                     onEpisodesClick = onEpisodesClick,
-                    chapters = chapters,
+                    chapters = effectiveChapters,
                     onChaptersClick = onChaptersClick,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -327,7 +337,7 @@ internal fun PlayerControlsShell(
                         .padding(bottom = metrics.sliderBottomOffset),
                 )
             }
-            if (showPlaybackControls && !useLegacyLayout) {
+            if (showPlaybackControls && !effectiveLegacyLayout) {
                 Column(
                     modifier = Modifier
                         .onSizeChanged { size -> timelineHeight = with(density) { size.height.toDp() } }
@@ -336,7 +346,7 @@ internal fun PlayerControlsShell(
                         .windowInsetsPadding(playerTimelineBottomInsets(metrics))
                         .padding(horizontal = metrics.horizontalPadding),
                 ) {
-                    if (!hideDetails) {
+                    if (!hideDetails && appearance.playerShowOverlayMetadata && !isMinimalLayout) {
                         PlayerTimelineDetails(
                             title = title,
                             seasonNumber = seasonNumber,
@@ -347,7 +357,7 @@ internal fun PlayerControlsShell(
                             badges = badges,
                         )
                     }
-                    PlayerChapterTitle(chapters = chapters, positionMs = displayedPositionMs)
+                    PlayerChapterTitle(chapters = effectiveChapters, positionMs = displayedPositionMs)
                     PlayerTimeline(
                         snapshot = playbackSnapshot,
                         displayedPositionMs = displayedPositionMs,
@@ -356,7 +366,7 @@ internal fun PlayerControlsShell(
                             onInteraction()
                             onScrubFinished(it)
                         },
-                        chapters = chapters,
+                        chapters = effectiveChapters,
                     )
                     PlayerControlActions(
                         playbackSnapshot = playbackSnapshot,
@@ -524,17 +534,19 @@ private fun PlayerHeader(
                             tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White,
                         )
                     }
-                    PlayerHeaderIconButton(
-                        icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-                        contentDescription = if (isLocked) {
-                            stringResource(Res.string.compose_player_unlock_controls)
-                        } else {
-                            stringResource(Res.string.compose_player_lock_controls)
-                        },
-                        buttonSize = metrics.headerIconSize + 16.dp,
-                        iconSize = metrics.headerIconSize,
-                        onClick = onLockToggle,
-                    )
+                    if (LocalAppearanceSettings.current.playerShowLockButton) {
+                        PlayerHeaderIconButton(
+                            icon = if (isLocked) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
+                            contentDescription = if (isLocked) {
+                                stringResource(Res.string.compose_player_unlock_controls)
+                            } else {
+                                stringResource(Res.string.compose_player_lock_controls)
+                            },
+                            buttonSize = metrics.headerIconSize + 16.dp,
+                            iconSize = metrics.headerIconSize,
+                            onClick = onLockToggle,
+                        )
+                    }
                     if (onVideoSettingsClick != null) {
                         PlayerHeaderIconButton(
                             icon = Icons.Rounded.Build,
@@ -567,11 +579,20 @@ internal fun PlayerHeaderIconButton(
     onClick: () -> Unit,
     tint: Color = Color.White,
 ) {
+    val appearance = LocalAppearanceSettings.current
+    val glassAlpha = (appearance.playerGlassOpacity * 0.72f).coerceIn(0.25f, 0.85f)
     Box(
         modifier = Modifier
             .size(buttonSize)
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.35f))
+            .background(Color(0xFF0A0F1A).copy(alpha = glassAlpha))
+            .then(
+                if (appearance.glassEnabled) {
+                    Modifier.border(0.75.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -593,29 +614,34 @@ private fun CenterControls(
     onTogglePlayback: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val appearance = LocalAppearanceSettings.current
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(metrics.centerGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SideControlButton(
-            icon = Icons.Rounded.Replay10,
-            contentDescription = stringResource(Res.string.compose_player_seek_back_10),
-            metrics = metrics,
-            onClick = onSeekBack,
-        )
+        if (appearance.playerShowSeekButtons) {
+            SideControlButton(
+                icon = Icons.Rounded.Replay10,
+                contentDescription = stringResource(Res.string.compose_player_seek_back_10),
+                metrics = metrics,
+                onClick = onSeekBack,
+            )
+        }
         PlayPauseControlButton(
             isPlaying = snapshot.isPlaying,
             isBuffering = snapshot.isLoading,
             metrics = metrics,
             onClick = onTogglePlayback,
         )
-        SideControlButton(
-            icon = Icons.Rounded.Forward10,
-            contentDescription = stringResource(Res.string.compose_player_seek_forward_10),
-            metrics = metrics,
-            onClick = onSeekForward,
-        )
+        if (appearance.playerShowSeekButtons) {
+            SideControlButton(
+                icon = Icons.Rounded.Forward10,
+                contentDescription = stringResource(Res.string.compose_player_seek_forward_10),
+                metrics = metrics,
+                onClick = onSeekForward,
+            )
+        }
     }
 }
 
@@ -626,18 +652,32 @@ private fun SideControlButton(
     metrics: PlayerLayoutMetrics,
     onClick: () -> Unit,
 ) {
+    val appearance = LocalAppearanceSettings.current
+    val glassStyle = LocalGlassStyle.current
+    val buttonScale = playerButtonSizeScale(appearance.playerButtonSize)
+    val useGlassPill = appearance.glassEnabled && appearance.playerControlLayout != NavPlayPlayerLayout.LEGACY
+    val glassAlpha = (appearance.playerGlassOpacity * 0.72f).coerceIn(0.24f, 0.85f)
     Box(
         modifier = Modifier
             .clip(CircleShape)
+            .then(
+                if (useGlassPill) {
+                    Modifier
+                        .background(Color(0xFF0A0F1A).copy(alpha = glassAlpha))
+                        .border(0.75.dp, glassStyle.borderGradient, CircleShape)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(onClick = onClick)
-            .padding(metrics.sideButtonPadding),
+            .padding(metrics.sideButtonPadding * buttonScale),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = Color.White,
-            modifier = Modifier.size(metrics.playIconSize),
+            modifier = Modifier.size(metrics.playIconSize * buttonScale),
         )
     }
 }
@@ -649,6 +689,12 @@ internal fun PlayPauseControlButton(
     metrics: PlayerLayoutMetrics,
     onClick: () -> Unit,
 ) {
+    val tokens = MaterialTheme.nuvio
+    val appearance = LocalAppearanceSettings.current
+    val glassStyle = LocalGlassStyle.current
+    val buttonScale = playerButtonSizeScale(appearance.playerButtonSize)
+    val useGlassPill = appearance.glassEnabled && appearance.playerControlLayout != NavPlayPlayerLayout.LEGACY
+    val glassAlpha = (appearance.playerGlassOpacity * 0.78f).coerceIn(0.28f, 0.88f)
     val playPausePainter = appIconPainter(
         if (isPlaying) AppIconResource.PlayerPause else AppIconResource.PlayerPlay,
     )
@@ -656,13 +702,29 @@ internal fun PlayPauseControlButton(
     Box(
         modifier = Modifier
             .clip(CircleShape)
+            .then(
+                if (useGlassPill) {
+                    Modifier
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    tokens.colors.accent.copy(alpha = 0.28f),
+                                    Color(0xFF0A0F1A).copy(alpha = glassAlpha),
+                                ),
+                            ),
+                        )
+                        .border(1.dp, glassStyle.borderGradient, CircleShape)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(onClick = onClick)
-            .padding(metrics.playButtonPadding),
+            .padding(metrics.playButtonPadding * buttonScale),
         contentAlignment = Alignment.Center,
     ) {
         if (isBuffering) {
-            NuvioLoadingIndicator(
-                modifier = Modifier.size(metrics.playIconSize),
+            GlassLoadingIndicator(
+                size = metrics.playIconSize * buttonScale,
             )
         } else {
             Icon(
@@ -673,10 +735,16 @@ internal fun PlayPauseControlButton(
                     stringResource(Res.string.detail_btn_play)
                 },
                 tint = Color.White,
-                modifier = Modifier.size(metrics.playIconSize),
+                modifier = Modifier.size(metrics.playIconSize * buttonScale),
             )
         }
     }
+}
+
+private fun playerButtonSizeScale(size: NavPlayButtonSize): Float = when (size) {
+    NavPlayButtonSize.SMALL -> 0.84f
+    NavPlayButtonSize.MEDIUM -> 1.0f
+    NavPlayButtonSize.LARGE -> 1.18f
 }
 
 @Composable
@@ -721,12 +789,15 @@ private fun ProgressControls(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
         ) {
+            val glassStyle = LocalGlassStyle.current
+            val appearance = LocalAppearanceSettings.current
+            val pillAlpha = if (appearance.glassEnabled) appearance.playerGlassOpacity.coerceIn(0.25f, 0.88f) else 0.72f
             Surface(
-                color = Color.Black.copy(alpha = 0.5f),
+                color = Color(0xFF0A0F1A).copy(alpha = pillAlpha),
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.border(
-                    width = 1.dp,
-                    color = Color.White.copy(alpha = 0.2f),
+                    width = 0.75.dp,
+                    brush = if (appearance.glassEnabled) glassStyle.borderGradient else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0.2f))),
                     shape = RoundedCornerShape(24.dp),
                 ),
             ) {
@@ -740,11 +811,13 @@ private fun ProgressControls(
                         painter = aspectRatioPainter,
                         onClick = onResizeModeClick,
                     )
-                    PlayerActionPillButton(
-                        label = formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed),
-                        icon = Icons.Filled.Speed,
-                        onClick = onSpeedClick,
-                    )
+                    if (appearance.playerShowSpeedButton) {
+                        PlayerActionPillButton(
+                            label = formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed),
+                            icon = Icons.Filled.Speed,
+                            onClick = onSpeedClick,
+                        )
+                    }
                     PlayerActionPillButton(
                         label = stringResource(Res.string.compose_player_subs),
                         painter = subtitlesPainter,
