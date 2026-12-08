@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="navWingGrad" x1="250" y1="180" x2="840" y2="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A855F7"/>
+      <stop offset="52%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#00D4FF"/>
+    </linearGradient>
+    <linearGradient id="playBaseGrad" x1="240" y1="840" x2="540" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5B21B6"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="glassHighlight" x1="250" y1="180" x2="620" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
+  <path d="M271 200 L809 512 L589 640 L466 476 L271 369 Z" stroke="url(#navWingGrad)" stroke-width="98" stroke-linejoin="round" fill="url(#navWingGrad)"/>
+  <path d="M271 497 L440 589 L492 696 L271 824 Z" stroke="url(#playBaseGrad)" stroke-width="92" stroke-linejoin="round" fill="url(#playBaseGrad)"/>
+  <path d="M276 220 L762 502 L568 522 L276 338 Z" fill="url(#glassHighlight)"/>
+</svg>

@@ -1,0 +1,834 @@
+package com.nuvio.app.features.settings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.appearance.NavPlayAccentPreset
+import com.nuvio.app.core.ui.appearance.NavPlayFontChoice
+import com.nuvio.app.core.ui.appearance.NavPlayFontWeight
+import com.nuvio.app.core.ui.appearance.NavPlayHomeLayout
+import com.nuvio.app.core.ui.appearance.NavPlayLandingTab
+import com.nuvio.app.core.ui.appearance.NavPlayNavBarAppearance
+import com.nuvio.app.core.ui.appearance.NavPlayPosterRatio
+import com.nuvio.app.core.ui.appearance.NavPlayPosterSize
+import com.nuvio.app.core.ui.appearance.NavPlayRowDensity
+import com.nuvio.app.core.ui.glass.GlassButton
+import com.nuvio.app.core.ui.glass.GlassButtonStyle
+import com.nuvio.app.core.ui.glass.GlassChip
+import com.nuvio.app.core.ui.glass.GlassSlider
+import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.ott.NavPlayOttExperience
+import kotlin.math.roundToInt
+
+private enum class DeveloperCustomizationTab(val label: String) {
+    NAV_BAR("Nav Bar"),
+    GEOMETRY("UI & Cards"),
+    HOME_POSTERS("Home & Posters"),
+    PERFORMANCE("Motion & Perf"),
+    OVERRIDES("Theme Overrides"),
+    ALL("All"),
+}
+
+private object DeveloperCustomizationFilterState {
+    var selected by mutableStateOf(DeveloperCustomizationTab.NAV_BAR)
+    fun isVisible(tab: DeveloperCustomizationTab): Boolean =
+        selected == DeveloperCustomizationTab.ALL || selected == tab
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+internal fun LazyListScope.customizationDeveloperSettingsContent(
+    isTablet: Boolean,
+) {
+    item(key = "dev_custom_banner") {
+        val tokens = MaterialTheme.nuvio
+        val settings = LocalAppearanceSettings.current
+        SettingsGroup(isTablet = isTablet) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(tokens.colors.accent.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoFixHigh,
+                        contentDescription = null,
+                        tint = tokens.colors.accent,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Customization (Developer)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = tokens.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Tune navigation bar buttons, tab visibility, UI density, card geometry, motion & theme overrides live.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.colors.textMuted,
+                    )
+                }
+            }
+            SettingsGroupDivider(isTablet = isTablet)
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DeveloperCustomizationTab.entries.forEach { tab ->
+                    GlassChip(
+                        label = tab.label,
+                        selected = DeveloperCustomizationFilterState.selected == tab,
+                        onClick = { DeveloperCustomizationFilterState.selected = tab },
+                    )
+                }
+            }
+            if (settings.uiDensityScale != 1.0f || settings.allowAccentOverrideInOtt) {
+                SettingsGroupDivider(isTablet = isTablet)
+                Text(
+                    text = "Active overrides: Density ${(settings.uiDensityScale * 100).roundToInt()}% • OTT Accent Override ${if (settings.allowAccentOverrideInOtt) "ON" else "OFF"}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.colors.accent,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+
+    // 1. Navigation Bar & Tabs
+    item(key = "dev_custom_navbar") {
+        if (!DeveloperCustomizationFilterState.isVisible(DeveloperCustomizationTab.NAV_BAR)) return@item
+        val settings = LocalAppearanceSettings.current
+        val navBarStyle by ThemeSettingsRepository.navBarStyle.collectAsStateWithLifecycle()
+        val glowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
+
+        SettingsSection(
+            title = "Navigation Bar & Buttons",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                DevChipRow(
+                    title = "Navigation Bar Style",
+                    description = "Switch between Floating Glass, Compact Pill, or Classic Docked bar.",
+                    isTablet = isTablet,
+                ) {
+                    NavPlayNavBarAppearance.entries.forEach { style ->
+                        GlassChip(
+                            label = when (style) {
+                                NavPlayNavBarAppearance.FLOATING_GLASS -> "Floating Glass"
+                                NavPlayNavBarAppearance.COMPACT_PILL -> "Compact Pill"
+                                NavPlayNavBarAppearance.CLASSIC_DOCK -> "Classic Dock"
+                            },
+                            selected = settings.navBarAppearance == style,
+                            onClick = {
+                                val mapped = when (style) {
+                                    NavPlayNavBarAppearance.CLASSIC_DOCK -> NavBarStyle.CLASSIC
+                                    NavPlayNavBarAppearance.COMPACT_PILL -> NavBarStyle.COMPACT
+                                    NavPlayNavBarAppearance.FLOATING_GLASS -> NavBarStyle.ADAPTIVE
+                                }
+                                ThemeSettingsRepository.setNavBarStyle(mapped)
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                DevChipRow(
+                    title = "Scroll Behavior",
+                    description = "Control how the floating bar reacts while scrolling.",
+                    isTablet = isTablet,
+                ) {
+                    listOf(
+                        NavBarStyle.ADAPTIVE to "Adaptive",
+                        NavBarStyle.EXPANDED to "Always Expanded",
+                        NavBarStyle.COMPACT to "Always Compact",
+                    ).forEach { (style, label) ->
+                        GlassChip(
+                            label = label,
+                            selected = navBarStyle == style && settings.navBarAppearance != NavPlayNavBarAppearance.CLASSIC_DOCK,
+                            onClick = { ThemeSettingsRepository.setNavBarStyle(style) },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Show Navigation Labels",
+                    description = "Display text labels under navigation bar icons.",
+                    checked = settings.showNavBarLabels,
+                    isTablet = isTablet,
+                    onCheckedChange = { show ->
+                        AppearanceSettingsRepository.update { it.copy(showNavBarLabels = show) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Navigation Bar Glow",
+                    description = "Enable ambient accent glow behind the active tab indicator.",
+                    checked = glowEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { ThemeSettingsRepository.setNavBarGlowEnabled(it) },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DevSliderRow(
+                    title = "Bar Height",
+                    valueLabel = "${settings.navBarHeightDp} dp",
+                    value = settings.navBarHeightDp.toFloat(),
+                    valueRange = 48f..76f,
+                    isTablet = isTablet,
+                    onValueChange = { h ->
+                        AppearanceSettingsRepository.update { it.copy(navBarHeightDp = h.roundToInt()) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DevSliderRow(
+                    title = "Bar Corner Radius",
+                    valueLabel = "${settings.navBarCornerRadiusDp} dp",
+                    value = settings.navBarCornerRadiusDp.toFloat(),
+                    valueRange = 0f..36f,
+                    isTablet = isTablet,
+                    onValueChange = { r ->
+                        AppearanceSettingsRepository.update { it.copy(navBarCornerRadiusDp = r.roundToInt()) }
+                    },
+                )
+            }
+        }
+    }
+
+    item(key = "dev_custom_navbar_tabs") {
+        if (!DeveloperCustomizationFilterState.isVisible(DeveloperCustomizationTab.NAV_BAR)) return@item
+        val settings = LocalAppearanceSettings.current
+        SettingsSection(
+            title = "Navigation Bar Tab Buttons",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = "Show Search Button",
+                    description = "Include the Search tab in the bottom navigation bar.",
+                    checked = settings.navBarShowSearchTab,
+                    isTablet = isTablet,
+                    onCheckedChange = { show ->
+                        AppearanceSettingsRepository.update { it.copy(navBarShowSearchTab = show) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Show Downloads Button",
+                    description = "Include the Downloads manager tab in the middle of the bar.",
+                    checked = settings.navBarShowDownloadsTab,
+                    isTablet = isTablet,
+                    onCheckedChange = { show ->
+                        AppearanceSettingsRepository.update { it.copy(navBarShowDownloadsTab = show) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Show Library Button",
+                    description = "Include the Library & Watchlist tab in the navigation bar.",
+                    checked = settings.navBarShowLibraryTab,
+                    isTablet = isTablet,
+                    onCheckedChange = { show ->
+                        AppearanceSettingsRepository.update { it.copy(navBarShowLibraryTab = show) }
+                    },
+                )
+            }
+        }
+    }
+
+    // 2. UI & Card Geometry
+    item(key = "dev_custom_geometry") {
+        if (!DeveloperCustomizationFilterState.isVisible(DeveloperCustomizationTab.GEOMETRY)) return@item
+        val settings = LocalAppearanceSettings.current
+        SettingsSection(
+            title = "Global UI & Card Geometry",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                DevChipRow(
+                    title = "UI Density Preset",
+                    description = "Scale spacing, padding, and component sizes across the entire app.",
+                    isTablet = isTablet,
+                ) {
+                    listOf(
+                        0.90f to "Compact",
+                        1.00f to "Standard",
+                        1.08f to "Comfortable",
+                    ).forEach { (scale, label) ->
+                        GlassChip(
+                            label = label,
+                            selected = kotlin.math.abs(settings.uiDensityScale - scale) < 0.02f,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(uiDensityScale = scale) }
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                DevSliderRow(
+                    title = "Fine UI Scale",
+                    valueLabel = "${(settings.uiDensityScale * 100).roundToInt()}%",
+                    value = settings.uiDensityScale,
+                    valueRange = 0.85f..1.15f,
+                    isTablet = isTablet,
+                    onValueChange = { scale ->
+                        AppearanceSettingsRepository.update { it.copy(uiDensityScale = scale) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DevSliderRow(
+                    title = "Poster & Card Corner Radius",
+                    valueLabel = "${settings.cardRadiusDp} dp",
+                    value = settings.cardRadiusDp.toFloat(),
+                    valueRange = 0f..28f,
+                    isTablet = isTablet,
+                    onValueChange = { r ->
+                        AppearanceSettingsRepository.update { it.copy(cardRadiusDp = r.roundToInt()) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DevSliderRow(
+                    title = "Glass Card Corner Radius",
+                    valueLabel = "${settings.glassCornerRadiusDp} dp",
+                    value = settings.glassCornerRadiusDp.toFloat(),
+                    valueRange = 8f..32f,
+                    isTablet = isTablet,
+                    onValueChange = { r ->
+                        AppearanceSettingsRepository.update { it.copy(glassCornerRadiusDp = r.roundToInt()) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DevSliderRow(
+                    title = "Card Border Thickness",
+                    valueLabel = "${(settings.cardBorderWidthDp * 10).roundToInt() / 10f} dp",
+                    value = settings.cardBorderWidthDp,
+                    valueRange = 0f..2.5f,
+                    isTablet = isTablet,
+                    onValueChange = { w ->
+                        AppearanceSettingsRepository.update { it.copy(cardBorderWidthDp = w) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DevSliderRow(
+                    title = "Card Shadow Elevation",
+                    valueLabel = "${settings.cardElevationDp} dp",
+                    value = settings.cardElevationDp.toFloat(),
+                    valueRange = 0f..16f,
+                    isTablet = isTablet,
+                    onValueChange = { e ->
+                        AppearanceSettingsRepository.update { it.copy(cardElevationDp = e.roundToInt()) }
+                    },
+                )
+            }
+        }
+    }
+
+    // 3. Home & Poster Customization
+    item(key = "dev_custom_home_posters") {
+        if (!DeveloperCustomizationFilterState.isVisible(DeveloperCustomizationTab.HOME_POSTERS)) return@item
+        val settings = LocalAppearanceSettings.current
+        SettingsSection(
+            title = "Home & Poster Layout",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                DevChipRow(
+                    title = "Default Startup Tab",
+                    description = "Choose which tab opens first when launching NavPlay.",
+                    isTablet = isTablet,
+                ) {
+                    NavPlayLandingTab.entries.forEach { tab ->
+                        GlassChip(
+                            label = tab.name.lowercase().replaceFirstChar { it.uppercase() },
+                            selected = settings.defaultLandingTab == tab,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(defaultLandingTab = tab) }
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                DevChipRow(
+                    title = "Home Layout Mode",
+                    description = "Horizontal carousels or multi-column grid.",
+                    isTablet = isTablet,
+                ) {
+                    NavPlayHomeLayout.entries.forEach { mode ->
+                        GlassChip(
+                            label = if (mode == NavPlayHomeLayout.HORIZONTAL_ROWS) "Rows" else "Grid",
+                            selected = settings.homeLayoutMode == mode,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(homeLayoutMode = mode) }
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                DevChipRow(
+                    title = "Row Density",
+                    isTablet = isTablet,
+                ) {
+                    NavPlayRowDensity.entries.forEach { density ->
+                        GlassChip(
+                            label = density.name.lowercase().replaceFirstChar { it.uppercase() },
+                            selected = settings.homeRowDensity == density,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(homeRowDensity = density) }
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                DevChipRow(
+                    title = "Poster Size",
+                    isTablet = isTablet,
+                ) {
+                    NavPlayPosterSize.entries.forEach { size ->
+                        GlassChip(
+                            label = size.name.lowercase().replaceFirstChar { it.uppercase() },
+                            selected = settings.posterSize == size,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(posterSize = size) }
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                DevChipRow(
+                    title = "Poster Aspect Ratio",
+                    isTablet = isTablet,
+                ) {
+                    NavPlayPosterRatio.entries.forEach { ratio ->
+                        GlassChip(
+                            label = when (ratio) {
+                                NavPlayPosterRatio.RATIO_2_3 -> "2:3 Portrait"
+                                NavPlayPosterRatio.RATIO_16_9 -> "16:9 Wide"
+                                NavPlayPosterRatio.SQUARE -> "1:1 Square"
+                            },
+                            selected = settings.posterRatio == ratio,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(posterRatio = ratio) }
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Show Poster Titles",
+                    checked = settings.showTitles,
+                    isTablet = isTablet,
+                    onCheckedChange = { show ->
+                        AppearanceSettingsRepository.update { it.copy(showTitles = show) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Show Rating Badges",
+                    checked = settings.showRatings,
+                    isTablet = isTablet,
+                    onCheckedChange = { show ->
+                        AppearanceSettingsRepository.update { it.copy(showRatings = show) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Show Hero Banner",
+                    checked = settings.showHeroBanner,
+                    isTablet = isTablet,
+                    onCheckedChange = { show ->
+                        AppearanceSettingsRepository.update { it.copy(showHeroBanner = show) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Show Continue Watching",
+                    checked = settings.showContinueWatchingSection,
+                    isTablet = isTablet,
+                    onCheckedChange = { show ->
+                        AppearanceSettingsRepository.update { it.copy(showContinueWatchingSection = show) }
+                    },
+                )
+            }
+        }
+    }
+
+    // 4. Motion & Performance
+    item(key = "dev_custom_performance") {
+        if (!DeveloperCustomizationFilterState.isVisible(DeveloperCustomizationTab.PERFORMANCE)) return@item
+        val settings = LocalAppearanceSettings.current
+        SettingsSection(
+            title = "Motion & Performance",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = "Performance Mode (Reduce Transparency)",
+                    description = "Disables heavy backdrop blur & specular overlays to eliminate UI lag.",
+                    checked = settings.reduceTransparency,
+                    isTablet = isTablet,
+                    onCheckedChange = { reduce ->
+                        AppearanceSettingsRepository.update { it.copy(reduceTransparency = reduce) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Enable Liquid Glass",
+                    description = "Toggle frosted glass surfaces across cards and sheets.",
+                    checked = settings.glassEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.update { it.copy(glassEnabled = enabled) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Enable UI Animations",
+                    description = "Turn off for instant snappy screen & tab transitions.",
+                    checked = settings.animationsEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.update { it.copy(animationsEnabled = enabled) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DevSliderRow(
+                    title = "Animation Speed",
+                    valueLabel = "${((settings.animationSpeed * 10f).roundToInt() / 10f)}x",
+                    value = settings.animationSpeed,
+                    valueRange = 0.5f..2.0f,
+                    enabled = settings.animationsEnabled,
+                    isTablet = isTablet,
+                    onValueChange = { speed ->
+                        AppearanceSettingsRepository.update { it.copy(animationSpeed = speed) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Haptic Feedback",
+                    description = "Tactile vibration when tapping navigation & poster actions.",
+                    checked = settings.hapticFeedbackEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.update { it.copy(hapticFeedbackEnabled = enabled) }
+                    },
+                )
+            }
+        }
+    }
+
+    // 5. Theme, Accent & Typography Overrides
+    item(key = "dev_custom_overrides") {
+        if (!DeveloperCustomizationFilterState.isVisible(DeveloperCustomizationTab.OVERRIDES)) return@item
+        val settings = LocalAppearanceSettings.current
+        SettingsSection(
+            title = "Theme, Accent & Typography Overrides",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                DevChipRow(
+                    title = "Active Streaming Experience",
+                    description = "Quickly switch between all four OTT UI themes.",
+                    isTablet = isTablet,
+                ) {
+                    NavPlayOttExperience.entries.forEach { exp ->
+                        GlassChip(
+                            label = exp.displayName,
+                            selected = settings.ottExperience == exp,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(ottExperience = exp) }
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Override Accent in OTT Themes",
+                    description = "Apply your custom accent color even when using Netflix, Prime, or Hotstar themes.",
+                    checked = settings.allowAccentOverrideInOtt,
+                    isTablet = isTablet,
+                    onCheckedChange = { allow ->
+                        AppearanceSettingsRepository.update { it.copy(allowAccentOverrideInOtt = allow) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DevAccentSwatchRow(
+                    selected = settings.accentPreset,
+                    onSelect = { preset ->
+                        AppearanceSettingsRepository.update {
+                            it.copy(
+                                accentPreset = preset,
+                                customAccentHex = preset.primaryHex,
+                                customSecondaryAccentHex = preset.secondaryHex,
+                            )
+                        }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DevChipRow(
+                    title = "Font Family",
+                    isTablet = isTablet,
+                ) {
+                    NavPlayFontChoice.entries.forEach { font ->
+                        GlassChip(
+                            label = when (font) {
+                                NavPlayFontChoice.JETBRAINS_SANS -> "JetBrains"
+                                NavPlayFontChoice.SYSTEM_SANS -> "Sans"
+                                NavPlayFontChoice.SYSTEM_SERIF -> "Serif"
+                                NavPlayFontChoice.MONOSPACE -> "Mono"
+                            },
+                            selected = settings.fontChoice == font,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(fontChoice = font) }
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                DevChipRow(
+                    title = "Font Weight",
+                    isTablet = isTablet,
+                ) {
+                    NavPlayFontWeight.entries.forEach { weight ->
+                        GlassChip(
+                            label = weight.name.lowercase().replaceFirstChar { it.uppercase() },
+                            selected = settings.fontWeightPreference == weight,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(fontWeightPreference = weight) }
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                DevSliderRow(
+                    title = "Text Scale",
+                    valueLabel = "${(settings.textScale * 100).roundToInt()}%",
+                    value = settings.textScale,
+                    valueRange = 0.85f..1.30f,
+                    isTablet = isTablet,
+                    onValueChange = { scale ->
+                        AppearanceSettingsRepository.update { it.copy(textScale = scale) }
+                    },
+                )
+            }
+        }
+    }
+
+    // 6. Reset All
+    item(key = "dev_custom_reset") {
+        SettingsGroup(isTablet = isTablet) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = "Reset Developer Customizations",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = "Restore default navigation bar, geometry, and theme settings.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                GlassButton(
+                    variant = GlassButtonStyle.FROSTED,
+                    onClick = {
+                        AppearanceSettingsRepository.resetToDefault()
+                        ThemeSettingsRepository.setNavBarStyle(NavBarStyle.ADAPTIVE)
+                        ThemeSettingsRepository.setNavBarGlowEnabled(true)
+                        ThemeSettingsRepository.setAmoled(true)
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text(
+                        text = "Reset",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DevSliderRow(
+    title: String,
+    valueLabel: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    isTablet: Boolean,
+    enabled: Boolean = true,
+    onValueChange: (Float) -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    val horizontalPadding = if (isTablet) 20.dp else 16.dp
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = tokens.colors.textPrimary,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = valueLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.colors.accent,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        GlassSlider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DevChipRow(
+    title: String,
+    description: String? = null,
+    isTablet: Boolean,
+    chips: @Composable () -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    val horizontalPadding = if (isTablet) 20.dp else 16.dp
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = tokens.colors.textPrimary,
+            fontWeight = FontWeight.Medium,
+        )
+        if (!description.isNullOrBlank()) {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = tokens.colors.textMuted,
+            )
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            chips()
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DevAccentSwatchRow(
+    selected: NavPlayAccentPreset,
+    onSelect: (NavPlayAccentPreset) -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = "Accent Color Swatch",
+            style = MaterialTheme.typography.bodyLarge,
+            color = tokens.colors.textPrimary,
+            fontWeight = FontWeight.Medium,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            NavPlayAccentPreset.entries.filter { it != NavPlayAccentPreset.CUSTOM }.forEach { preset ->
+                val isSelected = selected == preset
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(preset.primaryColor)
+                        .border(
+                            BorderStroke(
+                                width = if (isSelected) 2.5.dp else 1.dp,
+                                color = if (isSelected) Color.White else Color.White.copy(alpha = 0.28f),
+                            ),
+                            shape = CircleShape,
+                        )
+                        .clickable { onSelect(preset) },
+                )
+            }
+        }
+    }
+}

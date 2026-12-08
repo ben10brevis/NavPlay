@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- NavPlay Crystalline Prism Upper Wing -->
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M5.4,4.5 C5.4,3.4 6.6,2.75 7.55,3.3 L19.1,9.95 C20.05,10.5 20.05,11.9 19.1,12.45 L14.1,15.35 C13.45,15.7 12.6,15.45 12.2,14.85 L9.9,11.35 C9.65,11.0 9.3,10.7 8.9,10.45 L6.2,8.9 C5.7,8.6 5.4,8.05 5.4,7.45 Z" />
+    <!-- NavPlay Crystalline Prism Lower Anchor Shard -->
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M5.4,11.8 C5.4,11.05 6.2,10.6 6.85,10.95 L10.35,12.95 C10.85,13.25 11.2,13.7 11.4,14.25 L12.0,15.95 C12.25,16.65 11.95,17.45 11.3,17.8 L7.55,19.95 C6.6,20.5 5.4,19.85 5.4,18.75 Z" />
+</vector>
