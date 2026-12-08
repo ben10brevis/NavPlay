@@ -1,4 +1,4 @@
-rootProject.name = "Nuvio"
+rootProject.name = "NavPlay"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {

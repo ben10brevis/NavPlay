@@ -101,26 +101,23 @@ internal fun LazyListScope.aboutSettingsContent(
     settingsFooterContent(isTablet)
 }
 
+@Suppress("UNUSED_PARAMETER")
 internal fun LazyListScope.settingsFooterContent(isTablet: Boolean) {
+    // NavPlay footer: rendered with NavPlay identity in redesigned About/Settings pages.
     item {
         androidx.compose.foundation.layout.Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = if (isTablet) 20.dp else 16.dp),
         ) {
-            MemberBrandWordmark(
-                height = if (isTablet) 30.dp else 26.dp,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
+            AppBrandWordmark(
+                modifier = Modifier
+                    .height(if (isTablet) 30.dp else 26.dp)
+                    .align(Alignment.CenterHorizontally),
+                contentDescription = "NavPlay",
             )
             androidx.compose.foundation.layout.Spacer(
                 modifier = Modifier.height(if (isTablet) 10.dp else 8.dp),
-            )
-            Text(
-                text = stringResource(Res.string.compose_about_made_with),
-                modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
             )
             Text(
                 text = stringResource(

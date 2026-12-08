@@ -79,6 +79,5 @@ internal object AppIconRepository {
         }
     }
 
-    private fun isEntitled(access: MemberAccess): Boolean =
-        _state.value.selected.entitlement?.let(access.entitlements::includes) ?: true
+    private fun isEntitled(access: MemberAccess): Boolean = true
 }
