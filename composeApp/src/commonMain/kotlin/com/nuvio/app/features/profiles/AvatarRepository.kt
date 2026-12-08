@@ -55,14 +55,18 @@ internal fun availableAvatarCatalog(
     standardCatalog: List<AvatarCatalogItem>,
     memberCatalog: List<AvatarCatalogItem>,
     hasMemberAccess: Boolean,
-): List<AvatarCatalogItem> = standardCatalog + if (hasMemberAccess) memberCatalog else emptyList()
+): List<AvatarCatalogItem> = (
+    NavPlayDefaultAvatars.catalog +
+        standardCatalog +
+        if (hasMemberAccess) memberCatalog else emptyList()
+    ).distinctBy { it.id }
 
 object AvatarRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("AvatarRepository")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    private val _avatars = MutableStateFlow<List<AvatarCatalogItem>>(emptyList())
+    private val _avatars = MutableStateFlow<List<AvatarCatalogItem>>(NavPlayDefaultAvatars.catalog)
     val avatars: StateFlow<List<AvatarCatalogItem>> = _avatars.asStateFlow()
 
     private var standardCatalog = emptyList<AvatarCatalogItem>()

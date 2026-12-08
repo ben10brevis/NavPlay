@@ -7,20 +7,32 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,6 +44,9 @@ import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.glass.GlassButton
+import com.nuvio.app.core.ui.glass.GlassCard
+import com.nuvio.app.core.ui.glass.GlassChip
 import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -65,6 +80,8 @@ private fun AccountSettingsBody(
     isTablet: Boolean,
 ) {
     val authState by AuthRepository.state.collectAsStateWithLifecycle()
+    val authError by AuthRepository.error.collectAsStateWithLifecycle()
+    val authNotice by AuthRepository.notice.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var showSignOutConfirm by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -72,6 +89,7 @@ private fun AccountSettingsBody(
     var deleteErrorMessage by remember { mutableStateOf<String?>(null) }
     val deleteAccountFallbackMessage = stringResource(Res.string.auth_account_deletion_failed)
     val canDeleteAccount = AppFeaturePolicy.accountDeletionEnabled && authState is AuthState.Authenticated
+    val needsAccountSetup = authState !is AuthState.Authenticated || (authState as? AuthState.Authenticated)?.isAnonymous == true
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         NuvioSurfaceCard {
@@ -110,6 +128,19 @@ private fun AccountSettingsBody(
                     )
                 }
             }
+        }
+
+        if (needsAccountSetup) {
+            AccountSignInSignUpCard(
+                authError = authError,
+                authNotice = authNotice,
+                onSignIn = { email, password ->
+                    AuthRepository.signInWithEmail(email, password)
+                },
+                onSignUp = { email, password ->
+                    AuthRepository.signUpWithEmail(email, password)
+                },
+            )
         }
 
         NuvioPrimaryButton(
@@ -248,5 +279,176 @@ private fun AccountInfoRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun AccountSignInSignUpCard(
+    authError: String?,
+    authNotice: String?,
+    onSignIn: suspend (String, String) -> Result<Unit>,
+    onSignUp: suspend (String, String) -> Result<Unit>,
+) {
+    val scope = rememberCoroutineScope()
+    var isSignUp by rememberSaveable { mutableStateOf(false) }
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    var confirmPassword by rememberSaveable { mutableStateOf("") }
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    var localError by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun submit() {
+        if (isSubmitting) return
+        val trimmedEmail = email.trim()
+        if (trimmedEmail.isEmpty() || !trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
+            localError = "Please enter a valid email address."
+            return
+        }
+        if (password.length < 6) {
+            localError = "Password must be at least 6 characters."
+            return
+        }
+        if (isSignUp && password != confirmPassword) {
+            localError = "Passwords do not match."
+            return
+        }
+        localError = null
+        AuthRepository.clearError()
+        AuthRepository.clearNotice()
+        isSubmitting = true
+        scope.launch {
+            if (isSignUp) onSignUp(trimmedEmail, password)
+            else onSignIn(trimmedEmail, password)
+            isSubmitting = false
+        }
+    }
+
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = if (isSignUp) "Create NavPlay Account" else "Sign In to Sync",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = "Link an email account to sync your profiles, addons, and watch progress across devices.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassChip(
+                    label = "Sign In",
+                    selected = !isSignUp,
+                    onClick = {
+                        isSignUp = false
+                        localError = null
+                        AuthRepository.clearError()
+                        AuthRepository.clearNotice()
+                    },
+                )
+                GlassChip(
+                    label = "Sign Up",
+                    selected = isSignUp,
+                    onClick = {
+                        isSignUp = true
+                        localError = null
+                        AuthRepository.clearError()
+                        AuthRepository.clearNotice()
+                    },
+                )
+            }
+
+            OutlinedTextField(
+                value = email,
+                onValueChange = {
+                    email = it
+                    localError = null
+                    AuthRepository.clearError()
+                },
+                label = { Text("Email") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            OutlinedTextField(
+                value = password,
+                onValueChange = {
+                    password = it
+                    localError = null
+                    AuthRepository.clearError()
+                },
+                label = { Text("Password (6+ chars)") },
+                singleLine = true,
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                        )
+                    }
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = if (isSignUp) ImeAction.Next else ImeAction.Done,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            if (isSignUp) {
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = {
+                        confirmPassword = it
+                        localError = null
+                    },
+                    label = { Text("Confirm Password") },
+                    singleLine = true,
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            val displayError = localError ?: authError
+            if (displayError != null) {
+                Text(
+                    text = displayError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            } else if (authNotice != null) {
+                Text(
+                    text = authNotice,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            GlassButton(
+                onClick = ::submit,
+                enabled = !isSubmitting,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = when {
+                        isSubmitting -> "Please wait..."
+                        isSignUp -> "Create Account"
+                        else -> "Sign In"
+                    },
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
     }
 }

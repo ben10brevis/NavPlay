@@ -52,7 +52,7 @@ fun GlassSurface(
     tintColor: Color = style.backgroundTint,
     tintAlpha: Float = style.tintOpacity,
     elevation: Dp = style.shadowElevation,
-    useBackdropBlur: Boolean = true,
+    useBackdropBlur: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -85,8 +85,8 @@ fun GlassSurface(
             style = HazeStyle(
                 backgroundColor = tintColor,
                 tints = listOf(HazeTint(tintColor.copy(alpha = effectiveAlpha * 0.55f))),
-                blurRadius = style.blurRadius,
-                noiseFactor = if (style.subtleNoiseTexture) 0.035f else 0f,
+                blurRadius = style.blurRadius.coerceAtMost(16.dp),
+                noiseFactor = 0f,
             ),
         )
     } else {
@@ -110,19 +110,6 @@ fun GlassSurface(
                 onDrawBehind {
                     if (style.specularLighting && !style.reduceTransparency) {
                         drawRect(brush = specularBrush)
-                    }
-                    if (style.subtleNoiseTexture && !canBlur) {
-                        // Lightweight deterministic micro-stipple sheen when Haze is inactive
-                        val step = 18.dp.toPx().coerceAtLeast(12f)
-                        var x = step * 0.5f
-                        while (x < size.width) {
-                            drawCircle(
-                                color = Color.White.copy(alpha = 0.015f),
-                                radius = 1f,
-                                center = Offset(x, (x * 0.37f) % size.height.coerceAtLeast(1f)),
-                            )
-                            x += step
-                        }
                     }
                 }
             }

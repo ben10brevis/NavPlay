@@ -111,7 +111,7 @@ internal fun ProfilePopupContent(
                     .then(
                         if (hazeState != null) {
                             Modifier.hazeEffect(hazeState) {
-                                blurRadius = 24.dp
+                                blurRadius = 14.dp
                                 backgroundColor = Color(0xFF1C1C1E)
                                 tints = listOf(HazeTint(Color(0xFF1C1C1E).copy(alpha = 0.55f)))
                                 fallbackTint = HazeTint(Color(0xFF1C1C1E).copy(alpha = 0.94f))

@@ -189,6 +189,7 @@ fun AuthScreen(
     modifier: Modifier = Modifier,
 ) {
     val authError by AuthRepository.error.collectAsStateWithLifecycle()
+    val authNotice by AuthRepository.notice.collectAsStateWithLifecycle()
     val deviceLinkAuthState by DeviceLinkAuthRepository.state.collectAsStateWithLifecycle()
     val serverConnectionState by ServerConnectionController.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -198,19 +199,30 @@ fun AuthScreen(
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var isLoading by rememberSaveable { mutableStateOf(false) }
+    var validationError by rememberSaveable { mutableStateOf<String?>(null) }
     var emailFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var passwordFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var showServerSheet by rememberSaveable { mutableStateOf(false) }
     var showOfficialServerDialog by rememberSaveable { mutableStateOf(false) }
 
     fun submitAuth() {
-        if (email.isBlank() || password.length < 6 || isLoading) return
+        if (isLoading) return
+        val trimmedEmail = email.trim()
+        if (trimmedEmail.isEmpty() || !trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
+            validationError = "Please enter a valid email address."
+            return
+        }
+        if (password.length < 6) {
+            validationError = "Password must be at least 6 characters."
+            return
+        }
+        validationError = null
         DeviceLinkAuthRepository.cancel()
         isLoading = true
         focusManager.clearFocus(force = true)
         scope.launch {
-            if (isSignUp) AuthRepository.signUpWithEmail(email, password)
-            else AuthRepository.signInWithEmail(email, password)
+            if (isSignUp) AuthRepository.signUpWithEmail(trimmedEmail, password)
+            else AuthRepository.signInWithEmail(trimmedEmail, password)
             isLoading = false
         }
     }
@@ -218,7 +230,9 @@ fun AuthScreen(
     fun toggleAuthMode() {
         DeviceLinkAuthRepository.cancel()
         isSignUp = !isSignUp
+        validationError = null
         AuthRepository.clearError()
+        AuthRepository.clearNotice()
     }
 
     fun startDeviceLink() {
@@ -321,17 +335,21 @@ fun AuthScreen(
                         password = password,
                         passwordVisible = passwordVisible,
                         isLoading = isLoading,
-                        authError = authError,
+                        authError = validationError ?: authError ?: authNotice,
                         deviceLinkAuthState = deviceLinkAuthState,
                         deviceLinkEnabled = serverConnectionState.activeServer.capabilities.tvLogin,
                         statusBarTop = statusBarTop,
                         onEmailChange = {
                             email = it
+                            validationError = null
                             AuthRepository.clearError()
+                            AuthRepository.clearNotice()
                         },
                         onPasswordChange = {
                             password = it
+                            validationError = null
                             AuthRepository.clearError()
+                            AuthRepository.clearNotice()
                         },
                         onPasswordVisibilityToggle = { passwordVisible = !passwordVisible },
                         onSubmit = ::submitAuth,

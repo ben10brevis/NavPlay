@@ -188,7 +188,7 @@ data class AppearanceSettings(
 
     // Liquid Glass customization
     val glassEnabled: Boolean = true,
-    val glassBlurStrength: Float = 0.72f,
+    val glassBlurStrength: Float = 0.48f,
     val glassTintOpacity: Float = 0.58f,
     val glassBorderIntensity: Float = 0.72f,
     val glassSaturation: Float = 1.25f,

@@ -429,19 +429,12 @@ private fun ProfileAvatarCard(
                         modifier = Modifier.size(100.dp).clip(CircleShape),
                         contentScale = ContentScale.Crop,
                     )
-                } else if (profile.name.isNotBlank()) {
-                    Text(
-                        text = profile.name.take(1).uppercase(),
-                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 38.sp),
-                        color = avatarColor,
-                        fontWeight = FontWeight.Bold,
-                    )
                 } else {
-                    Icon(
-                        imageVector = Icons.Rounded.Person,
-                        contentDescription = null,
-                        tint = avatarColor,
-                        modifier = Modifier.size(46.dp),
+                    val preset = NavPlayDefaultAvatars.findPreset(profile.avatarId)
+                        ?: NavPlayDefaultAvatars.defaultPresetForProfileIndex(profile.profileIndex)
+                    NavPlayAvatarBadge(
+                        preset = preset,
+                        modifier = Modifier.size(100.dp),
                     )
                 }
             }

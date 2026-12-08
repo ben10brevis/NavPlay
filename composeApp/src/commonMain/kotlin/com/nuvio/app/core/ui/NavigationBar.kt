@@ -147,7 +147,7 @@ fun NuvioNavigationBar(
             .then(
                 if (hazeState != null) {
                     Modifier.hazeEffect(state = hazeState) {
-                        blurRadius = 24.dp
+                        blurRadius = 14.dp
                     }
                 } else {
                     Modifier

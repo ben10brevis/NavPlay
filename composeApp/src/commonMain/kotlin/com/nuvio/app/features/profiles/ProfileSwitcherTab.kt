@@ -678,19 +678,12 @@ private fun PopupProfileBubble(
                         modifier = Modifier.size(48.dp).clip(tokens.shapes.avatar),
                         contentScale = ContentScale.Crop,
                     )
-                } else if (profile.name.isNotBlank()) {
-                    Text(
-                        text = profile.name.take(1).uppercase(),
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = NuvioTokens.Type.titleSm),
-                        color = avatarColor,
-                        fontWeight = FontWeight.Bold,
-                    )
                 } else {
-                    Icon(
-                        imageVector = Icons.Rounded.Person,
-                        contentDescription = null,
-                        tint = avatarColor,
-                        modifier = Modifier.size(tokens.icons.lg),
+                    val preset = NavPlayDefaultAvatars.findPreset(profile.avatarId)
+                        ?: NavPlayDefaultAvatars.defaultPresetForProfileIndex(profile.profileIndex)
+                    NavPlayAvatarBadge(
+                        preset = preset,
+                        modifier = Modifier.size(48.dp),
                     )
                 }
             }
@@ -796,19 +789,12 @@ fun ActiveProfileMiniAvatar(
                 modifier = Modifier.size(size.dp).clip(tokens.shapes.avatar),
                 contentScale = ContentScale.Crop,
             )
-        } else if (profile.name.isNotBlank()) {
-            Text(
-                text = profile.name.take(1).uppercase(),
-                fontSize = (size * 0.45f).sp,
-                color = avatarColor,
-                fontWeight = FontWeight.Bold,
-            )
         } else {
-            Icon(
-                imageVector = Icons.Rounded.Person,
-                contentDescription = null,
-                tint = avatarColor,
-                modifier = Modifier.size((size * 0.6f).dp),
+            val preset = NavPlayDefaultAvatars.findPreset(profile.avatarId)
+                ?: NavPlayDefaultAvatars.defaultPresetForProfileIndex(profile.profileIndex)
+            NavPlayAvatarBadge(
+                preset = preset,
+                modifier = Modifier.size(size.dp),
             )
         }
     }

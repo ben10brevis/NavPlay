@@ -96,9 +96,11 @@ fun ProfileEditScreen(
     LaunchedEffect(canChooseBackground) {
         if (canChooseBackground) ProfileBackgroundRepository.preloadLandscapeImages()
     }
-    LaunchedEffect(isNew, avatars, selectedAvatarId, avatarUrl) {
-        if (isNew && avatarUrl.isBlank() && selectedAvatarId == null && avatars.isNotEmpty()) {
-            selectedAvatarId = avatars.first().id
+    LaunchedEffect(isNew, avatars, selectedAvatarId, avatarUrl, profileState.profiles.size) {
+        if (isNew && avatarUrl.isBlank() && selectedAvatarId == null) {
+            selectedAvatarId = NavPlayDefaultAvatars
+                .defaultPresetForProfileIndex(profileState.profiles.size + 1)
+                .id
         }
     }
 
@@ -421,12 +423,18 @@ private fun ProfileIdentityCard(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
+                    val selectedBuiltInPreset = selectedAvatar?.let { NavPlayDefaultAvatars.findPreset(it.id) }
                     if (customAvatarUrl != null) {
                         AsyncImage(
                             model = customAvatarUrl,
                             contentDescription = name,
                             modifier = Modifier.size(88.dp).clip(CircleShape),
                             contentScale = ContentScale.Crop,
+                        )
+                    } else if (selectedBuiltInPreset != null) {
+                        NavPlayAvatarBadge(
+                            preset = selectedBuiltInPreset,
+                            modifier = Modifier.size(88.dp),
                         )
                     } else if (selectedAvatar != null) {
                         AsyncImage(
@@ -435,19 +443,13 @@ private fun ProfileIdentityCard(
                             modifier = Modifier.size(88.dp).clip(CircleShape),
                             contentScale = ContentScale.Crop,
                         )
-                    } else if (name.isNotBlank()) {
-                        Text(
-                            text = name.take(1).uppercase(),
-                            style = MaterialTheme.typography.displayLarge,
-                            color = accentColor,
-                            fontWeight = FontWeight.Bold,
-                        )
                     } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Person,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(40.dp),
+                        val fallbackPreset = NavPlayDefaultAvatars.defaultPresetForProfileIndex(
+                            profileIndex ?: 1,
+                        )
+                        NavPlayAvatarBadge(
+                            preset = fallbackPreset,
+                            modifier = Modifier.size(88.dp),
                         )
                     }
                 }

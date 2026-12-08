@@ -38,6 +38,9 @@ object AuthRepository {
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
     private var initialized = false
     private var sessionStatusJob: Job? = null
     private var validatedRemoteUserId: String? = null
@@ -127,9 +130,26 @@ object AuthRepository {
 
     suspend fun signUpWithEmail(email: String, password: String): Result<Unit> = runCatching {
         _error.value = null
+        _notice.value = null
+        val trimmedEmail = email.trim()
         SupabaseProvider.client.auth.signUpWith(Email) {
-            this.email = email
+            this.email = trimmedEmail
             this.password = password
+        }
+        val session = SupabaseProvider.client.auth.currentSessionOrNull()
+        val user = session?.user
+        if (session != null && user != null) {
+            AuthStorage.clearAnonymousUserId()
+            AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, true)
+            AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
+            validatedRemoteUserId = user.id
+            _state.value = AuthState.Authenticated(
+                userId = user.id,
+                email = user.email ?: trimmedEmail,
+                isAnonymous = false,
+            )
+        } else {
+            _notice.value = "Account created! Check your email to verify, then sign in."
         }
         Unit
     }.onFailure { e ->
@@ -140,10 +160,25 @@ object AuthRepository {
 
     suspend fun signInWithEmail(email: String, password: String): Result<Unit> = runCatching {
         _error.value = null
+        _notice.value = null
+        val trimmedEmail = email.trim()
         SupabaseProvider.client.auth.signInWith(Email) {
-            this.email = email
+            this.email = trimmedEmail
             this.password = password
         }
+        AuthStorage.clearAnonymousUserId()
+        AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, true)
+        AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
+        val user = SupabaseProvider.client.auth.currentSessionOrNull()?.user
+        if (user != null) {
+            validatedRemoteUserId = user.id
+            _state.value = AuthState.Authenticated(
+                userId = user.id,
+                email = user.email ?: trimmedEmail,
+                isAnonymous = false,
+            )
+        }
+        Unit
     }.onFailure { e ->
         log.e(e) { "Email sign-in failed" }
         _error.value = e.safeAuthErrorDescription()
@@ -277,6 +312,10 @@ object AuthRepository {
 
     fun clearError() {
         _error.value = null
+    }
+
+    fun clearNotice() {
+        _notice.value = null
     }
 
     private fun Throwable.safeAuthErrorDescription(): String? =

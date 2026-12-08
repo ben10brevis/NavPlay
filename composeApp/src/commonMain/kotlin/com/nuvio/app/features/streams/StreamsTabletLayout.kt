@@ -189,7 +189,7 @@ internal fun TabletStreamsLayout(
                         .clip(RoundedCornerShape(24.dp))
                         .hazeEffect(state = hazeState) {
                             inputScale = HazeInputScale.Fixed(0.5f)
-                            blurRadius = 32.dp
+                            blurRadius = 16.dp
                         }
                         .background(Color.Black.copy(alpha = 0.42f)),
                 ) {

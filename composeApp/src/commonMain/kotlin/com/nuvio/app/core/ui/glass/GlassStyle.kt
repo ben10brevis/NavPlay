@@ -56,7 +56,8 @@ fun rememberNavPlayGlassStyle(
     val secondaryAccent = MaterialTheme.nuvio.colors.accentStrong
     return remember(appearance, isDark, primaryAccent, secondaryAccent) {
         val effectiveGlass = appearance.glassEnabled && !appearance.reduceTransparency
-        val blur = if (effectiveGlass) (6f + 30f * appearance.glassBlurStrength).dp else 0.dp
+        // Cap backdrop blur to <= 16.dp so mobile GPUs stay cool and smooth at 60-120fps
+        val blur = if (effectiveGlass) (4f + 12f * appearance.glassBlurStrength).dp else 0.dp
         val baseTint = if (isDark) Color(0xFF0C0F1A) else Color(0xFFFDFEFF)
         val tintAlpha = if (appearance.reduceTransparency) {
             0.96f
