@@ -30,6 +30,8 @@ import com.nuvio.app.core.ui.appearance.NavPlayFontWeight
 import com.nuvio.app.core.ui.appearance.NavPlayThemeMode
 import com.nuvio.app.core.ui.appearance.PlatformAppearanceSupport
 import com.nuvio.app.core.ui.appearance.rememberAnimationTokens
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.glass.rememberNavPlayGlassStyle
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.jetbrains_sans_bold
 import nuvio.composeapp.generated.resources.jetbrains_sans_regular
@@ -481,6 +483,7 @@ fun NuvioTheme(
         navPlayTypeTokens(fontFamily, appearance.fontWeightPreference)
     }
     val animationTokens = rememberAnimationTokens(appearance)
+    val glassStyle = rememberNavPlayGlassStyle(appearance)
 
     val density = LocalDensity.current
     CompositionLocalProvider(
@@ -495,6 +498,7 @@ fun NuvioTheme(
         LocalThemePalette provides palette,
         LocalAppearanceSettings provides appearance,
         LocalAnimationTokens provides animationTokens,
+        LocalGlassStyle provides glassStyle,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

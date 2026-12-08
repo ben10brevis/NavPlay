@@ -23,19 +23,28 @@ import androidx.compose.ui.unit.offset
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 
-private val GlassSurfaceColor = Color(0xFF1C1C1E)
+private val GlassSurfaceColor = Color(0xFF0E1019)
 
 @Composable
 internal fun GlassBarSurface(hazeState: HazeState?, modifier: Modifier = Modifier, glowStrength: Float = 1f) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && hazeState?.blurEnabled == true && glowStrength > 0f) {
-        RefractedGlassBar(hazeState, modifier, glowStrength)
+    val appearance = LocalAppearanceSettings.current
+    val effectiveGlow = glowStrength * appearance.glassBorderIntensity
+    val useGlass = appearance.glassEnabled && !appearance.reduceTransparency
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && useGlass && hazeState?.blurEnabled == true && effectiveGlow > 0f) {
+        RefractedGlassBar(hazeState, modifier, effectiveGlow)
     } else {
+        val fillAlpha = when {
+            appearance.reduceTransparency || !appearance.glassEnabled -> 0.94f
+            hazeState != null -> appearance.glassTintOpacity
+            else -> 0.84f
+        }
         Box(
             modifier
-                .then(if (hazeState != null) Modifier.barBackdrop(hazeState) else Modifier)
+                .then(if (hazeState != null && useGlass) Modifier.barBackdrop(hazeState) else Modifier)
                 .drawWithCache {
-                    val fill = GlassSurfaceColor.copy(alpha = if (hazeState != null) 0.55f else 0.82f)
+                    val fill = GlassSurfaceColor.copy(alpha = fillAlpha)
                     val edge = Brush.verticalGradient(
                         listOf(Color.White.copy(alpha = 0.27f), Color.White.copy(alpha = 0.02f)),
                     )
@@ -48,7 +57,7 @@ internal fun GlassBarSurface(hazeState: HazeState?, modifier: Modifier = Modifie
                             size = Size(size.width - width, size.height - width),
                             cornerRadius = CornerRadius((size.height - width) / 2),
                             style = Stroke(width),
-                            alpha = glowStrength,
+                            alpha = effectiveGlow,
                         )
                     }
                 },
