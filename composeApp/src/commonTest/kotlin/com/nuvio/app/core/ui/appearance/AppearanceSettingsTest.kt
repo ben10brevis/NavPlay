@@ -13,6 +13,7 @@ class AppearanceSettingsTest {
         assertEquals(NavPlayAccentPreset.ELECTRIC_VIOLET, defaults.accentPreset)
         assertTrue(defaults.glassEnabled)
         assertTrue(defaults.animationsEnabled)
+        assertEquals(NavPlayContentRegion.DEFAULT, defaults.contentRegion)
     }
 
     @Test
@@ -29,6 +30,7 @@ class AppearanceSettingsTest {
             cardRadiusDp = 18,
             textScale = 1.15f,
             playerGlassOpacity = 0.8f,
+            contentRegion = NavPlayContentRegion.TELUGU,
             hiddenHomeSections = setOf("section_a"),
         )
 
@@ -42,6 +44,7 @@ class AppearanceSettingsTest {
         assertEquals(1.5f, decoded.animationSpeed)
         assertEquals(NavPlayPosterSize.LARGE, decoded.posterSize)
         assertEquals(NavPlayPosterRatio.RATIO_16_9, decoded.posterRatio)
+        assertEquals(NavPlayContentRegion.TELUGU, decoded.contentRegion)
         assertEquals(18, decoded.cardRadiusDp)
         assertEquals(1.15f, decoded.textScale)
         assertEquals(setOf("section_a"), decoded.hiddenHomeSections)

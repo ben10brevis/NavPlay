@@ -37,6 +37,10 @@ import com.nuvio.app.core.ui.NuvioReorderableItem
 import com.nuvio.app.core.ui.NuvioActionLabel
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.appearance.NavPlayContentRegion
+import com.nuvio.app.core.ui.glass.GlassChip
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsItem
@@ -92,6 +96,32 @@ internal fun LazyListScope.homescreenSettingsContent(
             totalCatalogCount = items.size,
             selectedHeroSourceCount = selectedHeroSourceCount,
         )
+    }
+    item(key = "home_content_region_sort") {
+        val appearance = LocalAppearanceSettings.current
+        SettingsSection(
+            title = "Home Content & Region",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsChipRow(
+                    title = "Preferred Cinema & Language",
+                    description = "Sort & curate Home screen posters and hero spotlight using TMDB (includes dubbed releases for Telugu, Tamil & Hindi).",
+                    isTablet = isTablet,
+                    footer = appearance.contentRegion.subtitle,
+                ) {
+                    NavPlayContentRegion.entries.forEach { region ->
+                        GlassChip(
+                            label = region.displayName,
+                            selected = appearance.contentRegion == region,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(contentRegion = region) }
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
     item {
         SettingsSection(

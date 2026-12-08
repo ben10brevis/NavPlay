@@ -159,6 +159,23 @@ enum class NavPlayLandingTab {
 }
 
 @Serializable
+enum class NavPlayContentRegion(
+    val displayName: String,
+    val subtitle: String,
+) {
+    DEFAULT("Default", "Standard addon catalogs"),
+    PAN_INDIAN("Pan-Indian", "Hindi, Telugu, Tamil, Kannada & Malayalam hits"),
+    SOUTH_INDIAN("South Indian", "Telugu, Tamil, Malayalam & Kannada cinema"),
+    TELUGU("Telugu (Orig + Dubbed)", "Telugu originals plus Telugu-dubbed Pan-Indian & global hits"),
+    TAMIL("Tamil (Orig + Dubbed)", "Tamil originals and Tamil-dubbed releases"),
+    HINDI("Hindi (Orig + Dubbed)", "Hindi originals and Hindi-dubbed blockbusters"),
+    MALAYALAM("Malayalam", "Malayalam movies & series"),
+    KANNADA("Kannada", "Kannada movies & series"),
+    ANIME("Anime", "Japanese anime movies & series"),
+    HOLLYWOOD_EN("Hollywood (English)", "Popular English movies & series"),
+}
+
+@Serializable
 data class AppearanceSettings(
     // Theme
     val themeMode: NavPlayThemeMode = NavPlayThemeMode.AMOLED_BLACK,
@@ -216,6 +233,7 @@ data class AppearanceSettings(
 
     // Home screen customization
     val defaultLandingTab: NavPlayLandingTab = NavPlayLandingTab.HOME,
+    val contentRegion: NavPlayContentRegion = NavPlayContentRegion.DEFAULT,
     val showHeroBanner: Boolean = true,
     val showContinueWatchingSection: Boolean = true,
     val homeSectionOrder: List<String> = emptyList(),

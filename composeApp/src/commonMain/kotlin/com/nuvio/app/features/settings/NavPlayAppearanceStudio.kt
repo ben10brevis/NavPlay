@@ -55,6 +55,7 @@ import com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.appearance.NavPlayAccentPreset
 import com.nuvio.app.core.ui.appearance.NavPlayButtonSize
+import com.nuvio.app.core.ui.appearance.NavPlayContentRegion
 import com.nuvio.app.core.ui.appearance.NavPlayFontChoice
 import com.nuvio.app.core.ui.appearance.NavPlayFontWeight
 import com.nuvio.app.core.ui.appearance.NavPlayHomeLayout
@@ -554,6 +555,23 @@ internal fun LazyListScope.navPlayAppearanceStudioSections(
                             selected = settings.defaultLandingTab == tab,
                             onClick = {
                                 AppearanceSettingsRepository.update { it.copy(defaultLandingTab = tab) }
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsChipRow(
+                    title = "Home Content & Region",
+                    description = "Curate & sort Home posters by region/language using TMDB (including dubbed hits).",
+                    isTablet = isTablet,
+                    footer = settings.contentRegion.subtitle,
+                ) {
+                    NavPlayContentRegion.entries.forEach { region ->
+                        GlassChip(
+                            label = region.displayName,
+                            selected = settings.contentRegion == region,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(contentRegion = region) }
                             },
                         )
                     }

@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,6 +33,7 @@ import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.appearance.NavPlayContentRegion
 import com.nuvio.app.core.ui.appearance.NavPlayRowDensity
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
@@ -937,6 +939,20 @@ fun HomeScreen(
         homeUiState.sections.associateBy(HomeCatalogSection::key)
     }
     val appearance = LocalAppearanceSettings.current
+    val regionalContent by produceState<HomeRegionalContent?>(
+        initialValue = null,
+        key1 = appearance.contentRegion,
+    ) {
+        value = HomeRegionalTmdbService.loadRegionalContent(appearance.contentRegion)
+    }
+    val effectiveHeroItems = remember(regionalContent, homeUiState.heroItems, appearance.contentRegion) {
+        val regionalHeroes = regionalContent?.heroItems.orEmpty()
+        if (appearance.contentRegion == NavPlayContentRegion.DEFAULT || regionalHeroes.isEmpty()) {
+            homeUiState.heroItems
+        } else {
+            (regionalHeroes + homeUiState.heroItems).distinctBy { it.stableKey() }
+        }
+    }
     val enabledHomeItems = remember(homeSettingsUiState.items, appearance.hiddenHomeSections) {
         homeSettingsUiState.items.filter { it.enabled && it.key !in appearance.hiddenHomeSections }
     }
@@ -970,12 +986,16 @@ fun HomeScreen(
             item.isCollection && collectionsMap[item.key] != null
         }
     }
-    val hasRenderableHomeRows = homeUiState.sections.isNotEmpty() || hasRenderableCollectionRows
-    val showHeroSlot = appearance.showHeroBanner && shouldShowHomeHeroSlot(
-        heroEnabled = homeSettingsUiState.heroEnabled,
-        hasHeroItems = homeUiState.heroItems.isNotEmpty(),
-        isResolvingHeroSources = isResolvingHeroSources,
-        hasRenderableHomeRows = hasRenderableHomeRows,
+    val hasRenderableHomeRows = homeUiState.sections.isNotEmpty() ||
+        hasRenderableCollectionRows ||
+        !regionalContent?.sections.isNullOrEmpty()
+    val showHeroSlot = appearance.showHeroBanner && (
+        effectiveHeroItems.isNotEmpty() || shouldShowHomeHeroSlot(
+            heroEnabled = homeSettingsUiState.heroEnabled,
+            hasHeroItems = effectiveHeroItems.isNotEmpty(),
+            isResolvingHeroSources = isResolvingHeroSources,
+            hasRenderableHomeRows = hasRenderableHomeRows,
+        )
     )
     MaintainHomeScrollPosition(
         listState = homeListState,
@@ -1040,7 +1060,7 @@ fun HomeScreen(
         ) {
             if (showHeroSlot) {
                 item(key = "home_hero", contentType = "hero") {
-                    val homeHeroState = rememberHomeHeroState(homeUiState.heroItems)
+                    val homeHeroState = rememberHomeHeroState(effectiveHeroItems)
                     Crossfade(
                         targetState = showHeroSkeleton,
                         modifier = Modifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
@@ -1054,7 +1074,7 @@ fun HomeScreen(
                                 mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                             )
 
-                            homeUiState.heroItems.isNotEmpty() -> HomeHeroSection(
+                            effectiveHeroItems.isNotEmpty() -> HomeHeroSection(
                                 items = homeHeroState.items,
                                 modifier = Modifier,
                                 viewportHeight = maxHeight,
@@ -1219,6 +1239,22 @@ fun HomeScreen(
                         )
                     }
 
+                    regionalContent?.sections.orEmpty().forEach { regionalSection ->
+                        item(key = regionalSection.key, contentType = "catalog") {
+                            HomeCatalogRowSection(
+                                section = regionalSection,
+                                entries = regionalSection.items.take(HOME_CATALOG_PREVIEW_LIMIT),
+                                modifier = Modifier.padding(bottom = sectionBottomPadding),
+                                sectionPadding = homeSectionPadding,
+                                onViewAllClick = null,
+                                watchedKeys = watchedUiState.watchedKeys,
+                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                onPosterClick = onPosterClick,
+                                onPosterLongClick = onPosterLongClick,
+                            )
+                        }
+                    }
+
                     keyedEnabledHomeItems.forEach { keyedSettingsItem ->
                         val settingsItem = keyedSettingsItem.value
                         if (settingsItem.isCollection) {
@@ -1238,9 +1274,15 @@ fun HomeScreen(
                             val section = sectionsMap[settingsItem.key]
                             if (section != null && section.items.isNotEmpty()) {
                                 item(key = keyedSettingsItem.lazyKey, contentType = "catalog") {
+                                    val orderedEntries = remember(section.items, appearance.contentRegion) {
+                                        HomeRegionalTmdbService.prioritizeAddonItemsForRegion(
+                                            items = section.items,
+                                            region = appearance.contentRegion,
+                                        ).take(HOME_CATALOG_PREVIEW_LIMIT)
+                                    }
                                     HomeCatalogRowSection(
                                         section = section,
-                                        entries = section.items.take(HOME_CATALOG_PREVIEW_LIMIT),
+                                        entries = orderedEntries,
                                         modifier = Modifier.padding(bottom = sectionBottomPadding),
                                         sectionPadding = homeSectionPadding,
                                         onViewAllClick = if (section.canOpenCatalog(HOME_CATALOG_PREVIEW_LIMIT)) {
