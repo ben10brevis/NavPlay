@@ -1,0 +1,71 @@
+package com.nuvio.app.core.ui.appearance
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class AppearanceSettingsTest {
+    @Test
+    fun defaultsUseAmoledBlackAndElectricViolet() {
+        val defaults = AppearanceSettings.Default
+        assertEquals(NavPlayThemeMode.AMOLED_BLACK, defaults.themeMode)
+        assertEquals(NavPlayAccentPreset.ELECTRIC_VIOLET, defaults.accentPreset)
+        assertTrue(defaults.glassEnabled)
+        assertTrue(defaults.animationsEnabled)
+    }
+
+    @Test
+    fun backupRoundTripPreservesAndSanitizesSettings() {
+        val custom = AppearanceSettings(
+            themeMode = NavPlayThemeMode.DARK,
+            accentPreset = NavPlayAccentPreset.CUSTOM,
+            customAccentHex = "00d4ff",
+            glassBlurStrength = 1.5f,
+            glassTintOpacity = 0.75f,
+            animationSpeed = 1.5f,
+            posterSize = NavPlayPosterSize.LARGE,
+            posterRatio = NavPlayPosterRatio.RATIO_16_9,
+            cardRadiusDp = 18,
+            textScale = 1.15f,
+            playerGlassOpacity = 0.8f,
+            hiddenHomeSections = setOf("section_a"),
+        )
+
+        val json = encodeAppearanceBackupJson(custom)
+        val decoded = decodeAppearanceBackupJson(json).getOrThrow()
+
+        assertEquals(NavPlayThemeMode.DARK, decoded.themeMode)
+        assertEquals("#00D4FF", decoded.customAccentHex)
+        assertEquals(1.0f, decoded.glassBlurStrength)
+        assertEquals(0.75f, decoded.glassTintOpacity)
+        assertEquals(1.5f, decoded.animationSpeed)
+        assertEquals(NavPlayPosterSize.LARGE, decoded.posterSize)
+        assertEquals(NavPlayPosterRatio.RATIO_16_9, decoded.posterRatio)
+        assertEquals(18, decoded.cardRadiusDp)
+        assertEquals(1.15f, decoded.textScale)
+        assertEquals(setOf("section_a"), decoded.hiddenHomeSections)
+    }
+
+    @Test
+    fun invalidBackupJsonFailsSafely() {
+        assertTrue(decodeAppearanceBackupJson("").isFailure)
+        assertTrue(decodeAppearanceBackupJson("{not json").isFailure)
+        assertTrue(decodeAppearanceBackupJson("""{"app":"OtherApp","schemaVersion":1,"settings":{}}""").isFailure)
+        assertTrue(decodeAppearanceBackupJson("""{"app":"NavPlay","schemaVersion":99,"settings":{}}""").isFailure)
+    }
+
+    @Test
+    fun animationTokensRespectReducedMotionAndSpeed() {
+        val normal = AnimationTokens.from(AppearanceSettings(animationSpeed = 2.0f), systemReducedMotion = false)
+        assertTrue(normal.isMotionActive)
+        assertEquals(80, normal.scaleMillis(160))
+
+        val reduced = AnimationTokens.from(
+            AppearanceSettings(respectReducedMotion = true, animationsEnabled = true),
+            systemReducedMotion = true,
+        )
+        assertFalse(reduced.isMotionActive)
+        assertEquals(0, reduced.scaleMillis(160))
+    }
+}

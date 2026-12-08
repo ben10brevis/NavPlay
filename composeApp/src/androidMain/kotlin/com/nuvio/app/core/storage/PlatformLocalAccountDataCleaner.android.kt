@@ -15,6 +15,7 @@ internal actual object PlatformLocalAccountDataCleaner {
         "nuvio_avatar_cache",
         "nuvio_profile_pin_cache",
         "nuvio_theme_settings",
+        "navplay_appearance_settings",
         "nuvio_poster_card_style",
         "nuvio_debrid_settings",
         "nuvio_mdblist_settings",

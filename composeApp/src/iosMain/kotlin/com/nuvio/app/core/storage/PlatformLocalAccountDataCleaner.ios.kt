@@ -33,6 +33,7 @@ internal actual object PlatformLocalAccountDataCleaner {
         "calendar_payload",
         "calendar_view_mode",
         "selected_theme",
+        "navplay_appearance_settings_payload",
         "amoled_enabled",
         "show_loading_overlay",
         "preferred_audio_language",

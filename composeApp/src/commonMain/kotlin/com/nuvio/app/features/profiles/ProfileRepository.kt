@@ -94,6 +94,7 @@ object ProfileRepository {
         loadedCacheForUserId = stored.userId
         applyStoredPayload(stored)
         ThemeSettingsRepository.onProfileChanged()
+        com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository.onProfileChanged()
         return _state.value.profiles.isNotEmpty()
     }
 
@@ -183,6 +184,7 @@ object ProfileRepository {
             PluginRepository.onProfileChanged(profileIndex)
         }
         ThemeSettingsRepository.onProfileChanged()
+        com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository.onProfileChanged()
         PosterCardStyleRepository.onProfileChanged()
         CardDepthStyleRepository.onProfileChanged()
         PlayerSettingsRepository.onProfileChanged()
