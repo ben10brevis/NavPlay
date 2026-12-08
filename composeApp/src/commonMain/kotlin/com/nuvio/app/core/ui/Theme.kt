@@ -267,7 +267,6 @@ private fun rememberNavPlayFontFamily(choice: NavPlayFontChoice): FontFamily =
         NavPlayFontChoice.MONOSPACE -> FontFamily.Monospace
     }
 
-@Composable
 private fun navPlayTypography(
     fontFamily: FontFamily,
     weightPref: NavPlayFontWeight,
@@ -325,7 +324,6 @@ private fun navPlayTypography(
     ),
 )
 
-@Composable
 private fun navPlayTypeTokens(
     fontFamily: FontFamily,
     weightPref: NavPlayFontWeight,

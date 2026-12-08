@@ -1153,7 +1153,7 @@ private fun AppearanceExportDialog(
                 .fillMaxWidth()
                 .height(220.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(tokens.colors.surfaceVariant.copy(alpha = 0.6f))
+                .background(tokens.colors.surfaceCard.copy(alpha = 0.6f))
                 .verticalScroll(rememberScrollState())
                 .padding(12.dp),
         ) {

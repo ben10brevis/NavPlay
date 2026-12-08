@@ -33,6 +33,7 @@ internal actual object SubtitleFontStorage {
         target.parentFile?.mkdirs()
         val temporary = File(target.path + ".tmp")
         temporary.writeBytes(bytes)
+        if (target.exists()) target.delete()
         check(temporary.renameTo(target))
     }
 

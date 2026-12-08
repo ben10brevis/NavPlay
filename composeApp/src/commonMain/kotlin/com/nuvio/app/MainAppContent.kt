@@ -1368,7 +1368,7 @@ internal fun MainAppContent(
                         if (!animationTokens.isMotionActive) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
-                            val dur = animationTokens.durationMillis(260)
+                            val dur = animationTokens.scaleMillis(260)
                             val enter = when {
                                 appearance.slideTransitions && appearance.fadeTransitions ->
                                     fadeIn(tween(dur)) + slideInHorizontally(tween(dur)) { it / 6 }
@@ -1394,7 +1394,7 @@ internal fun MainAppContent(
                         if (!animationTokens.isMotionActive) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
-                            val dur = animationTokens.durationMillis(240)
+                            val dur = animationTokens.scaleMillis(240)
                             val enter = when {
                                 appearance.slideTransitions && appearance.fadeTransitions ->
                                     fadeIn(tween(dur)) + slideInHorizontally(tween(dur)) { -it / 8 }

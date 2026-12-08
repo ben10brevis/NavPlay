@@ -117,8 +117,8 @@ private fun LoadingContent() {
                 visibleState = indicatorState,
                 enter = fadeIn(
                     tween(
-                        durationMillis = anim.durationMillis(NuvioTokens.Motion.sheetEnterMillis),
-                        delayMillis = anim.durationMillis(NuvioTokens.Motion.cinematicMillis),
+                        durationMillis = anim.scaleMillis(NuvioTokens.Motion.sheetEnterMillis),
+                        delayMillis = anim.scaleMillis(NuvioTokens.Motion.cinematicMillis),
                     ),
                 ),
             ) {
