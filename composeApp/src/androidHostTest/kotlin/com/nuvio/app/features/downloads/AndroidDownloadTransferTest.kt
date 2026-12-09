@@ -127,6 +127,54 @@ class AndroidDownloadTransferTest {
         assertFalse(shouldRetryAndroidDownload(DownloadHttpException(403), 0))
         assertFalse(shouldRetryAndroidDownload(IOException("connection lost"), 4))
     }
+
+    @Test
+    fun http403And404ProduceClearMessagesAndFollowRedirectsWithFallbackUserAgent(): Unit = runBlocking {
+        assertTrue(DownloadHttpException(403).message.orEmpty().contains("403"))
+        assertTrue(DownloadHttpException(404).message.orEmpty().contains("404"))
+
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/final.mkv"))
+            server.enqueue(MockResponse().setBody("redirected-ok"))
+            val directory = temporary.newFolder()
+            val output = transferAndroidDownload(
+                downloadItem(server.url("/start").toString()),
+                directory,
+                null,
+                onHeaders = { _, _ -> },
+                onProgress = { _, _ -> },
+            )
+            assertEquals("redirected-ok", output.readText())
+            val firstReq = server.takeRequest()
+            assertTrue(!firstReq.getHeader("User-Agent").isNullOrBlank())
+        }
+    }
+
+    @Test
+    fun singleConnectionModeDoesNotPreallocatePartialFile(): Unit = runBlocking {
+        val original = DownloadSettingsRepository.current
+        try {
+            DownloadSettingsRepository.update { it.copy(parallelConnections = 1) }
+            MockWebServer().use { server ->
+                val payload = "0123456789".repeat(20)
+                server.enqueue(MockResponse().setResponseCode(200).setBody(payload))
+                val directory = temporary.newFolder()
+                val progressTicks = mutableListOf<Pair<Long, Long?>>()
+                val output = transferAndroidDownload(
+                    downloadItem(server.url("/video.mkv").toString()),
+                    directory,
+                    null,
+                    onHeaders = { _, _ -> },
+                    onProgress = { bytes, total -> progressTicks.add(bytes to total) },
+                )
+                assertEquals(payload, output.readText())
+                assertEquals(1, server.requestCount)
+                assertTrue(progressTicks.last().first == payload.length.toLong())
+            }
+        } finally {
+            DownloadSettingsRepository.update { original }
+        }
+    }
 }
 
 internal fun downloadItem(url: String = "https://example.com/video.mkv", id: String = "test-download") = DownloadItem(

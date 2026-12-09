@@ -107,10 +107,21 @@ internal class AndroidDownloadScheduler(val context: Context) {
             ?: return if (item.status == DownloadStatus.Downloading) {
                 item.copy(status = DownloadStatus.Paused, errorMessage = null)
             } else item
-        if (transfer.item.status == DownloadStatus.Downloading && Build.VERSION.SDK_INT >= 34 &&
-            jobScheduler().getPendingJob(transfer.jobId) == null) {
-            pause(item.fileName)
-            transfer = store.get(item.fileName) ?: transfer
+        if (transfer.item.status == DownloadStatus.Downloading) {
+            val isScheduled = if (Build.VERSION.SDK_INT >= 34 && DownloadPermissionPlatform.hasRequiredPermissions()) {
+                jobScheduler().getPendingJob(transfer.jobId) != null
+            } else {
+                runCatching {
+                    WorkManager.getInstance(context)
+                        .getWorkInfosForUniqueWork(workName(transfer))
+                        .get()
+                        .any { !it.state.isFinished }
+                }.getOrDefault(false)
+            }
+            if (!isScheduled) {
+                pause(item.fileName)
+                transfer = store.get(item.fileName) ?: transfer
+            }
         }
         return transfer.item
     }
@@ -165,7 +176,13 @@ internal class AndroidDownloadScheduler(val context: Context) {
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false
             var lastProgressAt = 0L
-            val partial = if (destination.isFile) destination else transferAndroidDownload(
+            val existingComplete = destination.isFile &&
+                destination.length() > 0L &&
+                (transfer.item.totalBytes == null || destination.length() == transfer.item.totalBytes)
+            if (destination.isFile && !existingComplete) {
+                destination.delete()
+            }
+            val partial = if (existingComplete) destination else transferAndroidDownload(
                 item = transfer.item,
                 directory = directory,
                 validator = transfer.validator,
@@ -185,8 +202,14 @@ internal class AndroidDownloadScheduler(val context: Context) {
             )
             currentCoroutineContext().ensureActive()
             updateActive(transfer) { current ->
-                if (partial != destination && !partial.renameTo(destination)) {
-                    throw IOException("Could not finalize the downloaded file")
+                if (partial != destination) {
+                    if (destination.exists()) {
+                        destination.delete()
+                    }
+                    if (!partial.renameTo(destination)) {
+                        partial.copyTo(destination, overwrite = true)
+                        partial.delete()
+                    }
                 }
                 val bytes = destination.length()
                 current.copy(item = current.item.copy(

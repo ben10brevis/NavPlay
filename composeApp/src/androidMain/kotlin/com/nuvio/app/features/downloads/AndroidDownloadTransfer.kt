@@ -4,6 +4,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -26,7 +27,18 @@ internal val downloadHttpClient = OkHttpClient.Builder()
     .followSslRedirects(true)
     .build()
 
-internal class DownloadHttpException(val statusCode: Int) : IOException("Download failed: HTTP $statusCode")
+internal class DownloadHttpException(val statusCode: Int) : IOException(
+    when (statusCode) {
+        401, 403 -> "Download failed: HTTP $statusCode (access denied or expired stream link)"
+        404, 410 -> "Download failed: HTTP $statusCode (stream file not found or expired)"
+        429 -> "Download failed: HTTP 429 (too many requests — rate limited)"
+        in 500..599 -> "Download failed: HTTP $statusCode (server error)"
+        else -> "Download failed: HTTP $statusCode"
+    },
+)
+
+private const val DEFAULT_DOWNLOAD_USER_AGENT =
+    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 
 private const val MULTI_CONN_MIN_BYTES = 4L * 1024L * 1024L
 private const val STREAM_BUFFER_BYTES = 256 * 1024
@@ -47,18 +59,7 @@ internal suspend fun transferAndroidDownload(
             val partial = File(directory, "${item.fileName}.part")
             var offset = partial.takeIf(File::isFile)?.length() ?: 0L
             var restarted = false
-
-            // Try fast 4-connection parallel HTTP Range download on fresh transfers
-            if (offset == 0L) {
-                val multiResult = tryParallelRangeDownload(
-                    item = item,
-                    partial = partial,
-                    client = client,
-                    onHeaders = onHeaders,
-                    onProgress = onProgress,
-                )
-                if (multiResult) return@async partial
-            }
+            var skipParallelSplit = false
 
             while (true) {
                 ensureActive()
@@ -66,6 +67,9 @@ internal suspend fun transferAndroidDownload(
                     item.sourceHeaders.forEach { (key, value) ->
                         if (!key.equals("Range", true) && !key.equals("If-Range", true) &&
                             !key.equals("Accept-Encoding", true)) header(key, value)
+                    }
+                    if (item.sourceHeaders.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
+                        header("User-Agent", DEFAULT_DOWNLOAD_USER_AGENT)
                     }
                     header("Accept-Encoding", "identity")
                     if (offset > 0L) {
@@ -94,6 +98,32 @@ internal suspend fun transferAndroidDownload(
                     val totalBytes = range?.second ?: contentLength?.let { startingBytes + it }
                     val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
                         ?: response.header("Last-Modified")
+
+                    val segments = DownloadSettingsRepository.current.parallelConnections.coerceIn(1, 4)
+                    val acceptsRanges = response.header("Accept-Ranges").equals("bytes", ignoreCase = true)
+                    if (!skipParallelSplit &&
+                        offset == 0L &&
+                        segments > 1 &&
+                        acceptsRanges &&
+                        totalBytes != null &&
+                        totalBytes >= MULTI_CONN_MIN_BYTES
+                    ) {
+                        response.close()
+                        val multiResult = tryParallelRangeDownload(
+                            item = item,
+                            partial = partial,
+                            totalBytes = totalBytes,
+                            validator = responseValidator,
+                            segments = segments,
+                            client = client,
+                            onHeaders = onHeaders,
+                            onProgress = onProgress,
+                        )
+                        if (multiResult) return@async partial
+                        skipParallelSplit = true
+                        return@use
+                    }
+
                     onHeaders(totalBytes, responseValidator)
                     var downloaded = startingBytes
                     onProgress(downloaded, totalBytes)
@@ -142,35 +172,14 @@ internal suspend fun transferAndroidDownload(
 private suspend fun tryParallelRangeDownload(
     item: DownloadItem,
     partial: File,
+    totalBytes: Long,
+    validator: String?,
+    segments: Int,
     client: OkHttpClient,
     onHeaders: (totalBytes: Long?, validator: String?) -> Unit,
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
 ): Boolean {
-    val probeRequest = Request.Builder()
-        .url(item.sourceUrl)
-        .apply {
-            item.sourceHeaders.forEach { (key, value) ->
-                if (!key.equals("Range", true) && !key.equals("If-Range", true) &&
-                    !key.equals("Accept-Encoding", true)) header(key, value)
-            }
-            header("Accept-Encoding", "identity")
-            header("Range", "bytes=0-0")
-        }
-        .build()
-
-    val probe = runCatching {
-        client.newCall(probeRequest).execute().use { response ->
-            if (response.code != 206) return false
-            val range = response.header("Content-Range")?.let(::parseDownloadContentRange) ?: return false
-            val total = range.second ?: return false
-            if (total < MULTI_CONN_MIN_BYTES) return false
-            val validator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
-                ?: response.header("Last-Modified")
-            total to validator
-        }
-    }.getOrNull() ?: return false
-
-    val (totalBytes, validator) = probe
+    if (segments <= 1 || totalBytes < MULTI_CONN_MIN_BYTES) return false
     onHeaders(totalBytes, validator)
 
     RandomAccessFile(partial, "rw").use { raf ->
@@ -179,11 +188,10 @@ private suspend fun tryParallelRangeDownload(
 
     val downloaded = AtomicLong(0L)
     val lastReportAt = AtomicLong(0L)
-    val segments = DownloadSettingsRepository.current.parallelConnections.coerceIn(1, 4)
-    if (segments <= 1) return false
     val chunkSize = totalBytes / segments
+    val segmentCalls = CopyOnWriteArrayList<Call>()
 
-    return runCatching {
+    return try {
         coroutineScope {
             (0 until segments).map { index ->
                 val start = index * chunkSize
@@ -194,11 +202,16 @@ private suspend fun tryParallelRangeDownload(
                             if (!key.equals("Range", true) && !key.equals("If-Range", true) &&
                                 !key.equals("Accept-Encoding", true)) header(key, value)
                         }
+                        if (item.sourceHeaders.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
+                            header("User-Agent", DEFAULT_DOWNLOAD_USER_AGENT)
+                        }
                         header("Accept-Encoding", "identity")
                         header("Range", "bytes=$start-$end")
                         validator?.let { header("If-Range", it) }
                     }.build()
-                    client.newCall(req).execute().use { response ->
+                    val call = client.newCall(req)
+                    segmentCalls.add(call)
+                    call.execute().use { response ->
                         if (response.code != 206) throw IOException("Segment HTTP ${response.code}")
                         val body = response.body ?: throw IOException("Empty segment body")
                         RandomAccessFile(partial, "rw").use { raf ->
@@ -223,9 +236,13 @@ private suspend fun tryParallelRangeDownload(
                 }
             }.awaitAll()
         }
+        if (partial.length() != totalBytes) {
+            throw IOException("Parallel download size mismatch: ${partial.length()} != $totalBytes")
+        }
         onProgress(totalBytes, totalBytes)
         true
-    }.getOrElse { error ->
+    } catch (error: Throwable) {
+        segmentCalls.forEach { it.cancel() }
         partial.delete()
         if (error is kotlinx.coroutines.CancellationException) throw error
         false
