@@ -237,18 +237,34 @@ fun HomeHeroSection(
                         .fillMaxWidth(0.82f)
                         .height(layout.heroHeight - 18.dp)
                         .offset(x = 18.dp, y = 8.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(Color(0xFF282832)),
-                )
+                        .clip(RoundedCornerShape(28.dp)),
+                ) {
+                    AsyncImage(
+                        model = items[(currentPage + 2) % items.size].poster
+                            ?: items[(currentPage + 2) % items.size].banner,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
+                }
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth(0.82f)
                         .height(layout.heroHeight - 10.dp)
                         .offset(x = 9.dp, y = 4.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(Color(0xFF38333F)),
-                )
+                        .clip(RoundedCornerShape(28.dp)),
+                ) {
+                    AsyncImage(
+                        model = items[(currentPage + 1) % items.size].poster
+                            ?: items[(currentPage + 1) % items.size].banner,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
+                }
             }
 
             Box(
