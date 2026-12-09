@@ -676,7 +676,7 @@ private fun PopupProfileBubble(
                         model = avatarImageUrl,
                         contentDescription = profile.name,
                         modifier = Modifier.size(48.dp).clip(tokens.shapes.avatar),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                     )
                 } else {
                     val preset = NavPlayDefaultAvatars.findPreset(profile.avatarId)
