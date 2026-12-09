@@ -163,6 +163,8 @@ fun NuvioPosterCard(
     showTitleBelow: Boolean = true,
     bottomLeftLogoUrl: String? = null,
     bottomLeftText: String? = null,
+    imageContentScale: ContentScale = ContentScale.Crop,
+    titleMaxLines: Int = 1,
     isWatched: Boolean = false,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -274,7 +276,7 @@ fun NuvioPosterCard(
                     model = imageModel,
                     contentDescription = title,
                     modifier = Modifier.matchParentSize(),
-                    contentScale = ContentScale.Crop,
+                    contentScale = imageContentScale,
                 )
             } else {
                 Text(
@@ -339,8 +341,8 @@ fun NuvioPosterCard(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
                 color = tokens.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = titleMaxLines,
+                overflow = TextOverflow.Clip,
             )
             if (!detailLine.isNullOrBlank()) {
                 Text(
