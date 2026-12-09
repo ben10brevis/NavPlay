@@ -18,11 +18,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
@@ -91,7 +93,7 @@ private const val HERO_SCROLL_UP_SCALE_MULTIPLIER = 0.002f
 private const val HERO_SCROLL_MAX_SCALE = 1.3f
 private const val HERO_SWIPE_THRESHOLD_FRACTION = 0.16f
 private const val HERO_SWIPE_VELOCITY_THRESHOLD = 300f
-private const val HERO_AUTO_SCROLL_INTERVAL_MS = 8_000L
+private const val HERO_AUTO_SCROLL_INTERVAL_MS = 4_500L
 private const val MOBILE_HERO_VIEWPORT_RATIO = 0.82f
 private const val MOBILE_HERO_MIN_HEIGHT_DP = 360f
 private const val MOBILE_HERO_MAX_HEIGHT_DP = 760f
@@ -156,8 +158,8 @@ fun HomeHeroSection(
         pagerState.animateScrollToPage(nextPage)
     }
 
-    val isHotstar = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
-        com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR
+    val ottExperience = com.nuvio.app.core.ui.ott.LocalOttExperience.current
+    val isHotstar = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR
 
     BoxWithConstraints(
         modifier = modifier
@@ -174,6 +176,8 @@ fun HomeHeroSection(
             viewportHeightDp = viewportHeight?.value,
             mobileBelowSectionHeightHintDp = mobileBelowSectionHeightHint?.value,
         )
+        val isNavPlayMobile = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY &&
+            !layout.isTablet
         val heroWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
         val heroHeightPx = with(LocalDensity.current) { layout.heroHeight.toPx() }
         val scrollOffsetPx by remember(listState, heroHeightPx) {
@@ -226,8 +230,53 @@ fun HomeHeroSection(
                 Box(modifier = Modifier.fillMaxSize())
             }
 
+            if (isNavPlayMobile) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth(0.82f)
+                        .height(layout.heroHeight - 18.dp)
+                        .offset(x = 18.dp, y = 8.dp)
+                        .clip(RoundedCornerShape(28.dp)),
+                ) {
+                    AsyncImage(
+                        model = items[(currentPage + 2) % items.size].poster
+                            ?: items[(currentPage + 2) % items.size].banner,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth(0.82f)
+                        .height(layout.heroHeight - 10.dp)
+                        .offset(x = 9.dp, y = 4.dp)
+                        .clip(RoundedCornerShape(28.dp)),
+                ) {
+                    AsyncImage(
+                        model = items[(currentPage + 1) % items.size].poster
+                            ?: items[(currentPage + 1) % items.size].banner,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
+                }
+            }
+
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = if (isNavPlayMobile) {
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth(0.86f)
+                        .height(layout.heroHeight)
+                        .clip(RoundedCornerShape(28.dp))
+                } else {
+                    Modifier.fillMaxSize()
+                },
             ) {
                 Box(
                     modifier = Modifier
@@ -237,7 +286,11 @@ fun HomeHeroSection(
                 ) {
                     visiblePages.forEach { layer ->
                         key(layer.itemIndex) {
-                            val layerImageUrl = items[layer.itemIndex].banner ?: items[layer.itemIndex].poster
+                            val layerImageUrl = if (isNavPlayMobile) {
+                                items[layer.itemIndex].poster ?: items[layer.itemIndex].banner
+                            } else {
+                                items[layer.itemIndex].banner ?: items[layer.itemIndex].poster
+                            }
                             val backdropFocus = rememberBackdropFocusState(layerImageUrl)
                             AsyncImage(
                                 model = layerImageUrl,
@@ -246,15 +299,19 @@ fun HomeHeroSection(
                                     .fillMaxSize()
                                     .graphicsLayer {
                                         alpha = layer.visibility * backdropFocus.revealAlpha
-                                        translationX = 0f
+                                        translationX = if (isNavPlayMobile) {
+                                            layer.offset * heroWidthPx * 0.16f
+                                        } else {
+                                            0f
+                                        }
                                         translationY = 0f
-                                        scaleX = 1f
-                                        scaleY = 1f
+                                        scaleX = if (isNavPlayMobile) 0.96f + (0.04f * layer.visibility) else 1f
+                                        scaleY = if (isNavPlayMobile) 0.96f + (0.04f * layer.visibility) else 1f
                                     },
                                 alignment = backdropFocus.focusedAlignment(
                                     if (layout.isTablet) Alignment.TopCenter else Alignment.Center,
                                 ),
-                                contentScale = ContentScale.Fit,
+                                contentScale = if (isNavPlayMobile) ContentScale.Crop else ContentScale.Fit,
                                 onSuccess = { state -> backdropFocus.onImageLoaded(state.result.image) },
                                 onError = { backdropFocus.onImageFailed() },
                             )
@@ -292,7 +349,7 @@ fun HomeHeroSection(
                     )
                 }
 
-                Text(
+                if (!isNavPlayMobile) Text(
                     text = "NAVPLAY",
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -363,7 +420,58 @@ fun HomeHeroSection(
                         Spacer(modifier = Modifier.height(14.dp))
                         val tokens = MaterialTheme.nuvio
                         val appearance = LocalAppearanceSettings.current
-                        if (isHotstar) {
+                        if (isNavPlayMobile) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                GlassButton(
+                                    onClick = { onItemClick?.invoke(currentItem) },
+                                    enabled = onItemClick != null,
+                                    variant = GlassButtonStyle.ACCENT_GRADIENT,
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 13.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(7.dp))
+                                    Text(
+                                        text = "Watch Now",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .size(50.dp)
+                                        .clickable(enabled = onItemClick != null) {
+                                            onItemClick?.invoke(currentItem)
+                                        },
+                                    color = Color.White.copy(alpha = 0.18f),
+                                    contentColor = Color.White,
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        Color.White.copy(alpha = 0.28f),
+                                    ),
+                                    shape = RoundedCornerShape(14.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = "More details",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(25.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (isHotstar) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -455,7 +563,7 @@ fun HomeHeroSection(
                         }
                     }
 
-                    if (items.size > 1) {
+                    if (items.size > 1 && !isNavPlayMobile) {
                         Spacer(modifier = Modifier.height(if (layout.isTablet) 14.dp else 12.dp))
                         val tokens = MaterialTheme.nuvio
                         Row(
