@@ -248,15 +248,15 @@ fun HomeHeroSection(
                                         val offset = scrollOffsetPx
                                         val scrollScale = heroBackgroundScrollScale(offset)
                                         alpha = layer.visibility * backdropFocus.revealAlpha
-                                        translationX = -layer.offset * heroWidthPx * HERO_BACKGROUND_PARALLAX
-                                        translationY = heroBackgroundScrollTranslationY(offset)
-                                        scaleX = HERO_BACKGROUND_SCALE * scrollScale
-                                        scaleY = HERO_BACKGROUND_SCALE * scrollScale
+                                        translationX = 0f
+                                        translationY = 0f
+                                        scaleX = 1f
+                                        scaleY = 1f
                                     },
                                 alignment = backdropFocus.focusedAlignment(
                                     if (layout.isTablet) Alignment.TopCenter else Alignment.Center,
                                 ),
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.Fit,
                                 onSuccess = { state -> backdropFocus.onImageLoaded(state.result.image) },
                                 onError = { backdropFocus.onImageFailed() },
                             )
@@ -293,6 +293,16 @@ fun HomeHeroSection(
                             ),
                     )
                 }
+
+                Text(
+                    text = "NAVPLAY",
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 44.dp, end = 24.dp),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Color.White.copy(alpha = 0.10f),
+                    fontWeight = FontWeight.Black,
+                )
 
                 Box(
                     modifier = Modifier
@@ -584,8 +594,8 @@ private fun HeroContentBlock(
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Black,
                 textAlign = if (layout.isTablet) TextAlign.Start else TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = 3,
+                overflow = TextOverflow.Clip,
             )
         }
 
