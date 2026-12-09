@@ -1076,19 +1076,24 @@ fun HomeScreen(
             topPadding = if (showHeroSlot) 0.dp else null,
             listState = homeListState,
         ) {
-            if (ottTokens.showTopCategoryBar) {
-                item(key = "ott_top_category_bar", contentType = "ott_header") {
-                    OttHomeTopHeaderBar(
-                        tokens = ottTokens,
-                        selectedCategory = selectedOttCategory,
-                        onSelectCategory = { selectedOttCategory = it },
-                    )
-                }
-            } else {
-                item(key = "navplay_home_top_header", contentType = "navplay_header") {
-                    NavPlayHomeTopHeader(
-                        horizontalPadding = homeSectionPadding,
-                    )
+            // The mobile home follows the immersive OTT layout: hero artwork starts
+            // directly below the status bar. Keep the full category/header controls on
+            // wider layouts where they have room without compressing the hero.
+            if (maxWidth >= 600.dp) {
+                if (ottTokens.showTopCategoryBar) {
+                    item(key = "ott_top_category_bar", contentType = "ott_header") {
+                        OttHomeTopHeaderBar(
+                            tokens = ottTokens,
+                            selectedCategory = selectedOttCategory,
+                            onSelectCategory = { selectedOttCategory = it },
+                        )
+                    }
+                } else {
+                    item(key = "navplay_home_top_header", contentType = "navplay_header") {
+                        NavPlayHomeTopHeader(
+                            horizontalPadding = homeSectionPadding,
+                        )
+                    }
                 }
             }
             if (ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR &&
