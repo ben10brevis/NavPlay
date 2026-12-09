@@ -245,8 +245,6 @@ fun HomeHeroSection(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer {
-                                        val offset = scrollOffsetPx
-                                        val scrollScale = heroBackgroundScrollScale(offset)
                                         alpha = layer.visibility * backdropFocus.revealAlpha
                                         translationX = 0f
                                         translationY = 0f
