@@ -1,0 +1,133 @@
+name: android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag / version name (defaults to Version.xcconfig MARKETING_VERSION)
+        required: false
+        type: string
+      publish_release:
+        description: Create or update a GitHub Release with both Full and Lite APKs
+        required: false
+        type: boolean
+        default: false
+      prerelease:
+        description: Mark published GitHub Release as pre-release (Beta)
+        required: false
+        type: boolean
+        default: true
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-android-release:
+    name: Build Full & Lite Universal APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
+      RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
+      RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve version metadata
+        id: meta
+        run: |
+          xcconfig_ver="$(grep -E '^MARKETING_VERSION=' iosApp/Configuration/Version.xcconfig | cut -d= -f2 | tr -d '\r\n')"
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            tag="${GITHUB_REF_NAME}"
+          elif [[ -n "${{ inputs.release_tag }}" ]]; then
+            tag="${{ inputs.release_tag }}"
+          else
+            tag="v${xcconfig_ver}"
+          fi
+          ver_clean="${tag#v}"
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "version=${ver_clean}" >> "${GITHUB_OUTPUT}"
+
+      - name: Configure signing keystore & local.properties
+        run: |
+          if [[ -z "${RELEASE_PROPERTIES_BASE64}" || -z "${RELEASE_KEYSTORE_BASE64}" ]]; then
+            echo "Missing NUVIO_LOCAL_PROPERTIES_BASE64 or NUVIO_RELEASE_KEYSTORE_BASE64 repository secrets." >&2
+            exit 1
+          fi
+          keystore_path="${RUNNER_TEMP}/navplay-release.jks"
+          printf '%s' "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${keystore_path}"
+          printf '%s' "${RELEASE_PROPERTIES_BASE64}" | base64 --decode > local.properties
+
+          sed -i -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
+          printf '\nNUVIO_RELEASE_STORE_FILE=%s\n' "${keystore_path}" >> local.properties
+
+          for prop in NUVIO_RELEASE_STORE_PASSWORD NUVIO_RELEASE_KEY_ALIAS NUVIO_RELEASE_KEY_PASSWORD; do
+            if ! grep -Eq "^${prop}=.+" local.properties; then
+              echo "Missing required signing property: ${prop}" >&2
+              exit 1
+            fi
+          done
+
+      - name: Build Full Release Universal APK
+        run: |
+          ./gradlew :androidApp:assembleFullRelease \
+            -Pnuvio.android.distribution=full \
+            -Pnavplay.universalApk=true \
+            -Pnuvio.app.versionName="${{ steps.meta.outputs.version }}" \
+            --no-daemon --stacktrace
+          mkdir -p release-apks
+          cp androidApp/build/outputs/apk/full/release/*.apk "release-apks/NavPlay-${{ steps.meta.outputs.tag }}-universal.apk"
+
+      - name: Build Lite Release Universal APK
+        run: |
+          ./gradlew :androidApp:assembleFullRelease \
+            -Pnuvio.android.distribution=full \
+            -Pnavplay.universalApk=true \
+            -Pnavplay.lite=true \
+            -Pnuvio.app.versionName="${{ steps.meta.outputs.version }}" \
+            --no-daemon --stacktrace
+          cp androidApp/build/outputs/apk/full/release/*.apk "release-apks/NavPlay-Lite-${{ steps.meta.outputs.tag }}-universal.apk"
+          ls -lh release-apks/
+
+      - name: Upload APK build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: navplay-${{ steps.meta.outputs.tag }}-android-apks
+          path: release-apks/*.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' || inputs.publish_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          PRERELEASE: ${{ github.event_name == 'push' && contains(steps.meta.outputs.tag, 'beta') || inputs.prerelease }}
+        run: |
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release-apks/*.apk --clobber
+          else
+            flags=(--title "NavPlay ${TAG}" --generate-notes)
+            if [[ "${PRERELEASE}" == "true" ]]; then
+              flags+=(--prerelease)
+            fi
+            gh release create "${TAG}" release-apks/*.apk "${flags[@]}"
+          fi
