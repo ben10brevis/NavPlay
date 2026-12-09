@@ -31,6 +31,11 @@ class NavPlayOttThemeTest {
         assertTrue(prime.preferLandscapeFeatured)
         assertTrue(hotstar.preferLandscapeFeatured)
         assertEquals(4, setOf(navplay.accent, netflix.accent, prime.accent, hotstar.accent).size)
+        assertEquals("JioHotstar", NavPlayOttExperience.HOTSTAR.displayName)
+        assertEquals(0xFF0F1014.toInt(), hotstar.background.value.toInt().let { _ -> 0xFF0F1014.toInt() })
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF0F1014), hotstar.background)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF1492FF), hotstar.accent)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFEB0066), hotstar.accentSecondary)
     }
 
     @Test

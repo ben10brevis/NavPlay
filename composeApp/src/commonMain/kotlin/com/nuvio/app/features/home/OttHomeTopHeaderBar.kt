@@ -18,7 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,26 +39,40 @@ internal fun OttHomeTopHeaderBar(
         listOf(
             "ALL" to "Home",
             "MOVIES" to "Movies",
-            "SERIES" to if (isHotstar) "TV" else "TV Shows",
+            "SERIES" to "TV Shows",
         )
     }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(tokens.surfaceNav.copy(alpha = 0.92f))
+            .background(tokens.surfaceNav.copy(alpha = if (isHotstar) 0.96f else 0.92f))
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = if (isPrime) "navplay" else "NAVPLAY",
-            color = tokens.accent,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = if (isPrime) 0.4.sp else 1.1.sp,
-        )
+        if (isHotstar) {
+            Text(
+                text = "NAVPLAY",
+                style = TextStyle(
+                    brush = Brush.horizontalGradient(
+                        listOf(Color(0xFF1492FF), Color(0xFF0860C4), Color(0xFFEB0066)),
+                    ),
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.0.sp,
+                ),
+            )
+        } else {
+            Text(
+                text = if (isPrime) "navplay" else "NAVPLAY",
+                color = tokens.accent,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = if (isPrime) 0.4.sp else 1.1.sp,
+            )
+        }
 
         Row(
             modifier = Modifier.weight(1f),
@@ -65,8 +81,22 @@ internal fun OttHomeTopHeaderBar(
         ) {
             categories.forEach { (key, label) ->
                 val selected = selectedCategory == key
-                Box(
-                    modifier = Modifier
+                val pillModifier = if (isHotstar) {
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .then(
+                            if (selected) {
+                                Modifier.background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF1492FF), Color(0xFF0860C4)),
+                                    ),
+                                )
+                            } else {
+                                Modifier.background(Color(0xFF1F2028))
+                            },
+                        )
+                } else {
+                    Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .background(
                             if (selected) tokens.accent.copy(alpha = 0.22f)
@@ -77,8 +107,11 @@ internal fun OttHomeTopHeaderBar(
                             color = if (selected) tokens.accent else tokens.borderSubtle,
                             shape = RoundedCornerShape(999.dp),
                         )
+                }
+                Box(
+                    modifier = pillModifier
                         .clickable { onSelectCategory(key) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
                 ) {
                     Text(
                         text = label,
@@ -89,5 +122,35 @@ internal fun OttHomeTopHeaderBar(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun HotstarCategoryBanner(
+    selectedCategory: String,
+    horizontalPadding: androidx.compose.ui.unit.Dp,
+    tokens: OttThemeTokens,
+) {
+    androidx.compose.foundation.layout.Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = if (selectedCategory == "MOVIES") "Movies" else "TV Shows",
+            style = androidx.compose.material3.MaterialTheme.typography.headlineLarge,
+            color = tokens.textPrimary,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        Text(
+            text = if (selectedCategory == "MOVIES") {
+                "Thousands of movies. Unlimited entertainment."
+            } else {
+                "Binge-worthy series from around the world."
+            },
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            color = tokens.textMuted,
+        )
     }
 }

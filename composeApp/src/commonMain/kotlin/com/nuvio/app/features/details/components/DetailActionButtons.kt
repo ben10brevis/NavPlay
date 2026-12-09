@@ -35,6 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -80,9 +84,11 @@ fun DetailActionButtons(
     onPlayLongClick: (() -> Unit)? = null,
 ) {
     val playPainter = appIconPainter(AppIconResource.PlayerPlay)
+    val isHotstar = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
+        com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR
     val buttonHeight = if (isTablet) 56.dp else 52.dp
     val iconButtonSize = buttonHeight
-    val playShape = RoundedCornerShape(40.dp)
+    val playShape = RoundedCornerShape(if (isHotstar) 8.dp else 40.dp)
     val hapticFeedback = LocalHapticFeedback.current
     var actionsExpanded by remember { mutableStateOf(false) }
     val menuProgress by animateFloatAsState(
@@ -108,10 +114,34 @@ fun DetailActionButtons(
             Surface(
                 modifier = Modifier
                     .weight(1f)
-                    .height(buttonHeight),
+                    .height(buttonHeight)
+                    .clip(playShape)
+                    .then(
+                        if (isHotstar && playEnabled) {
+                            Modifier.background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF1492FF),
+                                        Color(0xFF0860C4),
+                                        Color(0xFFEB0066),
+                                    ),
+                                ),
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
                 shape = playShape,
-                color = if (playEnabled) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = if (playEnabled) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                color = when {
+                    isHotstar && playEnabled -> Color.Transparent
+                    playEnabled -> MaterialTheme.colorScheme.onBackground
+                    else -> MaterialTheme.colorScheme.surfaceVariant
+                },
+                contentColor = when {
+                    isHotstar && playEnabled -> Color.White
+                    playEnabled -> MaterialTheme.colorScheme.background
+                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                },
             ) {
                 Row(
                     modifier = Modifier

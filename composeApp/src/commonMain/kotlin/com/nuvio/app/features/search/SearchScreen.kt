@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
@@ -245,6 +246,10 @@ fun SearchScreen(
             else -> stringResource(Res.string.compose_nav_search)
         }
 
+        var hotstarFilter by rememberSaveable { mutableStateOf("ALL") }
+        val isHotstar = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
+            com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR
+
         NuvioScreen(
             horizontalPadding = 0.dp,
             listState = listState,
@@ -272,7 +277,7 @@ fun SearchScreen(
                             onValueChange = { query = it },
                             placeholder = stringResource(Res.string.compose_search_placeholder),
                             textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                            shape = RoundedCornerShape(NuvioTokens.Radius.xl),
+                            shape = RoundedCornerShape(if (isHotstar) 999.dp else NuvioTokens.Radius.xl),
                             modifier = Modifier
                                 .focusRequester(focusRequester)
                                 .onFocusChanged { isSearchFocused = it.isFocused },
@@ -291,7 +296,47 @@ fun SearchScreen(
                             },
                         )
                     }
-                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
+                    if (isHotstar && query.isNotBlank()) {
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf("ALL" to "All", "MOVIES" to "Movies", "SERIES" to "TV Shows").forEach { (key, label) ->
+                                val selected = hotstarFilter == key
+                                androidx.compose.foundation.layout.Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .then(
+                                            if (selected) {
+                                                Modifier.background(
+                                                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                                        listOf(
+                                                            androidx.compose.ui.graphics.Color(0xFF1492FF),
+                                                            androidx.compose.ui.graphics.Color(0xFF0860C4),
+                                                        ),
+                                                    ),
+                                                )
+                                            } else {
+                                                Modifier.background(androidx.compose.ui.graphics.Color(0xFF1F2028))
+                                            },
+                                        )
+                                        .clickable { hotstarFilter = key }
+                                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selected) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFFA1A1AA),
+                                        fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
+                    }
                 }
             }
         }
@@ -376,8 +421,22 @@ fun SearchScreen(
                     }
 
                     else -> {
+                        val filteredSections = if (!isHotstar || hotstarFilter == "ALL") {
+                            uiState.sections
+                        } else {
+                            uiState.sections.mapNotNull { section ->
+                                val items = section.items.filter { item ->
+                                    when (hotstarFilter) {
+                                        "MOVIES" -> item.type.equals("movie", ignoreCase = true)
+                                        "SERIES" -> item.type.equals("series", ignoreCase = true) || item.type.equals("tv", ignoreCase = true)
+                                        else -> true
+                                    }
+                                }
+                                if (items.isEmpty()) null else section.copy(items = items)
+                            }
+                        }
                         items(
-                            items = uiState.sections.withDuplicateSafeLazyKeys { section -> section.key },
+                            items = filteredSections.withDuplicateSafeLazyKeys { section -> section.key },
                             key = { section -> section.lazyKey },
                         ) { keyedSection ->
                             val section = keyedSection.value

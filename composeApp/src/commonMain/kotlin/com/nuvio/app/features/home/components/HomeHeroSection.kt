@@ -156,6 +156,9 @@ fun HomeHeroSection(
         pagerState.animateScrollToPage(nextPage)
     }
 
+    val isHotstar = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
+        com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -164,7 +167,7 @@ fun HomeHeroSection(
                 itemCount = items.size,
                 coroutineScope = coroutineScope,
             )
-            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)),
+            .clip(RoundedCornerShape(bottomStart = if (isHotstar) 0.dp else 28.dp, bottomEnd = if (isHotstar) 0.dp else 28.dp)),
     ) {
         val layout = homeHeroLayout(
             maxWidthDp = maxWidth.value,
@@ -275,6 +278,21 @@ fun HomeHeroSection(
                             ),
                         ),
                 )
+                if (isHotstar) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color(0xFF0F1014).copy(alpha = 0.92f),
+                                        Color(0xFF0F1014).copy(alpha = 0.45f),
+                                        Color.Transparent,
+                                    ),
+                                ),
+                            ),
+                    )
+                }
 
                 Box(
                     modifier = Modifier
@@ -337,7 +355,57 @@ fun HomeHeroSection(
                         Spacer(modifier = Modifier.height(14.dp))
                         val tokens = MaterialTheme.nuvio
                         val appearance = LocalAppearanceSettings.current
-                        if (appearance.glassEnabled) {
+                        if (isHotstar) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    modifier = Modifier.clickable(enabled = onItemClick != null) {
+                                        onItemClick?.invoke(currentItem)
+                                    },
+                                    color = Color.White,
+                                    contentColor = Color.Black,
+                                    shape = RoundedCornerShape(8.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 11.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PlayArrow,
+                                            contentDescription = null,
+                                            tint = Color.Black,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = "Play Now",
+                                            color = Color.Black,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    modifier = Modifier.clickable(enabled = onItemClick != null) {
+                                        onItemClick?.invoke(currentItem)
+                                    },
+                                    color = Color.White.copy(alpha = 0.18f),
+                                    contentColor = Color.White,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                                    shape = RoundedCornerShape(8.dp),
+                                ) {
+                                    Text(
+                                        text = "More Info",
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        } else if (appearance.glassEnabled) {
                             GlassButton(
                                 onClick = { onItemClick?.invoke(currentItem) },
                                 enabled = onItemClick != null,

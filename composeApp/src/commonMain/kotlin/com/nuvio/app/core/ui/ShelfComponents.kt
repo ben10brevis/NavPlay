@@ -157,7 +157,12 @@ fun NuvioPosterCard(
         NavPlayPosterSize.LARGE -> (posterCardStyle.widthDp * 1.18f).toInt()
     }
     val cardWidth = shape.cardWidth(basePosterWidthDp = scaledBaseWidthDp)
-    val effectiveRadiusDp = if (appearance.cardRadiusDp != 14) appearance.cardRadiusDp else posterCardStyle.cornerRadiusDp
+    val ottExperience = com.nuvio.app.core.ui.ott.LocalOttExperience.current
+    val effectiveRadiusDp = when {
+        appearance.cardRadiusDp != 14 -> appearance.cardRadiusDp
+        ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR -> 8
+        else -> posterCardStyle.cornerRadiusDp
+    }
     val cardShape = RoundedCornerShape(effectiveRadiusDp.dp)
     val effectiveAspectRatio = if (shape == NuvioPosterShape.Poster) {
         when (appearance.posterRatio) {

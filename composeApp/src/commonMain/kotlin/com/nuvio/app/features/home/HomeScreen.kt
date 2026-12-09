@@ -1085,6 +1085,17 @@ fun HomeScreen(
                     )
                 }
             }
+            if (ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR &&
+                (selectedOttCategory == "MOVIES" || selectedOttCategory == "SERIES")
+            ) {
+                item(key = "hotstar_category_banner", contentType = "hotstar_banner") {
+                    HotstarCategoryBanner(
+                        selectedCategory = selectedOttCategory,
+                        horizontalPadding = homeSectionPadding,
+                        tokens = ottTokens,
+                    )
+                }
+            }
             if (showHeroSlot) {
                 item(key = "home_hero", contentType = "hero") {
                     val homeHeroState = rememberHomeHeroState(filteredHeroItems)

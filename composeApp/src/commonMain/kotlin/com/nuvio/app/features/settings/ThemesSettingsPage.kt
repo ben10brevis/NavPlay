@@ -600,14 +600,14 @@ private fun OttThemePreviewDialog(
                                         onClick = {},
                                         shape = RoundedCornerShape(tokens.buttonCornerRadius),
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (experience == NavPlayOttExperience.NETFLIX) Color.White else tokens.accent,
-                                            contentColor = if (experience == NavPlayOttExperience.NETFLIX) Color.Black else tokens.onAccent,
+                                            containerColor = if (experience == NavPlayOttExperience.NETFLIX || experience == NavPlayOttExperience.HOTSTAR) Color.White else tokens.accent,
+                                            contentColor = if (experience == NavPlayOttExperience.NETFLIX || experience == NavPlayOttExperience.HOTSTAR) Color.Black else tokens.onAccent,
                                         ),
                                     ) {
                                         Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(4.dp))
                                         Text(
-                                            if (experience == NavPlayOttExperience.PRIME_VIDEO) "Play Now" else "Play",
+                                            if (experience == NavPlayOttExperience.PRIME_VIDEO || experience == NavPlayOttExperience.HOTSTAR) "Play Now" else "Play",
                                             fontWeight = FontWeight.Bold,
                                         )
                                     }

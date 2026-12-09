@@ -34,9 +34,9 @@ enum class NavPlayOttExperience(
     ),
     HOTSTAR(
         id = "hotstar",
-        displayName = "Disney+ Hotstar",
-        description = "Explore a cinematic blue streaming experience.",
-        tagline = "Midnight Blue • Royal Glow",
+        displayName = "JioHotstar",
+        description = "Cinematic #0F1014 dark UI with JioHotstar blue-magenta gradients.",
+        tagline = "Obsidian #0F1014 • Blue & Magenta Gradient",
     ),
 }
 
@@ -135,25 +135,25 @@ data class OttThemeTokens(
 
         val Hotstar = OttThemeTokens(
             experience = NavPlayOttExperience.HOTSTAR,
-            background = Color(0xFF081124),
-            surfaceElevated = Color(0xFF0F1B33),
-            surfaceCard = Color(0xFF142442),
-            surfaceNav = Color(0xFF070F1F),
-            accent = Color(0xFF1F80E0),
-            accentSecondary = Color(0xFF38BDF8),
+            background = Color(0xFF0F1014),
+            surfaceElevated = Color(0xFF16181F),
+            surfaceCard = Color(0xFF1A1A2E),
+            surfaceNav = Color(0xFF0A0B0F),
+            accent = Color(0xFF1492FF),
+            accentSecondary = Color(0xFFEB0066),
             onAccent = Color.White,
             textPrimary = Color(0xFFFFFFFF),
-            textSecondary = Color(0xFFC7D4EA),
-            textMuted = Color(0xFF7E92B5),
-            borderSubtle = Color(0xFF38BDF8).copy(alpha = 0.22f),
-            focusRing = Color(0xFF38BDF8),
-            heroGradientBottom = Color(0xFF081124),
-            cardCornerRadius = 12.dp,
-            buttonCornerRadius = 10.dp,
+            textSecondary = Color(0xFFE1E6F0),
+            textMuted = Color(0xFFA1A1AA),
+            borderSubtle = Color.White.copy(alpha = 0.08f),
+            focusRing = Color(0xFF1492FF),
+            heroGradientBottom = Color(0xFF0F1014),
+            cardCornerRadius = 8.dp,
+            buttonCornerRadius = 8.dp,
             showTopCategoryBar = true,
             preferLandscapeFeatured = true,
-            playerOverlayTint = Color(0xFF071022).copy(alpha = 0.82f),
-            playerScrubberColor = Color(0xFF1F80E0),
+            playerOverlayTint = Color(0xFF0F1014).copy(alpha = 0.86f),
+            playerScrubberColor = Color(0xFF1492FF),
         )
 
         fun forExperience(experience: NavPlayOttExperience): OttThemeTokens = when (experience) {
