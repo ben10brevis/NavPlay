@@ -1079,7 +1079,13 @@ fun HomeScreen(
             // The mobile home follows the immersive OTT layout: hero artwork starts
             // directly below the status bar. Keep the full category/header controls on
             // wider layouts where they have room without compressing the hero.
-            if (maxWidth >= 600.dp) {
+            if (maxWidth < 600.dp &&
+                ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY
+            ) {
+                item(key = "navplay_mobile_home_header", contentType = "navplay_header") {
+                    NavPlayMobileHomeHeader()
+                }
+            } else if (maxWidth >= 600.dp) {
                 if (ottTokens.showTopCategoryBar) {
                     item(key = "ott_top_category_bar", contentType = "ott_header") {
                         OttHomeTopHeaderBar(
