@@ -310,7 +310,7 @@ actual object PluginRepository {
             state.copy(
                 scrapers = state.scrapers.map { scraper ->
                     if (scraper.id == scraperId) {
-                        scraper.copy(enabled = if (scraper.manifestEnabled) enabled else false)
+                        scraper.copy(enabled = if (scraper.isCompatible && scraper.manifestEnabled) enabled else false)
                     } else {
                         scraper
                     }
@@ -340,7 +340,7 @@ actual object PluginRepository {
         initialize()
         if (!_uiState.value.pluginsEnabled) return emptyList()
         return _uiState.value.scrapers.filter { scraper ->
-            scraper.enabled && scraper.supportsType(type)
+            scraper.isCompatible && scraper.enabled && scraper.supportsType(type)
         }
     }
 
@@ -348,6 +348,14 @@ actual object PluginRepository {
         initialize()
         val scraper = _uiState.value.scrapers.find { it.id == scraperId }
             ?: return Result.failure(IllegalArgumentException(getString(Res.string.plugins_error_provider_not_found)))
+        if (!scraper.isCompatible) {
+            return Result.failure(
+                IllegalStateException(
+                    scraper.unsupportedReason
+                        ?: "This provider format is incompatible with NavPlay's QuickJS/WASM runtime.",
+                ),
+            )
+        }
 
         val mediaType = if (scraper.supportsType("movie")) "movie" else "tv"
         val season = if (mediaType == "tv") 1 else null
@@ -422,68 +430,228 @@ actual object PluginRepository {
     ): Pair<PluginRepositoryItem, List<PluginScraper>> {
         val storageProfileId = currentProfileId
         return withContext(Dispatchers.Default) {
-            val payload = httpGetText(manifestUrl)
-            val manifest = PluginManifestParser.parse(payload)
-            val baseUrl = manifestUrl.substringBefore("?").removeSuffix("/manifest.json")
+            val payload = try {
+                httpGetText(manifestUrl)
+            } catch (error: Throwable) {
+                throw PluginRepositoryException(
+                    stage = PluginRepositoryStage.MANIFEST,
+                    failedUrl = manifestUrl,
+                    httpStatusCode = PluginUrlNormalizer.extractHttpStatusCode(error.message),
+                    reason = error.message ?: "Failed to fetch repository manifest",
+                    cause = error,
+                )
+            }
 
-            val scrapers = manifest.scrapers
-                .filter { scraper -> scraper.isSupportedOnCurrentPlatform() }
-                .mapNotNull { info ->
-                    val codeUrl = if (info.filename.startsWith("http://") || info.filename.startsWith("https://")) {
-                        info.filename
-                    } else {
-                        "$baseUrl/${info.filename.trimStart('/')}"
-                    }
-                    runCatching {
-                        val code = httpGetText(codeUrl)
-                        val scraperId = "${manifestUrl.lowercase()}:${info.id}"
-                        val cached = PluginStorage.saveScraperCode(
-                            profileId = storageProfileId,
-                            scraperId = scraperId,
-                            code = code,
-                            overwrite = true,
-                        )
-                        if (!cached) {
-                            log.w { "Failed to cache plugin scraper $scraperId" }
-                        }
-                        val previous = previousScrapers[scraperId]
-                        val enabled = when {
-                            !info.enabled -> false
-                            previous != null -> previous.enabled
-                            else -> info.enabled
-                        }
+            when (val parsed = PluginFormatDetector.parseManifest(payload, manifestUrl)) {
+                is ParsedRepositoryManifest.Nuvio -> fetchNuvioRepository(
+                    manifestUrl = manifestUrl,
+                    manifest = parsed.manifest,
+                    previousScrapers = previousScrapers,
+                    storageProfileId = storageProfileId,
+                )
+                is ParsedRepositoryManifest.CncVerse -> fetchCncVerseRepository(
+                    manifestUrl = manifestUrl,
+                    manifest = parsed.manifest,
+                    previousScrapers = previousScrapers,
+                    storageProfileId = storageProfileId,
+                )
+            }
+        }
+    }
 
-                        PluginScraper(
-                            id = scraperId,
-                            repositoryUrl = manifestUrl,
-                            name = info.name,
-                            description = info.description.orEmpty(),
-                            version = info.version,
-                            filename = info.filename,
-                            supportedTypes = info.supportedTypes,
-                            enabled = enabled,
-                            manifestEnabled = info.enabled,
-                            hasSettings = info.hasSettings,
-                            logo = info.logo,
-                            contentLanguage = info.contentLanguage ?: emptyList(),
-                            formats = info.formats ?: info.supportedFormats,
-                            code = code,
-                        )
-                    }.getOrNull()
+    private suspend fun fetchNuvioRepository(
+        manifestUrl: String,
+        manifest: PluginManifest,
+        previousScrapers: Map<String, PluginScraper>,
+        storageProfileId: Int,
+    ): Pair<PluginRepositoryItem, List<PluginScraper>> {
+        val platformSupported = manifest.scrapers.filter { it.isSupportedOnCurrentPlatform() }
+        val providerErrors = mutableListOf<String>()
+        val scrapers = platformSupported.mapNotNull { info ->
+            val codeUrl = PluginUrlNormalizer.resolveUrl(manifestUrl, info.filename)
+            try {
+                val code = httpGetText(codeUrl)
+                val scraperId = "${manifestUrl.lowercase()}:${info.id}"
+                val cached = PluginStorage.saveScraperCode(
+                    profileId = storageProfileId,
+                    scraperId = scraperId,
+                    code = code,
+                    overwrite = true,
+                )
+                if (!cached) {
+                    log.w { "Failed to cache plugin scraper $scraperId" }
+                }
+                val previous = previousScrapers[scraperId]
+                val enabled = when {
+                    !info.enabled -> false
+                    previous != null -> previous.enabled
+                    else -> info.enabled
                 }
 
-            val repo = PluginRepositoryItem(
-                manifestUrl = manifestUrl,
-                name = manifest.name,
-                description = manifest.description,
-                version = manifest.version,
-                scraperCount = scrapers.size,
-                lastUpdated = currentEpochMillis(),
-                isRefreshing = false,
-                errorMessage = null,
-            )
-            repo to scrapers
+                PluginScraper(
+                    id = scraperId,
+                    repositoryUrl = manifestUrl,
+                    name = info.name,
+                    description = info.description.orEmpty(),
+                    version = info.version,
+                    filename = info.filename,
+                    supportedTypes = info.supportedTypes,
+                    enabled = enabled,
+                    manifestEnabled = info.enabled,
+                    hasSettings = info.hasSettings,
+                    logo = info.logo,
+                    contentLanguage = info.contentLanguage ?: emptyList(),
+                    formats = info.formats ?: info.supportedFormats,
+                    code = code,
+                    compatibility = PluginProviderCompatibility.COMPATIBLE,
+                    sourceUrl = codeUrl,
+                )
+            } catch (error: Throwable) {
+                val status = PluginUrlNormalizer.extractHttpStatusCode(error.message)
+                val msg = buildString {
+                    append(info.name)
+                    if (status != null) append(" (HTTP $status)")
+                    append(": ${error.message ?: "download failed"} [$codeUrl]")
+                }
+                providerErrors += msg
+                log.w(error) { "Provider download failed: $msg" }
+                null
+            }
         }
+
+        if (platformSupported.isNotEmpty() && scrapers.isEmpty() && providerErrors.isNotEmpty()) {
+            throw PluginRepositoryException(
+                stage = PluginRepositoryStage.PROVIDER_DOWNLOAD,
+                failedUrl = manifestUrl,
+                reason = providerErrors.first(),
+            )
+        }
+
+        val partialWarning = if (providerErrors.isNotEmpty()) {
+            "${providerErrors.size} provider(s) failed to download: ${providerErrors.first()}"
+        } else {
+            null
+        }
+
+        val repo = PluginRepositoryItem(
+            manifestUrl = manifestUrl,
+            name = manifest.name,
+            description = manifest.description,
+            version = manifest.version,
+            iconUrl = null,
+            format = PluginRepositoryFormat.NUVIO_JS,
+            scraperCount = scrapers.size,
+            totalProviderCount = scrapers.size,
+            compatibleProviderCount = scrapers.size,
+            unsupportedProviderCount = 0,
+            lastUpdated = currentEpochMillis(),
+            isRefreshing = false,
+            errorMessage = partialWarning,
+        )
+        return repo to scrapers
+    }
+
+    private suspend fun fetchCncVerseRepository(
+        manifestUrl: String,
+        manifest: CncVerseManifest,
+        previousScrapers: Map<String, PluginScraper>,
+        storageProfileId: Int,
+    ): Pair<PluginRepositoryItem, List<PluginScraper>> {
+        val listErrors = mutableListOf<String>()
+        val providerErrors = mutableListOf<String>()
+        val adaptedScrapers = LinkedHashMap<String, PluginScraper>()
+
+        manifest.pluginLists.forEach { rawListUrl ->
+            val listUrl = PluginUrlNormalizer.resolveUrl(manifestUrl, rawListUrl)
+            val listPayload = try {
+                httpGetText(listUrl)
+            } catch (error: Throwable) {
+                val status = PluginUrlNormalizer.extractHttpStatusCode(error.message)
+                val ex = PluginRepositoryException(
+                    stage = PluginRepositoryStage.PLUGIN_LIST,
+                    failedUrl = listUrl,
+                    httpStatusCode = status,
+                    reason = error.message ?: "Failed to fetch plugin list",
+                    cause = error,
+                )
+                listErrors += ex.message ?: "Failed to fetch $listUrl"
+                log.w(ex) { "CNCVerse plugin list fetch failed" }
+                return@forEach
+            }
+
+            val entries = PluginFormatDetector.parseCncVersePluginList(listPayload, listUrl)
+            entries.forEach { entry ->
+                val resolvedDownloadUrl = if (entry.url.isNotBlank()) {
+                    PluginUrlNormalizer.resolveUrl(listUrl, entry.url)
+                } else {
+                    ""
+                }
+                val ext = resolvedDownloadUrl.substringBefore("?").substringAfterLast('.', "").lowercase()
+                var fetchedJsCode: String? = null
+                if ((ext == "js" || ext == "mjs") && resolvedDownloadUrl.isNotBlank()) {
+                    try {
+                        fetchedJsCode = httpGetText(resolvedDownloadUrl)
+                    } catch (error: Throwable) {
+                        val status = PluginUrlNormalizer.extractHttpStatusCode(error.message)
+                        providerErrors += "${entry.name.ifBlank { entry.internalName ?: resolvedDownloadUrl }} (HTTP ${status ?: "?"}): ${error.message}"
+                    }
+                }
+
+                val cleanName = entry.name.ifBlank { entry.internalName ?: "Unnamed Provider" }
+                val cleanId = (entry.internalName ?: cleanName)
+                    .lowercase()
+                    .replace(Regex("[^a-z0-9_-]"), "_")
+                val scraperId = "${manifestUrl.lowercase()}:cnc:$cleanId"
+                val adapted = CncVerseProviderAdapter.adapt(
+                    entry = entry,
+                    repositoryUrl = manifestUrl,
+                    resolvedDownloadUrl = resolvedDownloadUrl,
+                    fetchedJsCode = fetchedJsCode,
+                    previousScraper = previousScrapers[scraperId],
+                )
+                if (adapted.isCompatible && adapted.code.isNotBlank()) {
+                    PluginStorage.saveScraperCode(
+                        profileId = storageProfileId,
+                        scraperId = adapted.id,
+                        code = adapted.code,
+                        overwrite = true,
+                    )
+                }
+                adaptedScrapers[adapted.id] = adapted
+            }
+        }
+
+        if (adaptedScrapers.isEmpty() && listErrors.isNotEmpty()) {
+            throw PluginRepositoryException(
+                stage = PluginRepositoryStage.PLUGIN_LIST,
+                failedUrl = manifestUrl,
+                reason = listErrors.first(),
+            )
+        }
+
+        val allScrapers = adaptedScrapers.values.toList()
+        val compatibleCount = allScrapers.count { it.isCompatible }
+        val unsupportedCount = allScrapers.count { !it.isCompatible }
+        val summaryErrors = (listErrors + providerErrors).takeIf { it.isNotEmpty() }?.joinToString("\n")
+
+        val repo = PluginRepositoryItem(
+            manifestUrl = manifestUrl,
+            name = manifest.name,
+            description = manifest.description,
+            version = "v${manifest.manifestVersion}",
+            iconUrl = manifest.iconUrl?.takeIf { it.isNotBlank() }?.let {
+                PluginUrlNormalizer.resolveUrl(manifestUrl, it)
+            },
+            format = PluginRepositoryFormat.CNCVERSE,
+            scraperCount = allScrapers.size,
+            totalProviderCount = allScrapers.size,
+            compatibleProviderCount = compatibleCount,
+            unsupportedProviderCount = unsupportedCount,
+            lastUpdated = currentEpochMillis(),
+            isRefreshing = false,
+            errorMessage = summaryErrors,
+        )
+        return repo to allScrapers
     }
 
     private fun PluginManifestScraper.isSupportedOnCurrentPlatform(): Boolean {
@@ -547,7 +715,7 @@ actual object PluginRepository {
             state = _uiState.value,
         )
         val requiresCodeWrite = snapshot.state.scrapers.any { scraper ->
-            !PluginStorage.hasScraperCode(snapshot.profileId, scraper.id)
+            scraper.isCompatible && !PluginStorage.hasScraperCode(snapshot.profileId, scraper.id)
         }
         if (requiresCodeWrite) {
             scope.launch { persist(snapshot) }
@@ -559,7 +727,7 @@ actual object PluginRepository {
     private fun persist(snapshot: PluginPersistenceSnapshot) {
         if (snapshot.generation != persistenceGeneration.value) return
         var cached = true
-        snapshot.state.scrapers.forEach { scraper ->
+        snapshot.state.scrapers.filter { it.isCompatible }.forEach { scraper ->
             val scraperCached = PluginStorage.saveScraperCode(
                 profileId = snapshot.profileId,
                 scraperId = scraper.id,
@@ -637,7 +805,12 @@ actual object PluginRepository {
                             name = it.name,
                             description = it.description,
                             version = it.version,
+                            iconUrl = it.iconUrl,
+                            format = it.format,
                             scraperCount = it.scraperCount,
+                            totalProviderCount = it.totalProviderCount ?: it.scraperCount,
+                            compatibleProviderCount = it.compatibleProviderCount ?: it.scraperCount,
+                            unsupportedProviderCount = it.unsupportedProviderCount,
                             lastUpdated = it.lastUpdated,
                             isRefreshing = false,
                             errorMessage = null,
@@ -651,30 +824,10 @@ actual object PluginRepository {
     }
 
     private fun dedupeManifestUrls(urls: List<String>): List<String> =
-        urls.map(::ensureManifestSuffix).distinct()
+        urls.map(PluginUrlNormalizer::ensureNormalizedForDedupe).distinct()
 
-    private fun ensureManifestSuffix(url: String): String {
-        val path = url.substringBefore("?").trimEnd('/')
-        val query = url.substringAfter("?", "")
-        val withSuffix = if (path.endsWith("/manifest.json")) path else "$path/manifest.json"
-        return if (query.isEmpty()) withSuffix else "$withSuffix?$query"
-    }
-
-    private fun normalizeManifestUrl(rawUrl: String): String {
-        val trimmed = rawUrl.trim()
-        require(trimmed.isNotEmpty()) { runBlocking { getString(Res.string.plugins_error_enter_repo_url) } }
-
-        val normalizedScheme = when {
-            trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
-            else -> "https://$trimmed"
-        }
-
-        val withoutFragment = normalizedScheme.substringBefore("#")
-        val query = withoutFragment.substringAfter("?", "")
-        val path = withoutFragment.substringBefore("?").trimEnd('/')
-        val manifestPath = if (path.endsWith("/manifest.json")) path else "$path/manifest.json"
-        return if (query.isEmpty()) manifestPath else "$manifestPath?$query"
-    }
+    private fun normalizeManifestUrl(rawUrl: String): String =
+        PluginUrlNormalizer.normalizeManifestUrl(rawUrl)
 
     private fun resolveEffectiveProfileId(profileId: Int): Int =
         effectiveProfileId(ProfileRepository.state.value.activeProfile, profileId)

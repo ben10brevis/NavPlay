@@ -40,12 +40,29 @@ data class PluginManifestScraper(
     val limited: Boolean? = null,
 )
 
+@Serializable
+enum class PluginRepositoryFormat {
+    NUVIO_JS,
+    CNCVERSE,
+}
+
+@Serializable
+enum class PluginProviderCompatibility {
+    COMPATIBLE,
+    UNSUPPORTED,
+}
+
 data class PluginRepositoryItem(
     val manifestUrl: String,
     val name: String,
     val description: String? = null,
     val version: String? = null,
+    val iconUrl: String? = null,
+    val format: PluginRepositoryFormat = PluginRepositoryFormat.NUVIO_JS,
     val scraperCount: Int = 0,
+    val totalProviderCount: Int = scraperCount,
+    val compatibleProviderCount: Int = scraperCount,
+    val unsupportedProviderCount: Int = 0,
     val lastUpdated: Long = 0L,
     val isRefreshing: Boolean = false,
     val errorMessage: String? = null,
@@ -66,7 +83,17 @@ data class PluginScraper(
     val contentLanguage: List<String> = emptyList(),
     val formats: List<String>? = null,
     val code: String,
+    val compatibility: PluginProviderCompatibility = PluginProviderCompatibility.COMPATIBLE,
+    val unsupportedReason: String? = null,
+    val sourceUrl: String? = null,
+    val internalName: String? = null,
+    val fileHash: String? = null,
+    val apiVersion: Int? = null,
+    val providerStatus: Int? = null,
 ) {
+    val isCompatible: Boolean
+        get() = compatibility == PluginProviderCompatibility.COMPATIBLE
+
     fun supportsType(type: String): Boolean {
         val normalizedType = normalizePluginType(type)
         return supportedTypes.map { normalizePluginType(it) }.contains(normalizedType)
@@ -124,7 +151,12 @@ internal data class StoredPluginRepository(
     val name: String,
     val description: String? = null,
     val version: String? = null,
+    val iconUrl: String? = null,
+    val format: PluginRepositoryFormat = PluginRepositoryFormat.NUVIO_JS,
     val scraperCount: Int = 0,
+    val totalProviderCount: Int? = null,
+    val compatibleProviderCount: Int? = null,
+    val unsupportedProviderCount: Int = 0,
     val lastUpdated: Long = 0L,
 )
 
@@ -144,6 +176,13 @@ internal data class StoredPluginScraper(
     val contentLanguage: List<String> = emptyList(),
     val formats: List<String>? = null,
     val code: String? = null,
+    val compatibility: PluginProviderCompatibility = PluginProviderCompatibility.COMPATIBLE,
+    val unsupportedReason: String? = null,
+    val sourceUrl: String? = null,
+    val internalName: String? = null,
+    val fileHash: String? = null,
+    val apiVersion: Int? = null,
+    val providerStatus: Int? = null,
 )
 
 internal data class RestoredPluginScraper(
@@ -161,7 +200,12 @@ internal fun PluginsUiState.toStoredPluginsState(): StoredPluginsState =
                 name = repository.name,
                 description = repository.description,
                 version = repository.version,
+                iconUrl = repository.iconUrl,
+                format = repository.format,
                 scraperCount = repository.scraperCount,
+                totalProviderCount = repository.totalProviderCount,
+                compatibleProviderCount = repository.compatibleProviderCount,
+                unsupportedProviderCount = repository.unsupportedProviderCount,
                 lastUpdated = repository.lastUpdated,
             )
         },
@@ -184,13 +228,24 @@ internal fun PluginScraper.toStoredPluginScraper(): StoredPluginScraper =
         contentLanguage = contentLanguage,
         formats = formats,
         code = null,
+        compatibility = compatibility,
+        unsupportedReason = unsupportedReason,
+        sourceUrl = sourceUrl,
+        internalName = internalName,
+        fileHash = fileHash,
+        apiVersion = apiVersion,
+        providerStatus = providerStatus,
     )
 
 internal fun StoredPluginScraper.restorePluginScraper(
     loadCachedCode: (String) -> String?,
 ): RestoredPluginScraper? {
     val cachedCode = loadCachedCode(id)
-    val resolvedCode = cachedCode ?: code ?: return null
+    val resolvedCode = if (compatibility == PluginProviderCompatibility.UNSUPPORTED) {
+        ""
+    } else {
+        cachedCode ?: code ?: return null
+    }
     return RestoredPluginScraper(
         scraper = PluginScraper(
             id = id,
@@ -207,8 +262,15 @@ internal fun StoredPluginScraper.restorePluginScraper(
             contentLanguage = contentLanguage,
             formats = formats,
             code = resolvedCode,
+            compatibility = compatibility,
+            unsupportedReason = unsupportedReason,
+            sourceUrl = sourceUrl,
+            internalName = internalName,
+            fileHash = fileHash,
+            apiVersion = apiVersion,
+            providerStatus = providerStatus,
         ),
-        requiresMigration = code != null,
+        requiresMigration = compatibility == PluginProviderCompatibility.COMPATIBLE && code != null,
     )
 }
 

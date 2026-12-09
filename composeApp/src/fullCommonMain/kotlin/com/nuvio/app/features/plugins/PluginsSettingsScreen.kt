@@ -1,12 +1,21 @@
 package com.nuvio.app.features.plugins
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Delete
@@ -78,6 +87,7 @@ import nuvio.composeapp.generated.resources.plugins_test_failed
 import nuvio.composeapp.generated.resources.plugins_test_results_count
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PluginsSettingsPageContent(
     modifier: Modifier = Modifier,
@@ -269,30 +279,68 @@ fun PluginsSettingsPageContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Top,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = repo.name,
-                                style = MaterialTheme.typography.headlineLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            repo.version?.let { version ->
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (!repo.iconUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = repo.iconUrl,
+                                        contentDescription = repo.name,
+                                        modifier = Modifier.size(44.dp),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Extension,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = repo.name,
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                repo.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = desc,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                repo.version?.let { version ->
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = stringResource(Res.string.plugins_repo_version, version),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = stringResource(Res.string.plugins_repo_version, version),
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    text = repo.manifestUrl,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = repo.manifestUrl,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             NuvioIconActionButton(
@@ -310,11 +358,19 @@ fun PluginsSettingsPageContent(
                         }
                     }
                     Spacer(modifier = Modifier.height(14.dp))
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        NuvioInfoBadge(text = stringResource(Res.string.plugins_badge_providers, repo.scraperCount))
+                        if (repo.format == PluginRepositoryFormat.CNCVERSE) {
+                            NuvioInfoBadge(text = "CNCVerse")
+                        }
+                        NuvioInfoBadge(text = "Total: ${repo.totalProviderCount}")
+                        NuvioInfoBadge(text = "Compatible: ${repo.compatibleProviderCount}")
+                        if (repo.unsupportedProviderCount > 0) {
+                            NuvioInfoBadge(text = "Unsupported: ${repo.unsupportedProviderCount}")
+                        }
                         if (repo.isRefreshing) {
                             NuvioInfoBadge(text = stringResource(Res.string.plugins_badge_refreshing))
                         }
@@ -357,11 +413,26 @@ fun PluginsSettingsPageContent(
                             modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Extension,
-                                contentDescription = null,
-                                tint = if (scraper.enabled) Color(0xFF68B76A) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            if (!scraper.logo.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = scraper.logo,
+                                    contentDescription = scraper.name,
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(8.dp)),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Extension,
+                                    contentDescription = null,
+                                    tint = when {
+                                        !scraper.isCompatible -> MaterialTheme.colorScheme.error
+                                        scraper.enabled -> Color(0xFF68B76A)
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -411,21 +482,37 @@ fun PluginsSettingsPageContent(
                             Switch(
                                 checked = scraper.enabled,
                                 onCheckedChange = { PluginRepository.toggleScraper(scraper.id, it) },
-                                enabled = scraper.manifestEnabled,
+                                enabled = scraper.isCompatible && scraper.manifestEnabled,
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        NuvioInfoBadge(
+                            text = if (scraper.isCompatible) "Compatible" else "Unsupported",
+                        )
                         NuvioInfoBadge(text = scraper.supportedTypes.joinToString(" | "))
                         NuvioInfoBadge(text = stringResource(Res.string.plugins_provider_version, scraper.version))
-                        if (!scraper.manifestEnabled) {
+                        if (scraper.contentLanguage.isNotEmpty()) {
+                            NuvioInfoBadge(text = scraper.contentLanguage.joinToString(", ").uppercase())
+                        }
+                        if (scraper.isCompatible && !scraper.manifestEnabled) {
                             NuvioInfoBadge(text = stringResource(Res.string.plugins_provider_disabled_by_repo))
                         }
+                    }
+
+                    if (!scraper.isCompatible && !scraper.unsupportedReason.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = scraper.unsupportedReason,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -435,7 +522,7 @@ fun PluginsSettingsPageContent(
                         } else {
                             stringResource(Res.string.plugins_button_test_provider)
                         },
-                        enabled = !isTestingThisScraper,
+                        enabled = scraper.isCompatible && !isTestingThisScraper,
                         onClick = {
                             testingScraperId = scraper.id
                             coroutineScope.launch {
