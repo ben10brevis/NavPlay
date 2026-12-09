@@ -215,7 +215,6 @@ internal fun NavPlayHomeTopHeader(
 internal fun NavPlayMobileHomeHeader(
     modifier: Modifier = Modifier,
 ) {
-    val tokens = MaterialTheme.nuvio
     androidx.compose.foundation.layout.Column(
         modifier = modifier
             .fillMaxWidth()
@@ -237,13 +236,13 @@ internal fun NavPlayMobileHomeHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            androidx.compose.material3.Text(
+            Text(
                 text = "For You",
                 style = MaterialTheme.typography.headlineSmall,
-                color = tokens.colors.textPrimary,
+                color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             )
-            androidx.compose.material3.Text(
+            Text(
                 text = "UPGRADE",
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
