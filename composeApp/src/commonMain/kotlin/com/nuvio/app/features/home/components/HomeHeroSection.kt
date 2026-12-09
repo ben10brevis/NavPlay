@@ -400,7 +400,58 @@ fun HomeHeroSection(
                         Spacer(modifier = Modifier.height(14.dp))
                         val tokens = MaterialTheme.nuvio
                         val appearance = LocalAppearanceSettings.current
-                        if (isHotstar) {
+                        if (isNavPlayMobile) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                GlassButton(
+                                    onClick = { onItemClick?.invoke(currentItem) },
+                                    enabled = onItemClick != null,
+                                    variant = GlassButtonStyle.ACCENT_GRADIENT,
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 13.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(7.dp))
+                                    Text(
+                                        text = "Watch Now",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .size(50.dp)
+                                        .clickable(enabled = onItemClick != null) {
+                                            onItemClick?.invoke(currentItem)
+                                        },
+                                    color = Color.White.copy(alpha = 0.18f),
+                                    contentColor = Color.White,
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        Color.White.copy(alpha = 0.28f),
+                                    ),
+                                    shape = RoundedCornerShape(14.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = "More details",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(25.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (isHotstar) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
