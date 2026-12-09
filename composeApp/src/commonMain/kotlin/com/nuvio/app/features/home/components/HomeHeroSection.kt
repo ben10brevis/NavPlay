@@ -283,10 +283,14 @@ fun HomeHeroSection(
                                     .fillMaxSize()
                                     .graphicsLayer {
                                         alpha = layer.visibility * backdropFocus.revealAlpha
-                                        translationX = 0f
+                                        translationX = if (isNavPlayMobile) {
+                                            layer.offset * heroWidthPx * 0.16f
+                                        } else {
+                                            0f
+                                        }
                                         translationY = 0f
-                                        scaleX = 1f
-                                        scaleY = 1f
+                                        scaleX = if (isNavPlayMobile) 0.96f + (0.04f * layer.visibility) else 1f
+                                        scaleY = if (isNavPlayMobile) 0.96f + (0.04f * layer.visibility) else 1f
                                     },
                                 alignment = backdropFocus.focusedAlignment(
                                     if (layout.isTablet) Alignment.TopCenter else Alignment.Center,
