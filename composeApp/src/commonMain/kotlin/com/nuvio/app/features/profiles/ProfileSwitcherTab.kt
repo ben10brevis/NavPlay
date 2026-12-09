@@ -787,7 +787,7 @@ fun ActiveProfileMiniAvatar(
                 model = avatarImageUrl,
                 contentDescription = profile.name,
                 modifier = Modifier.size(size.dp).clip(tokens.shapes.avatar),
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
             )
         } else {
             val preset = NavPlayDefaultAvatars.findPreset(profile.avatarId)
