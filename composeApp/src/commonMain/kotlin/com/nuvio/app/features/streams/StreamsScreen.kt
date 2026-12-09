@@ -168,6 +168,7 @@ fun StreamsScreen(
     val downloadScope = rememberCoroutineScope()
 
     fun enqueueInAppDownload(stream: StreamItem) {
+        com.nuvio.app.features.downloads.DownloadPermissionPlatform.requestPermissionsIfNeeded()
         if (DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream)) {
             downloadScope.launch {
                 val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(

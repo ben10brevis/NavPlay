@@ -1084,6 +1084,12 @@ fun HomeScreen(
                         onSelectCategory = { selectedOttCategory = it },
                     )
                 }
+            } else {
+                item(key = "navplay_home_top_header", contentType = "navplay_header") {
+                    NavPlayHomeTopHeader(
+                        horizontalPadding = homeSectionPadding,
+                    )
+                }
             }
             if (ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR &&
                 (selectedOttCategory == "MOVIES" || selectedOttCategory == "SERIES")

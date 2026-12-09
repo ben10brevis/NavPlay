@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.rounded.Download
@@ -248,10 +249,14 @@ internal fun MainTabsDestination(
                             else -> {}
                         }
                     }
+                    val navBarTop = appearance.navBarPosition == com.nuvio.app.core.ui.appearance.NavPlayNavBarPosition.TOP
                     FloatingNavigationBar(
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        modifier = Modifier
+                            .align(if (navBarTop) Alignment.TopCenter else Alignment.BottomCenter)
+                            .then(if (navBarTop) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier),
                         scrollState = navBarScrollState,
                         hazeState = navBarHazeState,
+                        contentPadding = if (navBarTop) PaddingValues(top = 8.dp) else PaddingValues(0.dp),
                         items = floatingNavigationItems,
                         glowEnabled = navBarGlowEnabled,
                     )

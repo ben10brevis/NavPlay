@@ -1,9 +1,12 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.appearance.NavPlayPosterRatio
 import com.nuvio.app.core.ui.appearance.NavPlayPosterSize
@@ -108,21 +111,38 @@ fun <T> NuvioShelfSection(
             contentPadding = rowContentPadding.withVerticalBar(),
             horizontalArrangement = Arrangement.spacedBy(itemSpacing),
         ) {
+            val useItemAnimation = animatePlacement || (appearance.homePosterTransitionsEnabled && appearance.animationsEnabled)
             if (key != null) {
                 items(
                     items = entries.withDuplicateSafeLazyKeys(key),
                     key = { entry -> entry.lazyKey },
                 ) { keyedEntry ->
-                    if (animatePlacement) {
-                        Box(modifier = Modifier.animateItem()) { itemContent(keyedEntry.value) }
+                    if (useItemAnimation) {
+                        Box(
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(220),
+                                fadeOutSpec = tween(180),
+                                placementSpec = spring(stiffness = 340f, dampingRatio = 0.82f),
+                            ),
+                        ) {
+                            itemContent(keyedEntry.value)
+                        }
                     } else {
                         itemContent(keyedEntry.value)
                     }
                 }
             } else {
                 items(entries) { entry ->
-                    if (animatePlacement) {
-                        Box(modifier = Modifier.animateItem()) { itemContent(entry) }
+                    if (useItemAnimation) {
+                        Box(
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(220),
+                                fadeOutSpec = tween(180),
+                                placementSpec = spring(stiffness = 340f, dampingRatio = 0.82f),
+                            ),
+                        ) {
+                            itemContent(entry)
+                        }
                     } else {
                         itemContent(entry)
                     }
@@ -179,6 +199,8 @@ fun NuvioPosterCard(
     )
     val shouldShowTitleBelow = showTitleBelow && !posterCardStyle.hideLabelsEnabled && appearance.showTitles
 
+    val depthActive = appearance.posterDepthEffectEnabled
+    val depthStrength = appearance.posterDepthStrength.coerceIn(0f, 1f)
     Column(
         modifier = modifier.width(cardWidth),
         verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
@@ -187,10 +209,35 @@ fun NuvioPosterCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(effectiveAspectRatio)
+                .then(
+                    if (depthActive) {
+                        Modifier.graphicsLayer {
+                            shadowElevation = 14f + 24f * depthStrength
+                            this.shape = cardShape
+                            clip = false
+                        }
+                    } else {
+                        Modifier
+                    },
+                )
                 .clip(cardShape)
                 .background(tokens.colors.surface)
                 .then(
-                    if (glassStyle.enabled && !glassStyle.reduceTransparency) {
+                    if (depthActive) {
+                        Modifier.border(
+                            BorderStroke(
+                                width = 1.dp,
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.14f + 0.22f * depthStrength),
+                                        Color.White.copy(alpha = 0.03f),
+                                        Color.Black.copy(alpha = 0.25f * depthStrength),
+                                    ),
+                                ),
+                            ),
+                            cardShape,
+                        )
+                    } else if (glassStyle.enabled && !glassStyle.reduceTransparency) {
                         Modifier.border(BorderStroke(0.75.dp, glassStyle.borderGradient), cardShape)
                     } else {
                         Modifier

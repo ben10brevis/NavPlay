@@ -38,13 +38,35 @@ internal class AndroidDownloadScheduler(val context: Context) {
     val store = AndroidDownloadStore(File(context.filesDir, "download-transfers"))
     val directory: File get() = resolveAndroidDownloadsDirectory(context)
     private val locks = ConcurrentHashMap<String, Mutex>()
+    private val immediateJobs = ConcurrentHashMap<String, kotlinx.coroutines.Job>()
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun enqueue(item: DownloadItem): AndroidDownloadTransfer {
         val previous = store.get(item.fileName)
         val transfer = store.begin(item)
         val existing = previous?.generation == transfer.generation
+        if (existing && immediateJobs[item.fileName]?.isActive == true) return transfer
         if (existing && Build.VERSION.SDK_INT >= 34 && DownloadPermissionPlatform.hasRequiredPermissions()) return transfer
+
+        // Start immediately in-process on Dispatchers.IO for instant FDM/1DM-style responsiveness
+        // instead of waiting for OS JobScheduler/WorkManager deferral.
+        immediateJobs.remove(item.fileName)?.cancel()
+        immediateJobs[item.fileName] = cleanupScope.launch {
+            DownloadsLiveStatusPlatform.initialize(context)
+            try {
+                val shouldRetry = execute(transfer) { updated ->
+                    DownloadsLiveStatusPlatform.notifyTransfer(updated.item)
+                }
+                notifyCurrent(item.fileName)
+                if (!shouldRetry) return@launch
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                fail(transfer, error)
+                notifyCurrent(item.fileName)
+            }
+        }
+
         try {
             val useUserInitiatedJob = Build.VERSION.SDK_INT >= 34 && DownloadPermissionPlatform.hasRequiredPermissions()
             val scheduledJob = if (useUserInitiatedJob) {
@@ -129,6 +151,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
     fun pause(fileName: String) {
         val transfer = store.get(fileName) ?: return
         if (transfer.item.status != DownloadStatus.Downloading) return
+        immediateJobs.remove(fileName)?.cancel()
         val paused = store.update(fileName, transfer.generation) {
             it.copy(item = it.item.copy(status = DownloadStatus.Paused, errorMessage = null))
         }
@@ -138,6 +161,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
 
     fun remove(fileName: String) {
         val transfer = store.get(fileName)
+        immediateJobs.remove(fileName)?.cancel()
         store.remove(fileName)
         transfer?.let(::cancelScheduled)
         transfer?.let { DownloadsLiveStatusPlatform.removeNotification(it.item.id) }
@@ -192,7 +216,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 },
                 onProgress = { bytes, total ->
                     val now = SystemClock.elapsedRealtime()
-                    if (now - lastProgressAt >= 1_000L || bytes == total) {
+                    if (now - lastProgressAt >= 350L || bytes == total) {
                         lastProgressAt = now
                         updateActive(transfer) {
                             it.copy(item = it.item.copy(downloadedBytes = bytes, totalBytes = total))

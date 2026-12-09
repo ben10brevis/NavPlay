@@ -225,6 +225,54 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 DevSliderRow(
+                    title = "Bar Width",
+                    valueLabel = "${(settings.navBarWidthFraction * 100f).roundToInt()}%",
+                    value = settings.navBarWidthFraction,
+                    valueRange = 0.72f..1.0f,
+                    isTablet = isTablet,
+                    onValueChange = { w ->
+                        AppearanceSettingsRepository.update { it.copy(navBarWidthFraction = w) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DevChipRow(
+                    title = "Bar Position",
+                    description = "Place the floating navigation bar at the bottom or top.",
+                    isTablet = isTablet,
+                ) {
+                    com.nuvio.app.core.ui.appearance.NavPlayNavBarPosition.entries.forEach { pos ->
+                        GlassChip(
+                            label = pos.label,
+                            selected = settings.navBarPosition == pos,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(navBarPosition = pos) }
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                DevChipRow(
+                    title = "Bar Shape",
+                    description = "Quick shape presets or fine-tune corner radius below.",
+                    isTablet = isTablet,
+                ) {
+                    listOf(
+                        32 to "Pill",
+                        18 to "Rounded",
+                        12 to "Squircle",
+                        4 to "Sharp",
+                    ).forEach { (radius, label) ->
+                        GlassChip(
+                            label = label,
+                            selected = settings.navBarCornerRadiusDp == radius,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(navBarCornerRadiusDp = radius) }
+                            },
+                        )
+                    }
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                DevSliderRow(
                     title = "Bar Corner Radius",
                     valueLabel = "${settings.navBarCornerRadiusDp} dp",
                     value = settings.navBarCornerRadiusDp.toFloat(),
@@ -232,6 +280,16 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                     isTablet = isTablet,
                     onValueChange = { r ->
                         AppearanceSettingsRepository.update { it.copy(navBarCornerRadiusDp = r.roundToInt()) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Dynamic Island Split on Scroll",
+                    description = "Scrolling up splits main tabs on the left and Profile into a round island on the right; scrolling down merges into one pill.",
+                    checked = settings.navBarDynamicIslandEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.update { it.copy(navBarDynamicIslandEnabled = enabled) }
                     },
                 )
             }
@@ -489,6 +547,39 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = { show ->
                         AppearanceSettingsRepository.update { it.copy(showContinueWatchingSection = show) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Poster Depth Effect",
+                    description = "Adds 3D elevation shadow and specular rim lighting to movie posters.",
+                    checked = settings.posterDepthEffectEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.update { it.copy(posterDepthEffectEnabled = enabled) }
+                    },
+                )
+                if (settings.posterDepthEffectEnabled) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    DevSliderRow(
+                        title = "Poster Depth Intensity",
+                        valueLabel = "${(settings.posterDepthStrength * 100f).roundToInt()}%",
+                        value = settings.posterDepthStrength,
+                        valueRange = 0.1f..1.0f,
+                        isTablet = isTablet,
+                        onValueChange = { strength ->
+                            AppearanceSettingsRepository.update { it.copy(posterDepthStrength = strength) }
+                        },
+                    )
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Moving Poster Transitions",
+                    description = "Smooth spring placement and fade animations when Home poster rows update.",
+                    checked = settings.homePosterTransitionsEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.update { it.copy(homePosterTransitionsEnabled = enabled) }
                     },
                 )
             }

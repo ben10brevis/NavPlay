@@ -99,6 +99,10 @@ android {
     }
     sourceSets.getByName("main").baselineProfiles.directories.add("src/main/generated/baselineProfiles")
 
+    val isLiteBuild = providers.gradleProperty("navplay.lite")
+        .map(String::toBooleanStrict)
+        .getOrElse(false)
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -107,16 +111,35 @@ android {
             // Also extracts the Usenet engine to nativeLibraryDir, where it can be executed.
             useLegacyPackaging = true
             // Packaged exactly as published, so its checksum stays verifiable.
-            keepDebugSymbols += "**/libnuvio_usenet.so"
+            if (!isLiteBuild) {
+                keepDebugSymbols += "**/libnuvio_usenet.so"
+            }
             // Audio Sync uses the JNI API; these unused native APIs duplicate runtime code.
             excludes += listOf("lib/*/libsherpa-onnx-c-api.so", "lib/*/libsherpa-onnx-cxx-api.so")
-            pickFirsts += listOf(
-                "lib/*/libc++_shared.so",
-                "lib/*/libavcodec.so",
-                "lib/*/libavutil.so",
-                "lib/*/libswscale.so",
-                "lib/*/libswresample.so"
-            )
+            if (isLiteBuild) {
+                excludes += listOf(
+                    "**/libmpv.so",
+                    "**/libmpvjni.so",
+                    "**/libav*.so",
+                    "**/libsw*.so",
+                    "**/libpostproc.so",
+                    "**/libsherpa-onnx*.so",
+                    "**/libonnxruntime*.so",
+                    "**/libnuvio_usenet.so",
+                    "**/libtorrserver.so",
+                    "**/libnuvio_engine.so",
+                    "lib/x86/*",
+                    "lib/x86_64/*",
+                )
+            } else {
+                pickFirsts += listOf(
+                    "lib/*/libc++_shared.so",
+                    "lib/*/libavcodec.so",
+                    "lib/*/libavutil.so",
+                    "lib/*/libswscale.so",
+                    "lib/*/libswresample.so"
+                )
+            }
         }
     }
 

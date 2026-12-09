@@ -177,6 +177,12 @@ enum class NavPlayContentRegion(
 }
 
 @Serializable
+enum class NavPlayNavBarPosition(val label: String) {
+    BOTTOM("Bottom"),
+    TOP("Top"),
+}
+
+@Serializable
 data class AppearanceSettings(
     // Theme
     val themeMode: NavPlayThemeMode = NavPlayThemeMode.AMOLED_BLACK,
@@ -222,6 +228,12 @@ data class AppearanceSettings(
     val navBarShowLibraryTab: Boolean = true,
     val navBarHeightDp: Int = 62,
     val navBarCornerRadiusDp: Int = 32,
+    val navBarWidthFraction: Float = 1.0f,
+    val navBarPosition: NavPlayNavBarPosition = NavPlayNavBarPosition.BOTTOM,
+    val navBarDynamicIslandEnabled: Boolean = false,
+    val posterDepthEffectEnabled: Boolean = false,
+    val posterDepthStrength: Float = 0.6f,
+    val homePosterTransitionsEnabled: Boolean = true,
 
     // Developer UI geometry & overrides
     val cardBorderWidthDp: Float = 0.75f,
@@ -265,6 +277,8 @@ data class AppearanceSettings(
         cardRadiusDp = cardRadiusDp.coerceIn(0, 28),
         navBarHeightDp = navBarHeightDp.coerceIn(48, 76),
         navBarCornerRadiusDp = navBarCornerRadiusDp.coerceIn(0, 36),
+        navBarWidthFraction = navBarWidthFraction.coerceIn(0.72f, 1.0f),
+        posterDepthStrength = posterDepthStrength.coerceIn(0f, 1f),
         cardBorderWidthDp = cardBorderWidthDp.coerceIn(0f, 2.5f),
         cardElevationDp = cardElevationDp.coerceIn(0, 16),
         uiDensityScale = uiDensityScale.coerceIn(0.85f, 1.15f),

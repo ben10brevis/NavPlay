@@ -1,16 +1,33 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,14 +97,6 @@ internal actual fun FloatingNavigationBar(
         },
         label = "jelly_labels",
     )
-    val layoutDirection = LocalLayoutDirection.current
-    val isRtl = layoutDirection == LayoutDirection.Rtl
-    val selectedIndex = items.indexOfFirst { it.selected }
-    val visualSelectedIndex = visualNavIndex(selectedIndex, items.size, isRtl)
-    val motion = remember(items.size, isRtl) { JellyMotion(visualSelectedIndex, items.size) }
-    val currentItems by rememberUpdatedState(items)
-    val currentIsRtl by rememberUpdatedState(isRtl)
-    val density = LocalDensity.current
     val iconSize = if (compactSize) 24.dp else 28.dp
     val labelHeight = jellyTabLabelHeight(items, compactSize)
     val configuredBaseHeight = appearance.navBarHeightDp.dp
@@ -96,7 +105,142 @@ internal actual fun FloatingNavigationBar(
         iconSize + labelHeight * labelFraction + 16.dp,
     )
     val navCornerShape = RoundedCornerShape(appearance.navBarCornerRadiusDp.coerceIn(0, 50).dp)
-    val horizontalPadding = 58.dp - 30.dp * labelFraction
+    val widthFraction = appearance.navBarWidthFraction.coerceIn(0.72f, 1.0f)
+    val maxBarWidth = 400.dp * widthFraction
+    val horizontalPadding = (58.dp - 30.dp * labelFraction) * widthFraction
+    val isDynamicIslandSplit = appearance.navBarDynamicIslandEnabled &&
+        !compactSize &&
+        items.size >= 2 &&
+        labelFraction > 0.5f
+    val splitGap by animateDpAsState(
+        targetValue = if (isDynamicIslandSplit) 10.dp else 0.dp,
+        animationSpec = if (appearance.animationsEnabled) {
+            spring(stiffness = 380f, dampingRatio = 0.78f)
+        } else {
+            tween(0)
+        },
+        label = "dynamic_island_gap",
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(contentPadding)
+            .padding(horizontal = horizontalPadding),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        if (appearance.navBarDynamicIslandEnabled && !compactSize && items.size >= 2) {
+            AnimatedContent(
+                targetState = isDynamicIslandSplit,
+                transitionSpec = {
+                    if (appearance.animationsEnabled) {
+                        (fadeIn(tween(220)) + scaleIn(tween(240), initialScale = 0.94f))
+                            .togetherWith(fadeOut(tween(180)) + scaleOut(tween(200), targetScale = 0.94f))
+                    } else {
+                        fadeIn(tween(0)).togetherWith(fadeOut(tween(0)))
+                    }
+                },
+                label = "DynamicIslandSplit",
+            ) { splitActive ->
+                if (splitActive) {
+                    val mainItems = items.dropLast(1)
+                    val profileItem = items.last()
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = maxBarWidth)
+                            .fillMaxWidth()
+                            .height(trackHeight),
+                        horizontalArrangement = Arrangement.spacedBy(splitGap),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        JellyFloatingBarPill(
+                            items = mainItems,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(trackHeight),
+                            labelFraction = labelFraction,
+                            compactSize = compactSize,
+                            iconSize = iconSize,
+                            navCornerShape = navCornerShape,
+                            hazeState = hazeState,
+                            glowStrength = glowStrength,
+                            accentColor = accentColor,
+                            selectedSurface = selectedSurface,
+                        )
+                        JellyFloatingBarPill(
+                            items = listOf(profileItem),
+                            modifier = Modifier
+                                .size(trackHeight),
+                            labelFraction = labelFraction,
+                            compactSize = compactSize,
+                            iconSize = iconSize,
+                            navCornerShape = RoundedCornerShape(50),
+                            hazeState = hazeState,
+                            glowStrength = glowStrength,
+                            accentColor = accentColor,
+                            selectedSurface = selectedSurface,
+                        )
+                    }
+                } else {
+                    JellyFloatingBarPill(
+                        items = items,
+                        modifier = Modifier
+                            .widthIn(max = maxBarWidth)
+                            .fillMaxWidth()
+                            .height(trackHeight),
+                        labelFraction = labelFraction,
+                        compactSize = compactSize,
+                        iconSize = iconSize,
+                        navCornerShape = navCornerShape,
+                        hazeState = hazeState,
+                        glowStrength = glowStrength,
+                        accentColor = accentColor,
+                        selectedSurface = selectedSurface,
+                    )
+                }
+            }
+        } else {
+            JellyFloatingBarPill(
+                items = items,
+                modifier = Modifier
+                    .widthIn(max = maxBarWidth)
+                    .fillMaxWidth()
+                    .height(trackHeight),
+                labelFraction = labelFraction,
+                compactSize = compactSize,
+                iconSize = iconSize,
+                navCornerShape = navCornerShape,
+                hazeState = hazeState,
+                glowStrength = glowStrength,
+                accentColor = accentColor,
+                selectedSurface = selectedSurface,
+            )
+        }
+    }
+}
+
+@Composable
+private fun JellyFloatingBarPill(
+    items: List<FloatingNavigationItem>,
+    modifier: Modifier,
+    labelFraction: Float,
+    compactSize: Boolean,
+    iconSize: androidx.compose.ui.unit.Dp,
+    navCornerShape: RoundedCornerShape,
+    hazeState: HazeState?,
+    glowStrength: Float,
+    accentColor: androidx.compose.ui.graphics.Color,
+    selectedSurface: androidx.compose.ui.graphics.Color,
+) {
+    val layoutDirection = LocalLayoutDirection.current
+    val isRtl = layoutDirection == LayoutDirection.Rtl
+    val selectedIndex = items.indexOfFirst { it.selected }
+    val visualSelectedIndex = visualNavIndex(selectedIndex, items.size, isRtl)
+    val motion = remember(items.size, isRtl) { JellyMotion(visualSelectedIndex, items.size) }
+    val currentItems by rememberUpdatedState(items)
+    val currentIsRtl by rememberUpdatedState(isRtl)
+    val density = LocalDensity.current
+    val labelHeight = jellyTabLabelHeight(items, compactSize)
 
     LaunchedEffect(visualSelectedIndex, items.size) {
         motion.select(visualSelectedIndex)
@@ -114,21 +258,20 @@ internal actual fun FloatingNavigationBar(
 
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(contentPadding)
-            .padding(horizontal = horizontalPadding),
-        contentAlignment = Alignment.BottomCenter,
+            .onSizeChanged {
+                motion.resize(it.width / density.density, it.height / density.density, items.size)
+            }
+            .pointerInput(motion, density, items.size, isRtl) {
+                detectJellyTabGestures(motion, density.density, { currentItems }, { currentIsRtl })
+            },
     ) {
         Box(
             modifier = Modifier
-                .widthIn(max = 400.dp)
-                .fillMaxWidth()
-                .height(trackHeight)
-                .onSizeChanged {
-                    motion.resize(it.width / density.density, it.height / density.density, items.size)
-                }
-                .pointerInput(motion, density, items.size, isRtl) {
-                    detectJellyTabGestures(motion, density.density, { currentItems }, { currentIsRtl })
+                .matchParentSize()
+                .graphicsLayer {
+                    val frame = motion.frame
+                    scaleX = frame.trackScale
+                    scaleY = frame.trackScale
                 },
         ) {
             Box(
@@ -136,75 +279,65 @@ internal actual fun FloatingNavigationBar(
                     .matchParentSize()
                     .graphicsLayer {
                         val frame = motion.frame
-                        scaleX = frame.trackScale
-                        scaleY = frame.trackScale
+                        transformOrigin = TransformOrigin(
+                            if (size.width > 0) frame.originX * density.density / size.width else 0.5f,
+                            0.5f,
+                        )
+                        scaleX = frame.trackScaleX
+                        translationY = frame.trackOffsetY * density.density
                     },
             ) {
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .graphicsLayer {
-                            val frame = motion.frame
-                            transformOrigin = TransformOrigin(
-                                if (size.width > 0) frame.originX * density.density / size.width else 0.5f,
-                                0.5f,
-                            )
-                            scaleX = frame.trackScaleX
-                            translationY = frame.trackOffsetY * density.density
-                        },
+                        .graphicsLayer { translationX = motion.frame.panelOffset * density.density },
                 ) {
                     Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .graphicsLayer { translationX = motion.frame.panelOffset * density.density },
+                        Modifier.matchParentSize()
+                            .clip(navCornerShape)
+                            .drawWithContent {
+                                drawContent()
+                                drawJellyGlow(motion.frame, accentColor.copy(alpha = accentColor.alpha * glowStrength))
+                            },
                     ) {
+                        GlassBarSurface(hazeState, Modifier.matchParentSize(), glowStrength)
+                    }
+                    Box(
+                        Modifier.matchParentSize().drawWithContent {
+                            if (selectedIndex >= 0) {
+                                clipPath(jellyPillPath(motion.frame, items.size), ClipOp.Difference) {
+                                    this@drawWithContent.drawContent()
+                                }
+                            } else {
+                                drawContent()
+                            }
+                        },
+                    ) {
+                        JellyTabRow(
+                            items, labelHeight, labelFraction, motion, active = false,
+                            iconSize = iconSize, compactSize = compactSize, modifier = Modifier.matchParentSize(),
+                        )
+                    }
+                    if (selectedIndex >= 0) {
                         Box(
                             Modifier.matchParentSize()
-                                .clip(navCornerShape)
+                                .clearAndSetSemantics {}
                                 .drawWithContent {
-                                    drawContent()
-                                    drawJellyGlow(motion.frame, accentColor.copy(alpha = accentColor.alpha * glowStrength))
+                                    drawJellyPill(
+                                        motion.frame,
+                                        items.size,
+                                        selectedSurface,
+                                        accentColor.copy(alpha = accentColor.alpha * glowStrength),
+                                    ) { drawContent() }
                                 },
                         ) {
-                            GlassBarSurface(hazeState, Modifier.matchParentSize(), glowStrength)
-                        }
-                        Box(
-                            Modifier.matchParentSize().drawWithContent {
-                                if (selectedIndex >= 0) {
-                                    clipPath(jellyPillPath(motion.frame, items.size), ClipOp.Difference) {
-                                        this@drawWithContent.drawContent()
-                                    }
-                                } else {
-                                    drawContent()
-                                }
-                            },
-                        ) {
                             JellyTabRow(
-                                items, labelHeight, labelFraction, motion, active = false,
+                                items, labelHeight, labelFraction, motion, active = true,
                                 iconSize = iconSize, compactSize = compactSize, modifier = Modifier.matchParentSize(),
                             )
                         }
-                        if (selectedIndex >= 0) {
-                            Box(
-                                Modifier.matchParentSize()
-                                    .clearAndSetSemantics {}
-                                    .drawWithContent {
-                                        drawJellyPill(
-                                            motion.frame,
-                                            items.size,
-                                            selectedSurface,
-                                            accentColor.copy(alpha = accentColor.alpha * glowStrength),
-                                        ) { drawContent() }
-                                    },
-                            ) {
-                                JellyTabRow(
-                                    items, labelHeight, labelFraction, motion, active = true,
-                                    iconSize = iconSize, compactSize = compactSize, modifier = Modifier.matchParentSize(),
-                                )
-                            }
-                        }
-                        JellyTabTargets(items, labelHeight, labelFraction, motion, compactSize, Modifier.matchParentSize())
                     }
+                    JellyTabTargets(items, labelHeight, labelFraction, motion, compactSize, Modifier.matchParentSize())
                 }
             }
         }
