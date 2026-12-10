@@ -84,11 +84,17 @@ fun DetailActionButtons(
     onPlayLongClick: (() -> Unit)? = null,
 ) {
     val playPainter = appIconPainter(AppIconResource.PlayerPlay)
-    val isHotstar = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
-        com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR
-    val buttonHeight = if (isTablet) 56.dp else 52.dp
+    val ottExperience = com.nuvio.app.core.ui.ott.LocalOttExperience.current
+    val isHotstar = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR
+    val isNetflix = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.NETFLIX
+    val isPrimeVideo = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.PRIME_VIDEO
+    val buttonHeight = if (isTablet) 56.dp else if (isPrimeVideo) 48.dp else 52.dp
     val iconButtonSize = buttonHeight
-    val playShape = RoundedCornerShape(if (isHotstar) 8.dp else 40.dp)
+    val playShape = RoundedCornerShape(when {
+        isHotstar || isPrimeVideo -> 8.dp
+        isNetflix -> 6.dp
+        else -> 40.dp
+    })
     val hapticFeedback = LocalHapticFeedback.current
     var actionsExpanded by remember { mutableStateOf(false) }
     val menuProgress by animateFloatAsState(
@@ -134,11 +140,15 @@ fun DetailActionButtons(
                 shape = playShape,
                 color = when {
                     isHotstar && playEnabled -> Color.Transparent
+                    isPrimeVideo && playEnabled -> Color.White
+                    isNetflix && playEnabled -> Color(0xFF292929)
                     playEnabled -> MaterialTheme.colorScheme.onBackground
                     else -> MaterialTheme.colorScheme.surfaceVariant
                 },
                 contentColor = when {
                     isHotstar && playEnabled -> Color.White
+                    isPrimeVideo && playEnabled -> Color(0xFF111111)
+                    isNetflix && playEnabled -> Color.White
                     playEnabled -> MaterialTheme.colorScheme.background
                     else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 },
