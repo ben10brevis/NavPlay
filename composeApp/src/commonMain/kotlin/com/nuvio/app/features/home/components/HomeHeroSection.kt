@@ -160,6 +160,8 @@ fun HomeHeroSection(
 
     val ottExperience = com.nuvio.app.core.ui.ott.LocalOttExperience.current
     val isHotstar = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR
+    val isNetflix = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.NETFLIX
+    val isPrimeVideo = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.PRIME_VIDEO
 
     BoxWithConstraints(
         modifier = modifier
