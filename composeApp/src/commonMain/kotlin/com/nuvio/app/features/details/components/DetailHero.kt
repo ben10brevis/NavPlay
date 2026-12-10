@@ -287,7 +287,7 @@ fun DetailHero(
                             text = meta.genres.take(3).joinToString(" \u2022 "),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
+                            textAlign = if (editorialOttLayout) TextAlign.Start else TextAlign.Center,
                         )
                     }
                 }
