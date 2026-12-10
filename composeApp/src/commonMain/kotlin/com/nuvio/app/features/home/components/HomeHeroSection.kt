@@ -171,15 +171,27 @@ fun HomeHeroSection(
             )
             .clip(RoundedCornerShape(bottomStart = if (isHotstar) 0.dp else 28.dp, bottomEnd = if (isHotstar) 0.dp else 28.dp)),
     ) {
-        val layout = homeHeroLayout(
+        val baseLayout = homeHeroLayout(
             maxWidthDp = maxWidth.value,
             viewportHeightDp = viewportHeight?.value,
             mobileBelowSectionHeightHintDp = mobileBelowSectionHeightHint?.value,
         )
+        val layout = when {
+            !baseLayout.isTablet && isNetflix -> baseLayout.copy(
+                heroHeight = (maxHeight * 0.58f).coerceIn(340.dp, 480.dp),
+                bottomFadeHeight = 180.dp,
+            )
+            !baseLayout.isTablet && isPrimeVideo -> baseLayout.copy(
+                heroHeight = (maxHeight * 0.78f).coerceIn(560.dp, 700.dp),
+                bottomFadeHeight = 190.dp,
+            )
+            else -> baseLayout
+        }
         val isNavPlayMobile = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY &&
             !layout.isTablet
         val isHotstarMobile = isHotstar && !layout.isTablet
-        val isPortraitStackMobile = isNavPlayMobile || isHotstarMobile
+        val isPrimeVideoMobile = isPrimeVideo && !layout.isTablet
+        val isPortraitStackMobile = isNavPlayMobile || isHotstarMobile || isPrimeVideoMobile
         val heroWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
         val heroHeightPx = with(LocalDensity.current) { layout.heroHeight.toPx() }
         val scrollOffsetPx by remember(listState, heroHeightPx) {
@@ -313,7 +325,7 @@ fun HomeHeroSection(
                                 alignment = backdropFocus.focusedAlignment(
                                     if (layout.isTablet) Alignment.TopCenter else Alignment.Center,
                                 ),
-                                contentScale = if (isPortraitStackMobile) ContentScale.Crop else ContentScale.Fit,
+                                contentScale = ContentScale.Crop,
                                 onSuccess = { state -> backdropFocus.onImageLoaded(state.result.image) },
                                 onError = { backdropFocus.onImageFailed() },
                             )
@@ -376,7 +388,7 @@ fun HomeHeroSection(
                         ),
                 )
 
-                if (isHotstarMobile) {
+                if (isHotstarMobile || isPrimeVideoMobile) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
