@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -143,8 +144,7 @@ fun AppUpdaterHost(
             if (showBanner && update?.isForced == true) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 1.dp)
+                        .fillMaxSize()
                         .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.48f))
                         .clickable { },
                 )
