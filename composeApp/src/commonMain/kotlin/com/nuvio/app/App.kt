@@ -53,35 +53,35 @@ fun App(
     AppEnvironment {
         val updaterController = rememberAppUpdaterController()
         AppUpdaterHost(controller = updaterController) {
-        val resolvedInitialTab = if (initialTab == AppScreenTab.Home) {
-            when (AppearanceSettingsRepository.settings.value.defaultLandingTab) {
-                NavPlayLandingTab.HOME -> AppScreenTab.Home
-                NavPlayLandingTab.SEARCH -> AppScreenTab.Search
-                NavPlayLandingTab.LIBRARY -> AppScreenTab.Library
+            val resolvedInitialTab = if (initialTab == AppScreenTab.Home) {
+                when (AppearanceSettingsRepository.settings.value.defaultLandingTab) {
+                    NavPlayLandingTab.HOME -> AppScreenTab.Home
+                    NavPlayLandingTab.SEARCH -> AppScreenTab.Search
+                    NavPlayLandingTab.LIBRARY -> AppScreenTab.Library
+                }
+            } else {
+                initialTab
             }
-        } else {
-            initialTab
-        }
-        AppGate(
-            initialTab = resolvedInitialTab,
-            initialRoute = initialRoute,
-            useNativeNavigation = useNativeNavigation,
-            useNativeTabBar = useNativeTabBar,
-            useTabletFloatingTabBar = useTabletFloatingTabBar,
-            ownsAppRuntime = ownsAppRuntime,
-            bypassAppGate = bypassAppGate,
-            renderMainContent = true,
-            onNavigate = onNavigate,
-            onGoBack = onGoBack,
-            onReplace = onReplace,
-            onActivate = onActivate,
-            onAppReady = onAppReady,
-            onMainContentMountChanged = null,
-            onMainContentVisibleChanged = null,
-            onTabTitles = onTabTitles,
-            nativeProfileSwitcherController = nativeProfileSwitcherController,
-            appGateController = appGateController,
-        )
+            AppGate(
+                initialTab = resolvedInitialTab,
+                initialRoute = initialRoute,
+                useNativeNavigation = useNativeNavigation,
+                useNativeTabBar = useNativeTabBar,
+                useTabletFloatingTabBar = useTabletFloatingTabBar,
+                ownsAppRuntime = ownsAppRuntime,
+                bypassAppGate = bypassAppGate,
+                renderMainContent = true,
+                onNavigate = onNavigate,
+                onGoBack = onGoBack,
+                onReplace = onReplace,
+                onActivate = onActivate,
+                onAppReady = onAppReady,
+                onMainContentMountChanged = null,
+                onMainContentVisibleChanged = null,
+                onTabTitles = onTabTitles,
+                nativeProfileSwitcherController = nativeProfileSwitcherController,
+                appGateController = appGateController,
+            )
         }
     }
 }
