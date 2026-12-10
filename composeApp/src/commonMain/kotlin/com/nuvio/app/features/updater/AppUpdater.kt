@@ -29,6 +29,7 @@ data class AppUpdate(
     val assetName: String,
     val assetUrl: String,
     val assetSizeBytes: Long?,
+    val isForced: Boolean = false,
 )
 
 data class AppUpdaterUiState(
