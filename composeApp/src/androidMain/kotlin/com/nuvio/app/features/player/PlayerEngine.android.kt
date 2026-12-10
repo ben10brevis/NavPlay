@@ -2391,10 +2391,12 @@ private class NuvioLibmpvView(
             override fun applyAudioLanguagePreferences(languages: List<String>) {
                 executeMpv {
                     mpv.setPropertyString("alang", languages.joinToString(","))
-                    mpv.getPropertyString("aid")?.takeIf { it.toIntOrNull() != null }?.let { currentId ->
+                    val currentId = mpv.getPropertyString("aid")?.takeIf { it.toIntOrNull() != null }
+                    if (currentId != null) {
                         mpv.setPropertyString("aid", currentId)
+                    } else {
+                        mpv.setPropertyString("aid", "auto")
                     }
-                    mpv.setPropertyString("aid", "auto")
                 }
             }
 

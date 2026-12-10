@@ -53,7 +53,8 @@ object ResumePromptRepository {
                 ProfileRepository.activeProfileId, meta.id, meta.videos, settings.includeWatched,
                 watchedShuffleEpisodes(meta.id, meta.type, meta.videos, WatchedRepository.uiState.value.watchedKeys),
                 shuffleEpisodeProgress(meta.id, WatchProgressRepository.uiState.value.entries),
-                ShuffleSurface.PLAYBACK, current = entry.seasonNumber!! to entry.episodeNumber!!,
+                ShuffleSurface.PLAYBACK,
+                current = entry.seasonNumber?.let { s -> entry.episodeNumber?.let { e -> s to e } },
             )
         } else meta.nextReleasedEpisodeAfter(
             seasonNumber = entry.seasonNumber,

@@ -368,6 +368,7 @@ fun MetaDetailsScreen(
             commentsCurrentPage = result.currentPage
             commentsPageCount = result.pageCount
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             commentsError = e.message ?: getString(Res.string.details_comments_load_failed)
         }
         isCommentsLoading = false
@@ -549,6 +550,7 @@ fun MetaDetailsScreen(
                                     tab.key to (snapshot[tab.key] == true)
                                 }
                             }.onFailure { error ->
+                                if (error is kotlinx.coroutines.CancellationException) throw error
                                 pickerError = error.message ?: getString(Res.string.trakt_lists_load_failed)
                             }
                             pickerPending = false
