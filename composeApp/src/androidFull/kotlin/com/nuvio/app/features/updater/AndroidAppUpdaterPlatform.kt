@@ -44,6 +44,13 @@ object AndroidAppUpdaterPlatform {
 
     fun getSupportedAbis(): List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
 
+    fun isLiteBuild(): Boolean = runCatching {
+        requireContext().packageManager
+            .getApplicationInfo(requireContext().packageName, ContextCompatFlags.GET_META_DATA)
+            .metaData
+            ?.getBoolean("com.navplay.LITE_BUILD", false) == true
+    }.getOrDefault(false)
+
     fun isDebugBuild(): Boolean {
         val context = appContext ?: return false
         return context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
