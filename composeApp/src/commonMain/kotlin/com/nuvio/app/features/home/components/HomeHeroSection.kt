@@ -178,6 +178,8 @@ fun HomeHeroSection(
         )
         val isNavPlayMobile = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY &&
             !layout.isTablet
+        val isHotstarMobile = isHotstar && !layout.isTablet
+        val isPortraitStackMobile = isNavPlayMobile || isHotstarMobile
         val heroWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
         val heroHeightPx = with(LocalDensity.current) { layout.heroHeight.toPx() }
         val scrollOffsetPx by remember(listState, heroHeightPx) {
@@ -230,7 +232,7 @@ fun HomeHeroSection(
                 Box(modifier = Modifier.fillMaxSize())
             }
 
-            if (isNavPlayMobile) {
+            if (isPortraitStackMobile) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -268,7 +270,7 @@ fun HomeHeroSection(
             }
 
             Box(
-                modifier = if (isNavPlayMobile) {
+                modifier = if (isPortraitStackMobile) {
                     Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth(0.86f)
@@ -286,7 +288,7 @@ fun HomeHeroSection(
                 ) {
                     visiblePages.forEach { layer ->
                         key(layer.itemIndex) {
-                            val layerImageUrl = if (isNavPlayMobile) {
+                            val layerImageUrl = if (isPortraitStackMobile) {
                                 items[layer.itemIndex].poster ?: items[layer.itemIndex].banner
                             } else {
                                 items[layer.itemIndex].banner ?: items[layer.itemIndex].poster
@@ -299,19 +301,19 @@ fun HomeHeroSection(
                                     .fillMaxSize()
                                     .graphicsLayer {
                                         alpha = layer.visibility * backdropFocus.revealAlpha
-                                        translationX = if (isNavPlayMobile) {
+                                        translationX = if (isPortraitStackMobile) {
                                             layer.offset * heroWidthPx * 0.16f
                                         } else {
                                             0f
                                         }
                                         translationY = 0f
-                                        scaleX = if (isNavPlayMobile) 0.96f + (0.04f * layer.visibility) else 1f
-                                        scaleY = if (isNavPlayMobile) 0.96f + (0.04f * layer.visibility) else 1f
+                                        scaleX = if (isPortraitStackMobile) 0.96f + (0.04f * layer.visibility) else 1f
+                                        scaleY = if (isPortraitStackMobile) 0.96f + (0.04f * layer.visibility) else 1f
                                     },
                                 alignment = backdropFocus.focusedAlignment(
                                     if (layout.isTablet) Alignment.TopCenter else Alignment.Center,
                                 ),
-                                contentScale = if (isNavPlayMobile) ContentScale.Crop else ContentScale.Fit,
+                                contentScale = if (isPortraitStackMobile) ContentScale.Crop else ContentScale.Fit,
                                 onSuccess = { state -> backdropFocus.onImageLoaded(state.result.image) },
                                 onError = { backdropFocus.onImageFailed() },
                             )
@@ -349,7 +351,7 @@ fun HomeHeroSection(
                     )
                 }
 
-                if (!isNavPlayMobile) Text(
+                if (!isPortraitStackMobile) Text(
                     text = "NAVPLAY",
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -420,7 +422,7 @@ fun HomeHeroSection(
                         Spacer(modifier = Modifier.height(14.dp))
                         val tokens = MaterialTheme.nuvio
                         val appearance = LocalAppearanceSettings.current
-                        if (isNavPlayMobile) {
+                        if (isPortraitStackMobile) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
