@@ -3,4 +3,10 @@
 
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <application>
+        <meta-data
+            android:name="com.navplay.LITE_BUILD"
+            android:value="${navplayLiteBuild}" />
+    </application>
+
 </manifest>
