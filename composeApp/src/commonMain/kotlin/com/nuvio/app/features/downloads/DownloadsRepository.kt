@@ -365,7 +365,7 @@ object DownloadsRepository {
                     } else {
                         current.copy(
                             status = DownloadStatus.Failed,
-                            errorMessage = message.ifBlank { runBlocking { getString(Res.string.download_failed) } },
+                            errorMessage = message.ifBlank { "Download failed" },
                             updatedAtEpochMs = DownloadsClock.nowEpochMs(),
                         )
                     }
@@ -383,19 +383,27 @@ object DownloadsRepository {
         activeHandles[item.id] = handle
     }
 
+    private val stateLock = Any()
+
     private fun mutateItem(downloadId: String, transform: (DownloadItem) -> DownloadItem) {
-        var changed = false
-        val updated = _uiState.value.items.map { item ->
-            if (item.id == downloadId) {
-                changed = true
-                transform(item)
+        val updated = synchronized(stateLock) {
+            var changed = false
+            val next = _uiState.value.items.map { item ->
+                if (item.id == downloadId) {
+                    changed = true
+                    transform(item)
+                } else {
+                    item
+                }
+            }
+            if (changed) {
+                publish(next)
+                next
             } else {
-                item
+                null
             }
         }
-
-        if (changed) {
-            publish(updated)
+        if (updated != null) {
             persist()
         }
     }

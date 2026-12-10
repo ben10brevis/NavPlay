@@ -226,15 +226,22 @@ internal fun MainTabsDestination(
                 }
 
                 if (isTabletLayout && !useNativeBottomTabs) {
+                    val ottShowsTopBar = com.nuvio.app.core.ui.ott.LocalOttThemeTokens.current.showTopCategoryBar
                     val tabletNavBarScrollState = remember { NuvioNavBarScrollState().apply { collapse() } }
                     FloatingNavigationBar(
-                        modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 416.dp),
+                        modifier = Modifier
+                            .align(if (ottShowsTopBar) Alignment.BottomCenter else Alignment.TopCenter)
+                            .widthIn(max = 416.dp),
                         scrollState = tabletNavBarScrollState,
                         hazeState = navBarHazeState,
-                        contentPadding = PaddingValues(
-                            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 10.dp,
-                            bottom = 8.dp,
-                        ),
+                        contentPadding = if (ottShowsTopBar) {
+                            com.nuvio.app.core.ui.floatingNavigationBarPadding()
+                        } else {
+                            PaddingValues(
+                                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 10.dp,
+                                bottom = 8.dp,
+                            )
+                        },
                         compactSize = true,
                         items = floatingNavigationItems,
                         glowEnabled = navBarGlowEnabled,
@@ -256,7 +263,7 @@ internal fun MainTabsDestination(
                             .then(if (navBarTop) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier),
                         scrollState = navBarScrollState,
                         hazeState = navBarHazeState,
-                        contentPadding = if (navBarTop) PaddingValues(top = 8.dp) else PaddingValues(0.dp),
+                        contentPadding = if (navBarTop) PaddingValues(top = 8.dp) else com.nuvio.app.core.ui.floatingNavigationBarPadding(),
                         items = floatingNavigationItems,
                         glowEnabled = navBarGlowEnabled,
                     )

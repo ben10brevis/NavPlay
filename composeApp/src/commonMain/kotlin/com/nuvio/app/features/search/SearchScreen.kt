@@ -381,17 +381,6 @@ fun SearchScreen(
                     )
                 }
             }
-            if (isPrimeVideo) {
-                item(key = "prime_genre_heading") {
-                    Text(
-                        text = "Genres",
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
                 discoverContent(
                     sectionTitle = if (isPrimeVideo) "Genres" else null,
                     languageFilter = primeLanguageFilter.takeIf { isPrimeVideo },

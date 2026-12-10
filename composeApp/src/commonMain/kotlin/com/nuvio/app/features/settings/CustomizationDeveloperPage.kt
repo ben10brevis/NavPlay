@@ -782,12 +782,14 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.size(6.dp))
                     Text(
                         text = "Reset",
                         style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
