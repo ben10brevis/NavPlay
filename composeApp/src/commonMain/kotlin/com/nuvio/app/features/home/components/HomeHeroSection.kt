@@ -183,6 +183,9 @@ fun HomeHeroSection(
             )
             !baseLayout.isTablet && isPrimeVideo -> baseLayout.copy(
                 heroHeight = (maxHeight * 0.78f).coerceIn(560.dp, 700.dp),
+                contentWidthFraction = 0.92f,
+                contentHorizontalPadding = 20.dp,
+                contentVerticalPadding = 20.dp,
                 bottomFadeHeight = 190.dp,
             )
             else -> baseLayout
@@ -443,7 +446,7 @@ fun HomeHeroSection(
                             },
                         )
                         .padding(vertical = layout.contentVerticalPadding),
-                    horizontalAlignment = if (layout.isTablet) Alignment.Start else Alignment.CenterHorizontally,
+                    horizontalAlignment = if (layout.isTablet || isPrimeVideo) Alignment.Start else Alignment.CenterHorizontally,
                 ) {
                     Box(
                         modifier = Modifier
@@ -466,6 +469,7 @@ fun HomeHeroSection(
                                         layout = layout,
                                         showImdbRating = showImdbRating && appearance.showRatings,
                                         showMdbListRatings = showMdbListRatings && appearance.showRatings,
+                                        isPrimeVideo = isPrimeVideoMobile,
                                         onItemClick = onItemClick,
                                     )
                                 }
@@ -525,6 +529,49 @@ fun HomeHeroSection(
                                             tint = Color.White,
                                             modifier = Modifier.size(25.dp),
                                         )
+                                    }
+                                }
+                            }
+                        } else if (isPrimeVideoMobile) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    modifier = Modifier.weight(1f).clickable(enabled = onItemClick != null) {
+                                        onItemClick?.invoke(currentItem)
+                                    },
+                                    color = Color.White,
+                                    contentColor = Color.Black,
+                                    shape = RoundedCornerShape(8.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(19.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Play Movie", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                Surface(
+                                    modifier = Modifier.weight(1f).clickable(enabled = onItemClick != null) {
+                                        onItemClick?.invoke(currentItem)
+                                    },
+                                    color = Color(0xFF30343A),
+                                    contentColor = Color.White,
+                                    shape = RoundedCornerShape(8.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Download", fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -714,6 +761,7 @@ private fun HeroContentBlock(
     layout: HomeHeroLayout,
     showImdbRating: Boolean,
     showMdbListRatings: Boolean,
+    isPrimeVideo: Boolean,
     onItemClick: ((MetaPreview) -> Unit)?,
 ) {
     var logoLoadError by remember(item.type, item.id, item.logo) {
@@ -737,7 +785,7 @@ private fun HeroContentBlock(
                     .clickable(enabled = onItemClick != null) {
                         onItemClick?.invoke(item)
                     },
-                alignment = if (layout.isTablet) Alignment.CenterStart else Alignment.Center,
+                alignment = if (layout.isTablet || isPrimeVideo) Alignment.CenterStart else Alignment.Center,
                 contentScale = ContentScale.Fit,
                 onError = { logoLoadError = true },
             )
@@ -756,7 +804,7 @@ private fun HeroContentBlock(
                 },
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Black,
-                textAlign = if (layout.isTablet) TextAlign.Start else TextAlign.Center,
+                textAlign = if (layout.isTablet || isPrimeVideo) TextAlign.Start else TextAlign.Center,
                 maxLines = 3,
                 overflow = TextOverflow.Clip,
             )
