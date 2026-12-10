@@ -267,7 +267,7 @@ fun DetailHero(
                                 .fillMaxWidth(if (editorialOttLayout) 0.72f else if (isTablet) 0.56f else 0.6f)
                                 .widthIn(max = contentMaxWidth)
                                 .height(if (isTablet) 72.dp else 80.dp),
-                            alignment = Alignment.Center,
+                            alignment = if (editorialOttLayout) Alignment.CenterStart else Alignment.Center,
                             contentScale = ContentScale.Fit,
                             onError = { logoLoadError = true },
                         )
@@ -277,7 +277,7 @@ fun DetailHero(
                             modifier = Modifier.fillMaxWidth(),
                             style = if (isTablet) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayLarge,
                             color = MaterialTheme.colorScheme.onBackground,
-                            textAlign = TextAlign.Center,
+                            textAlign = if (editorialOttLayout) TextAlign.Start else TextAlign.Center,
                         )
                     }
 
@@ -296,8 +296,10 @@ fun DetailHero(
     }
 }
 
-private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean): Dp =
-    if (!isTablet) {
+private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean, editorialOttLayout: Boolean): Dp =
+    if (!isTablet && editorialOttLayout) {
+        (maxWidth * 0.92f).coerceIn(300.dp, 390.dp)
+    } else if (!isTablet) {
         (maxWidth * 1.33f).coerceIn(420.dp, 760.dp)
     } else {
         (maxWidth * 0.42f).coerceIn(300.dp, 420.dp)
