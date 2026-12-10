@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -49,7 +50,7 @@ internal fun OttHomeTopHeaderBar(
             .background(tokens.surfaceNav.copy(alpha = if (isHotstar) 0.96f else 0.92f))
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -71,7 +72,7 @@ internal fun OttHomeTopHeaderBar(
             } else {
                 TextStyle(
                     color = tokens.accent,
-                    fontSize = 18.sp,
+                    fontSize = if (isPrime) 17.sp else 18.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = if (isPrime) 0.4.sp else 1.1.sp,
                 )
@@ -114,13 +115,16 @@ internal fun OttHomeTopHeaderBar(
                 }
                 Box(
                     modifier = pillModifier
+                        .weight(1f)
                         .clickable { onSelectCategory(key) }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                        .padding(horizontal = 5.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = label,
+                        maxLines = 1,
                         color = if (selected) tokens.textPrimary else tokens.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     )
                 }
