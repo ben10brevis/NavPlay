@@ -81,7 +81,7 @@ internal object AppUpdaterRepository {
             AppUpdate(
                 tag = tag,
                 title = release.name?.takeIf { it.isNotBlank() } ?: tag,
-                notes = release.body.orEmpty(),
+                notes = release.body.orEmpty()\n                    .replace("<!-- navplay-force-update -->", "", ignoreCase = true)\n                    .replace(Regex("(?im)^\\\\s*NAVPLAY-FORCE-UPDATE\\\\s*:\\\\s*true\\\\s*$"), "")\n                    .trim(),
                 releaseUrl = release.htmlUrl,
                 assetName = asset.name,
                 assetUrl = asset.browserDownloadUrl,
