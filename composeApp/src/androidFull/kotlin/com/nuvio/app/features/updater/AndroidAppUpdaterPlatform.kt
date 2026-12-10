@@ -46,7 +46,7 @@ object AndroidAppUpdaterPlatform {
 
     fun isLiteBuild(): Boolean = runCatching {
         requireContext().packageManager
-            .getApplicationInfo(requireContext().packageName, ContextCompatFlags.GET_META_DATA)
+            .getApplicationInfo(requireContext().packageName, android.content.pm.PackageManager.GET_META_DATA)
             .metaData
             ?.getBoolean("com.navplay.LITE_BUILD", false) == true
     }.getOrDefault(false)
