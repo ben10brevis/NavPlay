@@ -247,6 +247,7 @@ fun SearchScreen(
         }
 
         var hotstarFilter by rememberSaveable { mutableStateOf("ALL") }
+        var primeLanguageFilter by rememberSaveable { mutableStateOf("All") }
         val ottExperience = com.nuvio.app.core.ui.ott.LocalOttExperience.current
         val isHotstar = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR
         val isPrimeVideo = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.PRIME_VIDEO
@@ -379,8 +380,27 @@ fun SearchScreen(
                     )
                 }
             }
+            if (isPrimeVideo) {
+                item(key = "prime_genre_heading") {
+                    Text(
+                        text = "Genres",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
                 discoverContent(
-                    state = discoverUiState,
+                    state = if (isPrimeVideo && primeLanguageFilter != "All") {
+                        discoverUiState.copy(
+                            items = discoverUiState.items.filter {
+                                it.language?.contains(primeLanguageFilter, ignoreCase = true) == true
+                            },
+                        )
+                    } else {
+                        discoverUiState
+                    },
                     isSourceLoading = addonManifestsLoading,
                     columns = discoverColumns,
                     networkCondition = networkStatusUiState.condition,
@@ -403,6 +423,47 @@ fun SearchScreen(
                     onPosterClick = onPosterClick,
                     onPosterLongClick = onPosterLongClick,
                 )
+                if (isPrimeVideo) {
+                    item(key = "prime_languages_heading") {
+                        Text(
+                            text = "Languages",
+                            modifier = Modifier.padding(start = 16.dp, top = 18.dp, bottom = 8.dp),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    item(key = "prime_languages") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            listOf("All", "English", "Hindi", "Bengali", "Telugu").forEach { language ->
+                                val selected = primeLanguageFilter == language
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(
+                                            if (selected) androidx.compose.ui.graphics.Color(0xFF00A8E1)
+                                            else androidx.compose.ui.graphics.Color(0xFF080D18),
+                                        )
+                                        .clickable { primeLanguageFilter = language }
+                                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                                ) {
+                                    Text(
+                                        text = language,
+                                        color = androidx.compose.ui.graphics.Color.White,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             } else {
                 val normalizedQuery = query.trim()
                 val isWaitingForSearch = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
