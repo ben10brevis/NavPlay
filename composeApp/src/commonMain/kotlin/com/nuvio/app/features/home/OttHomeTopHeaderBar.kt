@@ -66,7 +66,12 @@ internal fun OttHomeTopHeaderBar(
             )
         } else {
             Text(
-                text = when (tokens.experience) {\n                    NavPlayOttExperience.NETFLIX -> "NETFLIX"\n                    NavPlayOttExperience.PRIME_VIDEO -> "prime video"\n                    NavPlayOttExperience.HOTSTAR -> "JioHotstar"\n                    NavPlayOttExperience.NAVPLAY -> "NAVPLAY"\n                },
+                text = when (tokens.experience) {
+                    NavPlayOttExperience.NETFLIX -> "NETFLIX"
+                    NavPlayOttExperience.PRIME_VIDEO -> "prime video"
+                    NavPlayOttExperience.HOTSTAR -> "JioHotstar"
+                    NavPlayOttExperience.NAVPLAY -> "NAVPLAY"
+                },
                 color = tokens.accent,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
