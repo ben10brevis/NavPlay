@@ -393,7 +393,7 @@ fun HomeHeroSection(
                         ),
                 )
 
-                if (isHotstarMobile || isPrimeVideoMobile) {
+                if (isHotstarMobile) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
