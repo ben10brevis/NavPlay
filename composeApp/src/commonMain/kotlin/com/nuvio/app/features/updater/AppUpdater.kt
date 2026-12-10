@@ -48,7 +48,9 @@ data class AppUpdaterUiState(
 class AppUpdaterController internal constructor(
     private val scope: CoroutineScope,
     private val preferences: UpdatePreferences = UpdatePreferences.shared,
-    private val fetchUpdate: suspend (UpdateChannel) -> Result<AppUpdate> = AppUpdaterRepository::getLatestChannelUpdate,
+    private val fetchUpdate: suspend (UpdateChannel) -> Result<AppUpdate> = { channel ->
+        AppUpdaterRepository.getLatestChannelUpdate(channel, AppUpdaterPlatform.isLiteBuild)
+    },
     private val updaterEnabled: Boolean = AppFeaturePolicy.inAppUpdaterEnabled,
 ) {
     private val _uiState = MutableStateFlow(AppUpdaterUiState(updateChannel = preferences.channel.value))
@@ -115,7 +117,7 @@ class AppUpdaterController internal constructor(
             result.onSuccess { update ->
                 val remoteNewer = VersionUtils.isRemoteNewer(update.tag, AppVersionConfig.VERSION_NAME)
                 val ignored = ignoredTag != null && ignoredTag == update.tag
-                val shouldShowDialog = remoteNewer && (force || !ignored)
+                val shouldShowDialog = remoteNewer && (update.isForced || force || !ignored)
 
                 _uiState.update { state ->
                     state.copy(
@@ -174,6 +176,7 @@ class AppUpdaterController internal constructor(
     )
 
     fun dismissDialog() {
+        if (_uiState.value.update?.isForced == true) return
         _uiState.update { state ->
             state.copy(
                 showDialog = false,
@@ -184,6 +187,7 @@ class AppUpdaterController internal constructor(
     }
 
     fun ignoreThisVersion() {
+        if (_uiState.value.update?.isForced == true) return
         val tag = _uiState.value.update?.tag ?: return
         AppUpdaterPlatform.setIgnoredTag(tag)
         dismissDialog()
