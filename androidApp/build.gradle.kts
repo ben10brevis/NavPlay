@@ -49,6 +49,9 @@ val requestedTaskNames = gradle.startParameter.taskNames.map { it.substringAfter
 val buildsReleaseApks = requestedTaskNames.any {
     it.startsWith("assemble", ignoreCase = true) && it.endsWith("Release", ignoreCase = true)
 }
+val isLiteBuild = providers.gradleProperty("navplay.lite")
+    .map(String::toBooleanStrict)
+    .getOrElse(false)
 
 android {
     namespace = "com.nuvio.android"
@@ -68,6 +71,7 @@ android {
 
     defaultConfig {
         applicationId = "com.navplay.app"
+        manifestPlaceholders["navplayLiteBuild"] = isLiteBuild.toString()
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = releaseAppVersionCode
@@ -98,10 +102,6 @@ android {
         assets.directories.add("../native/usenet/licenses")
     }
     sourceSets.getByName("main").baselineProfiles.directories.add("src/main/generated/baselineProfiles")
-
-    val isLiteBuild = providers.gradleProperty("navplay.lite")
-        .map(String::toBooleanStrict)
-        .getOrElse(false)
 
     packaging {
         resources {
