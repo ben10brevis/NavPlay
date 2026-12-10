@@ -11,7 +11,7 @@ on:
         description: Create or update a GitHub Release with both Full and Lite APKs
         required: false
         type: boolean
-        default: false
+        default: true
       prerelease:
         description: Mark published GitHub Release as pre-release (Beta)
         required: false

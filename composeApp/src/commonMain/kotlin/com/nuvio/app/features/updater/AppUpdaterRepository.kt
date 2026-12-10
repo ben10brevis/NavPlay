@@ -37,7 +37,10 @@ internal object AppUpdaterRepository {
         isLenient = true
     }
 
-    suspend fun getLatestChannelUpdate(channel: UpdateChannel): Result<AppUpdate> = runCatching {
+    suspend fun getLatestChannelUpdate(
+        channel: UpdateChannel,
+        isLiteBuild: Boolean,
+    ): Result<AppUpdate> = runCatching {
         val response = httpRequestRaw(
             method = "GET",
             url = "https://api.github.com/repos/ben10brevis/NavPlay/${releasePath(channel)}",
@@ -52,7 +55,7 @@ internal object AppUpdaterRepository {
         if (response.status !in 200..299) {
             error(getString(Res.string.updates_github_api_error, response.status))
         }
-        selectUpdate(response.body, channel, AppUpdaterPlatform.getSupportedAbis())
+        selectUpdate(response.body, channel, AppUpdaterPlatform.getSupportedAbis(), isLiteBuild)
             ?: throw NoChannelReleaseException()
     }
 
@@ -65,23 +68,29 @@ internal object AppUpdaterRepository {
         responseBody: String,
         channel: UpdateChannel,
         supportedAbis: List<String>,
+        isLiteBuild: Boolean = false,
     ): AppUpdate? {
         val releases = when (channel) {
             UpdateChannel.STABLE -> listOf(json.decodeFromString<GitHubReleaseDto>(responseBody))
             UpdateChannel.BETA -> json.decodeFromString<List<GitHubReleaseDto>>(responseBody)
         }
         return ReleaseSelector.eligibleReleases(releases, channel).firstNotNullOfOrNull { release ->
-            val asset = chooseBestApkAsset(release.assets, supportedAbis) ?: return@firstNotNullOfOrNull null
+            val asset = chooseBestApkAsset(release.assets, supportedAbis, isLiteBuild) ?: return@firstNotNullOfOrNull null
             val tag = release.tagName?.takeIf { VersionUtils.parse(it) != null }
                 ?: release.name.orEmpty()
             AppUpdate(
                 tag = tag,
                 title = release.name?.takeIf { it.isNotBlank() } ?: tag,
-                notes = release.body.orEmpty(),
+                notes = release.body.orEmpty()
+                    .replace("<!-- navplay-force-update -->", "", ignoreCase = true)
+                    .replace(Regex("(?im)^\\s*NAVPLAY-FORCE-UPDATE\\s*:\\s*true\\s*$"), "")
+                    .trim(),
                 releaseUrl = release.htmlUrl,
                 assetName = asset.name,
                 assetUrl = asset.browserDownloadUrl,
                 assetSizeBytes = asset.size,
+                isForced = release.body.orEmpty().contains("<!-- navplay-force-update -->", ignoreCase = true) ||
+                    Regex("(?im)^\\s*NAVPLAY-FORCE-UPDATE\\s*:\\s*true\\s*$").containsMatchIn(release.body.orEmpty()),
             )
         }
     }
@@ -89,17 +98,23 @@ internal object AppUpdaterRepository {
     private fun chooseBestApkAsset(
         assets: List<GitHubAssetDto>,
         supportedAbis: List<String>,
+        isLiteBuild: Boolean,
     ): GitHubAssetDto? {
         val apkAssets = assets.filter { asset ->
             asset.name.endsWith(".apk", ignoreCase = true) ||
                 asset.contentType == "application/vnd.android.package-archive"
         }
-        for (abi in supportedAbis) {
-            apkAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }?.let { return it }
+        val variantAssets = apkAssets.filter { asset ->
+            val isLiteAsset = asset.name.contains("-Lite-", ignoreCase = true)
+            isLiteAsset == isLiteBuild
         }
-        return apkAssets.firstOrNull { asset ->
+        if (variantAssets.isEmpty()) return null
+        for (abi in supportedAbis) {
+            variantAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }?.let { return it }
+        }
+        return variantAssets.firstOrNull { asset ->
             val name = asset.name.lowercase()
             name.contains("universal") || name.contains("all")
-        } ?: apkAssets.firstOrNull()
+        } ?: variantAssets.firstOrNull()
     }
 }

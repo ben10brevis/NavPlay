@@ -20,6 +20,8 @@ import com.nuvio.app.core.ui.configurePlatformImageLoader
 import com.nuvio.app.core.ui.platformProvidesImageLoader
 import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
 import com.nuvio.app.features.servers.silo.SiloArtworkInterceptor
+import com.nuvio.app.features.updater.AppUpdaterHost
+import com.nuvio.app.features.updater.rememberAppUpdaterController
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.navigation.AppRoute
 import com.nuvio.app.navigation.TabsRoute
@@ -49,35 +51,38 @@ fun App(
     appGateController: AppGateController? = null,
 ) {
     AppEnvironment {
-        val resolvedInitialTab = if (initialTab == AppScreenTab.Home) {
-            when (AppearanceSettingsRepository.settings.value.defaultLandingTab) {
-                NavPlayLandingTab.HOME -> AppScreenTab.Home
-                NavPlayLandingTab.SEARCH -> AppScreenTab.Search
-                NavPlayLandingTab.LIBRARY -> AppScreenTab.Library
+        val updaterController = rememberAppUpdaterController()
+        AppUpdaterHost(controller = updaterController) {
+            val resolvedInitialTab = if (initialTab == AppScreenTab.Home) {
+                when (AppearanceSettingsRepository.settings.value.defaultLandingTab) {
+                    NavPlayLandingTab.HOME -> AppScreenTab.Home
+                    NavPlayLandingTab.SEARCH -> AppScreenTab.Search
+                    NavPlayLandingTab.LIBRARY -> AppScreenTab.Library
+                }
+            } else {
+                initialTab
             }
-        } else {
-            initialTab
+            AppGate(
+                initialTab = resolvedInitialTab,
+                initialRoute = initialRoute,
+                useNativeNavigation = useNativeNavigation,
+                useNativeTabBar = useNativeTabBar,
+                useTabletFloatingTabBar = useTabletFloatingTabBar,
+                ownsAppRuntime = ownsAppRuntime,
+                bypassAppGate = bypassAppGate,
+                renderMainContent = true,
+                onNavigate = onNavigate,
+                onGoBack = onGoBack,
+                onReplace = onReplace,
+                onActivate = onActivate,
+                onAppReady = onAppReady,
+                onMainContentMountChanged = null,
+                onMainContentVisibleChanged = null,
+                onTabTitles = onTabTitles,
+                nativeProfileSwitcherController = nativeProfileSwitcherController,
+                appGateController = appGateController,
+            )
         }
-        AppGate(
-            initialTab = resolvedInitialTab,
-            initialRoute = initialRoute,
-            useNativeNavigation = useNativeNavigation,
-            useNativeTabBar = useNativeTabBar,
-            useTabletFloatingTabBar = useTabletFloatingTabBar,
-            ownsAppRuntime = ownsAppRuntime,
-            bypassAppGate = bypassAppGate,
-            renderMainContent = true,
-            onNavigate = onNavigate,
-            onGoBack = onGoBack,
-            onReplace = onReplace,
-            onActivate = onActivate,
-            onAppReady = onAppReady,
-            onMainContentMountChanged = null,
-            onMainContentVisibleChanged = null,
-            onTabTitles = onTabTitles,
-            nativeProfileSwitcherController = nativeProfileSwitcherController,
-            appGateController = appGateController,
-        )
     }
 }
 
