@@ -398,8 +398,15 @@ fun SearchScreen(
                     onLanguageSelected = { primeLanguageFilter = it },
                     state = if (isPrimeVideo && primeLanguageFilter != "All") {
                         discoverUiState.copy(
-                            items = discoverUiState.items.filter {
-                                it.language?.contains(primeLanguageFilter, ignoreCase = true) == true
+                            items = discoverUiState.items.filter { item ->
+                                val language = item.language?.trim()?.lowercase().orEmpty()
+                                when (primeLanguageFilter) {
+                                    "English" -> language.contains("english") || language in setOf("en", "eng")
+                                    "Hindi" -> language.contains("hindi") || language in setOf("hi", "hin")
+                                    "Bengali" -> language.contains("bengali") || language in setOf("bn", "ben")
+                                    "Telugu" -> language.contains("telugu") || language in setOf("te", "tel")
+                                    else -> true
+                                }
                             },
                         )
                     } else {
