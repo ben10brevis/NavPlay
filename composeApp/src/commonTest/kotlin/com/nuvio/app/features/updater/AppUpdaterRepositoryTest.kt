@@ -71,6 +71,34 @@ class AppUpdaterRepositoryTest {
         )
     }
 
+    @Test
+    fun fullAndLiteInstallersReceiveTheirMatchingReleaseAsset() {
+        val response = """{
+            "tag_name": "1.2.0", "assets": [
+                {"name": "NavPlay-v1.2.0-universal.apk", "browser_download_url": "https://example.com/full.apk"},
+                {"name": "NavPlay-Lite-v1.2.0-universal.apk", "browser_download_url": "https://example.com/lite.apk"}
+            ]
+        }"""
+        assertEquals(
+            "NavPlay-v1.2.0-universal.apk",
+            AppUpdaterRepository.selectUpdate(response, UpdateChannel.STABLE, listOf("arm64-v8a"), false)?.assetName,
+        )
+        assertEquals(
+            "NavPlay-Lite-v1.2.0-universal.apk",
+            AppUpdaterRepository.selectUpdate(response, UpdateChannel.STABLE, listOf("arm64-v8a"), true)?.assetName,
+        )
+    }
+
+    @Test
+    fun releaseCanMarkAnUpdateAsMandatory() {
+        val response = """{
+            "tag_name": "1.2.0",
+            "body": "Important security fix.\\n<!-- navplay-force-update -->",
+            "assets": [{"name": "NavPlay-v1.2.0-universal.apk", "browser_download_url": "https://example.com/full.apk"}]
+        }"""
+        assertEquals(true, select(response, UpdateChannel.STABLE)?.isForced)
+    }
+
     private fun select(response: String, channel: UpdateChannel): AppUpdate? =
         AppUpdaterRepository.selectUpdate(response, channel, listOf("arm64-v8a"))
 }
