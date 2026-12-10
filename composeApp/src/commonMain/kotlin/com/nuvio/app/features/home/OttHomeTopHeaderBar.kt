@@ -52,27 +52,31 @@ internal fun OttHomeTopHeaderBar(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (isHotstar) {
-            Text(
-                text = "NAVPLAY",
-                style = TextStyle(
+        Text(
+            text = when (tokens.experience) {
+                NavPlayOttExperience.NETFLIX -> "NETFLIX"
+                NavPlayOttExperience.PRIME_VIDEO -> "prime video"
+                NavPlayOttExperience.HOTSTAR -> "JioHotstar"
+                NavPlayOttExperience.NAVPLAY -> "NAVPLAY"
+            },
+            style = if (isHotstar) {
+                TextStyle(
                     brush = Brush.horizontalGradient(
                         listOf(Color(0xFF1492FF), Color(0xFF0860C4), Color(0xFFEB0066)),
                     ),
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Black,
-                    letterSpacing = 1.0.sp,
-                ),
-            )
-        } else {
-            Text(
-                text = if (isPrime) "navplay" else "NAVPLAY",
-                color = tokens.accent,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = if (isPrime) 0.4.sp else 1.1.sp,
-            )
-        }
+                    letterSpacing = 0.4.sp,
+                )
+            } else {
+                TextStyle(
+                    color = tokens.accent,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = if (isPrime) 0.4.sp else 1.1.sp,
+                )
+            },
+        )
 
         Row(
             modifier = Modifier.weight(1f),

@@ -1085,6 +1085,14 @@ fun HomeScreen(
                 item(key = "navplay_mobile_home_header", contentType = "navplay_header") {
                     NavPlayMobileHomeHeader()
                 }
+            } else if (maxWidth < 600.dp && ottExperience != com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY) {
+                item(key = "ott_mobile_home_header", contentType = "ott_header") {
+                    OttHomeTopHeaderBar(
+                        tokens = ottTokens,
+                        selectedCategory = selectedOttCategory,
+                        onSelectCategory = { selectedOttCategory = it },
+                    )
+                }
             } else if (maxWidth >= 600.dp) {
                 if (ottTokens.showTopCategoryBar) {
                     item(key = "ott_top_category_bar", contentType = "ott_header") {
