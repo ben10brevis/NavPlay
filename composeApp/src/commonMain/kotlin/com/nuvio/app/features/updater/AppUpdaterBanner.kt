@@ -289,7 +289,7 @@ private fun AppUpdateBanner(
                 }
             }
 
-            if (!state.isDownloading) {
+            if (!state.isDownloading && !update.isForced) {
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier.size(40.dp),
