@@ -395,7 +395,7 @@ fun HomeHeroSection(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
-                                    contentDescription = "Add to watchlist",
+                                    contentDescription = "Open details",
                                     modifier = Modifier.size(24.dp),
                                 )
                             }
@@ -411,7 +411,7 @@ fun HomeHeroSection(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.PlayArrow,
-                                    contentDescription = "Play",
+                                    contentDescription = "Open details",
                                     modifier = Modifier.size(29.dp),
                                 )
                             }
