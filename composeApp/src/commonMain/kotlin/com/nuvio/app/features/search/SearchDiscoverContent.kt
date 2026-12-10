@@ -42,9 +42,15 @@ internal fun LazyListScope.discoverContent(
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    sectionTitle: String? = null,
+    languageFilter: String? = null,
+    onLanguageSelected: ((String) -> Unit)? = null,
 ) {
     item {
-        DiscoverSectionHeader(modifier = Modifier.padding(horizontal = 16.dp))
+        DiscoverSectionHeader(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            title = sectionTitle,
+        )
     }
     item {
         DiscoverFilterRow(
@@ -54,6 +60,47 @@ internal fun LazyListScope.discoverContent(
             onCatalogSelected = onCatalogSelected,
             onGenreSelected = onGenreSelected,
         )
+    }
+    if (onLanguageSelected != null) {
+        item(key = "prime_languages_heading") {
+            Text(
+                text = "Languages",
+                modifier = Modifier.padding(start = 16.dp, top = 18.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        item(key = "prime_languages") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                listOf("All", "English", "Hindi", "Bengali", "Telugu").forEach { language ->
+                    val selected = languageFilter == language
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                if (selected) androidx.compose.ui.graphics.Color(0xFF00A8E1)
+                                else androidx.compose.ui.graphics.Color(0xFF080D18),
+                            )
+                            .clickable { onLanguageSelected(language) }
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
+                    ) {
+                        Text(
+                            text = language,
+                            color = androidx.compose.ui.graphics.Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
     }
     state.selectedCatalog?.let { selectedCatalog ->
         item {
@@ -120,9 +167,9 @@ internal fun LazyListScope.discoverContent(
 }
 
 @Composable
-private fun DiscoverSectionHeader(modifier: Modifier = Modifier) {
+private fun DiscoverSectionHeader(modifier: Modifier = Modifier, title: String? = null) {
     Text(
-        text = stringResource(Res.string.compose_search_discover_title),
+        text = title ?: stringResource(Res.string.compose_search_discover_title),
         modifier = modifier,
         style = MaterialTheme.typography.displaySmall,
         color = MaterialTheme.colorScheme.onBackground,
