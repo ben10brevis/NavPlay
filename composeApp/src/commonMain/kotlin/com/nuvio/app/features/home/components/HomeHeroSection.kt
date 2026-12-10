@@ -376,6 +376,49 @@ fun HomeHeroSection(
                         ),
                 )
 
+                if (isHotstarMobile) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 16.dp, bottom = 112.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable(enabled = onItemClick != null) { onItemClick?.invoke(currentItem) },
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.20f),
+                            contentColor = Color.White,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = "Add to watchlist",
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clickable(enabled = onItemClick != null) { onItemClick?.invoke(currentItem) },
+                            shape = CircleShape,
+                            color = Color.White,
+                            contentColor = Color.Black,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = "Play",
+                                    modifier = Modifier.size(29.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -473,7 +516,7 @@ fun HomeHeroSection(
                                     }
                                 }
                             }
-                        } else if (isHotstar) {
+                        } else if (isHotstar && !isHotstarMobile) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -565,7 +608,7 @@ fun HomeHeroSection(
                         }
                     }
 
-                    if (items.size > 1 && !isNavPlayMobile) {
+                    if (items.size > 1 && !isPortraitStackMobile) {
                         Spacer(modifier = Modifier.height(if (layout.isTablet) 14.dp else 12.dp))
                         val tokens = MaterialTheme.nuvio
                         Row(
