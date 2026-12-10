@@ -247,8 +247,9 @@ fun SearchScreen(
         }
 
         var hotstarFilter by rememberSaveable { mutableStateOf("ALL") }
-        val isHotstar = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
-            com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR
+        val ottExperience = com.nuvio.app.core.ui.ott.LocalOttExperience.current
+        val isHotstar = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR
+        val isPrimeVideo = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.PRIME_VIDEO
 
         NuvioScreen(
             horizontalPadding = 0.dp,
@@ -266,10 +267,33 @@ fun SearchScreen(
                 androidx.compose.foundation.layout.Column(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    NuvioScreenHeader(
-                        title = headerTitle,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
+                    if (isPrimeVideo) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = headerTitle,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text(
+                                text = "prime video",
+                                color = androidx.compose.ui.graphics.Color(0xFF00A8E1),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    } else {
+                        NuvioScreenHeader(
+                            title = headerTitle,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
                     androidx.compose.foundation.layout.Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         NuvioInputField(
@@ -277,7 +301,11 @@ fun SearchScreen(
                             onValueChange = { query = it },
                             placeholder = stringResource(Res.string.compose_search_placeholder),
                             textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                            shape = RoundedCornerShape(if (isHotstar) 999.dp else NuvioTokens.Radius.xl),
+                            shape = RoundedCornerShape(when {
+                                isHotstar -> 999.dp
+                                isPrimeVideo -> 6.dp
+                                else -> NuvioTokens.Radius.xl
+                            }),
                             modifier = Modifier
                                 .focusRequester(focusRequester)
                                 .onFocusChanged { isSearchFocused = it.isFocused },
