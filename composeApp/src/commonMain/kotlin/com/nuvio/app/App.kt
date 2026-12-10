@@ -20,6 +20,8 @@ import com.nuvio.app.core.ui.configurePlatformImageLoader
 import com.nuvio.app.core.ui.platformProvidesImageLoader
 import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
 import com.nuvio.app.features.servers.silo.SiloArtworkInterceptor
+import com.nuvio.app.features.updater.AppUpdaterHost
+import com.nuvio.app.features.updater.rememberAppUpdaterController
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.navigation.AppRoute
 import com.nuvio.app.navigation.TabsRoute
@@ -49,6 +51,8 @@ fun App(
     appGateController: AppGateController? = null,
 ) {
     AppEnvironment {
+        val updaterController = rememberAppUpdaterController()
+        AppUpdaterHost(controller = updaterController) {
         val resolvedInitialTab = if (initialTab == AppScreenTab.Home) {
             when (AppearanceSettingsRepository.settings.value.defaultLandingTab) {
                 NavPlayLandingTab.HOME -> AppScreenTab.Home
@@ -78,6 +82,7 @@ fun App(
             nativeProfileSwitcherController = nativeProfileSwitcherController,
             appGateController = appGateController,
         )
+        }
     }
 }
 
