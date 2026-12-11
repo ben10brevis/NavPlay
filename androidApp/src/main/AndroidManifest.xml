@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
@@ -38,7 +39,8 @@
         <activity
             android:exported="true"
             android:name="com.nuvio.app.MainActivity"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:launchMode="singleTask"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.Nuvio.Splash" />
 
@@ -132,7 +134,8 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconDefault"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:launchMode="singleTask"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
@@ -147,7 +150,8 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconArcticBlue"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:launchMode="singleTask"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_arctic_blue"
@@ -162,7 +166,8 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconEmerald"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:launchMode="singleTask"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_emerald"
@@ -177,7 +182,8 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconRoseGold"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:launchMode="singleTask"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_rose_gold"
@@ -192,7 +198,8 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconCopper"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:launchMode="singleTask"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_copper"
@@ -207,7 +214,8 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconGraphite"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:launchMode="singleTask"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_graphite"
@@ -222,7 +230,8 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconGold"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:launchMode="singleTask"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_gold"

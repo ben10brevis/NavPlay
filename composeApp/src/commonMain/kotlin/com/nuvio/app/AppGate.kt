@@ -340,17 +340,25 @@ internal fun AppGate(
                         gateScreen != AppGateScreen.Auth.name
                 )
 
+        val isRestoredActiveScreen =
+            gateScreen == AppGateScreen.Main.name ||
+                gateScreen == AppGateScreen.ProfileEdit.name
+
         when (authState) {
             is AuthState.Loading -> {
                 if (hasCachedProfileAccess) {
-                    enterProfileGate(cachedProfiles, syncOnEnter = false)
-                } else {
+                    if (!isRestoredActiveScreen) {
+                        enterProfileGate(cachedProfiles, syncOnEnter = false)
+                    }
+                } else if (!isRestoredActiveScreen) {
                     gateScreen = AppGateScreen.Loading.name
                 }
             }
             is AuthState.Unauthenticated -> {
                 if (allowCachedProfileAccess) {
-                    enterProfileGate(cachedProfiles, syncOnEnter = false)
+                    if (!isRestoredActiveScreen) {
+                        enterProfileGate(cachedProfiles, syncOnEnter = false)
+                    }
                 } else {
                     ProfileRepository.clearInMemory()
                     profileSelectionLoading = false

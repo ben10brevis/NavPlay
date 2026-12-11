@@ -130,7 +130,8 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 item.copy(status = DownloadStatus.Paused, errorMessage = null)
             } else item
         if (transfer.item.status == DownloadStatus.Downloading) {
-            val isScheduled = if (Build.VERSION.SDK_INT >= 34 && DownloadPermissionPlatform.hasRequiredPermissions()) {
+            val isRunningImmediate = immediateJobs[item.fileName]?.isActive == true
+            val isScheduled = isRunningImmediate || if (Build.VERSION.SDK_INT >= 34 && DownloadPermissionPlatform.hasRequiredPermissions()) {
                 jobScheduler().getPendingJob(transfer.jobId) != null
             } else {
                 runCatching {
@@ -145,7 +146,17 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 transfer = store.get(item.fileName) ?: transfer
             }
         }
-        return transfer.item
+        val currentTransfer = transfer
+        if (currentTransfer.item.status != DownloadStatus.Completed) {
+            val diskBytes = measurePartialDownloadedBytes(directory, item.fileName)
+            if (diskBytes > 0L && diskBytes != currentTransfer.item.downloadedBytes) {
+                val reconciled = store.update(item.fileName, currentTransfer.generation) {
+                    it.copy(item = it.item.copy(downloadedBytes = diskBytes))
+                }
+                if (reconciled != null) return reconciled.item
+            }
+        }
+        return currentTransfer.item
     }
 
     fun pause(fileName: String) {
@@ -169,6 +180,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
             lock(fileName).withLock {
                 if (store.get(fileName) == null) {
                     File(directory, "$fileName.part").delete()
+                    File(directory, "$fileName.part.meta").delete()
                     DownloadSubtitleStorage(File(directory, fileName).toURI().toString()).remove()
                 }
             }
@@ -176,8 +188,10 @@ internal class AndroidDownloadScheduler(val context: Context) {
     }
 
     private fun cancelScheduled(transfer: AndroidDownloadTransfer) {
-        if (Build.VERSION.SDK_INT >= 34) jobScheduler().cancel(transfer.jobId)
-        else WorkManager.getInstance(context).cancelUniqueWork(workName(transfer))
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 34) jobScheduler().cancel(transfer.jobId)
+            else WorkManager.getInstance(context).cancelUniqueWork(workName(transfer))
+        }
     }
 
     suspend fun execute(
@@ -203,9 +217,6 @@ internal class AndroidDownloadScheduler(val context: Context) {
             val existingComplete = destination.isFile &&
                 destination.length() > 0L &&
                 (transfer.item.totalBytes == null || destination.length() == transfer.item.totalBytes)
-            if (destination.isFile && !existingComplete) {
-                destination.delete()
-            }
             val partial = if (existingComplete) destination else transferAndroidDownload(
                 item = transfer.item,
                 directory = directory,
@@ -235,6 +246,8 @@ internal class AndroidDownloadScheduler(val context: Context) {
                         partial.delete()
                     }
                 }
+                File(directory, "${transfer.item.fileName}.part.meta").delete()
+                cancelScheduled(transfer)
                 val bytes = destination.length()
                 current.copy(item = current.item.copy(
                     status = DownloadStatus.Completed,

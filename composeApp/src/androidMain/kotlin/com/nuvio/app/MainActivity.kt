@@ -83,7 +83,12 @@ open class MainActivity : AppCompatActivity() {
     ) { _ -> }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        if (savedInstanceState == null) {
+            installSplashScreen()
+        } else {
+            val appThemeId = resources.getIdentifier("Theme.Nuvio", "style", packageName)
+            if (appThemeId != 0) setTheme(appThemeId)
+        }
         enableEdgeToEdge(
             navigationBarStyle = SystemBarStyle.dark(
                 scrim = 0xFF020404.toInt(),
@@ -163,7 +168,9 @@ open class MainActivity : AppCompatActivity() {
         PlatformLocalAccountDataCleaner.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
-        handleIncomingAppIntent(intent)
+        if (savedInstanceState == null) {
+            handleIncomingAppIntent(intent)
+        }
 
         setContent {
             App()

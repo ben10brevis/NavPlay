@@ -175,6 +175,88 @@ class AndroidDownloadTransferTest {
             DownloadSettingsRepository.update { original }
         }
     }
+
+    @Test
+    fun parallelDownloadPausePreservesPartAndMetaAndResumesFromExactOffsets(): Unit = runBlocking {
+        val original = DownloadSettingsRepository.current
+        try {
+            DownloadSettingsRepository.update { it.copy(parallelConnections = 2) }
+            val totalSize = 5 * 1024 * 1024 // 5 MB (> MULTI_CONN_MIN_BYTES)
+            val payload = ByteArray(totalSize) { (it % 251).toByte() }
+            val dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    val rangeHeader = request.getHeader("Range")
+                    if (rangeHeader == null) {
+                        return MockResponse()
+                            .setResponseCode(200)
+                            .setHeader("Accept-Ranges", "bytes")
+                            .setHeader("ETag", "\"v-parallel-1\"")
+                            .setHeader("Content-Length", totalSize.toString())
+                            .setBody(okio.Buffer().write(payload))
+                    }
+                    val match = Regex("bytes=(\\d+)-(\\d*)").matchEntire(rangeHeader)
+                        ?: return MockResponse().setResponseCode(416)
+                    val start = match.groupValues[1].toInt()
+                    val end = match.groupValues[2].toIntOrNull() ?: (totalSize - 1)
+                    val slice = payload.copyOfRange(start, end + 1)
+                    return MockResponse()
+                        .setResponseCode(206)
+                        .setHeader("Accept-Ranges", "bytes")
+                        .setHeader("ETag", "\"v-parallel-1\"")
+                        .setHeader("Content-Range", "bytes $start-$end/$totalSize")
+                        .setHeader("Content-Length", slice.size.toString())
+                        .setBody(okio.Buffer().write(slice))
+                        .throttleBody(256L * 1024L, 250, TimeUnit.MILLISECONDS)
+                }
+            }
+
+            MockWebServer().use { server ->
+                server.dispatcher = dispatcher
+                val directory = temporary.newFolder()
+                val item = downloadItem(server.url("/movie.mkv").toString()).copy(fileName = "movie.mkv")
+
+                val firstAttempt = async(Dispatchers.Default) {
+                    transferAndroidDownload(
+                        item = item,
+                        directory = directory,
+                        validator = null,
+                        onHeaders = { _, _ -> },
+                        onProgress = { _, _ -> },
+                    )
+                }
+                val metaFile = parallelMetaFile(directory, "movie.mkv")
+                withTimeout(5_000) {
+                    while (measurePartialDownloadedBytes(directory, "movie.mkv") < 512 * 1024L) {
+                        delay(25)
+                    }
+                }
+                withTimeout(3_000) { firstAttempt.cancelAndJoin() }
+
+                val partial = File(directory, "movie.mkv.part")
+                assertTrue(partial.isFile, "PAUSE must preserve .part file")
+                assertTrue(metaFile.isFile, "PAUSE must preserve .part.meta file")
+                val pausedBytes = measurePartialDownloadedBytes(directory, "movie.mkv")
+                assertTrue(pausedBytes >= 512 * 1024L && pausedBytes < totalSize.toLong(), "pausedBytes=$pausedBytes")
+
+                // Second attempt resumes from exact segment offsets in .part.meta
+                val resumedProgress = mutableListOf<Long>()
+                val completedFile = transferAndroidDownload(
+                    item = item,
+                    directory = directory,
+                    validator = "\"v-parallel-1\"",
+                    onHeaders = { _, _ -> },
+                    onProgress = { bytes, _ -> resumedProgress.add(bytes) },
+                )
+
+                assertTrue(resumedProgress.first() >= pausedBytes, "Resume must start from >= pausedBytes ($pausedBytes), got ${resumedProgress.first()}")
+                assertFalse(metaFile.exists(), ".part.meta should be removed after completion")
+                assertEquals(totalSize.toLong(), completedFile.length())
+                assertTrue(completedFile.readBytes().contentEquals(payload))
+            }
+        } finally {
+            DownloadSettingsRepository.update { original }
+        }
+    }
 }
 
 internal fun downloadItem(url: String = "https://example.com/video.mkv", id: String = "test-download") = DownloadItem(

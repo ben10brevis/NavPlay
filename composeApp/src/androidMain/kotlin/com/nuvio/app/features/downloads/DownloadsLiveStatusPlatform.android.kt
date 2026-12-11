@@ -1,29 +1,48 @@
 package com.nuvio.app.features.downloads
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.nuvio.app.core.deeplink.buildDownloadsDeepLinkUrl
 import com.nuvio.app.features.settings.AppIconPlatform
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.*
+import okhttp3.Request
 import org.jetbrains.compose.resources.getString
 
 internal actual object DownloadsLiveStatusPlatform {
     private const val channelId = "downloads_live_status"
     private const val notificationsPrefName = "nuvio_download_live_notifications"
     private const val trackedDownloadIdsKey = "tracked_download_ids"
+    private const val completedAccentColor = 0xFF22C55E.toInt()
+    private const val downloadingAccentColor = 0xFF3B82F6.toInt()
 
     private var appContext: Context? = null
     private val lastRenderStateById = mutableMapOf<String, RenderState>()
+    private val posterScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val posterMemoryCache = ConcurrentHashMap<String, Bitmap>()
+    private val posterInFlight = ConcurrentHashMap.newKeySet<String>()
+    private val speedById = ConcurrentHashMap<String, SpeedSample>()
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
@@ -85,9 +104,13 @@ internal actual object DownloadsLiveStatusPlatform {
         if (!canPostNotifications(context)) return
         val manager = NotificationManagerCompat.from(context)
         if (item.status == DownloadStatus.Completed) {
-            removeNotification(item.id)
+            speedById.remove(item.id)
+            manager.cancel(notificationId(item.id))
+            manager.cancel(notificationId("inactive:${item.id}"))
+            manager.notify(notificationId("completed:${item.id}"), buildNotification(context, item))
         } else {
             val active = item.status == DownloadStatus.Downloading
+            if (!active) speedById.remove(item.id)
             manager.cancel(notificationId(if (active) "inactive:${item.id}" else item.id))
             manager.notify(notificationId(if (active) item.id else "inactive:${item.id}"), buildNotification(context, item))
         }
@@ -95,14 +118,18 @@ internal actual object DownloadsLiveStatusPlatform {
 
     internal fun removeNotification(downloadId: String) {
         val context = appContext ?: return
+        speedById.remove(downloadId)
         NotificationManagerCompat.from(context).apply {
             cancel(notificationId(downloadId))
             cancel(notificationId("inactive:$downloadId"))
+            cancel(notificationId("completed:$downloadId"))
         }
     }
 
-    internal fun buildNotification(context: Context, item: DownloadItem): android.app.Notification {
-        val subtitle = buildSubtitle(item)
+    internal fun buildNotification(context: Context, item: DownloadItem): Notification {
+        val speedBps = if (item.status == DownloadStatus.Downloading) updateSpeedBps(item) else 0.0
+        val subtitle = buildSubtitle(item, speedBps)
+        val posterBitmap = resolveCachedPosterBitmap(context, item)
         val launchIntent = Intent().apply {
             component = AppIconPlatform.currentLauncherComponent(context)
             action = Intent.ACTION_VIEW
@@ -118,6 +145,18 @@ internal actual object DownloadsLiveStatusPlatform {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        val progress = progressPercent(item)
+        if (Build.VERSION.SDK_INT >= 36) {
+            buildPromotedPlatformNotification(
+                context = context,
+                item = item,
+                subtitle = subtitle,
+                progress = progress,
+                posterBitmap = posterBitmap,
+                launchPendingIntent = launchPendingIntent,
+            )?.let { return it }
+        }
+
         val notificationBuilder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(com.nuvio.app.R.drawable.ic_notification_small)
             .setContentTitle(item.title)
@@ -126,11 +165,15 @@ internal actual object DownloadsLiveStatusPlatform {
             .setOnlyAlertOnce(true)
             .setContentIntent(launchPendingIntent)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .apply {
+                if (posterBitmap != null) setLargeIcon(posterBitmap)
+            }
 
         when (item.status) {
             DownloadStatus.Downloading -> {
                 notificationBuilder
                     .setOngoing(true)
+                    .setColor(downloadingAccentColor)
                     .setPriority(NotificationCompat.PRIORITY_LOW)
                     .addAction(
                         0,
@@ -142,8 +185,17 @@ internal actual object DownloadsLiveStatusPlatform {
                             fileName = item.fileName,
                         ),
                     )
+                    .addAction(
+                        0,
+                        "Cancel",
+                        buildActionPendingIntent(
+                            context = context,
+                            action = DownloadsNotificationActionReceiver.actionCancel,
+                            downloadId = item.id,
+                            fileName = item.fileName,
+                        ),
+                    )
 
-                val progress = progressPercent(item)
                 if (progress >= 0) {
                     notificationBuilder.setProgress(100, progress, false)
                 } else {
@@ -153,7 +205,6 @@ internal actual object DownloadsLiveStatusPlatform {
 
             DownloadStatus.Paused,
             DownloadStatus.Failed,
-            DownloadStatus.Completed,
             -> {
                 notificationBuilder
                     .setOngoing(false)
@@ -165,7 +216,7 @@ internal actual object DownloadsLiveStatusPlatform {
                             NotificationCompat.PRIORITY_LOW
                         },
                     )
-                    .setProgress(0, 0, false)
+                    .setProgress(100, progress.coerceAtLeast(0), false)
                     .addAction(
                         0,
                         runBlocking { getString(Res.string.action_resume) },
@@ -176,30 +227,256 @@ internal actual object DownloadsLiveStatusPlatform {
                             fileName = item.fileName,
                         ),
                     )
+                    .addAction(
+                        0,
+                        "Cancel",
+                        buildActionPendingIntent(
+                            context = context,
+                            action = DownloadsNotificationActionReceiver.actionCancel,
+                            downloadId = item.id,
+                            fileName = item.fileName,
+                        ),
+                    )
+            }
+
+            DownloadStatus.Completed -> {
+                notificationBuilder
+                    .setOngoing(false)
+                    .setAutoCancel(true)
+                    .setColor(completedAccentColor)
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setProgress(0, 0, false)
             }
         }
 
         return notificationBuilder.build()
     }
 
-    private fun buildSubtitle(item: DownloadItem): String {
+    private fun buildPromotedPlatformNotification(
+        context: Context,
+        item: DownloadItem,
+        subtitle: String,
+        progress: Int,
+        posterBitmap: Bitmap?,
+        launchPendingIntent: PendingIntent,
+    ): Notification? = runCatching {
+        val builder = Notification.Builder(context, channelId)
+            .setSmallIcon(com.nuvio.app.R.drawable.ic_notification_small)
+            .setContentTitle(item.title)
+            .setContentText(subtitle)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(launchPendingIntent)
+            .setCategory(Notification.CATEGORY_PROGRESS)
+        if (posterBitmap != null) {
+            builder.setLargeIcon(posterBitmap)
+        }
+
+        // Android 16+ / ColorOS 17 Live Alerts / Fluid Cloud promoted ongoing capsule.
+        runCatching {
+            val method = Notification.Builder::class.java.getMethod("setRequestPromotedOngoing", Boolean::class.javaPrimitiveType)
+            method.invoke(builder, item.status == DownloadStatus.Downloading)
+        }
+        val shortText = when (item.status) {
+            DownloadStatus.Downloading -> if (progress >= 0) "$progress%" else "..."
+            DownloadStatus.Paused -> "Paused"
+            DownloadStatus.Failed -> "Failed"
+            DownloadStatus.Completed -> "Done"
+        }
+        runCatching {
+            val method = Notification.Builder::class.java.getMethod("setShortCriticalText", CharSequence::class.java)
+            method.invoke(builder, shortText)
+        }
+
+        when (item.status) {
+            DownloadStatus.Downloading -> {
+                builder.setOngoing(true)
+                builder.setColor(downloadingAccentColor)
+                val progressStyleClass = Class.forName("android.app.Notification\$ProgressStyle")
+                val style = progressStyleClass.getDeclaredConstructor().newInstance()
+                runCatching {
+                    progressStyleClass.getMethod("setStyledByProgress", Boolean::class.javaPrimitiveType)
+                        .invoke(style, true)
+                }
+                if (progress >= 0) {
+                    runCatching {
+                        progressStyleClass.getMethod("setProgress", Int::class.javaPrimitiveType)
+                            .invoke(style, progress)
+                    }
+                } else {
+                    runCatching {
+                        progressStyleClass.getMethod("setProgressIndeterminate", Boolean::class.javaPrimitiveType)
+                            .invoke(style, true)
+                    }
+                }
+                builder.setStyle(style as Notification.Style)
+                builder.addAction(
+                    Notification.Action.Builder(
+                        null as Icon?,
+                        runBlocking { getString(Res.string.compose_action_pause) },
+                        buildActionPendingIntent(context, DownloadsNotificationActionReceiver.actionPause, item.id, item.fileName),
+                    ).build(),
+                )
+                builder.addAction(
+                    Notification.Action.Builder(
+                        null as Icon?,
+                        "Cancel",
+                        buildActionPendingIntent(context, DownloadsNotificationActionReceiver.actionCancel, item.id, item.fileName),
+                    ).build(),
+                )
+            }
+            DownloadStatus.Paused, DownloadStatus.Failed -> {
+                builder.setOngoing(false)
+                builder.setAutoCancel(false)
+                if (progress >= 0) builder.setProgress(100, progress, false)
+                builder.addAction(
+                    Notification.Action.Builder(
+                        null as Icon?,
+                        runBlocking { getString(Res.string.action_resume) },
+                        buildActionPendingIntent(context, DownloadsNotificationActionReceiver.actionResume, item.id, item.fileName),
+                    ).build(),
+                )
+                builder.addAction(
+                    Notification.Action.Builder(
+                        null as Icon?,
+                        "Cancel",
+                        buildActionPendingIntent(context, DownloadsNotificationActionReceiver.actionCancel, item.id, item.fileName),
+                    ).build(),
+                )
+            }
+            DownloadStatus.Completed -> {
+                builder.setOngoing(false)
+                builder.setAutoCancel(true)
+                builder.setColor(completedAccentColor)
+            }
+        }
+        builder.build()
+    }.getOrNull()
+
+    private fun updateSpeedBps(item: DownloadItem): Double {
+        val now = SystemClock.elapsedRealtime()
+        val prev = speedById[item.id]
+        if (prev == null || item.downloadedBytes < prev.bytes) {
+            speedById[item.id] = SpeedSample(item.downloadedBytes, now, 0.0)
+            return 0.0
+        }
+        val dtMs = now - prev.timeMs
+        if (dtMs < 400L) return prev.bytesPerSec
+        val deltaBytes = (item.downloadedBytes - prev.bytes).coerceAtLeast(0L)
+        val instantBps = (deltaBytes.toDouble() * 1000.0) / dtMs.toDouble()
+        val smoothed = if (prev.bytesPerSec <= 0.0) instantBps else (prev.bytesPerSec * 0.65) + (instantBps * 0.35)
+        speedById[item.id] = SpeedSample(item.downloadedBytes, now, smoothed)
+        return smoothed
+    }
+
+    private fun buildSubtitle(item: DownloadItem, speedBps: Double): String {
         val detail = item.displaySubtitle
         return when (item.status) {
             DownloadStatus.Downloading -> {
                 val downloaded = formatBytes(item.downloadedBytes)
-                val total = item.totalBytes?.let(::formatBytes)
-                if (total != null) {
-                    runBlocking { getString(Res.string.downloads_live_downloading_with_total, detail, downloaded, total) }
-                } else {
-                    runBlocking { getString(Res.string.downloads_live_downloading, detail, downloaded) }
+                val totalBytes = item.totalBytes?.takeIf { it > 0L }
+                val total = totalBytes?.let(::formatBytes)
+                val pct = progressPercent(item)
+                val speedText = if (speedBps >= 1024.0) "${formatBytes(speedBps.toLong())}/s" else null
+                val etaText = if (speedBps >= 1024.0 && totalBytes != null && totalBytes > item.downloadedBytes) {
+                    formatEta(((totalBytes - item.downloadedBytes).toDouble() / speedBps).toLong())
+                } else null
+                val parts = buildList {
+                    if (pct >= 0) add("$pct%")
+                    if (total != null) add("$downloaded / $total") else add(downloaded)
+                    speedText?.let(::add)
+                    etaText?.let(::add)
                 }
+                parts.joinToString(" • ").ifBlank { detail }
             }
 
-            DownloadStatus.Paused -> runBlocking { getString(Res.string.downloads_live_paused, detail) }
+            DownloadStatus.Paused -> {
+                val pct = progressPercent(item)
+                val downloaded = formatBytes(item.downloadedBytes)
+                val total = item.totalBytes?.takeIf { it > 0L }?.let(::formatBytes)
+                if (pct >= 0 && total != null) "Paused ($pct%) • $downloaded / $total"
+                else runBlocking { getString(Res.string.downloads_live_paused, detail) }
+            }
             DownloadStatus.Failed -> item.errorMessage?.takeIf { it.isNotBlank() } ?: runBlocking { getString(Res.string.downloads_live_failed) }
-            DownloadStatus.Completed -> runBlocking { getString(Res.string.downloads_live_completed) }
+            DownloadStatus.Completed -> "Download complete • Tap to open"
         }
     }
+
+    private fun formatEta(seconds: Long): String {
+        val safe = seconds.coerceAtLeast(1L)
+        val hours = safe / 3600L
+        val mins = (safe % 3600L) / 60L
+        val secs = safe % 60L
+        return when {
+            hours > 0L -> "${hours}h ${mins}m left"
+            mins > 0L -> "${mins}m ${secs}s left"
+            else -> "${secs}s left"
+        }
+    }
+
+    private fun resolveCachedPosterBitmap(context: Context, item: DownloadItem): Bitmap? {
+        val url = item.poster?.trim()?.takeIf { it.startsWith("http") }
+            ?: item.episodeThumbnail?.trim()?.takeIf { it.startsWith("http") }
+            ?: item.background?.trim()?.takeIf { it.startsWith("http") }
+            ?: return null
+        posterMemoryCache[url]?.let { return it }
+
+        val cacheDir = File(context.cacheDir, "download_posters")
+        val file = File(cacheDir, "${sha256Hex(url)}.img")
+        if (file.isFile && file.length() > 0L) {
+            decodeSampledBitmap(file)?.let { bmp ->
+                posterMemoryCache[url] = bmp
+                return bmp
+            }
+        }
+
+        if (posterInFlight.add(url)) {
+            posterScope.launch {
+                try {
+                    if (!cacheDir.isDirectory) cacheDir.mkdirs()
+                    val req = Request.Builder().url(url).build()
+                    downloadHttpClient.newCall(req).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            val bytes = resp.body?.bytes()
+                            if (bytes != null && bytes.isNotEmpty()) {
+                                file.writeBytes(bytes)
+                                decodeSampledBitmap(file)?.let { bmp ->
+                                    posterMemoryCache[url] = bmp
+                                    notifyTransfer(item)
+                                }
+                            }
+                        }
+                    }
+                } catch (_: Throwable) {
+                } finally {
+                    posterInFlight.remove(url)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun decodeSampledBitmap(file: File): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val maxDim = maxOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+        var sample = 1
+        while (maxDim / sample > 256) sample *= 2
+        BitmapFactory.decodeFile(
+            file.absolutePath,
+            BitmapFactory.Options().apply { inSampleSize = sample },
+        )
+    }.getOrNull()
+
+    private fun sha256Hex(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
+    private data class SpeedSample(
+        val bytes: Long,
+        val timeMs: Long,
+        val bytesPerSec: Double,
+    )
 
     private fun formatBytes(bytes: Long): String {
         val safe = bytes.coerceAtLeast(0L).toDouble()

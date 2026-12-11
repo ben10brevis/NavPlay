@@ -13,6 +13,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import okhttp3.Call
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
@@ -43,6 +47,53 @@ private const val DEFAULT_DOWNLOAD_USER_AGENT =
 private const val MULTI_CONN_MIN_BYTES = 4L * 1024L * 1024L
 private const val STREAM_BUFFER_BYTES = 256 * 1024
 
+@Serializable
+internal data class ParallelDownloadSegment(
+    val start: Long,
+    val current: Long,
+    val end: Long,
+)
+
+@Serializable
+internal data class ParallelDownloadMeta(
+    val totalBytes: Long,
+    val validator: String? = null,
+    val segments: List<ParallelDownloadSegment>,
+)
+
+private val parallelMetaJson = Json { ignoreUnknownKeys = true }
+
+internal fun parallelMetaFile(directory: File, fileName: String): File =
+    File(directory, "$fileName.part.meta")
+
+internal fun readParallelMeta(metaFile: File): ParallelDownloadMeta? =
+    runCatching {
+        if (!metaFile.isFile) return@runCatching null
+        parallelMetaJson.decodeFromString<ParallelDownloadMeta>(metaFile.readText())
+            .takeIf { it.totalBytes > 0L && it.segments.isNotEmpty() }
+    }.getOrNull()
+
+internal fun writeParallelMeta(metaFile: File, meta: ParallelDownloadMeta) {
+    runCatching {
+        val temp = File(metaFile.parentFile, "${metaFile.name}.tmp")
+        temp.writeText(parallelMetaJson.encodeToString(meta))
+        if (!temp.renameTo(metaFile)) {
+            metaFile.writeText(parallelMetaJson.encodeToString(meta))
+            temp.delete()
+        }
+    }
+}
+
+internal fun measurePartialDownloadedBytes(directory: File, fileName: String): Long {
+    val partial = File(directory, "$fileName.part")
+    if (!partial.isFile) return 0L
+    val meta = readParallelMeta(parallelMetaFile(directory, fileName))
+    if (meta != null && partial.length() == meta.totalBytes) {
+        return meta.segments.sumOf { (it.current - it.start).coerceIn(0L, (it.end - it.start + 1L).coerceAtLeast(0L)) }
+    }
+    return partial.length().coerceAtLeast(0L)
+}
+
 internal suspend fun transferAndroidDownload(
     item: DownloadItem,
     directory: File,
@@ -57,7 +108,24 @@ internal suspend fun transferAndroidDownload(
             require(File(item.fileName).name == item.fileName && item.fileName.isNotBlank())
             check(directory.isDirectory || directory.mkdirs()) { "Cannot create downloads directory" }
             val partial = File(directory, "${item.fileName}.part")
-            var offset = partial.takeIf(File::isFile)?.length() ?: 0L
+            val metaFile = parallelMetaFile(directory, item.fileName)
+            val savedMeta = readParallelMeta(metaFile)
+            if (savedMeta != null && partial.isFile && partial.length() == savedMeta.totalBytes) {
+                val resumedParallel = tryParallelRangeDownload(
+                    item = item,
+                    partial = partial,
+                    metaFile = metaFile,
+                    totalBytes = savedMeta.totalBytes,
+                    validator = savedMeta.validator ?: validator,
+                    segments = savedMeta.segments.size,
+                    existingMeta = savedMeta,
+                    client = client,
+                    onHeaders = onHeaders,
+                    onProgress = onProgress,
+                )
+                if (resumedParallel) return@async partial
+            }
+            var offset = if (savedMeta != null) 0L else (partial.takeIf(File::isFile)?.length() ?: 0L)
             var restarted = false
             var skipParallelSplit = false
 
@@ -82,6 +150,14 @@ internal suspend fun transferAndroidDownload(
                 ensureActive()
                 call.execute().use { response ->
                     if (response.code == 416 && offset > 0L && !restarted) {
+                        val rangeTotal = response.header("Content-Range")
+                            ?.substringAfter('/')
+                            ?.toLongOrNull()
+                        if (rangeTotal != null && rangeTotal == offset) {
+                            onHeaders(rangeTotal, validator)
+                            onProgress(offset, rangeTotal)
+                            return@async partial
+                        }
                         offset = 0L
                         restarted = true
                         return@use
@@ -112,9 +188,11 @@ internal suspend fun transferAndroidDownload(
                         val multiResult = tryParallelRangeDownload(
                             item = item,
                             partial = partial,
+                            metaFile = metaFile,
                             totalBytes = totalBytes,
                             validator = responseValidator,
                             segments = segments,
+                            existingMeta = null,
                             client = client,
                             onHeaders = onHeaders,
                             onProgress = onProgress,
@@ -131,20 +209,23 @@ internal suspend fun transferAndroidDownload(
                         FileOutputStream(partial, resumed && offset > 0L).use { output ->
                             val buffer = ByteArray(STREAM_BUFFER_BYTES)
                             var lastReportAt = 0L
-                            while (true) {
-                                ensureActive()
-                                val size = input.read(buffer)
-                                if (size == -1) break
-                                output.write(buffer, 0, size)
-                                downloaded += size
-                                val now = System.currentTimeMillis()
-                                if (now - lastReportAt >= 150L) {
-                                    lastReportAt = now
-                                    onProgress(downloaded, totalBytes)
+                            try {
+                                while (true) {
+                                    ensureActive()
+                                    val size = input.read(buffer)
+                                    if (size == -1) break
+                                    output.write(buffer, 0, size)
+                                    downloaded += size
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastReportAt >= 150L) {
+                                        lastReportAt = now
+                                        onProgress(downloaded, totalBytes)
+                                    }
                                 }
+                            } finally {
+                                runCatching { output.fd.sync() }
                             }
                             onProgress(downloaded, totalBytes)
-                            output.fd.sync()
                         }
                     }
                     ensureActive()
@@ -172,9 +253,11 @@ internal suspend fun transferAndroidDownload(
 private suspend fun tryParallelRangeDownload(
     item: DownloadItem,
     partial: File,
+    metaFile: File,
     totalBytes: Long,
     validator: String?,
     segments: Int,
+    existingMeta: ParallelDownloadMeta?,
     client: OkHttpClient,
     onHeaders: (totalBytes: Long?, validator: String?) -> Unit,
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
@@ -182,21 +265,51 @@ private suspend fun tryParallelRangeDownload(
     if (segments <= 1 || totalBytes < MULTI_CONN_MIN_BYTES) return false
     onHeaders(totalBytes, validator)
 
-    RandomAccessFile(partial, "rw").use { raf ->
-        raf.setLength(totalBytes)
+    val initialSegments = if (existingMeta != null &&
+        existingMeta.totalBytes == totalBytes &&
+        existingMeta.segments.isNotEmpty()
+    ) {
+        existingMeta.segments
+    } else {
+        RandomAccessFile(partial, "rw").use { raf ->
+            raf.setLength(totalBytes)
+        }
+        val chunkSize = totalBytes / segments
+        (0 until segments).map { index ->
+            val start = index * chunkSize
+            val end = if (index == segments - 1) totalBytes - 1L else ((index + 1) * chunkSize) - 1L
+            ParallelDownloadSegment(start = start, current = start, end = end)
+        }
     }
 
-    val downloaded = AtomicLong(0L)
+    val currentValidator = existingMeta?.validator ?: validator
+    val segmentCursors = initialSegments.map { AtomicLong(it.current) }
+    fun buildMetaSnapshot(): ParallelDownloadMeta = ParallelDownloadMeta(
+        totalBytes = totalBytes,
+        validator = currentValidator,
+        segments = initialSegments.mapIndexed { idx, seg ->
+            seg.copy(current = segmentCursors[idx].get().coerceIn(seg.start, seg.end + 1L))
+        },
+    )
+    fun currentDownloadedBytes(): Long = initialSegments.indices.sumOf { idx ->
+        val seg = initialSegments[idx]
+        (segmentCursors[idx].get() - seg.start).coerceIn(0L, (seg.end - seg.start + 1L).coerceAtLeast(0L))
+    }
+
+    writeParallelMeta(metaFile, buildMetaSnapshot())
+    onProgress(currentDownloadedBytes(), totalBytes)
+
     val lastReportAt = AtomicLong(0L)
-    val chunkSize = totalBytes / segments
+    val lastMetaPersistAt = AtomicLong(0L)
+    val metaWriteLock = Any()
     val segmentCalls = CopyOnWriteArrayList<Call>()
 
     return try {
         coroutineScope {
-            (0 until segments).map { index ->
-                val start = index * chunkSize
-                val end = if (index == segments - 1) totalBytes - 1L else ((index + 1) * chunkSize) - 1L
+            initialSegments.mapIndexed { index, seg ->
                 async(Dispatchers.IO) {
+                    val resumeFrom = segmentCursors[index].get()
+                    if (resumeFrom > seg.end) return@async
                     val req = Request.Builder().url(item.sourceUrl).apply {
                         item.sourceHeaders.forEach { (key, value) ->
                             if (!key.equals("Range", true) && !key.equals("If-Range", true) &&
@@ -206,44 +319,69 @@ private suspend fun tryParallelRangeDownload(
                             header("User-Agent", DEFAULT_DOWNLOAD_USER_AGENT)
                         }
                         header("Accept-Encoding", "identity")
-                        header("Range", "bytes=$start-$end")
-                        validator?.let { header("If-Range", it) }
+                        header("Range", "bytes=$resumeFrom-${seg.end}")
+                        currentValidator?.let { header("If-Range", it) }
                     }.build()
                     val call = client.newCall(req)
                     segmentCalls.add(call)
                     call.execute().use { response ->
                         if (response.code != 206) throw IOException("Segment HTTP ${response.code}")
+                        val contentRange = response.header("Content-Range")?.let(::parseDownloadContentRange)
+                        if (contentRange != null && contentRange.first != resumeFrom) {
+                            throw IOException("Segment range mismatch: expected $resumeFrom got ${contentRange.first}")
+                        }
                         val body = response.body ?: throw IOException("Empty segment body")
                         RandomAccessFile(partial, "rw").use { raf ->
-                            raf.seek(start)
+                            raf.seek(resumeFrom)
                             val buffer = ByteArray(STREAM_BUFFER_BYTES / 2)
-                            body.byteStream().use { input ->
-                                while (true) {
-                                    ensureActive()
-                                    val read = input.read(buffer)
-                                    if (read == -1) break
-                                    raf.write(buffer, 0, read)
-                                    val currentTotal = downloaded.addAndGet(read.toLong())
-                                    val now = System.currentTimeMillis()
-                                    val prev = lastReportAt.get()
-                                    if (now - prev >= 150L && lastReportAt.compareAndSet(prev, now)) {
-                                        onProgress(currentTotal.coerceAtMost(totalBytes), totalBytes)
+                            try {
+                                body.byteStream().use { input ->
+                                    while (true) {
+                                        ensureActive()
+                                        val read = input.read(buffer)
+                                        if (read == -1) break
+                                        val remaining = (seg.end - segmentCursors[index].get() + 1L).coerceAtLeast(0L)
+                                        if (remaining == 0L) break
+                                        val toWrite = read.toLong().coerceAtMost(remaining).toInt()
+                                        raf.write(buffer, 0, toWrite)
+                                        segmentCursors[index].addAndGet(toWrite.toLong())
+                                        val now = System.currentTimeMillis()
+                                        val prev = lastReportAt.get()
+                                        if (now - prev >= 150L && lastReportAt.compareAndSet(prev, now)) {
+                                            onProgress(currentDownloadedBytes().coerceAtMost(totalBytes), totalBytes)
+                                        }
+                                        val prevMeta = lastMetaPersistAt.get()
+                                        if (now - prevMeta >= 500L && lastMetaPersistAt.compareAndSet(prevMeta, now)) {
+                                            synchronized(metaWriteLock) {
+                                                writeParallelMeta(metaFile, buildMetaSnapshot())
+                                            }
+                                        }
                                     }
                                 }
+                            } finally {
+                                runCatching { raf.fd.sync() }
                             }
                         }
                     }
                 }
             }.awaitAll()
         }
-        if (partial.length() != totalBytes) {
-            throw IOException("Parallel download size mismatch: ${partial.length()} != $totalBytes")
+        val allDone = initialSegments.indices.all { idx -> segmentCursors[idx].get() > initialSegments[idx].end }
+        if (!allDone || partial.length() != totalBytes) {
+            synchronized(metaWriteLock) {
+                writeParallelMeta(metaFile, buildMetaSnapshot())
+            }
+            throw IOException("Parallel download incomplete: ${currentDownloadedBytes()} / $totalBytes")
         }
+        metaFile.delete()
         onProgress(totalBytes, totalBytes)
         true
     } catch (error: Throwable) {
         segmentCalls.forEach { it.cancel() }
-        partial.delete()
+        // PAUSE != CANCEL != DELETE: preserve .part and .part.meta so resume continues from exact byte offsets.
+        synchronized(metaWriteLock) {
+            writeParallelMeta(metaFile, buildMetaSnapshot())
+        }
         if (error is kotlinx.coroutines.CancellationException) throw error
         false
     }
