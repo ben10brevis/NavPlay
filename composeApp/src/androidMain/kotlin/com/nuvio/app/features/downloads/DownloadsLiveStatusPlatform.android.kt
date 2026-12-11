@@ -167,7 +167,16 @@ internal actual object DownloadsLiveStatusPlatform {
             .setContentIntent(launchPendingIntent)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .apply {
-                if (posterBitmap != null) setLargeIcon(posterBitmap)
+                if (posterBitmap != null) {
+                    val badged = when (item.status) {
+                        DownloadStatus.Downloading if progress >= 0 ->
+                            createPosterWithCircularProgressBitmap(posterBitmap, progress, completed = false)
+                        DownloadStatus.Completed ->
+                            createPosterWithCircularProgressBitmap(posterBitmap, 100, completed = true)
+                        else -> posterBitmap
+                    }
+                    setLargeIcon(badged)
+                }
             }
 
         when (item.status) {
@@ -261,21 +270,34 @@ internal actual object DownloadsLiveStatusPlatform {
         posterBitmap: Bitmap?,
         launchPendingIntent: PendingIntent,
     ): Notification? = runCatching {
+        val smallIcon = if (item.status == DownloadStatus.Downloading && progress >= 0) {
+            Icon.createWithBitmap(createCircularProgressBitmap(progress = progress, completed = false))
+        } else if (item.status == DownloadStatus.Completed) {
+            Icon.createWithBitmap(createCircularProgressBitmap(progress = 100, completed = true))
+        } else if (posterBitmap != null) {
+            Icon.createWithBitmap(createCapsulePosterBitmap(posterBitmap))
+        } else {
+            Icon.createWithResource(context, com.nuvio.app.R.drawable.ic_notification_small)
+        }
+        val largePoster = if (posterBitmap != null) {
+            when (item.status) {
+                DownloadStatus.Downloading if progress >= 0 ->
+                    createPosterWithCircularProgressBitmap(posterBitmap, progress, completed = false)
+                DownloadStatus.Completed ->
+                    createPosterWithCircularProgressBitmap(posterBitmap, 100, completed = true)
+                else -> posterBitmap
+            }
+        } else null
+
         val builder = Notification.Builder(context, channelId)
-            .setSmallIcon(
-                if (posterBitmap != null) {
-                    Icon.createWithBitmap(createCapsulePosterBitmap(posterBitmap))
-                } else {
-                    Icon.createWithResource(context, com.nuvio.app.R.drawable.ic_notification_small)
-                },
-            )
+            .setSmallIcon(smallIcon)
             .setContentTitle(item.title)
             .setContentText(subtitle)
             .setOnlyAlertOnce(true)
             .setContentIntent(launchPendingIntent)
             .setCategory(Notification.CATEGORY_PROGRESS)
-        if (posterBitmap != null) {
-            builder.setLargeIcon(posterBitmap)
+        if (largePoster != null) {
+            builder.setLargeIcon(largePoster)
         }
         if (item.status == DownloadStatus.Downloading && progress >= 0) {
             builder.setSubText("$progress%")
@@ -463,6 +485,119 @@ internal actual object DownloadsLiveStatusPlatform {
             }
         }
         return null
+    }
+
+    private fun createCircularProgressBitmap(progress: Int, completed: Boolean): Bitmap {
+        val size = 96
+        val clamped = progress.coerceIn(0, 100)
+        val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(output)
+        val center = size / 2f
+        val radius = size / 2f - 8f
+
+        val bgPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xE60D121F.toInt()
+            style = android.graphics.Paint.Style.FILL
+        }
+        canvas.drawCircle(center, center, radius + 4f, bgPaint)
+
+        val trackPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x4DFFFFFF
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 9f
+        }
+        canvas.drawCircle(center, center, radius, trackPaint)
+
+        val arcPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (completed) completedAccentColor else downloadingAccentColor
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 9f
+            strokeCap = android.graphics.Paint.Cap.ROUND
+        }
+        val oval = android.graphics.RectF(center - radius, center - radius, center + radius, center + radius)
+        canvas.drawArc(oval, -90f, 360f * (clamped / 100f), false, arcPaint)
+
+        val label = if (completed) "100" else "$clamped%"
+        val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textAlign = android.graphics.Paint.Align.CENTER
+            textSize = if (label.length >= 4) 22f else 26f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        val textY = center - (textPaint.descent() + textPaint.ascent()) / 2f
+        canvas.drawText(label, center, textY, textPaint)
+        return output
+    }
+
+    private fun createPosterWithCircularProgressBitmap(
+        source: Bitmap,
+        progress: Int,
+        completed: Boolean,
+    ): Bitmap {
+        val size = 192
+        val clamped = progress.coerceIn(0, 100)
+        val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(output)
+        val center = size / 2f
+        val ringRadius = size / 2f - 8f
+        val posterRadius = ringRadius - 8f
+
+        // Draw circular-cropped poster inside the progress ring.
+        val posterLayer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val posterCanvas = android.graphics.Canvas(posterLayer)
+        val clipPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        posterCanvas.drawCircle(center, center, posterRadius, clipPaint)
+        clipPaint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
+        val scale = maxOf(
+            (posterRadius * 2f) / source.width.coerceAtLeast(1),
+            (posterRadius * 2f) / source.height.coerceAtLeast(1),
+        )
+        val w = source.width * scale
+        val h = source.height * scale
+        posterCanvas.drawBitmap(
+            source,
+            null,
+            android.graphics.RectF(center - w / 2f, center - h / 2f, center + w / 2f, center + h / 2f),
+            clipPaint,
+        )
+        canvas.drawBitmap(posterLayer, 0f, 0f, null)
+        posterLayer.recycle()
+
+        // Circular progress track + arc.
+        val trackPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x55FFFFFF
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 10f
+        }
+        canvas.drawCircle(center, center, ringRadius, trackPaint)
+
+        val arcPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (completed) completedAccentColor else downloadingAccentColor
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 10f
+            strokeCap = android.graphics.Paint.Cap.ROUND
+        }
+        val oval = android.graphics.RectF(center - ringRadius, center - ringRadius, center + ringRadius, center + ringRadius)
+        canvas.drawArc(oval, -90f, 360f * (clamped / 100f), false, arcPaint)
+
+        // Crisp percentage pill at bottom edge of poster.
+        val pillText = if (completed) "Done" else "$clamped%"
+        val pillBg = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xE60B101A.toInt()
+        }
+        val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textAlign = android.graphics.Paint.Align.CENTER
+            textSize = 26f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        val pillW = textPaint.measureText(pillText) + 26f
+        val pillH = 38f
+        val pillRect = android.graphics.RectF(center - pillW / 2f, size - pillH - 4f, center + pillW / 2f, size - 4f)
+        canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillBg)
+        val textY = pillRect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f
+        canvas.drawText(pillText, center, textY, textPaint)
+        return output
     }
 
     private fun createCapsulePosterBitmap(source: Bitmap): Bitmap {
