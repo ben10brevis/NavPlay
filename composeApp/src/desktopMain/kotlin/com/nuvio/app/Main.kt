@@ -1,0 +1,55 @@
+package com.nuvio.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+
+fun main() = application {
+    var placement by remember { mutableStateOf(WindowPlacement.Floating) }
+    val windowState = rememberWindowState(
+        placement = placement,
+        width = 1280.dp,
+        height = 800.dp,
+    )
+
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "NavPlay",
+        state = windowState,
+        onKeyEvent = { event ->
+            if (event.type == KeyEventType.KeyDown && event.key == Key.F11) {
+                placement = if (placement == WindowPlacement.Fullscreen) {
+                    WindowPlacement.Floating
+                } else {
+                    WindowPlacement.Fullscreen
+                }
+                true
+            } else {
+                false
+            }
+        },
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFF06080F)),
+        ) {
+            App()
+        }
+    }
+}

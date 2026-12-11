@@ -9,6 +9,7 @@ import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
 import org.gradle.process.CommandLineArgumentProvider
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
@@ -401,6 +402,12 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_11)
         }
     }
+
+    jvm("desktop") {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+    }
     
     val iosTargets = listOf(
         iosArm64(),
@@ -478,6 +485,17 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             kotlin.srcDir(generatedRuntimeConfigDir)
+        }
+        val desktopMain by getting {
+            dependencies {
+                implementation(compose.desktop.currentOs)
+                implementation(libs.ktor.client.okhttp)
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:${libs.versions.kotlinx.coroutines.get()}")
+                implementation("com.squareup.okhttp3:okhttp:4.12.0")
+                implementation("uk.co.caprica:vlcj:4.8.3")
+                implementation("com.google.re2j:re2j:1.8")
+                implementation("com.google.code.gson:gson:2.11.0")
+            }
         }
         androidMain {
             kotlin.srcDir(project.file(androidDistributionSourceDir))
@@ -613,6 +631,25 @@ configurations.all {
 
 compose.resources {
     packageOfResClass = "nuvio.composeapp.generated.resources"
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.nuvio.app.MainKt"
+        nativeDistributions {
+            targetFormats(TargetFormat.Exe, TargetFormat.Msi)
+            packageName = "NavPlay"
+            packageVersion = releaseAppVersionName
+            description = "NavPlay Native Streaming Application"
+            vendor = "NavPlay"
+            modules("java.instrument", "java.management", "java.naming", "java.net.http", "java.prefs", "java.sql", "jdk.unsupported")
+            windows {
+                menuGroup = "NavPlay"
+                shortcut = true
+                perUserInstall = true
+            }
+        }
+    }
 }
 
 composeCompiler {
