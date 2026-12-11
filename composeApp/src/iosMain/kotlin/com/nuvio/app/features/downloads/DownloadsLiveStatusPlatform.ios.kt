@@ -16,6 +16,10 @@ internal actual object DownloadsLiveStatusPlatform {
 
     private var lastPayload: String? = null
 
+    actual fun canPostPromotedNotifications(): Boolean = true
+
+    actual fun openPromotedNotificationSettings() = Unit
+
     actual fun onItemsChanged(items: List<DownloadItem>) {
         val primary = items
             .filter { item ->

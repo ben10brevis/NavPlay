@@ -574,7 +574,13 @@ private fun DownloadSettingsPanel(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                listOf(1 to "1x Standard", 2 to "2x Fast", 4 to "4x Turbo").forEach { (count, label) ->
+                listOf(
+                    1 to "1x Standard",
+                    2 to "2x Fast",
+                    4 to "4x Turbo",
+                    8 to "8x Ultra",
+                    16 to "16x Max",
+                ).forEach { (count, label) ->
                     GlassChip(
                         label = label,
                         selected = settings.parallelConnections == count,
@@ -589,7 +595,11 @@ private fun DownloadSettingsPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Wi-Fi Only", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Wi-Fi Only",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                     Text(
                         "Only download when connected to Wi-Fi",
                         style = MaterialTheme.typography.bodySmall,
@@ -608,7 +618,11 @@ private fun DownloadSettingsPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Ask Where to Save", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Ask Where to Save",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                     Text(
                         "Show save folder selector on stream download sheet",
                         style = MaterialTheme.typography.bodySmall,
@@ -630,6 +644,15 @@ private fun DownloadSettingsPanel(
                 }
             }
 
+            if (!DownloadsLiveStatusPlatform.canPostPromotedNotifications()) {
+                GlassButton(
+                    onClick = { DownloadsLiveStatusPlatform.openPromotedNotificationSettings() },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Enable Live Alerts / Dynamic Island")
+                }
+            }
+
             if (hasActiveOrPaused) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -639,13 +662,13 @@ private fun DownloadSettingsPanel(
                         onClick = onPauseAll,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("Pause All")
+                        Text("Pause All", color = MaterialTheme.colorScheme.onSurface)
                     }
                     GlassButton(
                         onClick = onResumeAll,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("Resume All")
+                        Text("Resume All", color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }

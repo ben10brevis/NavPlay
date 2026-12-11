@@ -31,7 +31,8 @@ import okhttp3.Request
 import org.jetbrains.compose.resources.getString
 
 internal actual object DownloadsLiveStatusPlatform {
-    private const val channelId = "downloads_live_status"
+    private const val channelId = "downloads_live_status_v2"
+    private const val legacyChannelId = "downloads_live_status"
     private const val notificationsPrefName = "nuvio_download_live_notifications"
     private const val trackedDownloadIdsKey = "tracked_download_ids"
     private const val completedAccentColor = 0xFF22C55E.toInt()
@@ -261,7 +262,13 @@ internal actual object DownloadsLiveStatusPlatform {
         launchPendingIntent: PendingIntent,
     ): Notification? = runCatching {
         val builder = Notification.Builder(context, channelId)
-            .setSmallIcon(com.nuvio.app.R.drawable.ic_notification_small)
+            .setSmallIcon(
+                if (posterBitmap != null) {
+                    Icon.createWithBitmap(createCapsulePosterBitmap(posterBitmap))
+                } else {
+                    Icon.createWithResource(context, com.nuvio.app.R.drawable.ic_notification_small)
+                },
+            )
             .setContentTitle(item.title)
             .setContentText(subtitle)
             .setOnlyAlertOnce(true)
@@ -269,6 +276,9 @@ internal actual object DownloadsLiveStatusPlatform {
             .setCategory(Notification.CATEGORY_PROGRESS)
         if (posterBitmap != null) {
             builder.setLargeIcon(posterBitmap)
+        }
+        if (item.status == DownloadStatus.Downloading && progress >= 0) {
+            builder.setSubText("$progress%")
         }
 
         // Android 16+ / ColorOS 17 Live Alerts / Fluid Cloud promoted ongoing capsule.
@@ -455,6 +465,23 @@ internal actual object DownloadsLiveStatusPlatform {
         return null
     }
 
+    private fun createCapsulePosterBitmap(source: Bitmap): Bitmap {
+        val size = 96
+        val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(output)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val rect = android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat())
+        canvas.drawRoundRect(rect, 24f, 24f, paint)
+        paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
+        val scale = maxOf(size.toFloat() / source.width.coerceAtLeast(1), size.toFloat() / source.height.coerceAtLeast(1))
+        val w = source.width * scale
+        val h = source.height * scale
+        val left = (size - w) / 2f
+        val top = (size - h) / 2f
+        canvas.drawBitmap(source, null, android.graphics.RectF(left, top, left + w, top + h), paint)
+        return output
+    }
+
     private fun decodeSampledBitmap(file: File): Bitmap? = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
@@ -534,17 +561,52 @@ internal actual object DownloadsLiveStatusPlatform {
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return
-        if (manager.getNotificationChannel(channelId) != null) return
+        runCatching {
+            if (manager.getNotificationChannel(legacyChannelId) != null) {
+                manager.deleteNotificationChannel(legacyChannelId)
+            }
+        }
+        val existing = manager.getNotificationChannel(channelId)
+        if (existing != null && existing.importance >= NotificationManager.IMPORTANCE_DEFAULT) return
 
         manager.createNotificationChannel(
             NotificationChannel(
                 channelId,
                 runBlocking { getString(Res.string.downloads_channel_name) },
-                NotificationManager.IMPORTANCE_LOW,
+                NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
                 description = runBlocking { getString(Res.string.downloads_channel_description) }
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
             },
         )
+    }
+
+    actual fun canPostPromotedNotifications(): Boolean =
+        appContext?.let(::canPostPromotedNotifications) ?: true
+
+    actual fun openPromotedNotificationSettings() {
+        appContext?.let(::openPromotedNotificationSettings)
+    }
+
+    internal fun canPostPromotedNotifications(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 36) return true
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return false
+        return runCatching {
+            NotificationManager::class.java.getMethod("canPostPromotedNotifications")
+                .invoke(manager) as? Boolean ?: false
+        }.getOrDefault(false)
+    }
+
+    internal fun openPromotedNotificationSettings(context: Context) {
+        if (Build.VERSION.SDK_INT < 36) return
+        val intent = Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").apply {
+            putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
     }
 
     private fun canPostNotifications(context: Context): Boolean {

@@ -23,14 +23,14 @@ enum class DownloadSaveLocation(val displayName: String, val description: String
 @Serializable
 data class DownloadSettings(
     val saveLocation: DownloadSaveLocation = DownloadSaveLocation.PUBLIC_DOWNLOADS,
-    val parallelConnections: Int = 4,
+    val parallelConnections: Int = 8,
     val wifiOnly: Boolean = false,
     val askWhereToSave: Boolean = true,
 ) {
     fun sanitized(): DownloadSettings = copy(
         parallelConnections = when (parallelConnections) {
-            1, 2, 4 -> parallelConnections
-            else -> 4
+            1, 2, 4, 8, 16 -> parallelConnections
+            else -> 8
         },
     )
 }
