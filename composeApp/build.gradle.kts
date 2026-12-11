@@ -636,6 +636,16 @@ compose.resources {
 compose.desktop {
     application {
         mainClass = "com.nuvio.app.MainKt"
+        jvmArgs(
+            "-Xmx112m",
+            "-Xms16m",
+            "-XX:+UseSerialGC",
+            "-XX:ReservedCodeCacheSize=48m",
+            "-XX:MaxDirectMemorySize=48m",
+            "-XX:MaxMetaspaceSize=96m",
+            "-XX:SoftRefLRUPolicyMSPerMB=25",
+            "-Dorg.jetbrains.skiko.maxSwapchainCount=2",
+        )
         nativeDistributions {
             targetFormats(TargetFormat.Exe, TargetFormat.Msi)
             packageName = "NavPlay"

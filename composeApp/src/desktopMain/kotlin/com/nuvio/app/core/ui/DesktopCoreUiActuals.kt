@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.Image
 import coil3.ImageLoader
+import coil3.memory.MemoryCache
 import coil3.toBitmap
 import com.nuvio.app.core.storage.DesktopStorageSupport
 import java.awt.KeyEventDispatcher
@@ -115,7 +116,12 @@ internal actual fun publishNativeProfileTabIcon(
     avatarBackgroundColorHex: String?,
 ) = Unit
 
-internal actual fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoader.Builder = this
+internal actual fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoader.Builder =
+    memoryCache {
+        MemoryCache.Builder()
+            .maxSizeBytes(20L * 1024 * 1024)
+            .build()
+    }
 internal actual val platformProvidesImageLoader: Boolean = false
 
 internal actual fun prepareArtworkBackdrop(image: Image): ImageBitmap =
