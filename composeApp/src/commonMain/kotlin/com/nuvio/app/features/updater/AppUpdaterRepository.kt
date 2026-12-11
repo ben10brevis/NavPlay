@@ -41,6 +41,7 @@ internal object AppUpdaterRepository {
         channel: UpdateChannel,
         isLiteBuild: Boolean,
     ): Result<AppUpdate> = runCatching {
+        val abis = AppUpdaterPlatform.getSupportedAbis()
         val response = httpRequestRaw(
             method = "GET",
             url = "https://api.github.com/repos/ben10brevis/NavPlay/${releasePath(channel)}",
@@ -51,12 +52,33 @@ internal object AppUpdaterRepository {
             body = "",
         )
         currentCoroutineContext().ensureActive()
-        if (response.status == 404) throw NoChannelReleaseException()
-        if (response.status !in 200..299) {
-            error(getString(Res.string.updates_github_api_error, response.status))
+        if (response.status != 404) {
+            if (response.status !in 200..299) {
+                error(getString(Res.string.updates_github_api_error, response.status))
+            }
+            selectUpdate(response.body, channel, abis, isLiteBuild)?.let { return@runCatching it }
         }
-        selectUpdate(response.body, channel, AppUpdaterPlatform.getSupportedAbis(), isLiteBuild)
-            ?: throw NoChannelReleaseException()
+
+        if (channel == UpdateChannel.STABLE) {
+            val fallbackResponse = httpRequestRaw(
+                method = "GET",
+                url = "https://api.github.com/repos/ben10brevis/NavPlay/releases?per_page=20",
+                headers = mapOf(
+                    "Accept" to "application/vnd.github+json",
+                    "User-Agent" to "NuvioMobile",
+                ),
+                body = "",
+            )
+            currentCoroutineContext().ensureActive()
+            if (fallbackResponse.status == 404) throw NoChannelReleaseException()
+            if (fallbackResponse.status !in 200..299) {
+                error(getString(Res.string.updates_github_api_error, fallbackResponse.status))
+            }
+            val releases = json.decodeFromString<List<GitHubReleaseDto>>(fallbackResponse.body)
+            selectUpdateFromList(releases, channel, abis, isLiteBuild)?.let { return@runCatching it }
+        }
+
+        throw NoChannelReleaseException()
     }
 
     internal fun releasePath(channel: UpdateChannel): String = when (channel) {
@@ -74,7 +96,15 @@ internal object AppUpdaterRepository {
             UpdateChannel.STABLE -> listOf(json.decodeFromString<GitHubReleaseDto>(responseBody))
             UpdateChannel.BETA -> json.decodeFromString<List<GitHubReleaseDto>>(responseBody)
         }
-        return ReleaseSelector.eligibleReleases(releases, channel).firstNotNullOfOrNull { release ->
+        return selectUpdateFromList(releases, channel, supportedAbis, isLiteBuild)
+    }
+
+    private fun selectUpdateFromList(
+        releases: List<GitHubReleaseDto>,
+        channel: UpdateChannel,
+        supportedAbis: List<String>,
+        isLiteBuild: Boolean,
+    ): AppUpdate? = ReleaseSelector.eligibleReleases(releases, channel).firstNotNullOfOrNull { release ->
             val asset = chooseBestApkAsset(release.assets, supportedAbis, isLiteBuild) ?: return@firstNotNullOfOrNull null
             val tag = release.tagName?.takeIf { VersionUtils.parse(it) != null }
                 ?: release.name.orEmpty()
@@ -93,7 +123,6 @@ internal object AppUpdaterRepository {
                     Regex("(?im)^\\s*NAVPLAY-FORCE-UPDATE\\s*:\\s*true\\s*$").containsMatchIn(release.body.orEmpty()),
             )
         }
-    }
 
     private fun chooseBestApkAsset(
         assets: List<GitHubAssetDto>,

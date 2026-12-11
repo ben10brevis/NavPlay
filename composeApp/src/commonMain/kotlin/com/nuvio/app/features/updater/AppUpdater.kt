@@ -109,6 +109,9 @@ class AppUpdaterController internal constructor(
                     isDebugTest = false,
                 )
             }
+            if (showNoUpdateFeedback) {
+                NuvioToastController.show("Checking for updates...")
+            }
 
             val ignoredTag = AppUpdaterPlatform.getIgnoredTag()
             val result = fetchUpdate(channel)
