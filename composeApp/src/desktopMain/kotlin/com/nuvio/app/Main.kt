@@ -19,37 +19,49 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 
-fun main() = application {
-    var placement by remember { mutableStateOf(WindowPlacement.Floating) }
-    val windowState = rememberWindowState(
-        placement = placement,
-        width = 1280.dp,
-        height = 800.dp,
-    )
+fun main() {
+    System.setProperty("skiko.vsync.enabled", "true")
+    // Use OpenGL on Windows to avoid Direct3D driver flicker/instability on hybrid GPU laptops during hover/pointer moves.
+    if (System.getProperty("skiko.renderApi").isNullOrBlank()) {
+        System.setProperty("skiko.renderApi", "OPENGL")
+    }
+    Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+        System.err.println("[NavPlay Desktop] Uncaught exception on ${thread.name}: ${throwable.message}")
+        throwable.printStackTrace()
+    }
 
-    Window(
-        onCloseRequest = ::exitApplication,
-        title = "NavPlay",
-        state = windowState,
-        onKeyEvent = { event ->
-            if (event.type == KeyEventType.KeyDown && event.key == Key.F11) {
-                placement = if (placement == WindowPlacement.Fullscreen) {
-                    WindowPlacement.Floating
+    application {
+        var placement by remember { mutableStateOf(WindowPlacement.Floating) }
+        val windowState = rememberWindowState(
+            placement = placement,
+            width = 1280.dp,
+            height = 800.dp,
+        )
+
+        Window(
+            onCloseRequest = ::exitApplication,
+            title = "NavPlay",
+            state = windowState,
+            onKeyEvent = { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.F11) {
+                    placement = if (placement == WindowPlacement.Fullscreen) {
+                        WindowPlacement.Floating
+                    } else {
+                        WindowPlacement.Fullscreen
+                    }
+                    true
                 } else {
-                    WindowPlacement.Fullscreen
+                    false
                 }
-                true
-            } else {
-                false
-            }
-        },
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFF06080F)),
+            },
         ) {
-            App()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF06080F)),
+            ) {
+                App()
+            }
         }
     }
 }

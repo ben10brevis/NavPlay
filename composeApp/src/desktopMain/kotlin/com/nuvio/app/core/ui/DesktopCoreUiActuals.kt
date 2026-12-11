@@ -126,7 +126,7 @@ internal actual fun sampleBackdropPixels(image: Image, targetWidth: Int): Sample
     val w = bmp.width
     val h = bmp.height
     if (w <= 0 || h <= 0) return null
-    val bytes = bmp.readPixels() ?: return null
+    val bytes = runCatching { bmp.readPixels() }.getOrNull() ?: return null
     val pixels = IntArray(w * h)
     var i = 0
     var p = 0
@@ -142,7 +142,7 @@ internal actual fun sampleBackdropPixels(image: Image, targetWidth: Int): Sample
     return downsampleArgb(pixels, w, h, targetWidth)
 }
 
-internal actual val ashSwarmMaxGrainBudget: Int = 240
+internal actual val ashSwarmMaxGrainBudget: Int = 80
 
 internal actual class AshSwarmRenderer actual constructor(maxGrains: Int) {
     actual fun draw(

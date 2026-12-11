@@ -1,6 +1,6 @@
 package com.nuvio.app.features.player
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -16,14 +17,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asComposeImageBitmap
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import com.sun.jna.NativeLibrary
 import java.io.File
 import java.nio.ByteBuffer
-import org.jetbrains.skia.Bitmap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import javax.swing.SwingUtilities
+import kotlin.math.roundToInt
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import uk.co.caprica.vlcj.factory.MediaPlayerFactory
 import uk.co.caprica.vlcj.player.base.MediaPlayer
@@ -31,8 +37,8 @@ import uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter
 import uk.co.caprica.vlcj.player.embedded.videosurface.CallbackVideoSurface
 import uk.co.caprica.vlcj.player.embedded.videosurface.VideoSurfaceAdapters
 import uk.co.caprica.vlcj.player.embedded.videosurface.callback.BufferFormat
-import uk.co.caprica.vlcj.player.embedded.videosurface.callback.BufferFormatCallbackAdapter
-import uk.co.caprica.vlcj.player.embedded.videosurface.callback.RenderCallbackAdapter
+import uk.co.caprica.vlcj.player.embedded.videosurface.callback.BufferFormatCallback
+import uk.co.caprica.vlcj.player.embedded.videosurface.callback.RenderCallback
 import uk.co.caprica.vlcj.player.embedded.videosurface.callback.format.RV32BufferFormat
 
 @Composable
@@ -57,7 +63,8 @@ actual fun PlatformPlayerSurface(
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
 ) {
-    var frameBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    var frameTick by remember { mutableLongStateOf(0L) }
+    val latestFrameRef = remember { AtomicReference<ImageBitmap?>(null) }
     var vlcMissingMessage by remember { mutableStateOf<String?>(null) }
 
     val holder = remember {
@@ -70,7 +77,13 @@ actual fun PlatformPlayerSurface(
                 NativeLibrary.addSearchPath("libvlc", dir)
                 NativeLibrary.addSearchPath("libvlccore", dir)
             }
-            MediaPlayerFactory("--no-video-title-show", "--quiet")
+            // Disable hardware zero-copy so CallbackVideoSurface always receives RV32 frames on Windows.
+            MediaPlayerFactory(
+                "--no-video-title-show",
+                "--quiet",
+                "--no-osd",
+                "--avcodec-hw=none",
+            )
         }.getOrElse { err ->
             vlcMissingMessage = "VLC runtime (libvlc) not found. Install VLC media player for Windows playback (${err.message})."
             null
@@ -96,28 +109,56 @@ actual fun PlatformPlayerSurface(
     val mediaPlayer = remember(holder) { holder.mediaPlayers().newEmbeddedMediaPlayer() }
 
     DisposableEffect(mediaPlayer, holder) {
-        val skiaBitmap = Bitmap()
-        var currentWidth = 0
-        var currentHeight = 0
+        val disposed = AtomicBoolean(false)
+        val uiPending = AtomicBoolean(false)
+        var videoWidth = 0
+        var videoHeight = 0
+        var pixelBuffers = arrayOf(ByteArray(0), ByteArray(0))
+        var activeBufferIdx = 0
+        var imageInfo = ImageInfo(1, 1, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
 
-        val bufferFormatCallback = object : BufferFormatCallbackAdapter() {
+        val bufferFormatCallback = object : BufferFormatCallback {
             override fun getBufferFormat(sourceWidth: Int, sourceHeight: Int): BufferFormat {
-                currentWidth = sourceWidth.coerceAtLeast(1)
-                currentHeight = sourceHeight.coerceAtLeast(1)
-                skiaBitmap.allocPixels(
-                    ImageInfo(currentWidth, currentHeight, ColorType.BGRA_8888, ColorAlphaType.OPAQUE),
-                )
-                return RV32BufferFormat(currentWidth, currentHeight)
+                val w = sourceWidth.coerceAtLeast(1)
+                val h = sourceHeight.coerceAtLeast(1)
+                videoWidth = w
+                videoHeight = h
+                val needed = w * h * 4
+                if (pixelBuffers[0].size != needed) {
+                    pixelBuffers = arrayOf(ByteArray(needed), ByteArray(needed))
+                }
+                imageInfo = ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
+                return RV32BufferFormat(w, h)
             }
+
+            override fun allocatedBuffers(buffers: Array<out ByteBuffer>) = Unit
         }
 
-        val renderCallback = object : RenderCallbackAdapter() {
-            override fun onDisplay(mediaPlayer: MediaPlayer, rgbBuffer: IntArray) {
-                if (currentWidth <= 0 || currentHeight <= 0) return
-                val bytes = ByteArray(rgbBuffer.size * 4)
-                ByteBuffer.wrap(bytes).asIntBuffer().put(rgbBuffer)
-                skiaBitmap.installPixels(skiaBitmap.imageInfo, bytes, currentWidth * 4)
-                frameBitmap = skiaBitmap.asComposeImageBitmap()
+        val renderCallback = RenderCallback { _, nativeBuffers, bufferFormat ->
+            if (disposed.get()) return@RenderCallback
+            val w = bufferFormat.width
+            val h = bufferFormat.height
+            if (w <= 0 || h <= 0 || nativeBuffers.isEmpty()) return@RenderCallback
+            val src = nativeBuffers[0].duplicate()
+            src.rewind()
+            val expectedBytes = w * h * 4
+            if (src.remaining() < expectedBytes) return@RenderCallback
+
+            val nextIdx = 1 - activeBufferIdx
+            val dst = pixelBuffers[nextIdx]
+            if (dst.size != expectedBytes) return@RenderCallback
+            src.get(dst, 0, expectedBytes)
+            activeBufferIdx = nextIdx
+
+            val skiaImage = Image.makeRaster(imageInfo, dst, w * 4)
+            latestFrameRef.set(skiaImage.toComposeImageBitmap())
+            if (uiPending.compareAndSet(false, true)) {
+                SwingUtilities.invokeLater {
+                    uiPending.set(false)
+                    if (!disposed.get()) {
+                        frameTick += 1L
+                    }
+                }
             }
         }
 
@@ -133,18 +174,23 @@ actual fun PlatformPlayerSurface(
         var lastPosition = 0L
         var lastDuration = 0L
         var isPlayingState = false
-        var isBufferingState = false
+        var isBufferingState = true
+        var curW = 0
+        var curH = 0
 
         fun emitSnapshot() {
-            onSnapshot(
-                PlayerPlaybackSnapshot(
-                    isLoading = isBufferingState,
-                    isOpening = false,
-                    isPlaying = isPlayingState,
-                    positionMs = lastPosition,
-                    durationMs = lastDuration,
-                ),
+            val snap = PlayerPlaybackSnapshot(
+                isLoading = isBufferingState,
+                isOpening = false,
+                isPlaying = isPlayingState,
+                positionMs = lastPosition,
+                durationMs = lastDuration,
+                videoWidth = curW,
+                videoHeight = curH,
             )
+            SwingUtilities.invokeLater {
+                if (!disposed.get()) onSnapshot(snap)
+            }
         }
 
         val listener = object : MediaPlayerEventAdapter() {
@@ -181,8 +227,16 @@ actual fun PlatformPlayerSurface(
                 emitSnapshot()
             }
 
+            override fun videoOutput(mediaPlayer: MediaPlayer, newCount: Int) {
+                curW = videoWidth
+                curH = videoHeight
+                emitSnapshot()
+            }
+
             override fun error(mediaPlayer: MediaPlayer) {
-                onError("VLC playback error")
+                SwingUtilities.invokeLater {
+                    if (!disposed.get()) onError("VLC playback error")
+                }
             }
         }
         mediaPlayer.events().addMediaPlayerEventListener(listener)
@@ -240,11 +294,11 @@ actual fun PlatformPlayerSurface(
         onControllerReady(controller)
 
         onDispose {
+            disposed.set(true)
             mediaPlayer.events().removeMediaPlayerEventListener(listener)
             mediaPlayer.controls().stop()
             mediaPlayer.release()
             holder.release()
-            skiaBitmap.close()
         }
     }
 
@@ -274,19 +328,26 @@ actual fun PlatformPlayerSurface(
         }
     }
 
-    val contentScale = when (resizeMode) {
-        PlayerResizeMode.Fill, PlayerResizeMode.Zoom -> ContentScale.Crop
-        PlayerResizeMode.Fit -> ContentScale.Fit
-    }
-
-    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
-        frameBitmap?.let { bmp ->
-            Image(
-                bitmap = bmp,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = contentScale,
-            )
+    Canvas(modifier = modifier.fillMaxSize().background(Color.Black)) {
+        @Suppress("UNUSED_VARIABLE")
+        val tick = frameTick
+        val bmp = latestFrameRef.get() ?: return@Canvas
+        val cw = size.width
+        val ch = size.height
+        val bw = bmp.width.toFloat().coerceAtLeast(1f)
+        val bh = bmp.height.toFloat().coerceAtLeast(1f)
+        val scale = when (resizeMode) {
+            PlayerResizeMode.Fill, PlayerResizeMode.Zoom -> maxOf(cw / bw, ch / bh)
+            PlayerResizeMode.Fit -> minOf(cw / bw, ch / bh)
         }
+        val dw = (bw * scale).roundToInt().coerceAtLeast(1)
+        val dh = (bh * scale).roundToInt().coerceAtLeast(1)
+        val ox = ((cw - dw) / 2f).roundToInt()
+        val oy = ((ch - dh) / 2f).roundToInt()
+        drawImage(
+            image = bmp,
+            dstOffset = IntOffset(ox, oy),
+            dstSize = IntSize(dw, dh),
+        )
     }
 }
