@@ -1,6 +1,8 @@
 package com.nuvio.app.features.plugins
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.auth.AuthRepository
+import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.profiles.NuvioProfile
@@ -8,6 +10,7 @@ import com.nuvio.app.features.profiles.ProfilePreload
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.plugins.runtime.PluginRuntime
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.rpc
@@ -31,6 +34,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.plugins_error_enter_repo_url
@@ -134,13 +138,19 @@ actual object PluginRepository {
         val effectiveProfileId = resolveEffectiveProfileId(profileId)
         ensureStateLoadedForProfile(effectiveProfileId)
         runCatching {
-            val rows = SupabaseProvider.client.postgrest
-                .from("plugins")
-                .select {
-                    filter { eq("profile_id", currentProfileId) }
-                    order("sort_order", Order.ASCENDING)
-                }
-                .decodeList<PluginRow>()
+            val rows = runCatching {
+                SupabaseProvider.client.postgrest
+                    .from("plugins")
+                    .select {
+                        filter { eq("profile_id", currentProfileId) }
+                        order("sort_order", Order.ASCENDING)
+                    }
+                    .decodeList<PluginRow>()
+            }.getOrElse { error ->
+                restorePluginsFromAuthMetadata(currentProfileId)
+                    .takeIf { it.isNotEmpty() }
+                    ?: throw error
+            }
 
             val urls = dedupeManifestUrls(rows.map { it.url })
             val existingState = _uiState.value
@@ -685,27 +695,53 @@ actual object PluginRepository {
     }
 
     private fun pushToServer() {
+        val authState = AuthRepository.state.value
+        val profileId = currentProfileId
+        val repos = _uiState.value.repositories.mapIndexed { index, repo ->
+            PluginPushItem(
+                url = repo.manifestUrl,
+                name = repo.name,
+                enabled = true,
+                sortOrder = index,
+            )
+        }
         scope.launch {
+            if (authState is AuthState.Authenticated && !authState.isAnonymous) {
+                savePluginsToAuthMetadata(profileId, repos)
+            }
             runCatching {
-                val repos = _uiState.value.repositories.mapIndexed { index, repo ->
-                    PluginPushItem(
-                        url = repo.manifestUrl,
-                        name = repo.name,
-                        enabled = true,
-                        sortOrder = index,
-                    )
-                }
-
                 val params = buildJsonObject {
-                    put("p_profile_id", currentProfileId)
+                    put("p_profile_id", profileId)
                     put("p_plugins", json.encodeToJsonElement(repos))
                 }
                 SupabaseProvider.client.postgrest.rpc("sync_push_plugins", params)
             }.onFailure { error ->
-                log.e(error) { "pushToServer failed" }
+                log.w(error) { "pushToServer remote RPC unavailable" }
             }
         }
     }
+
+    private suspend fun savePluginsToAuthMetadata(profileId: Int, plugins: List<PluginPushItem>) {
+        runCatching {
+            val rows = plugins.map { PluginRow(url = it.url, name = it.name, enabled = it.enabled, sortOrder = it.sortOrder) }
+            val encoded = json.encodeToString(rows)
+            SupabaseProvider.client.auth.updateUser {
+                data {
+                    put("navplay_plugins_p$profileId", encoded)
+                }
+            }
+        }.onFailure { error ->
+            log.w(error) { "Unable to save plugins backup to userMetadata" }
+        }
+    }
+
+    private suspend fun restorePluginsFromAuthMetadata(profileId: Int): List<PluginRow> = runCatching {
+        val user = runCatching {
+            SupabaseProvider.client.auth.retrieveUserForCurrentSession(false)
+        }.getOrNull() ?: SupabaseProvider.client.auth.currentUserOrNull() ?: return emptyList()
+        val raw = user.userMetadata?.get("navplay_plugins_p$profileId")?.jsonPrimitive?.content ?: return emptyList()
+        json.decodeFromString<List<PluginRow>>(raw)
+    }.getOrDefault(emptyList())
 
     private fun persist() {
         val snapshot = PluginPersistenceSnapshot(

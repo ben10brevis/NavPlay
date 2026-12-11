@@ -35,6 +35,7 @@ import com.nuvio.app.features.trakt.TraktSettingsStorage
 import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesStorage
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.rpc
 import kotlin.concurrent.Volatile
@@ -59,6 +60,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 private const val PUSH_DEBOUNCE_MS = 1500L
@@ -122,10 +124,10 @@ object ProfileSettingsSync {
                     put("p_profile_id", profileId)
                     put("p_platform", MOBILE_SYNC_PLATFORM)
                 }
-                val result = SupabaseProvider.client.postgrest.rpc("sync_pull_profile_settings_blob", params)
-                if (ProfileRepository.activeProfileId != profileId) return@withLock false
-                val response = result.decodeList<SettingsBlobResponse>().firstOrNull()
-                val remoteJson = response?.settingsJson
+                val remoteJson = runCatching {
+                    val result = SupabaseProvider.client.postgrest.rpc("sync_pull_profile_settings_blob", params)
+                    result.decodeList<SettingsBlobResponse>().firstOrNull()?.settingsJson
+                }.getOrNull() ?: restoreSettingsJsonFromAuthMetadata(profileId)
 
                 if (remoteJson == null) {
                     log.i { "pull(profileId=$profileId) — no remote settings blob found" }
@@ -225,15 +227,41 @@ object ProfileSettingsSync {
     }
 
     private suspend fun pushToRemoteLocked(profileId: Int, blob: MobileProfileSettingsBlob) {
+        val blobElement = json.encodeToJsonElement(MobileProfileSettingsBlob.serializer(), blob)
+        saveSettingsToAuthMetadata(profileId, blobElement.toString())
         val params = buildJsonObject {
             put("p_profile_id", profileId)
             put("p_platform", MOBILE_SYNC_PLATFORM)
-            put("p_settings_json", json.encodeToJsonElement(MobileProfileSettingsBlob.serializer(), blob))
+            put("p_settings_json", blobElement)
             putSyncOriginClientId()
         }
-        SupabaseProvider.client.postgrest.rpc("sync_push_profile_settings_blob", params)
+        runCatching {
+            SupabaseProvider.client.postgrest.rpc("sync_push_profile_settings_blob", params)
+        }.onFailure { error ->
+            log.w(error) { "pushToRemoteLocked(profileId=$profileId) — RPC unavailable; auth userMetadata backup updated" }
+        }
         log.d { "pushToRemoteLocked(profileId=$profileId) — success" }
     }
+
+    private suspend fun saveSettingsToAuthMetadata(profileId: Int, encoded: String) {
+        runCatching {
+            SupabaseProvider.client.auth.updateUser {
+                data {
+                    put("navplay_settings_p$profileId", encoded)
+                }
+            }
+        }.onFailure { error ->
+            log.w(error) { "Unable to save settings backup to userMetadata" }
+        }
+    }
+
+    private suspend fun restoreSettingsJsonFromAuthMetadata(profileId: Int): kotlinx.serialization.json.JsonElement? = runCatching {
+        val user = runCatching {
+            SupabaseProvider.client.auth.retrieveUserForCurrentSession(false)
+        }.getOrNull() ?: SupabaseProvider.client.auth.currentUserOrNull() ?: return null
+        val raw = user.userMetadata?.get("navplay_settings_p$profileId")?.jsonPrimitive?.content ?: return null
+        json.parseToJsonElement(raw)
+    }.getOrNull()
 
     private fun exportSettingsBlob(): MobileProfileSettingsBlob {
         ensureRepositoriesLoaded()

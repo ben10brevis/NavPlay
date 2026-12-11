@@ -139,8 +139,10 @@ object AddonRepository {
                         order("sort_order", Order.ASCENDING)
                     }
                     .decodeList<AddonRow>()
-            }.getOrElse {
+            }.getOrElse { error ->
                 restoreAddonsFromAuthMetadata(currentProfileId)
+                    .takeIf { it.isNotEmpty() }
+                    ?: throw error
             }
 
             val rowsByUrl = linkedMapOf<String, AddonRow>()
@@ -468,8 +470,9 @@ object AddonRepository {
     }
 
     private suspend fun restoreAddonsFromAuthMetadata(profileId: Int): List<AddonRow> = runCatching {
-        val user = SupabaseProvider.client.auth.currentUserOrNull()
-            ?: SupabaseProvider.client.auth.retrieveUserForCurrentSession(false)
+        val user = runCatching {
+            SupabaseProvider.client.auth.retrieveUserForCurrentSession(false)
+        }.getOrNull() ?: SupabaseProvider.client.auth.currentUserOrNull() ?: return emptyList()
         val raw = user.userMetadata?.get("navplay_addons_p$profileId")?.jsonPrimitive?.content ?: return emptyList()
         json.decodeFromString<List<AddonRow>>(raw)
     }.getOrDefault(emptyList())
