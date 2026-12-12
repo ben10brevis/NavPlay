@@ -580,6 +580,8 @@ private fun DownloadSettingsPanel(
                     4 to "4x Turbo",
                     8 to "8x Ultra",
                     16 to "16x Max",
+                    32 to "32x Extreme",
+                    64 to "64x Hyper",
                 ).forEach { (count, label) ->
                     GlassChip(
                         label = label,

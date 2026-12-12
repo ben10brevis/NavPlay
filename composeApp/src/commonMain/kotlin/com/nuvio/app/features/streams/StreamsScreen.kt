@@ -785,10 +785,24 @@ internal fun StreamList(
         StreamBadgeSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
 
-    val listState = rememberLazyListState()
+    val scrollKey = uiState.requestToken
+    val savedScrollPosition = remember(scrollKey) { StreamListScrollCache.get(scrollKey) }
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = savedScrollPosition.first,
+        initialFirstVisibleItemScrollOffset = savedScrollPosition.second,
+    )
+    androidx.compose.runtime.DisposableEffect(scrollKey, listState) {
+        onDispose {
+            StreamListScrollCache.put(
+                key = scrollKey,
+                index = listState.firstVisibleItemIndex,
+                offset = listState.firstVisibleItemScrollOffset,
+            )
+        }
+    }
     // As on TV, picking another addon filter starts at the top of its results. Only a change of
     // filter does it, so the position kept when coming back from the player stays.
-    var shownFilter by remember { mutableStateOf(uiState.selectedFilter) }
+    var shownFilter by remember(scrollKey) { mutableStateOf(uiState.selectedFilter) }
     LaunchedEffect(uiState.selectedFilter) {
         if (uiState.selectedFilter == shownFilter) return@LaunchedEffect
         shownFilter = uiState.selectedFilter
@@ -1371,5 +1385,24 @@ private fun FooterLoadingBlock(
             ),
             color = MaterialTheme.colorScheme.primary,
         )
+    }
+}
+
+private object StreamListScrollCache {
+    private const val MAX_ENTRIES = 24
+    private val positions = LinkedHashMap<String, Pair<Int, Int>>(MAX_ENTRIES, 0.75f, true)
+
+    fun get(key: String?): Pair<Int, Int> {
+        if (key.isNullOrBlank()) return 0 to 0
+        return positions[key] ?: (0 to 0)
+    }
+
+    fun put(key: String?, index: Int, offset: Int) {
+        if (key.isNullOrBlank()) return
+        positions[key] = index to offset
+        if (positions.size > MAX_ENTRIES) {
+            val eldestKey = positions.keys.firstOrNull()
+            if (eldestKey != null) positions.remove(eldestKey)
+        }
     }
 }

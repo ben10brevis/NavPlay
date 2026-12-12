@@ -23,13 +23,13 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 private val downloadDispatcher = okhttp3.Dispatcher().apply {
-    maxRequests = 64
-    maxRequestsPerHost = 32
+    maxRequests = 128
+    maxRequestsPerHost = 64
 }
 
 internal val downloadHttpClient = OkHttpClient.Builder()
     .dispatcher(downloadDispatcher)
-    .connectionPool(ConnectionPool(32, 2, TimeUnit.MINUTES))
+    .connectionPool(ConnectionPool(64, 2, TimeUnit.MINUTES))
     .connectTimeout(60, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
     .writeTimeout(60, TimeUnit.SECONDS)
@@ -51,7 +51,7 @@ private const val DEFAULT_DOWNLOAD_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 
 private const val MULTI_CONN_MIN_BYTES = 4L * 1024L * 1024L
-private const val STREAM_BUFFER_BYTES = 512 * 1024
+private const val STREAM_BUFFER_BYTES = 1024 * 1024
 
 @Serializable
 internal data class ParallelDownloadSegment(
@@ -181,7 +181,7 @@ internal suspend fun transferAndroidDownload(
                     val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
                         ?: response.header("Last-Modified")
 
-                    val segments = DownloadSettingsRepository.current.parallelConnections.coerceIn(1, 16)
+                    val segments = DownloadSettingsRepository.current.parallelConnections.coerceIn(1, 64)
                     val acceptsRanges = response.header("Accept-Ranges").equals("bytes", ignoreCase = true)
                     if (!skipParallelSplit &&
                         offset == 0L &&
