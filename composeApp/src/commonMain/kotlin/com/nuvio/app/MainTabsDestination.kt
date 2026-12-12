@@ -110,6 +110,7 @@ internal fun MainTabsDestination(
                         onClick = { onTabSelected(AppScreenTab.Search) },
                         drawable = Res.drawable.sidebar_search,
                         label = searchLabel,
+                        isSearch = true,
                     ),
                 )
             }

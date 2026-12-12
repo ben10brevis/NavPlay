@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -82,7 +83,9 @@ internal fun JellyTabRow(
 ) {
     val tokens = MaterialTheme.nuvio
     val palette = MaterialTheme.themePalette
-    val color = if (active) tokens.colors.accent else tokens.colors.textMuted
+    val isLightMode = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val inactiveColor = if (isLightMode) Color(0xFF1C1C1E).copy(alpha = 0.78f) else tokens.colors.textMuted
+    val color = if (active) tokens.colors.accent else inactiveColor
     val labelStyle = jellyTabLabelStyle(compactSize, active)
     val iconModifier = Modifier.size(iconSize)
         .then(if (active) Modifier.gradientMask(palette.accentBrush()) else Modifier)

@@ -277,15 +277,20 @@ internal fun PlayerControlsShell(
                 )
             } else {
                 if (showPlaybackControls) {
-                    PlayerToolbar(
+                    PlayerTopBar(
                         isLocked = isLocked,
                         onLockToggle = onLockToggle,
                         onBack = onBack,
                         onPartyClick = onPartyClick,
                         partyActive = partyActive,
                         onSwitchEngineClick = onSwitchEngineClick,
+                        onOpenInExternalPlayer = onOpenInExternalPlayer,
+                        onVideoSettingsClick = onVideoSettingsClick,
+                        gestureController = gestureController,
+                        onInteraction = onInteraction,
                         modifier = Modifier
-                            .align(Alignment.TopEnd)
+                            .align(Alignment.TopStart)
+                            .fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
                             .padding(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding / 4),
                     )
@@ -357,15 +362,31 @@ internal fun PlayerControlsShell(
                         .windowInsetsPadding(playerTimelineBottomInsets(metrics))
                         .padding(horizontal = metrics.horizontalPadding),
                 ) {
-                    if (!hideDetails && appearance.playerShowOverlayMetadata && !isMinimalLayout) {
-                        PlayerTimelineDetails(
-                            title = title,
-                            seasonNumber = seasonNumber,
-                            episodeNumber = episodeNumber,
-                            episodeTitle = episodeTitle,
-                            releaseInfo = releaseInfo,
-                            metrics = metrics,
-                            badges = badges,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (!hideDetails && appearance.playerShowOverlayMetadata && !isMinimalLayout) {
+                                PlayerTimelineDetails(
+                                    title = title,
+                                    seasonNumber = seasonNumber,
+                                    episodeNumber = episodeNumber,
+                                    episodeTitle = episodeTitle,
+                                    releaseInfo = releaseInfo,
+                                    metrics = metrics,
+                                    badges = badges,
+                                )
+                            }
+                        }
+                        PlayerQuickTrackPill(
+                            playbackSnapshot = playbackSnapshot,
+                            onSubtitleClick = onSubtitleClick,
+                            onAudioClick = onAudioClick,
+                            onSpeedClick = onSpeedClick,
+                            onInteraction = onInteraction,
+                            modifier = Modifier.padding(start = 12.dp, bottom = 2.dp),
                         )
                     }
                     PlayerChapterTitle(chapters = effectiveChapters, positionMs = displayedPositionMs)
@@ -379,23 +400,18 @@ internal fun PlayerControlsShell(
                         },
                         chapters = effectiveChapters,
                     )
-                    PlayerControlActions(
+                    PlayerBottomPillRow(
                         playbackSnapshot = playbackSnapshot,
                         displayedPositionMs = displayedPositionMs,
                         showRemainingTime = showRemainingTime,
                         onRuntimeClick = onRuntimeClick,
                         metrics = metrics,
                         resizeMode = resizeMode,
-                        onSubtitleClick = onSubtitleClick,
-                        onAudioClick = onAudioClick,
                         onSourcesClick = onSourcesClick,
                         onEpisodesClick = onEpisodesClick,
                         onChaptersClick = onChaptersClick,
                         onNextEpisodeClick = onNextEpisodeClick,
-                        onSpeedClick = onSpeedClick,
                         onResizeModeClick = onResizeModeClick,
-                        onVideoSettingsClick = onVideoSettingsClick,
-                        onOpenInExternalPlayer = onOpenInExternalPlayer,
                         onStreamInfoClick = onStreamInfoClick,
                         onSubmitIntroClick = onSubmitIntroClick,
                         onInteraction = onInteraction,
@@ -726,18 +742,6 @@ internal fun PlayPauseControlButton(
                 modifier = Modifier.matchParentSize(),
                 shape = CircleShape,
                 tintAlpha = glassAlpha,
-            )
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                tokens.colors.accent.copy(alpha = 0.22f),
-                                Color.Transparent,
-                            ),
-                        ),
-                    ),
             )
         }
         Box(

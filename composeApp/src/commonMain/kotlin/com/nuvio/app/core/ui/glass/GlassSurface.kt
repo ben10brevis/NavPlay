@@ -82,7 +82,7 @@ fun GlassSurface(
         Brush.verticalGradient(listOf(topTint, bottomTint))
     }
 
-    val blurModifier = if (canBlur) {
+    val blurModifier = if (useBackdropBlur && canBlur) {
         Modifier.hazeEffect(
             state = hazeState,
             style = HazeStyle(
@@ -96,59 +96,39 @@ fun GlassSurface(
         Modifier
     }
 
-    if (canBlur) {
-        Box(
-            modifier = modifier
-                .clip(shape),
-        ) {
-            TrueLiquidGlassSurface(
-                modifier = Modifier.matchParentSize(),
-                shape = shape,
-                hazeState = hazeState,
-                tintAlpha = effectiveAlpha,
-                cornerRadius = style.cornerRadius,
-                material = GlassMaterialMode.REGULAR,
-            )
-            Box(
-                modifier = Modifier.padding(contentPadding),
-                content = content,
-            )
-        }
-    } else {
-        Box(
-            modifier = modifier
-                .clip(shape)
-                .then(blurModifier)
-                .background(surfaceBrush)
-                .drawWithCache {
-                    val specularBrush = Brush.verticalGradient(
-                        colors = listOf(
-                            style.innerHighlight,
-                            Color.Transparent,
-                        ),
-                        startY = 0f,
-                        endY = size.height * 0.42f,
-                    )
-                    onDrawBehind {
-                        if (style.specularLighting && !style.reduceTransparency) {
-                            drawRect(brush = specularBrush)
-                        }
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .then(blurModifier)
+            .background(surfaceBrush)
+            .drawWithCache {
+                val specularBrush = Brush.verticalGradient(
+                    colors = listOf(
+                        style.innerHighlight,
+                        Color.Transparent,
+                    ),
+                    startY = 0f,
+                    endY = size.height * 0.42f,
+                )
+                onDrawBehind {
+                    if (style.specularLighting && !style.reduceTransparency) {
+                        drawRect(brush = specularBrush)
                     }
                 }
-                .then(
-                    if (style.borderWidth > 0.dp) {
-                        Modifier.border(
-                            BorderStroke(style.borderWidth, style.borderGradient),
-                            shape = shape,
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
-                .padding(contentPadding),
-            content = content,
-        )
-    }
+            }
+            .then(
+                if (style.borderWidth > 0.dp) {
+                    Modifier.border(
+                        BorderStroke(style.borderWidth, style.borderGradient),
+                        shape = shape,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .padding(contentPadding),
+        content = content,
+    )
 }
 
 @Composable

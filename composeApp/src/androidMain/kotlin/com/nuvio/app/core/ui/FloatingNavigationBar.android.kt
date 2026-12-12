@@ -32,13 +32,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -55,6 +58,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.glass.GlassBarSurface
+import com.nuvio.app.core.ui.glass.GlassMaterialMode
 import com.nuvio.app.core.ui.jelly.JellyMotion
 import com.nuvio.app.core.ui.jelly.JellyTabRow
 import com.nuvio.app.core.ui.jelly.JellyTabTargets
@@ -91,7 +95,7 @@ internal actual fun FloatingNavigationBar(
     val accentColor = tokens.colors.accent
     val isLightSurface = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val selectedSurface = if (isLightSurface) {
-        Color.White.copy(alpha = 0.82f)
+        Color.Black.copy(alpha = 0.06f)
     } else {
         accentColor.copy(alpha = NuvioTokens.Opacity.selected)
     }
@@ -119,15 +123,21 @@ internal actual fun FloatingNavigationBar(
         !compactSize &&
         items.size >= 2 &&
         labelFraction > 0.5f
-    val splitGap by animateDpAsState(
-        targetValue = if (isDynamicIslandSplit) 10.dp else 0.dp,
+    val splitFraction by animateFloatAsState(
+        targetValue = if (isDynamicIslandSplit) 1f else 0f,
         animationSpec = if (appearance.animationsEnabled) {
-            spring(stiffness = 380f, dampingRatio = 0.78f)
+            spring(stiffness = 300f, dampingRatio = 0.64f)
         } else {
             tween(0)
         },
-        label = "dynamic_island_gap",
+        label = "dynamic_island_split_fraction",
     )
+    val splitGap = (10f * splitFraction).dp
+    val metaballBlendK = if (splitFraction < 0.02f) {
+        16.dp
+    } else {
+        (kotlin.math.sin(splitFraction.toDouble() * kotlin.math.PI) * 26.0).toFloat().dp
+    }
 
     Box(
         modifier = modifier
@@ -137,72 +147,79 @@ internal actual fun FloatingNavigationBar(
         contentAlignment = Alignment.BottomCenter,
     ) {
         if (appearance.navBarDynamicIslandEnabled && !compactSize && items.size >= 2) {
-            AnimatedContent(
-                targetState = isDynamicIslandSplit,
-                transitionSpec = {
-                    if (appearance.animationsEnabled) {
-                        (fadeIn(tween(220)) + scaleIn(tween(240), initialScale = 0.94f))
-                            .togetherWith(fadeOut(tween(180)) + scaleOut(tween(200), targetScale = 0.94f))
-                    } else {
-                        fadeIn(tween(0)).togetherWith(fadeOut(tween(0)))
-                    }
-                },
-                label = "DynamicIslandSplit",
-            ) { splitActive ->
-                if (splitActive) {
-                    val mainItems = items.dropLast(1)
-                    val profileItem = items.last()
-                    Row(
-                        modifier = Modifier
-                            .widthIn(max = maxBarWidth)
-                            .fillMaxWidth()
-                            .height(trackHeight),
-                        horizontalArrangement = Arrangement.spacedBy(splitGap),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        JellyFloatingBarPill(
-                            items = mainItems,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(trackHeight),
-                            labelFraction = labelFraction,
-                            compactSize = compactSize,
-                            iconSize = iconSize,
-                            navCornerShape = navCornerShape,
-                            hazeState = hazeState,
-                            glowStrength = glowStrength,
-                            accentColor = accentColor,
-                            selectedSurface = selectedSurface,
-                        )
-                        JellyFloatingBarPill(
-                            items = listOf(profileItem),
-                            modifier = Modifier
-                                .size(trackHeight),
-                            labelFraction = labelFraction,
-                            compactSize = compactSize,
-                            iconSize = iconSize,
-                            navCornerShape = RoundedCornerShape(50),
-                            hazeState = hazeState,
-                            glowStrength = glowStrength,
-                            accentColor = accentColor,
-                            selectedSurface = selectedSurface,
-                        )
-                    }
-                } else {
+            val detachedItem = items.firstOrNull { it.isSearch } ?: items.last()
+            val mainItems = items.filterNot { it === detachedItem }
+            val densityLocal = LocalDensity.current
+            val trackHeightPx = with(densityLocal) { trackHeight.toPx() }
+            val gapPx = with(densityLocal) { splitGap.toPx() }
+            val outsetPx = with(densityLocal) { 20.dp.toPx() }
+            var containerSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+            val isMorphing = splitFraction < 0.98f
+
+            Box(
+                modifier = Modifier
+                    .widthIn(max = maxBarWidth)
+                    .fillMaxWidth()
+                    .height(trackHeight)
+                    .onSizeChanged { containerSize = it },
+            ) {
+                // During split/merge transition, render unified WWDC25 sminPoly metaball glass bridge
+                if (isMorphing && containerSize.width > 0 && containerSize.height > 0) {
+                    val totalW = containerSize.width.toFloat()
+                    val circleW = trackHeightPx * splitFraction + (totalW / items.size) * (1f - splitFraction)
+                    val mainW = (totalW - circleW - gapPx).coerceAtLeast(trackHeightPx)
+                    val r1 = Rect(outsetPx, outsetPx, outsetPx + mainW, outsetPx + trackHeightPx)
+                    val r2 = Rect(
+                        outsetPx + totalW - circleW,
+                        outsetPx,
+                        outsetPx + totalW,
+                        outsetPx + trackHeightPx,
+                    )
+                    GlassBarSurface(
+                        hazeState = hazeState,
+                        modifier = Modifier.matchParentSize(),
+                        glowStrength = glowStrength,
+                        cornerRadiusDp = trackHeight / 2,
+                        material = GlassMaterialMode.REGULAR,
+                        shape1Rect = r1,
+                        shape2Rect = r2,
+                        radius2Dp = trackHeight / 2,
+                        blendKDp = metaballBlendK,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(trackHeight),
+                    horizontalArrangement = Arrangement.spacedBy(splitGap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     JellyFloatingBarPill(
-                        items = items,
+                        items = mainItems,
                         modifier = Modifier
-                            .widthIn(max = maxBarWidth)
-                            .fillMaxWidth()
+                            .weight(1f)
                             .height(trackHeight),
                         labelFraction = labelFraction,
                         compactSize = compactSize,
                         iconSize = iconSize,
-                        navCornerShape = navCornerShape,
+                        navCornerShape = RoundedCornerShape(50),
                         hazeState = hazeState,
                         glowStrength = glowStrength,
                         accentColor = accentColor,
                         selectedSurface = selectedSurface,
+                        drawOwnGlass = !isMorphing,
+                    )
+                    JellyFloatingBarPill(
+                        items = listOf(detachedItem),
+                        modifier = Modifier.size(trackHeight),
+                        labelFraction = if (detachedItem.isSearch) 0f else labelFraction,
+                        compactSize = compactSize,
+                        iconSize = iconSize,
+                        navCornerShape = RoundedCornerShape(50),
+                        hazeState = hazeState,
+                        glowStrength = glowStrength,
+                        accentColor = accentColor,
+                        selectedSurface = selectedSurface,
+                        drawOwnGlass = !isMorphing,
                     )
                 }
             }
@@ -238,6 +255,7 @@ private fun JellyFloatingBarPill(
     glowStrength: Float,
     accentColor: androidx.compose.ui.graphics.Color,
     selectedSurface: androidx.compose.ui.graphics.Color,
+    drawOwnGlass: Boolean = true,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val isRtl = layoutDirection == LayoutDirection.Rtl
@@ -307,7 +325,9 @@ private fun JellyFloatingBarPill(
                                 drawJellyGlow(motion.frame, accentColor.copy(alpha = accentColor.alpha * glowStrength))
                             },
                     ) {
-                        GlassBarSurface(hazeState, Modifier.matchParentSize(), glowStrength)
+                        if (drawOwnGlass) {
+                            GlassBarSurface(hazeState, Modifier.matchParentSize(), glowStrength)
+                        }
                     }
                     Box(
                         Modifier.matchParentSize().drawWithContent {
