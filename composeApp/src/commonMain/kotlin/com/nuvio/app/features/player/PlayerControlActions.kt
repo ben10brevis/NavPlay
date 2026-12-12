@@ -3,13 +3,14 @@ package com.nuvio.app.features.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.appearance.NavPlayPlayerLayout
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
 import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
-import com.nuvio.app.core.ui.glass.colorOsLiveBlurGlass
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,16 +27,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.Toc
-import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.ClosedCaption
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,26 +82,30 @@ internal fun PlayerToolbar(
     onSwitchEngineClick: (() -> Unit)? = null,
 ) {
     val appearance = LocalAppearanceSettings.current
-    val glassStyle = LocalGlassStyle.current
     val usePill = appearance.glassEnabled && appearance.playerControlLayout == NavPlayPlayerLayout.MODERN_GLASS
-    val toolbarShape = RoundedCornerShape(24.dp)
+    val toolbarShape = CircleShape
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.weight(1f))
-        Row(
+        Box(
             modifier = if (usePill) {
                 Modifier
                     .colorOsFluidDragMotion(maxOffsetDp = 6f, pressScale = 0.96f, maxTiltDegrees = 2.5f)
                     .clip(toolbarShape)
-                    .colorOsLiveBlurGlass(
-                        shape = toolbarShape,
-                        tintAlpha = (appearance.playerGlassOpacity * 0.72f).coerceIn(0.24f, 0.86f),
-                    )
-                    .padding(horizontal = 4.dp)
             } else {
                 Modifier
             },
-            verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (usePill) {
+                TrueLiquidGlassSurface(
+                    modifier = Modifier.matchParentSize(),
+                    shape = toolbarShape,
+                    tintAlpha = (appearance.playerGlassOpacity * 0.72f).coerceIn(0.24f, 0.86f),
+                )
+            }
+            Row(
+                modifier = if (usePill) Modifier.padding(horizontal = 4.dp) else Modifier,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
             if (onSwitchEngineClick != null) {
                 PlayerAction(
                     description = stringResource(Res.string.cd_switch_player_engine),
@@ -128,6 +138,7 @@ internal fun PlayerToolbar(
                 iconSize = 24.dp,
                 contentDescription = stringResource(Res.string.compose_player_close),
             )
+        }
         }
     }
 }
@@ -170,6 +181,9 @@ internal fun PlayerControlActions(
         onStreamInfoClick = onStreamInfoClick,
         onSubmitIntroClick = onSubmitIntroClick,
     )
+    val appearance = LocalAppearanceSettings.current
+    val useGlassPill = appearance.glassEnabled && appearance.playerControlLayout != NavPlayPlayerLayout.LEGACY
+    val glassAlpha = (appearance.playerGlassOpacity * 0.72f).coerceIn(0.24f, 0.86f)
     val hasOverflow = actions.size > 5
     var expanded by remember(hasOverflow) { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -183,53 +197,97 @@ internal fun PlayerControlActions(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.weight(1f).offset(x = startOffset).horizontalScroll(scrollState),
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                actions.take(if (expanded) actions.size else 5).forEach { action ->
-                    PlayerAction(
-                        description = action.description,
-                        onClick = {
-                            onInteraction()
-                            action.onClick()
-                        },
-                        icon = action.icon,
-                        painter = action.painter,
-                        iconSize = action.iconSize,
-                    )
-                }
-                if (hasOverflow) {
-                    PlayerAction(
-                        description = stringResource(
-                            if (expanded) Res.string.compose_player_fewer_actions else Res.string.compose_player_more_actions,
-                        ),
-                        onClick = {
-                            expanded = !expanded
-                            onInteraction()
-                        },
-                        icon = if (expanded) Icons.AutoMirrored.Rounded.KeyboardArrowLeft else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    )
+                Box(
+                    modifier = if (useGlassPill) {
+                        Modifier
+                            .colorOsFluidDragMotion(maxOffsetDp = 6f, pressScale = 0.98f, maxTiltDegrees = 2f)
+                            .clip(CircleShape)
+                    } else {
+                        Modifier
+                    },
+                ) {
+                    if (useGlassPill) {
+                        TrueLiquidGlassSurface(
+                            modifier = Modifier.matchParentSize(),
+                            shape = CircleShape,
+                            tintAlpha = glassAlpha,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .then(if (useGlassPill) Modifier.padding(horizontal = 4.dp) else Modifier.offset(x = startOffset))
+                            .horizontalScroll(scrollState),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        actions.take(if (expanded) actions.size else 5).forEach { action ->
+                            PlayerAction(
+                                description = action.description,
+                                onClick = {
+                                    onInteraction()
+                                    action.onClick()
+                                },
+                                icon = action.icon,
+                                painter = action.painter,
+                                iconSize = action.iconSize,
+                            )
+                        }
+                        if (hasOverflow) {
+                            PlayerAction(
+                                description = stringResource(
+                                    if (expanded) Res.string.compose_player_fewer_actions else Res.string.compose_player_more_actions,
+                                ),
+                                onClick = {
+                                    expanded = !expanded
+                                    onInteraction()
+                                },
+                                icon = if (expanded) Icons.AutoMirrored.Rounded.KeyboardArrowLeft else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            )
+                        }
+                    }
                 }
             }
             Box(
-                modifier = Modifier.height(48.dp).widthIn(min = 48.dp).clickable(
-                    role = Role.Button,
-                    onClickLabel = stringResource(
-                        if (showRemainingTime) Res.string.compose_player_show_elapsed_time else Res.string.compose_player_show_remaining_time,
+                modifier = Modifier
+                    .height(48.dp)
+                    .widthIn(min = 48.dp)
+                    .then(
+                        if (useGlassPill) {
+                            Modifier
+                                .colorOsFluidDragMotion(maxOffsetDp = 5f, pressScale = 0.96f, maxTiltDegrees = 2f)
+                                .clip(CircleShape)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = stringResource(
+                            if (showRemainingTime) Res.string.compose_player_show_elapsed_time else Res.string.compose_player_show_remaining_time,
+                        ),
+                        onClick = {
+                            onRuntimeClick()
+                            onInteraction()
+                        },
                     ),
-                    onClick = {
-                        onRuntimeClick()
-                        onInteraction()
-                    },
-                ),
-                contentAlignment = Alignment.CenterEnd,
+                contentAlignment = Alignment.Center,
             ) {
+                if (useGlassPill) {
+                    TrueLiquidGlassSurface(
+                        modifier = Modifier.matchParentSize(),
+                        shape = CircleShape,
+                        tintAlpha = glassAlpha,
+                    )
+                }
                 Text(
                     text = formatPlaybackRuntime(displayedPositionMs, playbackSnapshot.durationMs, showRemainingTime),
                     style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontSize = (metrics.timeSize.value + 2).sp),
                     color = Color.White.copy(alpha = 0.9f),
                     maxLines = 1,
+                    modifier = if (useGlassPill) Modifier.padding(horizontal = 14.dp) else Modifier,
                 )
             }
         }
@@ -280,11 +338,11 @@ internal fun playerControlActions(
         },
         PlayerControlAction(
             stringResource(Res.string.compose_player_subtitles), onSubtitleClick,
-            painter = appIconPainter(AppIconResource.PlayerSubtitles),
+            icon = Icons.Rounded.ClosedCaption,
         ),
         PlayerControlAction(
             stringResource(Res.string.compose_player_audio), onAudioClick,
-            painter = appIconPainter(AppIconResource.PlayerAudioFilled),
+            icon = Icons.Rounded.Language,
         ),
         onChaptersClick?.let {
             PlayerControlAction(
@@ -295,13 +353,13 @@ internal fun playerControlActions(
         onSourcesClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.compose_player_sources), it,
-                painter = appIconPainter(AppIconResource.PlayerSource),
+                icon = Icons.Rounded.Dns,
             )
         },
         onEpisodesClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.compose_player_episodes), it,
-                painter = appIconPainter(AppIconResource.PlayerEpisodes),
+                icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
             )
         },
         if (LocalAppearanceSettings.current.playerShowSpeedButton) {
@@ -314,7 +372,7 @@ internal fun playerControlActions(
         },
         PlayerControlAction(
             stringResource(resizeMode.labelRes), onResizeModeClick,
-            painter = appIconPainter(AppIconResource.PlayerAspectRatio),
+            icon = Icons.Rounded.AspectRatio,
         ),
         onOpenInExternalPlayer?.let {
             PlayerControlAction(
@@ -329,7 +387,7 @@ internal fun playerControlActions(
         onVideoSettingsClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.player_action_video_settings), it,
-                icon = Icons.Rounded.Build,
+                icon = Icons.Rounded.Tune,
             )
         },
         onSubmitIntroClick?.let {

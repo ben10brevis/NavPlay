@@ -31,9 +31,14 @@ private val DarkGlassSurfaceColor = Color(0xFF0C0F1A)
 private val LightGlassSurfaceColor = Color(0xFFF4F7FD)
 
 @Composable
-internal fun GlassBarSurface(hazeState: HazeState?, modifier: Modifier = Modifier, glowStrength: Float = 1f) {
+internal fun GlassBarSurface(
+    hazeState: HazeState?,
+    modifier: Modifier = Modifier,
+    glowStrength: Float = 1f,
+    forceDark: Boolean = false,
+) {
     val appearance = LocalAppearanceSettings.current
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isDark = forceDark || MaterialTheme.colorScheme.background.luminance() < 0.5f
     val effectiveGlow = glowStrength * appearance.glassBorderIntensity
     val useGlass = appearance.glassEnabled && !appearance.reduceTransparency
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && useGlass && hazeState?.blurEnabled == true && effectiveGlow > 0f && isDark) {
