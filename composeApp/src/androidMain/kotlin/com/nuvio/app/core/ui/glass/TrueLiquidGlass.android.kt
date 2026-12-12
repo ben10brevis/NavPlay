@@ -24,7 +24,7 @@ internal actual fun TrueLiquidGlassSurface(
     val appearance = LocalAppearanceSettings.current
     val effectiveGlow = glowStrength * appearance.glassBorderIntensity
     val liveBlurEnabled = if (material == GlassMaterialMode.CLEAR) {
-        appearance.playerControlsLiveBlurEnabled && appearance.liveBlurEverywhereEnabled
+        appearance.playerControlsLiveBlurEnabled
     } else {
         appearance.liveBlurEverywhereEnabled
     }

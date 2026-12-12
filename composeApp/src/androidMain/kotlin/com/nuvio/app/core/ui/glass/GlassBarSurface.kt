@@ -55,22 +55,32 @@ internal fun GlassBarSurface(
             cornerRadiusDp = cornerRadiusDp,
             material = material,
             saturation = appearance.glassSaturation,
-            tintAlpha = resolvedTintAlpha,
         )
     } else {
         val fillAlpha = when {
+            material == GlassMaterialMode.CLEAR -> 0.16f
             !isDark -> if (appearance.reduceTransparency || !appearance.glassEnabled) 0.96f else 0.88f
             appearance.reduceTransparency || !appearance.glassEnabled -> 0.94f
             hazeState != null -> resolvedTintAlpha.coerceAtLeast(0.62f)
             else -> 0.84f
         }
-        val baseColor = if (isDark) DarkGlassSurfaceColor else LightGlassSurfaceColor
+        val baseColor = when {
+            material == GlassMaterialMode.CLEAR -> Color.Black
+            isDark -> DarkGlassSurfaceColor
+            else -> LightGlassSurfaceColor
+        }
         Box(
             modifier
-                .then(if (hazeState != null && useGlass) Modifier.barBackdrop(hazeState, isDark, material) else Modifier)
+                .then(
+                    if (hazeState != null && useGlass && material == GlassMaterialMode.REGULAR) {
+                        Modifier.barBackdrop(hazeState, isDark, material)
+                    } else {
+                        Modifier
+                    },
+                )
                 .drawWithCache {
                     val fill = baseColor.copy(alpha = fillAlpha)
-                    val edge = if (isDark) {
+                    val edge = if (isDark || material == GlassMaterialMode.CLEAR) {
                         Brush.linearGradient(
                             listOf(
                                 Color.White.copy(alpha = 0.42f),
@@ -97,7 +107,7 @@ internal fun GlassBarSurface(
                             size = Size(size.width - width, size.height - width),
                             cornerRadius = CornerRadius(radiusPx, radiusPx),
                             style = Stroke(width),
-                            alpha = if (isDark) effectiveGlow else 1f,
+                            alpha = if (isDark || material == GlassMaterialMode.CLEAR) effectiveGlow else 1f,
                         )
                     }
                 },
@@ -115,9 +125,10 @@ private fun RefractedGlassBar(
     cornerRadiusDp: Dp?,
     material: GlassMaterialMode,
     saturation: Float,
-    tintAlpha: Float,
 ) {
     val shader = remember { RuntimeShader(GlassBarShader) }
+    val isClear = material == GlassMaterialMode.CLEAR
+    val specBoost = if (isClear) 1.2f else 1.0f
     Box(
         modifier
             .layout { measurable, constraints ->
@@ -132,12 +143,11 @@ private fun RefractedGlassBar(
                 shader.setFloatUniform("density", density)
                 shader.setFloatUniform("outset", 24.dp.roundToPx().toFloat())
                 shader.setFloatUniform("cornerRadius", cornerRadiusDp?.toPx() ?: 0f)
-                shader.setFloatUniform("glowStrength", glowStrength)
-                shader.setFloatUniform("isClear", if (material == GlassMaterialMode.CLEAR) 1f else 0f)
-                shader.setFloatUniform("isDark", if (isDark) 1f else 0f)
-                shader.setFloatUniform("dimAmount", if (material == GlassMaterialMode.CLEAR) 0.12f else 0f)
+                shader.setFloatUniform("specStrength", glowStrength * specBoost)
+                shader.setFloatUniform("adaptiveTint", if (isClear) 0f else 1f)
+                shader.setFloatUniform("tintColor", 1f, 1f, 1f, if (isClear) 0.08f else 0.14f)
+                shader.setFloatUniform("dimAmount", if (isClear) 0.16f else 0f)
                 shader.setFloatUniform("satFactor", saturation.coerceIn(0.8f, 1.8f))
-                shader.setFloatUniform("tintAlpha", tintAlpha.coerceIn(0.15f, 0.90f))
                 renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "backdrop").asComposeRenderEffect()
             }
             .barBackdrop(hazeState, isDark, material),
@@ -149,8 +159,9 @@ private fun Modifier.barBackdrop(
     isDark: Boolean,
     material: GlassMaterialMode,
 ): Modifier = hazeEffect(state = hazeState) {
-    blurRadius = if (material == GlassMaterialMode.CLEAR) 12.dp else 22.dp
+    // CLEAR material uses 0.dp blur (crystal-clear optical lens over video)
+    blurRadius = if (material == GlassMaterialMode.CLEAR) 0.dp else 20.dp
     backgroundColor = if (isDark) DarkGlassSurfaceColor else LightGlassSurfaceColor
-    tints = listOf(HazeTint(if (isDark) Color.Transparent else LightGlassSurfaceColor.copy(alpha = 0.65f)))
+    tints = listOf(HazeTint(Color.Transparent))
     noiseFactor = 0f
 }
