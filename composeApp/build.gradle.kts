@@ -546,9 +546,9 @@ kotlin {
                     implementation(libs.jackson.module.kotlin)
                     implementation(libs.nicehttp)
                     implementation(libs.conscrypt.android)
-                    implementation("com.github.recloudstream.cloudstream:library:${libs.versions.cloudstream.get()}") {
-                        exclude(group = "org.mozilla", module = "rhino")
-                    }
+                    // CloudStream's Android runtime and NewPipe Extractor require Rhino's
+                    // JavaScript core classes at runtime. Do not exclude org.mozilla:rhino.
+                    implementation("com.github.recloudstream.cloudstream:library:${libs.versions.cloudstream.get()}")
                 }
             }
         }
