@@ -1,4 +1,4 @@
-name: android release
+name: NavPlay Multi-Platform Release
 
 on:
   workflow_dispatch:
@@ -7,8 +7,32 @@ on:
         description: Release tag / version name (defaults to Version.xcconfig MARKETING_VERSION)
         required: false
         type: string
+      changelog:
+        description: Manual changelog (markdown). Leave empty to auto-generate release notes.
+        required: false
+        type: string
+      build_android_full:
+        description: Build Android Mobile Full Universal APK
+        required: false
+        type: boolean
+        default: true
+      build_android_lite:
+        description: Build Android Mobile Lite APK
+        required: false
+        type: boolean
+        default: true
+      build_tv:
+        description: Build NavPlay TV Universal APK (Fire TV & Android TV)
+        required: false
+        type: boolean
+        default: true
+      build_desktop:
+        description: Build Windows x64 Desktop Installer (.exe)
+        required: false
+        type: boolean
+        default: true
       publish_release:
-        description: Create or update a GitHub Release with both Full and Lite APKs
+        description: Create or update GitHub Release with all built assets
         required: false
         type: boolean
         default: true
@@ -16,7 +40,7 @@ on:
         description: Mark published GitHub Release as pre-release (Beta)
         required: false
         type: boolean
-        default: true
+        default: false
   push:
     tags:
       - 'v*'
@@ -25,31 +49,19 @@ permissions:
   contents: write
 
 concurrency:
-  group: android-release-${{ github.ref }}
+  group: navplay-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build-android-release:
-    name: Build Full & Lite Universal APKs
+  prepare:
+    name: Resolve Release Metadata
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    env:
-      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
-      RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
-      RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
-
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
 
       - name: Resolve version metadata
         id: meta
@@ -65,6 +77,29 @@ jobs:
           ver_clean="${tag#v}"
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
           echo "version=${ver_clean}" >> "${GITHUB_OUTPUT}"
+
+  build-mobile:
+    name: Build Android Mobile APKs
+    needs: prepare
+    if: github.event_name == 'push' || inputs.build_android_full == true || inputs.build_android_lite == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
+      RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
+      RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Configure signing keystore & local.properties
         run: |
@@ -86,48 +121,164 @@ jobs:
             fi
           done
 
-      - name: Build Full Release Universal APK
+      - name: Build Full Universal APK
+        if: github.event_name == 'push' || inputs.build_android_full == true
         run: |
           ./gradlew :androidApp:assembleFullRelease \
             -Pnuvio.android.distribution=full \
             -Pnavplay.universalApk=true \
-            -Pnuvio.app.versionName="${{ steps.meta.outputs.version }}" \
+            -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
             --no-daemon --stacktrace
-          mkdir -p release-apks
-          cp androidApp/build/outputs/apk/full/release/*.apk "release-apks/NavPlay-${{ steps.meta.outputs.tag }}-universal.apk"
+          mkdir -p release-assets
+          cp androidApp/build/outputs/apk/full/release/*.apk "release-assets/NavPlay-${{ needs.prepare.outputs.tag }}-universal.apk"
 
-      - name: Build Lite Release Universal APK
+      - name: Build Lite APK
+        if: github.event_name == 'push' || inputs.build_android_lite == true
         run: |
           ./gradlew :androidApp:assembleFullRelease \
             -Pnuvio.android.distribution=full \
             -Pnavplay.universalApk=true \
             -Pnavplay.lite=true \
-            -Pnuvio.app.versionName="${{ steps.meta.outputs.version }}" \
+            -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
             --no-daemon --stacktrace
-          cp androidApp/build/outputs/apk/full/release/*.apk "release-apks/NavPlay-Lite-${{ steps.meta.outputs.tag }}-universal.apk"
-          ls -lh release-apks/
+          mkdir -p release-assets
+          cp androidApp/build/outputs/apk/full/release/*.apk "release-assets/NavPlay-${{ needs.prepare.outputs.tag }}-lite.apk"
 
-      - name: Upload APK build artifacts
+      - name: Upload Mobile APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: navplay-${{ steps.meta.outputs.tag }}-android-apks
-          path: release-apks/*.apk
+          name: mobile-apks
+          path: release-assets/*.apk
           retention-days: 30
           if-no-files-found: error
 
-      - name: Publish GitHub Release
-        if: github.event_name == 'push' || inputs.publish_release == true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.meta.outputs.tag }}
-          PRERELEASE: ${{ github.event_name == 'push' && contains(steps.meta.outputs.tag, 'beta') || inputs.prerelease }}
+  build-tv:
+    name: Build NavPlay TV Universal APK
+    needs: prepare
+    if: github.event_name == 'push' || inputs.build_tv == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
+      CI_USE_DEBUG_SIGNING: "true"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Build NavPlay TV Universal Release APK
+        working-directory: navplay-tv
         run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleFullRelease --no-daemon --stacktrace
+          mkdir -p ../release-tv
+          cp app/build/outputs/apk/full/release/*.apk "../release-tv/NavPlayTV-${{ needs.prepare.outputs.tag }}-universal.apk"
+
+      - name: Upload TV APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tv-apk
+          path: release-tv/*.apk
+          retention-days: 30
+          if-no-files-found: error
+
+  build-desktop:
+    name: Build Windows Desktop (.exe)
+    needs: prepare
+    if: github.event_name == 'push' || inputs.build_desktop == true
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Windows x64 Installer (.exe)
+        shell: pwsh
+        run: |
+          .\gradlew.bat :composeApp:packageExe `
+            "-Pnuvio.app.versionName=${{ needs.prepare.outputs.version }}" `
+            --no-daemon --stacktrace
+          New-Item -ItemType Directory -Force -Path release-desktop | Out-Null
+          $exe = Get-ChildItem "composeApp\build\compose\binaries\main\exe\*.exe" | Select-Object -First 1
+          Copy-Item $exe.FullName "release-desktop\NavPlay-${{ needs.prepare.outputs.tag }}-windows-x64.exe" -Force
+
+      - name: Upload Desktop EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-exe
+          path: release-desktop/*.exe
+          retention-days: 30
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [prepare, build-mobile, build-tv, build-desktop]
+    if: |
+      always() &&
+      (github.event_name == 'push' || inputs.publish_release == true) &&
+      (needs.build-mobile.result == 'success' || needs.build-tv.result == 'success' || needs.build-desktop.result == 'success')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      PRERELEASE: ${{ github.event_name == 'push' && contains(needs.prepare.outputs.tag, 'beta') || inputs.prerelease }}
+      MANUAL_CHANGELOG: ${{ inputs.changelog }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-bundle
+          merge-multiple: true
+
+      - name: Create or update GitHub Release
+        run: |
+          shopt -s nullglob
+          assets=(release-bundle/*)
+          if [[ ${#assets[@]} -eq 0 ]]; then
+            echo "No release assets found to upload." >&2
+            exit 1
+          fi
+
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" release-apks/*.apk --clobber
+            gh release upload "${TAG}" "${assets[@]}" --clobber
+            if [[ -n "${MANUAL_CHANGELOG}" ]]; then
+              printf '%s\n' "${MANUAL_CHANGELOG}" > release_notes.md
+              gh release edit "${TAG}" --notes-file release_notes.md
+            fi
           else
-            flags=(--title "NavPlay ${TAG}" --generate-notes)
+            flags=(--title "NavPlay ${TAG}")
+            if [[ -n "${MANUAL_CHANGELOG}" ]]; then
+              printf '%s\n' "${MANUAL_CHANGELOG}" > release_notes.md
+              flags+=(--notes-file release_notes.md)
+            else
+              flags+=(--generate-notes)
+            fi
             if [[ "${PRERELEASE}" == "true" ]]; then
               flags+=(--prerelease)
             fi
-            gh release create "${TAG}" release-apks/*.apk "${flags[@]}"
+            gh release create "${TAG}" "${assets[@]}" "${flags[@]}"
           fi
