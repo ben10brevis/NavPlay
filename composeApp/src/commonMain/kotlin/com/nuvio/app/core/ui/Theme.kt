@@ -547,7 +547,10 @@ fun NuvioTheme(
         )
     }
     val isLiquidGlass = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
-    val rootHazeState = remember(isLiquidGlass) { if (isLiquidGlass) HazeState() else null }
+    val glassBackdropActive = appearance.glassEnabled && !appearance.reduceTransparency
+    val rootHazeState = remember(isLiquidGlass || glassBackdropActive) {
+        if (isLiquidGlass || glassBackdropActive) HazeState() else null
+    }
     CompositionLocalProvider(
         LocalDensity provides scaledDensity,
         LocalNuvioThemeTokens provides tokens,
@@ -566,36 +569,77 @@ fun NuvioTheme(
             colorScheme = colorScheme,
             typography = typography,
         ) {
-            if ((isLiquidGlass && rootHazeState != null) || hasCustomBgImage) {
+            if ((isLiquidGlass || glassBackdropActive || hasCustomBgImage) && rootHazeState != null) {
                 Box(
                     modifier = androidx.compose.ui.Modifier
                         .fillMaxSize()
                         .background(palette.background),
                 ) {
-                    if (isLiquidGlass && rootHazeState != null) {
-                        LiquidGlassBackground(
-                            modifier = androidx.compose.ui.Modifier
-                                .fillMaxSize()
-                                .hazeSource(rootHazeState),
-                        )
-                    }
-                    if (hasCustomBgImage) {
-                        AsyncImage(
-                            model = appearance.customBackgroundImageUrl,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                        )
-                        Box(
-                            modifier = androidx.compose.ui.Modifier
-                                .fillMaxSize()
-                                .background(
-                                    palette.background.copy(
-                                        alpha = (1f - appearance.customBackgroundImageOpacity).coerceIn(0.15f, 0.90f),
+                    Box(
+                        modifier = androidx.compose.ui.Modifier
+                            .fillMaxSize()
+                            .hazeSource(rootHazeState),
+                    ) {
+                        if (isLiquidGlass) {
+                            LiquidGlassBackground(
+                                modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Box(
+                                modifier = androidx.compose.ui.Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        androidx.compose.ui.graphics.Brush.radialGradient(
+                                            colors = listOf(
+                                                palette.secondary.copy(alpha = if (isDark) 0.12f else 0.08f),
+                                                palette.background,
+                                            ),
+                                            radius = 1200f,
+                                        ),
                                     ),
-                                ),
-                        )
+                            )
+                        }
+                        if (hasCustomBgImage) {
+                            AsyncImage(
+                                model = appearance.customBackgroundImageUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                            )
+                            Box(
+                                modifier = androidx.compose.ui.Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        palette.background.copy(
+                                            alpha = (1f - appearance.customBackgroundImageOpacity).coerceIn(0.15f, 0.90f),
+                                        ),
+                                    ),
+                            )
+                        }
                     }
+                    SkeletonAnimationProvider(content = content)
+                }
+            } else if (hasCustomBgImage) {
+                Box(
+                    modifier = androidx.compose.ui.Modifier
+                        .fillMaxSize()
+                        .background(palette.background),
+                ) {
+                    AsyncImage(
+                        model = appearance.customBackgroundImageUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                    )
+                    Box(
+                        modifier = androidx.compose.ui.Modifier
+                            .fillMaxSize()
+                            .background(
+                                palette.background.copy(
+                                    alpha = (1f - appearance.customBackgroundImageOpacity).coerceIn(0.15f, 0.90f),
+                                ),
+                            ),
+                    )
                     SkeletonAnimationProvider(content = content)
                 }
             } else {

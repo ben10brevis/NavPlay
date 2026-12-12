@@ -58,7 +58,8 @@ fun GlassSurface(
 ) {
     val isLiquidGlass = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
         com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
-    val canBlur = (useBackdropBlur || isLiquidGlass) &&
+    val liveBlurEverywhere = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current.liveBlurEverywhereEnabled
+    val canBlur = (useBackdropBlur || isLiquidGlass || liveBlurEverywhere) &&
         style.enabled &&
         !style.reduceTransparency &&
         hazeState != null &&
@@ -136,6 +137,7 @@ fun GlassCard(
     style: GlassStyle = LocalGlassStyle.current,
     hazeState: HazeState? = null,
     shape: Shape = RoundedCornerShape(style.cornerRadius),
+    useBackdropBlur: Boolean = true,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(16.dp),
@@ -169,7 +171,8 @@ fun GlassCard(
 
     val isLiquidGlass = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
         com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
-    val effectiveHaze = hazeState ?: if (isLiquidGlass) LocalNavPlayHazeState.current else null
+    val liveBlurEverywhere = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current.liveBlurEverywhereEnabled
+    val effectiveHaze = hazeState ?: if (useBackdropBlur && (isLiquidGlass || liveBlurEverywhere)) LocalNavPlayHazeState.current else null
     GlassSurface(
         modifier = modifier
             .graphicsLayer {
@@ -179,7 +182,7 @@ fun GlassCard(
             .then(clickModifier),
         style = style,
         hazeState = effectiveHaze,
-        useBackdropBlur = effectiveHaze != null,
+        useBackdropBlur = useBackdropBlur && effectiveHaze != null,
         shape = shape,
         elevation = 0.dp,
         contentPadding = contentPadding,
@@ -212,11 +215,16 @@ fun GlassSettingsGroup(
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
+        val glassHaze = if (com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current.liveBlurEverywhereEnabled) {
+            LocalNavPlayHazeState.current
+        } else {
+            null
+        }
         GlassSurface(
             modifier = Modifier.fillMaxWidth(),
             style = style,
-            hazeState = null,
-            useBackdropBlur = false,
+            hazeState = glassHaze,
+            useBackdropBlur = glassHaze != null,
             elevation = 4.dp,
             contentPadding = PaddingValues(vertical = 4.dp),
         ) {

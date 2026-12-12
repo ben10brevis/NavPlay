@@ -90,6 +90,7 @@ private fun SettingsCard(
     GlassCard(
         modifier = modifier.fillMaxWidth(),
         shape = tokens.shapes.card,
+        useBackdropBlur = true,
         contentPadding = PaddingValues(0.dp),
         content = content,
     )

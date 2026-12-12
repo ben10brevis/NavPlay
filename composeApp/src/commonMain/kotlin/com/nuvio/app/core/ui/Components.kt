@@ -94,15 +94,18 @@ fun NuvioScreen(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val isLiquidGlass = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
         com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
-    val hasCustomBgImage = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
-        .customBackgroundImageUrl.isNotBlank()
+    val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
+    val hasCustomBgImage = appearance.customBackgroundImageUrl.isNotBlank()
+    val hasRootGlassBackdrop = appearance.glassEnabled &&
+        !appearance.reduceTransparency &&
+        com.nuvio.app.core.ui.glass.LocalNavPlayHazeState.current != null
     NuvioReorderableLazyColumn(
         state = listState,
         onReorder = onReorder,
         itemSpacing = tokens.spacing.listGap,
         modifier = modifier
             .fillMaxSize()
-            .background(if (isLiquidGlass || hasCustomBgImage) Color.Transparent else tokens.colors.background),
+            .background(if (isLiquidGlass || hasCustomBgImage || hasRootGlassBackdrop) Color.Transparent else tokens.colors.background),
         contentPadding = PaddingValues(
             start = horizontalPadding,
             top = topPadding ?: tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding,
