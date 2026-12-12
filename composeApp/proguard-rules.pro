@@ -40,6 +40,8 @@
 -keep class com.nuvio.app.features.plugins.** { *; }
 
 # CloudStream (.cs3) DEX extension runtime and compatibility stubs.
+# JSR-223 is a JVM-only optional Rhino integration; Android uses Rhino's direct API.
+-dontwarn javax.script.**
 -keep class com.lagradost.** { *; }
 -keep interface com.lagradost.** { *; }
 -dontwarn com.lagradost.**
