@@ -156,6 +156,7 @@ enum class NavPlayButtonSize {
 enum class NavPlayLandingTab {
     HOME,
     SEARCH,
+    LIVE,
     LIBRARY,
 }
 
@@ -192,8 +193,14 @@ enum class NavPlayDragMotionQuality(val label: String) {
 @Serializable
 data class AppearanceSettings(
     // Theme
-    val themeMode: NavPlayThemeMode = NavPlayThemeMode.AMOLED_BLACK,
+    val themeMode: NavPlayThemeMode = NavPlayThemeMode.DARK,
     val ottExperience: NavPlayOttExperience = NavPlayOttExperience.NAVPLAY,
+
+    // Background customization (Developer)
+    val customBackgroundEnabled: Boolean = false,
+    val customBackgroundHex: String = "#0B0E17",
+    val customBackgroundImageUrl: String = "",
+    val customBackgroundImageOpacity: Float = 0.35f,
 
     // Accent color
     val accentPreset: NavPlayAccentPreset = NavPlayAccentPreset.ELECTRIC_VIOLET,
@@ -232,6 +239,7 @@ data class AppearanceSettings(
     val showNavBarLabels: Boolean = true,
     val navBarShowSearchTab: Boolean = true,
     val navBarShowDownloadsTab: Boolean = true,
+    val navBarShowLiveTab: Boolean = true,
     val navBarShowLibraryTab: Boolean = true,
     val navBarHeightDp: Int = 62,
     val navBarCornerRadiusDp: Int = 32,
@@ -277,6 +285,9 @@ data class AppearanceSettings(
     val homeSectionDensity: NavPlayRowDensity = NavPlayRowDensity.STANDARD,
 ) {
     fun sanitized(): AppearanceSettings = copy(
+        customBackgroundHex = normalizeHexColorOrDefault(customBackgroundHex, "#0B0E17"),
+        customBackgroundImageUrl = customBackgroundImageUrl.trim(),
+        customBackgroundImageOpacity = customBackgroundImageOpacity.coerceIn(0.10f, 0.85f),
         customAccentHex = normalizeHexColorOrDefault(customAccentHex, "#9D4EDD"),
         customSecondaryAccentHex = normalizeHexColorOrDefault(customSecondaryAccentHex, "#38BDF8"),
         glassBlurStrength = glassBlurStrength.coerceIn(0f, 1f),
@@ -313,6 +324,9 @@ data class AppearanceSettings(
         } else {
             accentPreset.secondaryColor
         }
+
+    fun resolvedCustomBackgroundColor(): Color? =
+        if (customBackgroundEnabled) parseHexColorOrNull(customBackgroundHex) else null
 
     companion object {
         val Default = AppearanceSettings()

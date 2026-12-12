@@ -77,6 +77,7 @@ internal data class AppTabActions(
     val onDownloadsClick: () -> Unit = {},
     val onOpenDownload: (com.nuvio.app.features.downloads.DownloadItem) -> Unit = {},
     val onOpenDownloadDetails: (com.nuvio.app.features.downloads.DownloadItem) -> Unit = {},
+    val onLiveStreamPlay: (com.nuvio.app.features.live.LiveChannelItem, com.nuvio.app.features.streams.StreamItem) -> Unit = { _, _ -> },
     val onCalendarClick: () -> Unit = {},
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
@@ -148,6 +149,13 @@ internal fun AppTabHost(
                     onBack = null,
                     onOpenDownload = actions.onOpenDownload,
                     onOpenDetails = actions.onOpenDownloadDetails,
+                )
+            }
+
+            AppScreenTab.Live -> {
+                com.nuvio.app.features.live.LiveScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    onPlayStream = actions.onLiveStreamPlay,
                 )
             }
 

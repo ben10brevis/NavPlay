@@ -1,8 +1,11 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
@@ -441,20 +444,22 @@ fun NuvioTheme(
             dynamicScheme != null -> dynamicScheme.secondary
             else -> appearance.resolvedSecondaryAccentColor()
         }
+        val customBgColor = appearance.resolvedCustomBackgroundColor()
         val bg = when {
+            customBgColor != null -> customBgColor
             isCustomOtt -> ottTokens.background
             !isDark -> Color(0xFFF4F6FB)
             useAmoled -> Color.Black
-            else -> Color(0xFF08090E)
+            else -> Color(0xFF0B0E17)
         }
         val elevated = when {
             isCustomOtt -> ottTokens.surfaceElevated
-            isDark -> Color(0xFF10121C)
+            isDark -> Color(0xFF131724)
             else -> Color(0xFFFFFFFF)
         }
         val card = when {
             isCustomOtt -> ottTokens.surfaceCard
-            isDark -> Color(0xFF161926)
+            isDark -> Color(0xFF1A2032)
             else -> Color(0xFFE9EEF7)
         }
         ThemeColorPalette(
@@ -474,12 +479,29 @@ fun NuvioTheme(
     val colorScheme = remember(palette, isDark, useAmoled, dynamicScheme) {
         buildColorScheme(palette, isDark = isDark, amoled = useAmoled, dynamicScheme = dynamicScheme)
     }
-    val tokens = remember(palette, useAmoled, colorScheme, isDark) {
-        val baseTokens = defaultNuvioThemeTokens(palette, amoled = useAmoled, colorScheme = colorScheme)
-        if (isDark) {
-            baseTokens
-        } else {
+    val paletteCustomBg = palette.background
+    val hasCustomBgImage = appearance.customBackgroundImageUrl.isNotBlank()
+    val customBgColorActive = appearance.resolvedCustomBackgroundColor() != null
+    val tokens = remember(palette, useAmoled, colorScheme, isDark, paletteCustomBg, customBgColorActive) {
+        val baseTokens = defaultNuvioThemeTokens(
+            palette,
+            amoled = useAmoled && !customBgColorActive,
+            colorScheme = colorScheme,
+        )
+        val withCustomBg = if (customBgColorActive && isDark) {
             baseTokens.copy(
+                colors = baseTokens.colors.copy(
+                    background = paletteCustomBg,
+                    nativeChrome = paletteCustomBg,
+                ),
+            )
+        } else {
+            baseTokens
+        }
+        if (isDark) {
+            withCustomBg
+        } else {
+            withCustomBg.copy(
                 colors = baseTokens.colors.copy(
                     background = Color(0xFFF4F6FB),
                     surface = Color(0xFFFFFFFF),
@@ -544,13 +566,36 @@ fun NuvioTheme(
             colorScheme = colorScheme,
             typography = typography,
         ) {
-            if (isLiquidGlass && rootHazeState != null) {
-                Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
-                    LiquidGlassBackground(
-                        modifier = androidx.compose.ui.Modifier
-                            .fillMaxSize()
-                            .hazeSource(rootHazeState),
-                    )
+            if ((isLiquidGlass && rootHazeState != null) || hasCustomBgImage) {
+                Box(
+                    modifier = androidx.compose.ui.Modifier
+                        .fillMaxSize()
+                        .background(palette.background),
+                ) {
+                    if (isLiquidGlass && rootHazeState != null) {
+                        LiquidGlassBackground(
+                            modifier = androidx.compose.ui.Modifier
+                                .fillMaxSize()
+                                .hazeSource(rootHazeState),
+                        )
+                    }
+                    if (hasCustomBgImage) {
+                        AsyncImage(
+                            model = appearance.customBackgroundImageUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                        )
+                        Box(
+                            modifier = androidx.compose.ui.Modifier
+                                .fillMaxSize()
+                                .background(
+                                    palette.background.copy(
+                                        alpha = (1f - appearance.customBackgroundImageOpacity).coerceIn(0.15f, 0.90f),
+                                    ),
+                                ),
+                        )
+                    }
                     SkeletonAnimationProvider(content = content)
                 }
             } else {

@@ -24,6 +24,7 @@ internal enum class NativeNavigationTab {
     Home,
     Search,
     Downloads,
+    Live,
     Library,
     Settings,
     ;

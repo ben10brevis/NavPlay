@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.appearance.NavPlayAccentPreset
+import com.nuvio.app.core.ui.appearance.parseHexColorOrNull
+import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.appearance.NavPlayContentRegion
 import com.nuvio.app.core.ui.appearance.NavPlayDragMotionQuality
 import com.nuvio.app.core.ui.appearance.NavPlayFontChoice
@@ -327,12 +330,12 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
-                    title = "Show Library Button",
-                    description = "Include the Library & Watchlist tab in the navigation bar.",
-                    checked = settings.navBarShowLibraryTab,
+                    title = "Show Live Button",
+                    description = "Include the Live TV & Sports aggregation tab in the navigation bar.",
+                    checked = settings.navBarShowLiveTab,
                     isTablet = isTablet,
                     onCheckedChange = { show ->
-                        AppearanceSettingsRepository.update { it.copy(navBarShowLibraryTab = show) }
+                        AppearanceSettingsRepository.update { it.copy(navBarShowLiveTab = show) }
                     },
                 )
             }
@@ -748,6 +751,11 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                     },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
+                DevBackgroundCustomizationBlock(
+                    settings = settings,
+                    isTablet = isTablet,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 DevChipRow(
                     title = "Font Family",
                     isTablet = isTablet,
@@ -951,7 +959,7 @@ private fun DevAccentSwatchRow(
             color = tokens.colors.textPrimary,
             fontWeight = FontWeight.Medium,
         )
-        FlowRow(
+                FlowRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -973,5 +981,196 @@ private fun DevAccentSwatchRow(
                 )
             }
         }
+    }
+}
+
+private val DevBackgroundPresets = listOf(
+    "Obsidian" to "#0B0E17",
+    "Deep Slate" to "#0F172A",
+    "Cosmic Indigo" to "#110D22",
+    "Charcoal" to "#141418",
+    "Forest Night" to "#0A1512",
+    "Crimson Dark" to "#180B12",
+    "Pure Black" to "#000000",
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DevBackgroundCustomizationBlock(
+    settings: com.nuvio.app.core.ui.appearance.AppearanceSettings,
+    isTablet: Boolean,
+) {
+    val tokens = MaterialTheme.nuvio
+    val horizontalPadding = if (isTablet) 20.dp else 16.dp
+    var hexInput by remember(settings.customBackgroundHex) {
+        mutableStateOf(settings.customBackgroundHex)
+    }
+    var imageUrlInput by remember(settings.customBackgroundImageUrl) {
+        mutableStateOf(settings.customBackgroundImageUrl)
+    }
+
+    SettingsSwitchRow(
+        title = "Custom Background Color",
+        description = "Override app & home page background with a custom color.",
+        checked = settings.customBackgroundEnabled,
+        isTablet = isTablet,
+        onCheckedChange = { enabled ->
+            AppearanceSettingsRepository.update { it.copy(customBackgroundEnabled = enabled) }
+        },
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = "Background Color Presets",
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.colors.textSecondary,
+            fontWeight = FontWeight.Medium,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            DevBackgroundPresets.forEach { (label, hex) ->
+                val color = parseHexColorOrNull(hex) ?: Color(0xFF0B0E17)
+                val isSelected = settings.customBackgroundEnabled &&
+                    settings.customBackgroundHex.equals(hex, ignoreCase = true)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(color)
+                            .border(
+                                BorderStroke(
+                                    width = if (isSelected) 2.5.dp else 1.dp,
+                                    color = if (isSelected) tokens.colors.accent else Color.White.copy(alpha = 0.28f),
+                                ),
+                                shape = CircleShape,
+                            )
+                            .clickable {
+                                hexInput = hex
+                                AppearanceSettingsRepository.update {
+                                    it.copy(
+                                        customBackgroundEnabled = true,
+                                        customBackgroundHex = hex,
+                                    )
+                                }
+                            },
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) tokens.colors.accent else tokens.colors.textMuted,
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                NuvioInputField(
+                    value = hexInput,
+                    onValueChange = { hexInput = it },
+                    placeholder = "#0B0E17",
+                )
+            }
+            GlassButton(
+                variant = GlassButtonStyle.FROSTED,
+                onClick = {
+                    val parsed = parseHexColorOrNull(hexInput)
+                    if (parsed != null) {
+                        AppearanceSettingsRepository.update {
+                            it.copy(
+                                customBackgroundEnabled = true,
+                                customBackgroundHex = hexInput,
+                            )
+                        }
+                    }
+                },
+            ) {
+                Text(
+                    text = "Apply",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.colors.textPrimary,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Custom Background Image URL",
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.colors.textSecondary,
+            fontWeight = FontWeight.Medium,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                NuvioInputField(
+                    value = imageUrlInput,
+                    onValueChange = { imageUrlInput = it },
+                    placeholder = "https://example.com/wallpaper.jpg",
+                )
+            }
+            GlassButton(
+                variant = GlassButtonStyle.FROSTED,
+                onClick = {
+                    AppearanceSettingsRepository.update {
+                        it.copy(customBackgroundImageUrl = imageUrlInput.trim())
+                    }
+                },
+            ) {
+                Text(
+                    text = "Set",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.colors.textPrimary,
+                )
+            }
+            if (settings.customBackgroundImageUrl.isNotBlank()) {
+                GlassButton(
+                    variant = GlassButtonStyle.FROSTED,
+                    onClick = {
+                        imageUrlInput = ""
+                        AppearanceSettingsRepository.update {
+                            it.copy(customBackgroundImageUrl = "")
+                        }
+                    },
+                ) {
+                    Text(
+                        text = "Clear",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+    }
+
+    if (settings.customBackgroundImageUrl.isNotBlank()) {
+        DevSliderRow(
+            title = "Background Image Visibility",
+            valueLabel = "${(settings.customBackgroundImageOpacity * 100).roundToInt()}%",
+            value = settings.customBackgroundImageOpacity,
+            valueRange = 0.10f..0.85f,
+            isTablet = isTablet,
+            onValueChange = { opacity ->
+                AppearanceSettingsRepository.update { it.copy(customBackgroundImageOpacity = opacity) }
+            },
+        )
     }
 }

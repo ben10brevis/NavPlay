@@ -6,6 +6,7 @@ enum class AppScreenTab {
     Home,
     Search,
     Downloads,
+    Live,
     Library,
     Settings,
     ;
@@ -20,6 +21,7 @@ internal fun AppScreenTab.toNativeNavigationTab(): NativeNavigationTab = when (t
     AppScreenTab.Home -> NativeNavigationTab.Home
     AppScreenTab.Search -> NativeNavigationTab.Search
     AppScreenTab.Downloads -> NativeNavigationTab.Downloads
+    AppScreenTab.Live -> NativeNavigationTab.Live
     AppScreenTab.Library -> NativeNavigationTab.Library
     AppScreenTab.Settings -> NativeNavigationTab.Settings
 }
@@ -28,6 +30,7 @@ internal fun NativeNavigationTab.toAppScreenTab(): AppScreenTab = when (this) {
     NativeNavigationTab.Home -> AppScreenTab.Home
     NativeNavigationTab.Search -> AppScreenTab.Search
     NativeNavigationTab.Downloads -> AppScreenTab.Downloads
+    NativeNavigationTab.Live -> AppScreenTab.Live
     NativeNavigationTab.Library -> AppScreenTab.Library
     NativeNavigationTab.Settings -> AppScreenTab.Settings
 }

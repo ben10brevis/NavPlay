@@ -1375,6 +1375,7 @@ private fun NavPlayFontWeight.displayLabel(): String = when (this) {
 private fun NavPlayLandingTab.displayLabel(): String = when (this) {
     NavPlayLandingTab.HOME -> "Home"
     NavPlayLandingTab.SEARCH -> "Search"
+    NavPlayLandingTab.LIVE -> "Live"
     NavPlayLandingTab.LIBRARY -> "Library"
 }
 

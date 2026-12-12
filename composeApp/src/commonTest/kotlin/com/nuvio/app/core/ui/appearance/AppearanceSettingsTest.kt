@@ -7,9 +7,10 @@ import kotlin.test.assertTrue
 
 class AppearanceSettingsTest {
     @Test
-    fun defaultsUseAmoledBlackAndElectricViolet() {
+    fun defaultsUseDarkObsidianAndElectricViolet() {
         val defaults = AppearanceSettings.Default
-        assertEquals(NavPlayThemeMode.AMOLED_BLACK, defaults.themeMode)
+        assertEquals(NavPlayThemeMode.DARK, defaults.themeMode)
+        assertEquals("#0B0E17", defaults.customBackgroundHex)
         assertEquals(NavPlayAccentPreset.ELECTRIC_VIOLET, defaults.accentPreset)
         assertTrue(defaults.glassEnabled)
         assertTrue(defaults.animationsEnabled)

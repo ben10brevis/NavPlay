@@ -442,6 +442,7 @@ internal fun MainAppContent(
                 searchScrollToTopRequests.tryEmit(Unit)
             }
             AppScreenTab.Downloads -> Unit
+            AppScreenTab.Live -> Unit
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
             AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)
         }
@@ -1530,6 +1531,38 @@ internal fun MainAppContent(
                                 },
                                 onDownloadsClick = { activateTab(AppScreenTab.Downloads) },
                                 onOpenDownload = ::openDownloadedItem,
+                                onLiveStreamPlay = { item, stream ->
+                                    val streamUrl = stream.url ?: stream.externalUrl
+                                    if (streamUrl.isNullOrBlank()) {
+                                        NuvioToastController.show("No playable stream URL for ${item.title}")
+                                    } else {
+                                        val primarySource = item.sources.firstOrNull()
+                                        val playerLaunch = PlayerLaunch(
+                                            profileId = activePlaybackProfileId,
+                                            title = item.title,
+                                            sourceUrl = streamUrl,
+                                            sourceHeaders = stream.behaviorHints.proxyHeaders?.request.orEmpty(),
+                                            externalSubtitles = stream.externalSubtitles,
+                                            streamType = stream.streamType,
+                                            logo = item.logoUrl,
+                                            poster = item.posterUrl,
+                                            streamTitle = stream.streamLabel,
+                                            providerName = stream.addonName,
+                                            providerAddonId = stream.addonId,
+                                            contentType = primarySource?.contentType ?: "tv",
+                                            videoId = primarySource?.contentId ?: item.normalizedKey,
+                                            parentMetaId = primarySource?.contentId ?: item.normalizedKey,
+                                            parentMetaType = primarySource?.contentType ?: "tv",
+                                            stream = stream,
+                                        )
+                                        if (playerSettingsUiState.externalPlayerEnabled) {
+                                            coroutineScope.launch { openExternalPlayback(playerLaunch) }
+                                        } else {
+                                            val launchId = PlayerLaunchStore.put(playerLaunch)
+                                            navController.navigate(PlayerRoute(launchId = launchId, title = item.title))
+                                        }
+                                    }
+                                },
                                 onOpenDownloadDetails = { item ->
                                     navController.navigate(
                                         DetailRoute(
@@ -2259,6 +2292,6 @@ internal fun MainAppContent(
 private fun AppRoute?.drawsUnderVerticalBar(selectedTab: AppScreenTab): Boolean =
     when (this) {
         is DetailRoute, is StreamRoute, is PlayerRoute -> true
-        is TabsRoute -> selectedTab == AppScreenTab.Home || selectedTab == AppScreenTab.Library
+        is TabsRoute -> selectedTab == AppScreenTab.Home || selectedTab == AppScreenTab.Library || selectedTab == AppScreenTab.Live
         else -> false
     }

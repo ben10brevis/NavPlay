@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -44,10 +45,9 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_nav_home
-import nuvio.composeapp.generated.resources.compose_nav_library
+import nuvio.composeapp.generated.resources.compose_nav_live
 import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_search
-import nuvio.composeapp.generated.resources.sidebar_library
 import nuvio.composeapp.generated.resources.sidebar_search
 import org.jetbrains.compose.resources.stringResource
 
@@ -92,7 +92,7 @@ internal fun MainTabsDestination(
         }
         val homeLabel = stringResource(Res.string.compose_nav_home)
         val searchLabel = stringResource(Res.string.compose_nav_search)
-        val libraryLabel = stringResource(Res.string.compose_nav_library)
+        val liveLabel = stringResource(Res.string.compose_nav_live)
         val profileLabel = stringResource(Res.string.compose_nav_profile)
         val floatingNavigationItems = buildList {
             add(
@@ -123,13 +123,13 @@ internal fun MainTabsDestination(
                     ),
                 )
             }
-            if (appearance.navBarShowLibraryTab) {
+            if (appearance.navBarShowLiveTab) {
                 add(
                     FloatingNavigationItem(
-                        selected = selectedTab == AppScreenTab.Library,
-                        onClick = { onTabSelected(AppScreenTab.Library) },
-                        drawable = Res.drawable.sidebar_library,
-                        label = libraryLabel,
+                        selected = selectedTab == AppScreenTab.Live,
+                        onClick = { onTabSelected(AppScreenTab.Live) },
+                        icon = Icons.Rounded.LiveTv,
+                        label = liveLabel,
                     ),
                 )
             }
@@ -183,12 +183,12 @@ internal fun MainTabsDestination(
                                 contentDescription = "Downloads",
                             )
                         }
-                        if (appearance.navBarShowLibraryTab) {
+                        if (appearance.navBarShowLiveTab) {
                             NavItem(
-                                selected = selectedTab == AppScreenTab.Library,
-                                onClick = { onTabSelected(AppScreenTab.Library) },
-                                icon = Res.drawable.sidebar_library,
-                                contentDescription = stringResource(Res.string.compose_nav_library),
+                                selected = selectedTab == AppScreenTab.Live,
+                                onClick = { onTabSelected(AppScreenTab.Live) },
+                                icon = Icons.Rounded.LiveTv,
+                                contentDescription = liveLabel,
                             )
                         }
                         NavItem(

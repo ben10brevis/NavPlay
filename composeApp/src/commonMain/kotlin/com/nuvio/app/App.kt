@@ -55,7 +55,8 @@ fun App(
             when (AppearanceSettingsRepository.settings.value.defaultLandingTab) {
                 NavPlayLandingTab.HOME -> AppScreenTab.Home
                 NavPlayLandingTab.SEARCH -> AppScreenTab.Search
-                NavPlayLandingTab.LIBRARY -> AppScreenTab.Library
+                NavPlayLandingTab.LIVE -> AppScreenTab.Live
+                NavPlayLandingTab.LIBRARY -> AppScreenTab.Live
             }
         } else {
             initialTab
