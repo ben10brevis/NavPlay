@@ -549,6 +549,9 @@ kotlin {
                     // CloudStream's Android runtime and NewPipe Extractor require Rhino's
                     // JavaScript core classes at runtime. Do not exclude org.mozilla:rhino.
                     implementation("com.github.recloudstream.cloudstream:library:${libs.versions.cloudstream.get()}")
+                    // NewPipe Extractor directly references Rhino core; declare it explicitly
+                    // so R8 receives the Android-compatible runtime even if upstream metadata changes.
+                    implementation("org.mozilla:rhino:1.8.1")
                 }
             }
         }
