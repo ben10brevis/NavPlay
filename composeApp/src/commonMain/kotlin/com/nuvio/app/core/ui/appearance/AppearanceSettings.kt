@@ -203,7 +203,7 @@ data class AppearanceSettings(
     val customBackgroundImageOpacity: Float = 0.35f,
 
     // Accent color
-    val accentPreset: NavPlayAccentPreset = NavPlayAccentPreset.OCEAN_CYAN,
+    val accentPreset: NavPlayAccentPreset = NavPlayAccentPreset.ICY_BLUE,
     val customAccentHex: String = "#9D4EDD",
     val customSecondaryAccentHex: String = "#38BDF8",
     val useDynamicColor: Boolean = false,
