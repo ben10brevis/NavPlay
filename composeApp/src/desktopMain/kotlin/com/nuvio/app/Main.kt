@@ -20,6 +20,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 
 fun main() {
+    System.setProperty("java.net.preferIPv4Stack", "true")
     System.setProperty("skiko.vsync.enabled", "true")
     // Use OpenGL on Windows to avoid Direct3D driver flicker/instability on hybrid GPU laptops during hover/pointer moves.
     if (System.getProperty("skiko.renderApi").isNullOrBlank()) {

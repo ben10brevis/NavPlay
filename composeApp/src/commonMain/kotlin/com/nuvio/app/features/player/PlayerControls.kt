@@ -84,6 +84,8 @@ import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.appIconPainter
 import com.nuvio.app.core.ui.gradientMask
 import com.nuvio.app.core.ui.nuvioTypeScale
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.colorOsLiveBlurGlass
 import com.nuvio.app.features.streams.StreamBadge
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -583,15 +585,13 @@ internal fun PlayerHeaderIconButton(
     val glassAlpha = (appearance.playerGlassOpacity * 0.72f).coerceIn(0.25f, 0.85f)
     Box(
         modifier = Modifier
+            .colorOsFluidDragMotion(maxOffsetDp = 6f, pressScale = 0.92f, maxTiltDegrees = 3f)
             .size(buttonSize)
             .clip(CircleShape)
-            .background(Color(0xFF0A0F1A).copy(alpha = glassAlpha))
-            .then(
-                if (appearance.glassEnabled) {
-                    Modifier.border(0.75.dp, Color.White.copy(alpha = 0.18f), CircleShape)
-                } else {
-                    Modifier
-                },
+            .colorOsLiveBlurGlass(
+                shape = CircleShape,
+                tintAlpha = glassAlpha,
+                borderWidth = 0.75.dp,
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -664,12 +664,15 @@ private fun SideControlButton(
     val glassAlpha = (appearance.playerGlassOpacity * 0.72f).coerceIn(0.24f, 0.85f)
     Box(
         modifier = Modifier
+            .colorOsFluidDragMotion(maxOffsetDp = 9f, pressScale = 0.92f, maxTiltDegrees = 4f)
             .clip(CircleShape)
             .then(
                 if (useGlassPill) {
-                    Modifier
-                        .background(Color(0xFF0A0F1A).copy(alpha = glassAlpha))
-                        .border(0.75.dp, glassStyle.borderGradient, CircleShape)
+                    Modifier.colorOsLiveBlurGlass(
+                        shape = CircleShape,
+                        tintAlpha = glassAlpha,
+                        borderWidth = 0.85.dp,
+                    )
                 } else {
                     Modifier
                 },
@@ -707,19 +710,25 @@ internal fun PlayPauseControlButton(
 
     Box(
         modifier = Modifier
+            .colorOsFluidDragMotion(maxOffsetDp = 10f, pressScale = 0.91f, maxTiltDegrees = 4f)
             .clip(CircleShape)
             .then(
                 if (useGlassPill) {
                     Modifier
+                        .colorOsLiveBlurGlass(
+                            shape = CircleShape,
+                            tintColor = Color(0xFF0A0F1A),
+                            tintAlpha = glassAlpha,
+                            borderWidth = 1.dp,
+                        )
                         .background(
                             Brush.radialGradient(
                                 colors = listOf(
-                                    tokens.colors.accent.copy(alpha = 0.28f),
-                                    Color(0xFF0A0F1A).copy(alpha = glassAlpha),
+                                    tokens.colors.accent.copy(alpha = 0.24f),
+                                    Color.Transparent,
                                 ),
                             ),
                         )
-                        .border(1.dp, glassStyle.borderGradient, CircleShape)
                 } else {
                     Modifier
                 },
@@ -807,17 +816,18 @@ private fun ProgressControls(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
         ) {
-            val glassStyle = LocalGlassStyle.current
             val appearance = LocalAppearanceSettings.current
             val pillAlpha = if (appearance.glassEnabled) appearance.playerGlassOpacity.coerceIn(0.25f, 0.88f) else 0.72f
-            Surface(
-                color = Color(0xFF0A0F1A).copy(alpha = pillAlpha),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.border(
-                    width = 0.75.dp,
-                    brush = if (appearance.glassEnabled) glassStyle.borderGradient else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0.2f))),
-                    shape = RoundedCornerShape(24.dp),
-                ),
+            val pillShape = RoundedCornerShape(24.dp)
+            Box(
+                modifier = Modifier
+                    .colorOsFluidDragMotion(maxOffsetDp = 8f, pressScale = 0.97f, maxTiltDegrees = 2f)
+                    .clip(pillShape)
+                    .colorOsLiveBlurGlass(
+                        shape = pillShape,
+                        tintAlpha = pillAlpha,
+                        borderWidth = 0.85.dp,
+                    ),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),

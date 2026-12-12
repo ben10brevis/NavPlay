@@ -13,11 +13,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
@@ -143,6 +147,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val videoModifier = if (fold != null) Modifier.fillMaxWidth().height(fold.top) else Modifier.fillMaxSize()
     val panelModifier = if (fold != null) Modifier.fillMaxSize().padding(top = fold.bottom) else Modifier.fillMaxSize()
     val playbackGesturesEnabled = initialLoadCompleted && errorMessage == null
+    val playerHazeState = remember { HazeState() }
     val keyFocusRequester = remember { FocusRequester() }
     LaunchedEffect(keyFocusRequester) {
         keyFocusRequester.requestFocus()
@@ -235,7 +240,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     clearKeys = activeStream?.behaviorHints?.clearKeys,
                     externalSubtitles = externalSubtitles,
                     streamType = activeStreamType,
-                    modifier = videoModifier,
+                    modifier = videoModifier.hazeSource(playerHazeState),
                     playWhenReady = shouldPlay,
                     initialPositionMs = activeInitialPositionMs.takeIf { it > 0L },
                     initialPositionRequestKey = initialPositionRequestKey,
@@ -313,6 +318,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             displayedPositionMs = displayedPositionMs,
             isEpisode = isEpisode,
             folded = fold != null,
+            playerHazeState = playerHazeState,
             modifier = panelModifier,
         )
         Box(modifier = videoModifier) {
@@ -368,6 +374,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     displayedPositionMs: Long,
     isEpisode: Boolean,
     folded: Boolean,
+    playerHazeState: HazeState,
     modifier: Modifier,
 ) {
     val isInPip = rememberIsInPictureInPicture()
@@ -380,13 +387,14 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             showParentalGuide = false
         }
     }
-    AnimatedVisibility(
-        visible = (controlsVisible || folded || showParentalGuide) && !playerControlsLocked && !isInPip &&
-            !(folded && isPanelOpen),
-        enter = fadeIn(),
-        exit = fadeOut(),
-    ) {
-        PlayerControlsShell(
+    CompositionLocalProvider(LocalNavPlayHazeState provides playerHazeState) {
+        AnimatedVisibility(
+            visible = (controlsVisible || folded || showParentalGuide) && !playerControlsLocked && !isInPip &&
+                !(folded && isPanelOpen),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            PlayerControlsShell(
             title = title,
             streamTitle = activeStreamTitle,
             providerName = activeProviderName,
@@ -527,6 +535,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 controlsActivityTick += 1
             },
         )
+        }
     }
     AnimatedVisibility(
         visible = folded && playerControlsLocked && !isInPip,

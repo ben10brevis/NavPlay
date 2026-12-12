@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.auth.TvLinkCoordinator
+import com.nuvio.app.core.auth.rememberTvQrScannerLauncher
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioStatusModal
@@ -141,6 +144,11 @@ private fun AccountSettingsBody(
                     AuthRepository.signUpWithEmail(email, password)
                 },
             )
+        } else {
+            val signedInUserId = (authState as? AuthState.Authenticated)?.userId.orEmpty()
+            if (signedInUserId.isNotBlank()) {
+                AccountTvLinkCard(userId = signedInUserId)
+            }
         }
 
         NuvioPrimaryButton(
@@ -538,6 +546,107 @@ private fun AccountSignInSignUpCard(
                     Text("Save & Connect Supabase", fontWeight = FontWeight.SemiBold)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AccountTvLinkCard(userId: String) {
+    val accountCode = remember(userId) { TvLinkCoordinator.uniqueAccountCode(userId) }
+    val scope = rememberCoroutineScope()
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var tvLinkStatus by remember { mutableStateOf<String?>("Ready — enter this code on NavPlay TV or scan its QR") }
+    var isLinking by remember { mutableStateOf(false) }
+
+    LaunchedEffect(accountCode) {
+        runCatching {
+            TvLinkCoordinator.listenForAccountCodeRequests(accountCode) { status ->
+                tvLinkStatus = status
+            }
+        }
+    }
+
+    val scanQr = rememberTvQrScannerLauncher { scannedRaw ->
+        val parsed = TvLinkCoordinator.parseTvQrPayload(scannedRaw)
+        if (parsed == null) {
+            tvLinkStatus = "Invalid NavPlay TV QR code."
+            return@rememberTvQrScannerLauncher
+        }
+        isLinking = true
+        tvLinkStatus = "Linking TV..."
+        scope.launch {
+            val result = TvLinkCoordinator.approveTvSession(parsed.first, parsed.second)
+            isLinking = false
+            tvLinkStatus = if (result.isSuccess) {
+                com.nuvio.app.core.ui.NuvioToastController.show("NavPlay TV signed in!")
+                "NavPlay TV linked successfully!"
+            } else {
+                result.exceptionOrNull()?.message ?: "Failed to link TV."
+            }
+        }
+    }
+
+    NuvioSurfaceCard {
+        Text(
+            text = "Link NavPlay TV",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Use this unique account code on NavPlay TV (keep this screen open) or scan the QR code displayed on your TV.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text(
+                    text = "UNIQUE TV CODE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = accountCode,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            GlassButton(
+                onClick = {
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(accountCode))
+                    com.nuvio.app.core.ui.NuvioToastController.show("Copied $accountCode")
+                },
+            ) {
+                Text("Copy Code")
+            }
+        }
+        if (scanQr != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = scanQr,
+                enabled = !isLinking,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = if (isLinking) "Linking TV..." else "Scan TV QR Code",
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        tvLinkStatus?.let { status ->
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = status,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

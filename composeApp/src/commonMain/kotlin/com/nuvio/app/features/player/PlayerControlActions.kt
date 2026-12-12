@@ -8,6 +8,8 @@ import androidx.compose.ui.draw.clip
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.appearance.NavPlayPlayerLayout
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.colorOsLiveBlurGlass
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,9 +84,12 @@ internal fun PlayerToolbar(
         Row(
             modifier = if (usePill) {
                 Modifier
+                    .colorOsFluidDragMotion(maxOffsetDp = 6f, pressScale = 0.96f, maxTiltDegrees = 2.5f)
                     .clip(toolbarShape)
-                    .background(Color(0xFF0A0F1A).copy(alpha = (appearance.playerGlassOpacity * 0.72f).coerceIn(0.24f, 0.86f)))
-                    .border(0.75.dp, glassStyle.borderGradient, toolbarShape)
+                    .colorOsLiveBlurGlass(
+                        shape = toolbarShape,
+                        tintAlpha = (appearance.playerGlassOpacity * 0.72f).coerceIn(0.24f, 0.86f),
+                    )
                     .padding(horizontal = 4.dp)
             } else {
                 Modifier

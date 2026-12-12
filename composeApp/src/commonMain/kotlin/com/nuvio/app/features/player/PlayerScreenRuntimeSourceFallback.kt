@@ -28,7 +28,7 @@ internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: 
     if (playerSettingsUiState.streamReuseLastLinkEnabled) {
         saveDirectStreamForReuse(stream, url, videoId, activeSeasonNumber, activeEpisodeNumber)
     }
-    if (activeSourceUrl == autoSelectedSourceUrl) autoSelectedSourceUrl = url
+    if (activeSourceUrl == autoSelectedSourceUrl || autoSelectedSourceUrl != null) autoSelectedSourceUrl = url
     if (initialLoadCompleted) {
         activeInitialPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
         activeInitialProgressFraction = null
@@ -117,16 +117,16 @@ internal fun PlayerScreenRuntime.tryNextUsenetReleaseAfterError(message: String?
 internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: String?): Boolean {
     if (sourceFallbackJob?.isActive == true) return true
     val settings = playerSettingsUiState
-    if (!settings.streamAutoPlayFallbackActive) return false
-    if (!isIos && settings.autoSwitchPlaybackEngineOnError) return false
     if (initialLoadCompleted) return false
     val failedUrl = activeSourceUrl
-    if (failedUrl.isBlank() || failedUrl != autoSelectedSourceUrl) return false
-    if (sourceFallbackAttempts >= settings.streamAutoPlayFallbackMaxSources) return false
+    if (failedUrl.isBlank()) return false
+    val maxAttempts = maxOf(settings.streamAutoPlayFallbackMaxSources, 6)
+    if (sourceFallbackAttempts >= maxAttempts) return false
     val videoId = activeVideoId ?: return false
 
     activeStream?.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
-    val failedInfoHash = activeStream?.p2pInfoHash ?: currentStreamInfoHash
+    val failedStream = activeStream
+    val failedInfoHash = failedStream?.p2pInfoHash ?: currentStreamInfoHash
     val failedAddonId = activeProviderAddonId
     val season = activeSeasonNumber
     val episode = activeEpisodeNumber
@@ -143,7 +143,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                 episode = episode,
             )
             var polls = 0
-            while (sourceFallbackAttempts < playerSettingsUiState.streamAutoPlayFallbackMaxSources) {
+            while (sourceFallbackAttempts < maxAttempts) {
                 val state = PlayerStreamsRepository.sourceState.value
                 val next = nextSourceFallbackCandidate(
                     streams = state.groups.flatMap { it.streams },
@@ -151,6 +151,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     triedKeys = sourceFallbackTriedKeys,
                     failedAddonId = failedAddonId,
                     failedInfoHash = failedInfoHash,
+                    failedStream = failedStream,
                 )
                 if (next == null) {
                     val searchDone = state.emptyStateReason != null || (!state.isAnyLoading && state.groups.isNotEmpty())
@@ -183,6 +184,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     continue
                 }
                 log.i { "Source failed to start, falling back to ${playable.streamLabel} from ${playable.addonName}" }
+                NuvioToastController.show("Source failed — switching to ${playable.streamLabel}")
                 playReplacementSource(playable, url, videoId)
                 return@launch
             }
@@ -199,7 +201,8 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
 
 /**
  * The best stream auto source selection would pick from [streams], leaving out the sources
- * already tried and other copies of the torrent that failed.
+ * already tried and other copies of the torrent that failed. Falls back to the most similar
+ * remaining playable stream when auto-play filters don't match.
  */
 internal fun nextSourceFallbackCandidate(
     streams: List<StreamItem>,
@@ -211,6 +214,7 @@ internal fun nextSourceFallbackCandidate(
         UsenetPlayback.autoPlayAddonNames(),
     debridEnabled: Boolean = DebridSettingsRepository.snapshot().canResolvePlayableLinks,
     activeResolverProviderId: String? = DebridSettingsRepository.snapshot().activeResolverProviderId,
+    failedStream: StreamItem? = null,
 ): StreamItem? {
     val untried = streams.filterNot { stream ->
         val key = stream.playerSourceIdentityKey()
@@ -218,7 +222,8 @@ internal fun nextSourceFallbackCandidate(
             (failedInfoHash != null && stream.addonId == failedAddonId &&
                 stream.p2pInfoHash.equals(failedInfoHash, ignoreCase = true))
     }
-    return StreamAutoPlaySelector.evaluateAutoPlayStream(
+    if (untried.isEmpty()) return null
+    val autoPicked = StreamAutoPlaySelector.evaluateAutoPlayStream(
         streams = untried,
         mode = settings.streamAutoPlayMode,
         regexPattern = settings.streamAutoPlayRegex,
@@ -229,4 +234,19 @@ internal fun nextSourceFallbackCandidate(
         debridEnabled = debridEnabled,
         activeResolverProviderId = activeResolverProviderId,
     ).readyStreams.firstOrNull()
+    if (autoPicked != null) return autoPicked
+
+    // Fallback for manually chosen sources: prefer same addon/quality/language, then any direct/playable stream.
+    val failedLabel = failedStream?.streamLabel?.lowercase().orEmpty()
+    val qualityTokens = listOf("2160p", "4k", "1080p", "720p", "480p").filter { it in failedLabel }
+    return untried
+        .filter { !it.playableDirectUrl.isNullOrBlank() || it.needsUsenetPreparation || !it.infoHash.isNullOrBlank() }
+        .maxByOrNull { candidate ->
+            var score = 0
+            if (candidate.addonId == failedAddonId) score += 4
+            if (!candidate.playableDirectUrl.isNullOrBlank()) score += 3
+            val candLabel = candidate.streamLabel.lowercase()
+            if (qualityTokens.any { it in candLabel }) score += 2
+            score
+        }
 }

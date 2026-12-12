@@ -183,6 +183,13 @@ enum class NavPlayNavBarPosition(val label: String) {
 }
 
 @Serializable
+enum class NavPlayDragMotionQuality(val label: String) {
+    OFF("Off"),
+    STANDARD("Standard"),
+    COLOROS_FLUID("ColorOS Fluid"),
+}
+
+@Serializable
 data class AppearanceSettings(
     // Theme
     val themeMode: NavPlayThemeMode = NavPlayThemeMode.AMOLED_BLACK,
@@ -240,6 +247,10 @@ data class AppearanceSettings(
     val cardElevationDp: Int = 4,
     val uiDensityScale: Float = 1.0f,
     val allowAccentOverrideInOtt: Boolean = false,
+    val liveBlurEverywhereEnabled: Boolean = true,
+    val playerControlsLiveBlurEnabled: Boolean = true,
+    val playerControlsBlurRadiusDp: Int = 18,
+    val dragMotionQuality: NavPlayDragMotionQuality = NavPlayDragMotionQuality.COLOROS_FLUID,
 
     // Typography
     val fontChoice: NavPlayFontChoice = NavPlayFontChoice.JETBRAINS_SANS,
@@ -282,6 +293,7 @@ data class AppearanceSettings(
         cardBorderWidthDp = cardBorderWidthDp.coerceIn(0f, 2.5f),
         cardElevationDp = cardElevationDp.coerceIn(0, 16),
         uiDensityScale = uiDensityScale.coerceIn(0.85f, 1.15f),
+        playerControlsBlurRadiusDp = playerControlsBlurRadiusDp.coerceIn(4, 32),
         textScale = textScale.coerceIn(0.85f, 1.30f),
         playerGlassOpacity = playerGlassOpacity.coerceIn(0.15f, 0.95f),
         homeSectionOrder = homeSectionOrder.map(String::trim).filter(String::isNotEmpty).distinct(),

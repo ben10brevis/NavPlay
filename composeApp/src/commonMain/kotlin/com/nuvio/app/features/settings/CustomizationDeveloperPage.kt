@@ -38,6 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.appearance.NavPlayAccentPreset
+import com.nuvio.app.core.ui.appearance.NavPlayContentRegion
+import com.nuvio.app.core.ui.appearance.NavPlayDragMotionQuality
 import com.nuvio.app.core.ui.appearance.NavPlayFontChoice
 import com.nuvio.app.core.ui.appearance.NavPlayFontWeight
 import com.nuvio.app.core.ui.appearance.NavPlayHomeLayout
@@ -614,6 +616,54 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                         AppearanceSettingsRepository.update { it.copy(glassEnabled = enabled) }
                     },
                 )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Live Blur Everywhere",
+                    description = "Real-time ColorOS-style backdrop blur on overlays, nav bar & sheets.",
+                    checked = settings.liveBlurEverywhereEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.update { it.copy(liveBlurEverywhereEnabled = enabled) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Player Controls Live Blur",
+                    description = "Frost and blur live video behind player pills and action bars.",
+                    checked = settings.playerControlsLiveBlurEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.update { it.copy(playerControlsLiveBlurEnabled = enabled) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DevSliderRow(
+                    title = "Player Controls Blur Radius",
+                    valueLabel = "${settings.playerControlsBlurRadiusDp} dp",
+                    value = settings.playerControlsBlurRadiusDp.toFloat(),
+                    valueRange = 4f..32f,
+                    enabled = settings.glassEnabled && settings.playerControlsLiveBlurEnabled && !settings.reduceTransparency,
+                    isTablet = isTablet,
+                    onValueChange = { radius ->
+                        AppearanceSettingsRepository.update { it.copy(playerControlsBlurRadiusDp = radius.roundToInt()) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DevChipRow(
+                    title = "Drag Motion & Spring Quality",
+                    description = "ColorOS fluid drag-follow tilt, spring squish & touch elasticity.",
+                    isTablet = isTablet,
+                ) {
+                    NavPlayDragMotionQuality.entries.forEach { quality ->
+                        GlassChip(
+                            label = quality.label,
+                            selected = settings.dragMotionQuality == quality,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(dragMotionQuality = quality) }
+                            },
+                        )
+                    }
+                }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = "Enable UI Animations",

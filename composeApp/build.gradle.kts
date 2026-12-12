@@ -536,6 +536,7 @@ kotlin {
                 implementation("androidx.media3:media3-effect:1.8.0")
                 implementation("androidx.annotation:annotation-experimental:1.3.1")
                 implementation(libs.mpv.android.lib)
+                implementation("com.journeyapps:zxing-android-embedded:4.3.0")
                 implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("lib-*.aar"))))
                 if (androidDistribution == "full") {
                     implementation(files("libs/quickjs-kt-android-1.0.5-nuvio.aar"))
@@ -637,14 +638,18 @@ compose.desktop {
     application {
         mainClass = "com.nuvio.app.MainKt"
         jvmArgs(
-            "-Xmx112m",
-            "-Xms16m",
+            "-Xmx128m",
+            "-Xms24m",
             "-XX:+UseSerialGC",
             "-XX:ReservedCodeCacheSize=48m",
             "-XX:MaxDirectMemorySize=48m",
             "-XX:MaxMetaspaceSize=96m",
+            "-XX:MinHeapFreeRatio=15",
+            "-XX:MaxHeapFreeRatio=50",
             "-XX:SoftRefLRUPolicyMSPerMB=25",
+            "-Djava.net.preferIPv4Stack=true",
             "-Dorg.jetbrains.skiko.maxSwapchainCount=2",
+            "--enable-native-access=ALL-UNNAMED",
         )
         nativeDistributions {
             targetFormats(TargetFormat.Exe, TargetFormat.Msi)
