@@ -649,6 +649,17 @@ compose.resources {
     packageOfResClass = "nuvio.composeapp.generated.resources"
 }
 
+val desktopPackageVersion = releaseAppVersionName
+    .substringBefore('-')
+    .substringBefore('+')
+    .split('.')
+    .let { parts ->
+        val p0 = parts.getOrNull(0)?.toIntOrNull() ?: 1
+        val p1 = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        val p2 = parts.getOrNull(2)?.toIntOrNull() ?: 0
+        "$p0.$p1.$p2"
+    }
+
 compose.desktop {
     application {
         mainClass = "com.nuvio.app.MainKt"
@@ -669,7 +680,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Exe, TargetFormat.Msi)
             packageName = "NavPlay"
-            packageVersion = releaseAppVersionName
+            packageVersion = desktopPackageVersion
             description = "NavPlay Native Streaming Application"
             vendor = "NavPlay"
             modules("java.instrument", "java.management", "java.naming", "java.net.http", "java.prefs", "java.sql", "jdk.unsupported")
