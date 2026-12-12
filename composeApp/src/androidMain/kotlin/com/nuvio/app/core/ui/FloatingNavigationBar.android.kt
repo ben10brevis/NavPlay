@@ -40,9 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -87,7 +89,12 @@ internal actual fun FloatingNavigationBar(
     val tokens = MaterialTheme.nuvio
     val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
     val accentColor = tokens.colors.accent
-    val selectedSurface = accentColor.copy(alpha = NuvioTokens.Opacity.selected)
+    val isLightSurface = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val selectedSurface = if (isLightSurface) {
+        Color.White.copy(alpha = 0.82f)
+    } else {
+        accentColor.copy(alpha = NuvioTokens.Opacity.selected)
+    }
     val labelFraction by animateFloatAsState(
         targetValue = scrollState?.labelVisibility ?: 1f,
         animationSpec = if (appearance.animationsEnabled) {

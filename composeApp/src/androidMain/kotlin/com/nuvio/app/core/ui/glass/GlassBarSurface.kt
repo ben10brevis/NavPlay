@@ -46,12 +46,12 @@ internal fun GlassBarSurface(
     val effectiveGlow = glowStrength * appearance.glassBorderIntensity
     val useGlass = appearance.glassEnabled && !appearance.reduceTransparency
     val resolvedTintAlpha = tintAlpha ?: appearance.glassTintOpacity
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && useGlass && hazeState?.blurEnabled == true && effectiveGlow > 0f && isDark) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && useGlass && hazeState?.blurEnabled == true && effectiveGlow > 0f) {
         RefractedGlassBar(
             hazeState = hazeState,
             modifier = modifier,
             glowStrength = effectiveGlow,
-            isDark = true,
+            isDark = isDark,
             cornerRadiusDp = cornerRadiusDp,
             material = material,
             saturation = appearance.glassSaturation,
@@ -134,7 +134,8 @@ private fun RefractedGlassBar(
                 shader.setFloatUniform("cornerRadius", cornerRadiusDp?.toPx() ?: 0f)
                 shader.setFloatUniform("glowStrength", glowStrength)
                 shader.setFloatUniform("isClear", if (material == GlassMaterialMode.CLEAR) 1f else 0f)
-                shader.setFloatUniform("dimAmount", if (material == GlassMaterialMode.CLEAR) 0.16f else 0f)
+                shader.setFloatUniform("isDark", if (isDark) 1f else 0f)
+                shader.setFloatUniform("dimAmount", if (material == GlassMaterialMode.CLEAR) 0.12f else 0f)
                 shader.setFloatUniform("satFactor", saturation.coerceIn(0.8f, 1.8f))
                 shader.setFloatUniform("tintAlpha", tintAlpha.coerceIn(0.15f, 0.90f))
                 renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "backdrop").asComposeRenderEffect()

@@ -123,8 +123,8 @@ fun Modifier.colorOsFluidDragMotion(
     var targetDy by remember { mutableFloatStateOf(0f) }
 
     val springSpec = spring<Float>(
-        dampingRatio = if (quality == NavPlayDragMotionQuality.COLOROS_FLUID) 0.58f else Spring.DampingRatioNoBouncy,
-        stiffness = if (quality == NavPlayDragMotionQuality.COLOROS_FLUID) 420f else 520f,
+        dampingRatio = if (quality == NavPlayDragMotionQuality.COLOROS_FLUID) 0.52f else Spring.DampingRatioNoBouncy,
+        stiffness = if (quality == NavPlayDragMotionQuality.COLOROS_FLUID) 360f else 520f,
     )
 
     val scale by animateFloatAsState(
@@ -177,8 +177,13 @@ fun Modifier.colorOsFluidDragMotion(
             }
         }
         .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
+            val stretch = if (quality == NavPlayDragMotionQuality.COLOROS_FLUID && maxPx > 0f) {
+                (kotlin.math.abs(dx) - kotlin.math.abs(dy)) / maxPx * 0.045f
+            } else {
+                0f
+            }
+            scaleX = (scale + stretch).coerceIn(0.86f, 1.08f)
+            scaleY = (scale - stretch * 0.65f).coerceIn(0.86f, 1.08f)
             translationX = dx
             translationY = dy
             if (quality == NavPlayDragMotionQuality.COLOROS_FLUID && maxPx > 0f) {

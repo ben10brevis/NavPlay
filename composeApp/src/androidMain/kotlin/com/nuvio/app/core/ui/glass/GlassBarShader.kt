@@ -8,6 +8,7 @@ uniform float outset;
 uniform float cornerRadius;
 uniform float glowStrength;
 uniform float isClear;
+uniform float isDark;
 uniform float dimAmount;
 uniform float satFactor;
 uniform float tintAlpha;
@@ -40,14 +41,14 @@ half4 main(float2 coord) {
     float nLen = length(n);
     n = nLen > 0.0001 ? n / nLen : float2(0.0, -1.0);
 
-    float bevel = clamp(min(halfSize.x, halfSize.y) * 0.65, 10.0 * density, 26.0 * density);
+    float bevel = clamp(min(halfSize.x, halfSize.y) * 0.68, 10.0 * density, 28.0 * density);
     float t = clamp(-d / max(bevel, 1.0), 0.0, 1.0);
     float gB = 0.04; // pow(5.0, -2.0)
     float slope = (pow(1.0 + 4.0 * t, -2.0) - gB) / (1.0 - gB);
 
-    float refr = 18.0 * density;
+    float refr = 20.0 * density;
     float2 offset = n * (-slope * refr);
-    float dispersion = 0.14;
+    float dispersion = 0.15;
 
     float2 lo = float2(1.0, 1.0);
     float2 hi = max(resolution - float2(1.0, 1.0), lo);
@@ -57,7 +58,7 @@ half4 main(float2 coord) {
 
     float3 col;
     if (slope > 0.001) {
-        float2 sm = n * (1.5 * density * slope);
+        float2 sm = n * (1.6 * density * slope);
         float2 cR1 = clamp(cR - sm, lo, hi);
         float2 cR2 = clamp(cR + sm, lo, hi);
         float2 cG1 = clamp(cG - sm, lo, hi);
@@ -85,10 +86,15 @@ half4 main(float2 coord) {
         col = clamp(mix(float3(lum), col, amount), float3(0.0), float3(1.0));
     }
 
-    // Material tinting: Clear (media/player) vs Regular (adaptive UI surfaces)
+    // Material tinting: Stock iOS 27 White Liquid Glass (light) vs Clear (media) vs Dark
     if (isClear > 0.5) {
         col = col * (1.0 - dimAmount);
-        col = mix(col, float3(0.06, 0.08, 0.14), clamp(tintAlpha * 0.38, 0.08, 0.34));
+        // Crystal white frosted veil over video so controls read as iOS 27 white liquid glass
+        col = mix(col, float3(0.94, 0.96, 1.0), clamp(tintAlpha * 0.18, 0.06, 0.18));
+    } else if (isDark < 0.5) {
+        // Stock iOS 27 White Liquid Glass: luminous crystal-white frosted body
+        float whiteMix = clamp(tintAlpha * 0.46, 0.22, 0.52);
+        col = mix(col, float3(0.98, 0.99, 1.0), whiteMix);
     } else {
         float lumT = dot(col, float3(0.2126, 0.7152, 0.0722));
         float e = smoothstep(0.35, 0.75, lumT);
@@ -106,8 +112,15 @@ half4 main(float2 coord) {
     float glowIn = clamp((-d - 1.0 * density) / (2.0 * density), 0.0, 1.0);
     float glow = glowIn * pow(clamp(1.0 - (-d - 3.0 * density) / bandW, 0.0, 1.0), 1.5) * cov;
     float hair = clamp(1.0 - abs(d + 1.0 * density) / (2.0 * density), 0.0, 1.0) * cov;
-    float spec = (hair * 0.72 * (lobeF + lobeB) + glow * 0.12 * lobeF) * glowStrength;
-    col = clamp(col + float3(spec), float3(0.0), float3(1.0));
+    float spec = (hair * 0.75 * (lobeF + lobeB) + glow * 0.14 * lobeF) * glowStrength;
+
+    if (isDark < 0.5 && isClear < 0.5) {
+        // Subtle cool-slate outer edge definition so white glass pills separate cleanly on white surfaces
+        float edgeShade = hair * (1.0 - max(lobeF, lobeB)) * 0.08 * glowStrength;
+        col = clamp(col - float3(edgeShade) + float3(spec), float3(0.0), float3(1.0));
+    } else {
+        col = clamp(col + float3(spec), float3(0.0), float3(1.0));
+    }
 
     return half4(half3(col * cov), half(cov));
 }

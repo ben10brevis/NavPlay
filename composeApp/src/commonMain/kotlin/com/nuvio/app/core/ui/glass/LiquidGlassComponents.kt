@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
@@ -61,42 +63,76 @@ object LiquidGlassDimensions {
 fun LiquidGlassBackground(
     modifier: Modifier = Modifier,
 ) {
+    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(LiquidGlassColors.Background),
+            .background(if (isLight) Color(0xFFF4F7FC) else LiquidGlassColors.Background),
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        LiquidGlassColors.Accent.copy(alpha = 0.16f),
-                        Color.Transparent,
+            if (isLight) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF38BDF8).copy(alpha = 0.14f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.18f, size.height * 0.12f),
+                        radius = size.maxDimension * 0.60f,
                     ),
-                    center = Offset(size.width * 0.18f, size.height * 0.12f),
-                    radius = size.maxDimension * 0.55f,
-                ),
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        LiquidGlassColors.AccentSecondary.copy(alpha = 0.14f),
-                        Color.Transparent,
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFA5B4FC).copy(alpha = 0.16f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.86f, size.height * 0.34f),
+                        radius = size.maxDimension * 0.55f,
                     ),
-                    center = Offset(size.width * 0.86f, size.height * 0.32f),
-                    radius = size.maxDimension * 0.50f,
-                ),
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        LiquidGlassColors.CyanHighlight.copy(alpha = 0.08f),
-                        Color.Transparent,
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.65f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.50f, size.height * 0.86f),
+                        radius = size.maxDimension * 0.58f,
                     ),
-                    center = Offset(size.width * 0.50f, size.height * 0.88f),
-                    radius = size.maxDimension * 0.55f,
-                ),
-            )
+                )
+            } else {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            LiquidGlassColors.Accent.copy(alpha = 0.16f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.18f, size.height * 0.12f),
+                        radius = size.maxDimension * 0.55f,
+                    ),
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            LiquidGlassColors.AccentSecondary.copy(alpha = 0.14f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.86f, size.height * 0.32f),
+                        radius = size.maxDimension * 0.50f,
+                    ),
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            LiquidGlassColors.CyanHighlight.copy(alpha = 0.08f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.50f, size.height * 0.88f),
+                        radius = size.maxDimension * 0.55f,
+                    ),
+                )
+            }
         }
     }
 }
