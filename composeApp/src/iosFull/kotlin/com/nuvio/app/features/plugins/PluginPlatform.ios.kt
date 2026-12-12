@@ -143,3 +143,17 @@ internal fun currentPluginPlatform(): String = "ios"
 
 internal fun currentEpochMillis(): Long =
     (platform.Foundation.NSDate().timeIntervalSince1970 * 1000.0).toLong()
+
+internal fun supportsCs3Plugins(): Boolean = false
+
+internal suspend fun downloadCs3Plugin(scraperId: String, downloadUrl: String): Boolean = false
+
+internal fun hasCs3Plugin(scraperId: String): Boolean = false
+
+internal suspend fun executeCs3Plugin(
+    scraperId: String,
+    tmdbId: String,
+    mediaType: String,
+    season: Int?,
+    episode: Int?,
+): List<PluginRuntimeResult> = emptyList()

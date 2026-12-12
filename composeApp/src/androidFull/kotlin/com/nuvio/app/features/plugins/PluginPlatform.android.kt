@@ -2,6 +2,9 @@ package com.nuvio.app.features.plugins
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.nuvio.app.features.plugins.cloudstream.CloudStreamExtensionLoader
+import com.nuvio.app.features.plugins.cloudstream.CloudStreamExtensionRunner
+import com.nuvio.app.features.plugins.cloudstream.CloudStreamRuntimeHooks
 
 internal object PluginStorage {
     private const val preferencesName = "nuvio_plugins"
@@ -14,6 +17,7 @@ internal object PluginStorage {
     fun initialize(context: Context) {
         preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
         scraperCodeStore = PluginScraperCodeFileStore(context.filesDir.resolve(scraperCodeDirectoryName))
+        CloudStreamRuntimeHooks.initialize(context)
     }
 
     fun loadState(profileId: Int): String? =
@@ -53,3 +57,20 @@ internal object PluginStorage {
 internal fun currentPluginPlatform(): String = "android"
 
 internal fun currentEpochMillis(): Long = System.currentTimeMillis()
+
+internal fun supportsCs3Plugins(): Boolean = true
+
+internal suspend fun downloadCs3Plugin(scraperId: String, downloadUrl: String): Boolean =
+    CloudStreamExtensionLoader.downloadExtension(scraperId, downloadUrl)
+
+internal fun hasCs3Plugin(scraperId: String): Boolean =
+    CloudStreamExtensionLoader.hasExtension(scraperId)
+
+internal suspend fun executeCs3Plugin(
+    scraperId: String,
+    tmdbId: String,
+    mediaType: String,
+    season: Int?,
+    episode: Int?,
+): List<PluginRuntimeResult> =
+    CloudStreamExtensionRunner.execute(scraperId, tmdbId, mediaType, season, episode)

@@ -71,6 +71,7 @@ internal data class CncVerseProviderEntry(
 internal sealed interface ParsedRepositoryManifest {
     data class Nuvio(val manifest: PluginManifest) : ParsedRepositoryManifest
     data class CncVerse(val manifest: CncVerseManifest) : ParsedRepositoryManifest
+    data class DirectCncVerseList(val name: String, val entries: List<CncVerseProviderEntry>) : ParsedRepositoryManifest
 }
 
 internal object PluginUrlNormalizer {
@@ -102,12 +103,20 @@ internal object PluginUrlNormalizer {
             "Enter a valid HTTP or HTTPS repository URL"
         }
 
-        val finalPath = if (pathPart.endsWith(".json", ignoreCase = true)) {
-            pathPart
-        } else {
-            "$pathPart/manifest.json"
+        return if (query.isEmpty()) pathPart else "$pathPart?$query"
+    }
+
+    fun manifestFallbackUrl(normalizedUrl: String): String? {
+        val query = normalizedUrl.substringAfter("?", "")
+        val pathPart = normalizedUrl.substringBefore("?").trimEnd('/')
+        val lastSegment = pathPart.substringAfterLast('/')
+        if (pathPart.endsWith(".json", ignoreCase = true)) return null
+        // Don't append /manifest.json to raw paste/gist/file URLs that already point to a specific paste or file.
+        if (lastSegment.contains('.') && !lastSegment.equals(pathPart.substringAfter("://"), ignoreCase = true)) {
+            return null
         }
-        return if (query.isEmpty()) finalPath else "$finalPath?$query"
+        val fallbackPath = "$pathPart/manifest.json"
+        return if (query.isEmpty()) fallbackPath else "$fallbackPath?$query"
     }
 
     fun ensureNormalizedForDedupe(url: String): String =
@@ -158,11 +167,35 @@ internal object PluginFormatDetector {
             )
         }
 
+        if (element is JsonArray) {
+            val entries = parseCncVersePluginList(payload, manifestUrl)
+            if (entries.isEmpty()) {
+                throw PluginRepositoryException(
+                    stage = PluginRepositoryStage.PARSING,
+                    failedUrl = manifestUrl,
+                    reason = "Plugin list is empty",
+                )
+            }
+            val lastSegment = manifestUrl
+                .substringBefore("?")
+                .trimEnd('/')
+                .substringAfterLast('/')
+            val inferredName = lastSegment
+                .substringBeforeLast('.')
+                .ifBlank {
+                    manifestUrl.substringAfter("://").substringBefore("/")
+                }
+            return ParsedRepositoryManifest.DirectCncVerseList(
+                name = inferredName,
+                entries = entries,
+            )
+        }
+
         val obj = element as? JsonObject
             ?: throw PluginRepositoryException(
                 stage = PluginRepositoryStage.PARSING,
                 failedUrl = manifestUrl,
-                reason = "Repository manifest must be a JSON object",
+                reason = "Repository manifest must be a JSON object or plugin array",
             )
 
         if (obj["pluginLists"] is JsonArray) {
@@ -226,6 +259,8 @@ internal object CncVerseProviderAdapter {
         resolvedDownloadUrl: String,
         fetchedJsCode: String?,
         previousScraper: PluginScraper?,
+        cs3Supported: Boolean = supportsCs3Plugins(),
+        cs3Downloaded: Boolean = false,
     ): PluginScraper {
         val cleanName = entry.name.ifBlank { entry.internalName ?: "Unnamed Provider" }
         val cleanId = (entry.internalName ?: cleanName)
@@ -235,12 +270,18 @@ internal object CncVerseProviderAdapter {
 
         val ext = resolvedDownloadUrl.substringBefore("?").substringAfterLast('.', "").lowercase()
         val isJsFormat = ext == "js" || ext == "mjs"
-        val isCompatible = isJsFormat && !fetchedJsCode.isNullOrBlank()
+        val isCs3Format = ext == "cs3"
+        val isCompatible = when {
+            isJsFormat -> !fetchedJsCode.isNullOrBlank()
+            isCs3Format -> cs3Supported && cs3Downloaded
+            else -> false
+        }
 
         val unsupportedReason = when {
-            ext == "cs3" -> "CloudStream (.cs3) bytecode plugin — incompatible with NavPlay QuickJS/WASM runtime"
-            !isJsFormat -> "Unsupported provider format '.$ext' — NavPlay requires JavaScript/WASM plugins"
-            fetchedJsCode.isNullOrBlank() -> "Provider JavaScript source could not be loaded"
+            isCs3Format && !cs3Supported -> "CloudStream (.cs3) bytecode plugin — only supported on Android"
+            isCs3Format && !cs3Downloaded -> "CloudStream (.cs3) plugin could not be downloaded"
+            !isJsFormat && !isCs3Format -> "Unsupported provider format '.$ext' — NavPlay requires JavaScript/WASM or .cs3 plugins"
+            isJsFormat && fetchedJsCode.isNullOrBlank() -> "Provider JavaScript source could not be loaded"
             else -> null
         }
 

@@ -39,6 +39,15 @@
 -keep class com.dokar.quickjs.** { *; }
 -keep class com.nuvio.app.features.plugins.** { *; }
 
+# CloudStream (.cs3) DEX extension runtime and compatibility stubs.
+-keep class com.lagradost.** { *; }
+-keep interface com.lagradost.** { *; }
+-dontwarn com.lagradost.**
+-keep class org.jsoup.** { *; }
+-dontwarn org.jsoup.**
+-keep class com.fasterxml.jackson.** { *; }
+-dontwarn com.fasterxml.jackson.**
+
 # P2P runtime and Nuvio Engine JNI bridge. Native libraries are not processed
 # by R8, but their Kotlin/JNI wrapper classes and method names must stay stable.
 -keep class com.nuvio.app.features.p2p.** { *; }

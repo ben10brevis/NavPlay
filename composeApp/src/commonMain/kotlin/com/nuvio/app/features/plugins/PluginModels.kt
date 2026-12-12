@@ -94,6 +94,11 @@ data class PluginScraper(
     val isCompatible: Boolean
         get() = compatibility == PluginProviderCompatibility.COMPATIBLE
 
+    val isCs3Plugin: Boolean
+        get() = formats?.any { it.equals("cs3", ignoreCase = true) } == true ||
+            filename.substringBefore("?").endsWith(".cs3", ignoreCase = true) ||
+            sourceUrl?.substringBefore("?")?.endsWith(".cs3", ignoreCase = true) == true
+
     fun supportsType(type: String): Boolean {
         val normalizedType = normalizePluginType(type)
         return supportedTypes.map { normalizePluginType(it) }.contains(normalizedType)
@@ -240,11 +245,14 @@ internal fun PluginScraper.toStoredPluginScraper(): StoredPluginScraper =
 internal fun StoredPluginScraper.restorePluginScraper(
     loadCachedCode: (String) -> String?,
 ): RestoredPluginScraper? {
-    val cachedCode = loadCachedCode(id)
-    val resolvedCode = if (compatibility == PluginProviderCompatibility.UNSUPPORTED) {
-        ""
-    } else {
-        cachedCode ?: code ?: return null
+    val isCs3 = formats?.any { it.equals("cs3", ignoreCase = true) } == true ||
+        filename.substringBefore("?").endsWith(".cs3", ignoreCase = true) ||
+        sourceUrl?.substringBefore("?")?.endsWith(".cs3", ignoreCase = true) == true
+    val cachedCode = if (isCs3) null else loadCachedCode(id)
+    val resolvedCode = when {
+        compatibility == PluginProviderCompatibility.UNSUPPORTED -> ""
+        isCs3 -> ""
+        else -> cachedCode ?: code ?: return null
     }
     return RestoredPluginScraper(
         scraper = PluginScraper(

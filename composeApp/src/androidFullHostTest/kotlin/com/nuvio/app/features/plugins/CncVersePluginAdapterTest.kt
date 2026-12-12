@@ -21,14 +21,25 @@ class CncVersePluginAdapterTest {
     }
 
     @Test
-    fun normalizeManifestUrlAppendsManifestJsonOnlyWhenNotJson() {
+    fun normalizeManifestUrlDoesNotForceManifestJson() {
+        val pastebinUrl = "https://pastebin.com/raw/Cd2g2tfz"
+        assertEquals(pastebinUrl, PluginUrlNormalizer.normalizeManifestUrl(pastebinUrl))
+
         assertEquals(
-            "https://plugins.example.com/repo/manifest.json",
+            "https://plugins.example.com/repo",
             PluginUrlNormalizer.normalizeManifestUrl("https://plugins.example.com/repo/"),
         )
         assertEquals(
-            "https://plugins.example.com/repo/manifest.json?v=2",
+            "https://plugins.example.com/repo?v=2",
             PluginUrlNormalizer.normalizeManifestUrl("plugins.example.com/repo?v=2#top"),
+        )
+        assertEquals(
+            "https://plugins.example.com/repo/manifest.json?v=2",
+            PluginUrlNormalizer.manifestFallbackUrl("https://plugins.example.com/repo?v=2"),
+        )
+        assertEquals(
+            null,
+            PluginUrlNormalizer.manifestFallbackUrl("https://plugins.example.com/repo/manifest.json"),
         )
     }
 
@@ -87,6 +98,28 @@ class CncVersePluginAdapterTest {
         assertIs<ParsedRepositoryManifest.CncVerse>(cncParsed)
         assertEquals("CNC Repo(All Language)", cncParsed.manifest.name)
         assertEquals(1, cncParsed.manifest.pluginLists.size)
+
+        val directArrayJson = """
+            [
+              {
+                "name": "CineVoodProvider",
+                "internalName": "CineVoodProvider",
+                "url": "https://example.com/CineVoodProvider.cs3",
+                "version": 9,
+                "language": "hi",
+                "tvTypes": ["Movie", "TvSeries"],
+                "status": 1
+              }
+            ]
+        """.trimIndent()
+        val directParsed = PluginFormatDetector.parseManifest(
+            directArrayJson,
+            "https://pastebin.com/raw/Cd2g2tfz",
+        )
+        assertIs<ParsedRepositoryManifest.DirectCncVerseList>(directParsed)
+        assertEquals("Cd2g2tfz", directParsed.name)
+        assertEquals(1, directParsed.entries.size)
+        assertEquals("CineVoodProvider", directParsed.entries[0].name)
     }
 
     @Test
@@ -122,21 +155,38 @@ class CncVersePluginAdapterTest {
         val entries = PluginFormatDetector.parseCncVersePluginList(listJson, listUrl)
         assertEquals(2, entries.size)
 
-        val cs3Adapted = CncVerseProviderAdapter.adapt(
+        val cs3Compatible = CncVerseProviderAdapter.adapt(
             entry = entries[0],
             repositoryUrl = "https://example.com/CNC.json",
             resolvedDownloadUrl = PluginUrlNormalizer.resolveUrl(listUrl, entries[0].url),
             fetchedJsCode = null,
             previousScraper = null,
+            cs3Supported = true,
+            cs3Downloaded = true,
         )
-        assertFalse(cs3Adapted.isCompatible)
-        assertFalse(cs3Adapted.enabled)
-        assertEquals(PluginProviderCompatibility.UNSUPPORTED, cs3Adapted.compatibility)
-        assertTrue(cs3Adapted.unsupportedReason?.contains(".cs3") == true)
-        assertEquals("", cs3Adapted.code)
-        assertEquals(listOf("tv", "movie"), cs3Adapted.supportedTypes)
-        assertEquals("12", cs3Adapted.version)
-        assertEquals("sha256-5ce4df1", cs3Adapted.fileHash)
+        assertTrue(cs3Compatible.isCompatible)
+        assertTrue(cs3Compatible.enabled)
+        assertTrue(cs3Compatible.isCs3Plugin)
+        assertEquals(PluginProviderCompatibility.COMPATIBLE, cs3Compatible.compatibility)
+        assertEquals(null, cs3Compatible.unsupportedReason)
+        assertEquals("", cs3Compatible.code)
+        assertEquals(listOf("tv", "movie"), cs3Compatible.supportedTypes)
+        assertEquals("12", cs3Compatible.version)
+        assertEquals("sha256-5ce4df1", cs3Compatible.fileHash)
+
+        val cs3UnsupportedPlatform = CncVerseProviderAdapter.adapt(
+            entry = entries[0],
+            repositoryUrl = "https://example.com/CNC.json",
+            resolvedDownloadUrl = PluginUrlNormalizer.resolveUrl(listUrl, entries[0].url),
+            fetchedJsCode = null,
+            previousScraper = null,
+            cs3Supported = false,
+            cs3Downloaded = false,
+        )
+        assertFalse(cs3UnsupportedPlatform.isCompatible)
+        assertFalse(cs3UnsupportedPlatform.enabled)
+        assertEquals(PluginProviderCompatibility.UNSUPPORTED, cs3UnsupportedPlatform.compatibility)
+        assertTrue(cs3UnsupportedPlatform.unsupportedReason?.contains(".cs3") == true)
 
         val jsUrl = PluginUrlNormalizer.resolveUrl(listUrl, entries[1].url)
         assertEquals("https://raw.githubusercontent.com/NivinCNC/CNCVerse-Cloud-Stream-Extension/builds/JsDemo.js", jsUrl)

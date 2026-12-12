@@ -200,26 +200,40 @@ actual object PluginRepository {
 
     actual suspend fun addRepository(rawUrl: String): AddPluginRepositoryResult {
         initialize()
-        val manifestUrl = try {
+        val primaryUrl = try {
             normalizeManifestUrl(rawUrl)
         } catch (error: IllegalArgumentException) {
             return AddPluginRepositoryResult.Error(error.message ?: getString(Res.string.plugins_error_enter_valid_url))
         }
+        val fallbackUrl = PluginUrlNormalizer.manifestFallbackUrl(primaryUrl)
 
-        if (_uiState.value.repositories.any { it.manifestUrl == manifestUrl }) {
+        if (_uiState.value.repositories.any { it.manifestUrl == primaryUrl || (fallbackUrl != null && it.manifestUrl == fallbackUrl) }) {
             return AddPluginRepositoryResult.Error(getString(Res.string.plugins_repository_already_installed))
         }
 
         return try {
             val previousById = _uiState.value.scrapers.associateBy { it.id }
-            val (repo, scrapers) = fetchRepositoryData(
-                manifestUrl = manifestUrl,
-                previousScrapers = previousById,
-            )
+            val (resolvedUrl, fetched) = try {
+                primaryUrl to fetchRepositoryData(
+                    manifestUrl = primaryUrl,
+                    previousScrapers = previousById,
+                )
+            } catch (primaryError: Throwable) {
+                if (fallbackUrl == null) throw primaryError
+                try {
+                    fallbackUrl to fetchRepositoryData(
+                        manifestUrl = fallbackUrl,
+                        previousScrapers = previousById,
+                    )
+                } catch (_: Throwable) {
+                    throw primaryError
+                }
+            }
+            val (repo, scrapers) = fetched
             _uiState.update { state ->
                 state.copy(
                     repositories = state.repositories + repo,
-                    scrapers = state.scrapers.filterNot { it.repositoryUrl == manifestUrl } + scrapers,
+                    scrapers = state.scrapers.filterNot { it.repositoryUrl == resolvedUrl } + scrapers,
                 )
             }
             persist()
@@ -409,15 +423,36 @@ actual object PluginRepository {
         )
 
         return runCatching {
-            PluginRuntime.executePlugin(
-                code = scraper.code,
-                tmdbId = resolvedTmdbId,
-                mediaType = jsPluginMediaType(normalizePluginType(mediaType), scraper.supportedTypes, season, episode),
-                season = season,
-                episode = episode,
-                scraperId = scraper.id,
-                respectSearchPause = respectSearchPause,
-            )
+            if (scraper.isCs3Plugin) {
+                if (!supportsCs3Plugins()) {
+                    throw IllegalStateException("CloudStream (.cs3) bytecode plugin — only supported on Android")
+                }
+                if (!hasCs3Plugin(scraper.id)) {
+                    val sourceUrl = scraper.sourceUrl
+                        ?: throw IllegalStateException("CloudStream (.cs3) plugin source URL is missing")
+                    val downloaded = downloadCs3Plugin(scraper.id, sourceUrl)
+                    if (!downloaded) {
+                        throw IllegalStateException("CloudStream (.cs3) plugin could not be downloaded")
+                    }
+                }
+                executeCs3Plugin(
+                    scraperId = scraper.id,
+                    tmdbId = resolvedTmdbId,
+                    mediaType = mediaType,
+                    season = season,
+                    episode = episode,
+                )
+            } else {
+                PluginRuntime.executePlugin(
+                    code = scraper.code,
+                    tmdbId = resolvedTmdbId,
+                    mediaType = jsPluginMediaType(normalizePluginType(mediaType), scraper.supportedTypes, season, episode),
+                    season = season,
+                    episode = episode,
+                    scraperId = scraper.id,
+                    respectSearchPause = respectSearchPause,
+                )
+            }
         }
     }
 
@@ -462,6 +497,17 @@ actual object PluginRepository {
                 is ParsedRepositoryManifest.CncVerse -> fetchCncVerseRepository(
                     manifestUrl = manifestUrl,
                     manifest = parsed.manifest,
+                    previousScrapers = previousScrapers,
+                    storageProfileId = storageProfileId,
+                )
+                is ParsedRepositoryManifest.DirectCncVerseList -> buildCncVerseRepositoryResult(
+                    manifestUrl = manifestUrl,
+                    name = parsed.name,
+                    description = null,
+                    version = "v1",
+                    iconUrl = null,
+                    listEntries = listOf(manifestUrl to parsed.entries),
+                    listErrors = emptyList(),
                     previousScrapers = previousScrapers,
                     storageProfileId = storageProfileId,
                 )
@@ -568,8 +614,7 @@ actual object PluginRepository {
         storageProfileId: Int,
     ): Pair<PluginRepositoryItem, List<PluginScraper>> {
         val listErrors = mutableListOf<String>()
-        val providerErrors = mutableListOf<String>()
-        val adaptedScrapers = LinkedHashMap<String, PluginScraper>()
+        val listEntries = mutableListOf<Pair<String, List<CncVerseProviderEntry>>>()
 
         manifest.pluginLists.forEach { rawListUrl ->
             val listUrl = PluginUrlNormalizer.resolveUrl(manifestUrl, rawListUrl)
@@ -590,6 +635,40 @@ actual object PluginRepository {
             }
 
             val entries = PluginFormatDetector.parseCncVersePluginList(listPayload, listUrl)
+            listEntries += listUrl to entries
+        }
+
+        return buildCncVerseRepositoryResult(
+            manifestUrl = manifestUrl,
+            name = manifest.name,
+            description = manifest.description,
+            version = "v${manifest.manifestVersion}",
+            iconUrl = manifest.iconUrl?.takeIf { it.isNotBlank() }?.let {
+                PluginUrlNormalizer.resolveUrl(manifestUrl, it)
+            },
+            listEntries = listEntries,
+            listErrors = listErrors,
+            previousScrapers = previousScrapers,
+            storageProfileId = storageProfileId,
+        )
+    }
+
+    private suspend fun buildCncVerseRepositoryResult(
+        manifestUrl: String,
+        name: String,
+        description: String?,
+        version: String,
+        iconUrl: String?,
+        listEntries: List<Pair<String, List<CncVerseProviderEntry>>>,
+        listErrors: List<String>,
+        previousScrapers: Map<String, PluginScraper>,
+        storageProfileId: Int,
+    ): Pair<PluginRepositoryItem, List<PluginScraper>> {
+        val providerErrors = mutableListOf<String>()
+        val adaptedScrapers = LinkedHashMap<String, PluginScraper>()
+        val cs3Supported = supportsCs3Plugins()
+
+        listEntries.forEach { (listUrl, entries) ->
             entries.forEach { entry ->
                 val resolvedDownloadUrl = if (entry.url.isNotBlank()) {
                     PluginUrlNormalizer.resolveUrl(listUrl, entry.url)
@@ -597,29 +676,38 @@ actual object PluginRepository {
                     ""
                 }
                 val ext = resolvedDownloadUrl.substringBefore("?").substringAfterLast('.', "").lowercase()
-                var fetchedJsCode: String? = null
-                if ((ext == "js" || ext == "mjs") && resolvedDownloadUrl.isNotBlank()) {
-                    try {
-                        fetchedJsCode = httpGetText(resolvedDownloadUrl)
-                    } catch (error: Throwable) {
-                        val status = PluginUrlNormalizer.extractHttpStatusCode(error.message)
-                        providerErrors += "${entry.name.ifBlank { entry.internalName ?: resolvedDownloadUrl }} (HTTP ${status ?: "?"}): ${error.message}"
-                    }
-                }
-
                 val cleanName = entry.name.ifBlank { entry.internalName ?: "Unnamed Provider" }
                 val cleanId = (entry.internalName ?: cleanName)
                     .lowercase()
                     .replace(Regex("[^a-z0-9_-]"), "_")
                 val scraperId = "${manifestUrl.lowercase()}:cnc:$cleanId"
+
+                var fetchedJsCode: String? = null
+                var cs3Downloaded = false
+                if ((ext == "js" || ext == "mjs") && resolvedDownloadUrl.isNotBlank()) {
+                    try {
+                        fetchedJsCode = httpGetText(resolvedDownloadUrl)
+                    } catch (error: Throwable) {
+                        val status = PluginUrlNormalizer.extractHttpStatusCode(error.message)
+                        providerErrors += "$cleanName (HTTP ${status ?: "?"}): ${error.message}"
+                    }
+                } else if (ext == "cs3" && cs3Supported && resolvedDownloadUrl.isNotBlank()) {
+                    cs3Downloaded = downloadCs3Plugin(scraperId, resolvedDownloadUrl) || hasCs3Plugin(scraperId)
+                    if (!cs3Downloaded) {
+                        providerErrors += "$cleanName: Failed to download .cs3 plugin"
+                    }
+                }
+
                 val adapted = CncVerseProviderAdapter.adapt(
                     entry = entry,
                     repositoryUrl = manifestUrl,
                     resolvedDownloadUrl = resolvedDownloadUrl,
                     fetchedJsCode = fetchedJsCode,
                     previousScraper = previousScrapers[scraperId],
+                    cs3Supported = cs3Supported,
+                    cs3Downloaded = cs3Downloaded,
                 )
-                if (adapted.isCompatible && adapted.code.isNotBlank()) {
+                if (adapted.isCompatible && !adapted.isCs3Plugin && adapted.code.isNotBlank()) {
                     PluginStorage.saveScraperCode(
                         profileId = storageProfileId,
                         scraperId = adapted.id,
@@ -646,12 +734,10 @@ actual object PluginRepository {
 
         val repo = PluginRepositoryItem(
             manifestUrl = manifestUrl,
-            name = manifest.name,
-            description = manifest.description,
-            version = "v${manifest.manifestVersion}",
-            iconUrl = manifest.iconUrl?.takeIf { it.isNotBlank() }?.let {
-                PluginUrlNormalizer.resolveUrl(manifestUrl, it)
-            },
+            name = name,
+            description = description,
+            version = version,
+            iconUrl = iconUrl,
             format = PluginRepositoryFormat.CNCVERSE,
             scraperCount = allScrapers.size,
             totalProviderCount = allScrapers.size,
@@ -677,8 +763,13 @@ actual object PluginRepository {
         repository: PluginRepositoryItem,
         scrapers: List<PluginScraper>,
         nowEpochMs: Long,
-    ): Boolean = isPluginRepositoryRefreshDue(repository.lastUpdated, nowEpochMs) ||
-        scrapers.count { scraper -> scraper.repositoryUrl == repository.manifestUrl } < repository.scraperCount
+    ): Boolean {
+        if (isPluginRepositoryRefreshDue(repository.lastUpdated, nowEpochMs)) return true
+        val repoScrapers = scrapers.filter { it.repositoryUrl == repository.manifestUrl }
+        if (repoScrapers.size < repository.scraperCount) return true
+        if (supportsCs3Plugins() && repoScrapers.any { it.isCs3Plugin && !it.isCompatible }) return true
+        return false
+    }
 
     private fun markRefreshing(manifestUrl: String) {
         _uiState.update { state ->
@@ -751,7 +842,7 @@ actual object PluginRepository {
             state = _uiState.value,
         )
         val requiresCodeWrite = snapshot.state.scrapers.any { scraper ->
-            scraper.isCompatible && !PluginStorage.hasScraperCode(snapshot.profileId, scraper.id)
+            scraper.isCompatible && !scraper.isCs3Plugin && !PluginStorage.hasScraperCode(snapshot.profileId, scraper.id)
         }
         if (requiresCodeWrite) {
             scope.launch { persist(snapshot) }
@@ -763,7 +854,7 @@ actual object PluginRepository {
     private fun persist(snapshot: PluginPersistenceSnapshot) {
         if (snapshot.generation != persistenceGeneration.value) return
         var cached = true
-        snapshot.state.scrapers.filter { it.isCompatible }.forEach { scraper ->
+        snapshot.state.scrapers.filter { it.isCompatible && !it.isCs3Plugin }.forEach { scraper ->
             val scraperCached = PluginStorage.saveScraperCode(
                 profileId = snapshot.profileId,
                 scraperId = scraper.id,
