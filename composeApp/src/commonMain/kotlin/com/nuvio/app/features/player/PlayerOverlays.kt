@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.glass.GlassMaterialMode
+import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
 import com.nuvio.app.core.ui.nuvioTypeScale
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_episode_code_full
@@ -109,39 +111,50 @@ internal fun GestureFeedbackPill(
         stringResource(resource, *feedback.secondaryMessageArgs.toTypedArray())
     } ?: feedback.secondaryMessage
 
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(backgroundColor)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Box(
+        modifier = modifier.clip(RoundedCornerShape(24.dp)),
     ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(iconBackgroundColor),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(16.dp),
+        if (feedback.isDanger) {
+            Box(modifier = Modifier.matchParentSize().background(backgroundColor))
+        } else {
+            TrueLiquidGlassSurface(
+                modifier = Modifier.matchParentSize(),
+                shape = RoundedCornerShape(24.dp),
+                tintAlpha = 0.62f,
+                material = GlassMaterialMode.CLEAR,
             )
         }
-        Text(
-            text = messageText,
-            style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.SemiBold),
-            color = Color.White,
-        )
-        secondaryMessageText?.let { secondaryMessage ->
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(iconBackgroundColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
             Text(
-                text = secondaryMessage,
-                style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontWeight = FontWeight.SemiBold),
-                color = feedback.secondaryMessageColor ?: Color.White.copy(alpha = 0.92f),
+                text = messageText,
+                style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.SemiBold),
+                color = Color.White,
             )
+            secondaryMessageText?.let { secondaryMessage ->
+                Text(
+                    text = secondaryMessage,
+                    style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontWeight = FontWeight.SemiBold),
+                    color = feedback.secondaryMessageColor ?: Color.White.copy(alpha = 0.92f),
+                )
+            }
         }
     }
 }

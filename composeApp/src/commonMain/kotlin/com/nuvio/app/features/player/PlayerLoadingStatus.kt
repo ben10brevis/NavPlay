@@ -14,6 +14,7 @@ import nuvio.composeapp.generated.resources.player_loading_subtitles_addon
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
+import kotlin.math.exp
 import kotlin.math.roundToInt
 
 /**
@@ -34,25 +35,43 @@ internal fun playerLoadingStatusResource(
 internal fun playerLoadingProgressFraction(
     controllerReady: Boolean,
     snapshot: PlayerPlaybackSnapshot,
-): Float = when {
-    !controllerReady -> 0.18f
-    snapshot.isLoading && snapshot.isOpening -> {
-        if (snapshot.durationMs > 0L && snapshot.bufferedPositionMs > 0L) {
-            (0.42f + (snapshot.bufferedPositionMs.toFloat() / snapshot.durationMs).coerceIn(0f, 0.52f))
-        } else {
-            0.45f
+    elapsedMs: Long = 0L,
+): Float {
+    val elapsedSec = (elapsedMs.coerceAtLeast(0L) / 1000f)
+    return when {
+        !controllerReady -> {
+            if (elapsedMs > 0L) {
+                (0.04f + 0.14f * (1f - exp(-elapsedSec / 0.85f))).coerceIn(0.04f, 0.18f)
+            } else {
+                0.18f
+            }
         }
-    }
-    snapshot.isLoading -> {
-        val bufferedAheadMs = (snapshot.bufferedPositionMs - snapshot.positionMs).coerceAtLeast(0L)
-        when {
-            bufferedAheadMs > 0L -> (bufferedAheadMs.toFloat() / 8_000f).coerceIn(0.08f, 0.99f)
-            snapshot.durationMs > 0L && snapshot.bufferedPositionMs > 0L ->
-                (snapshot.bufferedPositionMs.toFloat() / snapshot.durationMs).coerceIn(0.12f, 0.99f)
-            else -> 0.72f
+        snapshot.isLoading && snapshot.isOpening -> {
+            val timeCurve = if (elapsedMs > 0L) {
+                0.18f + 0.38f * (1f - exp(-elapsedSec / 2.2f))
+            } else {
+                0.45f
+            }
+            val bufferBoost = if (snapshot.durationMs > 0L && snapshot.bufferedPositionMs > 0L) {
+                0.42f + (snapshot.bufferedPositionMs.toFloat() / snapshot.durationMs).coerceIn(0f, 0.52f)
+            } else {
+                0f
+            }
+            maxOf(timeCurve, bufferBoost).coerceIn(0.18f, 0.94f)
         }
+        snapshot.isLoading -> {
+            val bufferedAheadMs = (snapshot.bufferedPositionMs - snapshot.positionMs).coerceAtLeast(0L)
+            val bufferFraction = when {
+                bufferedAheadMs > 0L -> (0.58f + 0.41f * (bufferedAheadMs.toFloat() / 5_000f)).coerceIn(0.58f, 0.99f)
+                snapshot.durationMs > 0L && snapshot.bufferedPositionMs > 0L ->
+                    (0.52f + 0.47f * (snapshot.bufferedPositionMs.toFloat() / snapshot.durationMs)).coerceIn(0.52f, 0.99f)
+                elapsedMs > 0L -> (0.58f + 0.39f * (1f - exp(-elapsedSec / 3.0f))).coerceIn(0.58f, 0.97f)
+                else -> 0.72f
+            }
+            bufferFraction
+        }
+        else -> 1f
     }
-    else -> 1f
 }
 
 @Composable
@@ -60,10 +79,11 @@ internal fun playerLoadingStatusMessage(
     showStatus: Boolean,
     controllerReady: Boolean,
     snapshot: PlayerPlaybackSnapshot,
+    elapsedMs: Long = 0L,
 ): String? {
     val base = playerLoadingStatusResource(showStatus, controllerReady, snapshot)
         ?.let { stringResource(it) } ?: return null
-    val percent = (playerLoadingProgressFraction(controllerReady, snapshot) * 100f)
+    val percent = (playerLoadingProgressFraction(controllerReady, snapshot, elapsedMs) * 100f)
         .roundToInt()
         .coerceIn(1, 99)
     return "$base • $percent%"

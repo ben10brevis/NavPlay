@@ -563,6 +563,32 @@ private fun BoxScope.RenderPlaybackOverlays(
     folded: Boolean,
 ) {
     runtime.run {
+        val showOpening = playerSettingsUiState.showLoadingOverlay && !initialLoadCompleted && errorMessage == null
+        val openingElapsedMs = remember(activePlaybackKey) { mutableStateOf(0L) }
+        val maxOpeningProgress = remember(activePlaybackKey) { mutableStateOf(0f) }
+        LaunchedEffect(activePlaybackKey, showOpening) {
+            if (!showOpening) return@LaunchedEffect
+            val startMark = kotlin.time.TimeSource.Monotonic.markNow()
+            while (true) {
+                openingElapsedMs.value = startMark.elapsedNow().inWholeMilliseconds
+                kotlinx.coroutines.delay(60L)
+            }
+        }
+        val computedLoadingProgress = if (playerSettingsUiState.showPlayerLoadingStatus) {
+            val raw = playerLoadingProgressFraction(
+                controllerReady = playerController != null,
+                snapshot = playbackSnapshot,
+                elapsedMs = openingElapsedMs.value,
+            )
+            maxOf(maxOpeningProgress.value, raw).also { maxOpeningProgress.value = it }
+        } else null
+        val openingLoadingStatusLabel = if (playerSettingsUiState.showPlayerLoadingStatus) {
+            p2pInitialLoadingMessage ?: playerLoadingStatusResource(
+                showStatus = true,
+                controllerReady = playerController != null,
+                snapshot = playbackSnapshot,
+            )?.let { org.jetbrains.compose.resources.stringResource(it) }
+        } else null
         PlayerPlaybackOverlays(
             playerControlsLocked = playerControlsLocked,
             useLegacyLayout = playerSettingsUiState.useLegacyPlayerLayout,
@@ -573,7 +599,7 @@ private fun BoxScope.RenderPlaybackOverlays(
         metrics = metrics,
         horizontalSafePadding = horizontalSafePadding,
         onUnlock = { unlockPlayerControls() },
-        showOpeningOverlay = playerSettingsUiState.showLoadingOverlay && !initialLoadCompleted && errorMessage == null,
+        showOpeningOverlay = showOpening,
         backdropArtwork = background ?: poster,
         logo = logo,
         title = title,
@@ -581,19 +607,8 @@ private fun BoxScope.RenderPlaybackOverlays(
             flushWatchProgress()
             args.onBack()
         },
-        openingLoadingMessage = if (playerSettingsUiState.showPlayerLoadingStatus) {
-            p2pInitialLoadingMessage ?: playerLoadingStatusMessage(
-                showStatus = true,
-                controllerReady = playerController != null,
-                snapshot = playbackSnapshot,
-            )
-        } else null,
-        p2pInitialLoadingProgress = p2pInitialLoadingProgress ?: if (playerSettingsUiState.showPlayerLoadingStatus) {
-            playerLoadingProgressFraction(
-                controllerReady = playerController != null,
-                snapshot = playbackSnapshot,
-            )
-        } else null,
+        openingLoadingMessage = openingLoadingStatusLabel,
+        p2pInitialLoadingProgress = p2pInitialLoadingProgress ?: computedLoadingProgress,
         showP2pRebufferStats = showP2pRebufferStats,
         p2pRebufferMessage = p2pRebufferMessage,
         p2pRebufferProgress = p2pRebufferProgress,

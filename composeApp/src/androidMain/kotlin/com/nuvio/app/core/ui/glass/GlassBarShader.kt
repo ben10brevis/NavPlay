@@ -5,48 +5,110 @@ uniform shader backdrop;
 uniform float2 resolution;
 uniform float density;
 uniform float outset;
+uniform float cornerRadius;
 uniform float glowStrength;
+uniform float isClear;
+uniform float dimAmount;
+uniform float satFactor;
+uniform float tintAlpha;
 
-half3 sampleLight(float2 position, float2 tangent) {
-    float2 spread = tangent * density * 10.0;
-    return backdrop.eval(position).rgb * 0.5
-        + backdrop.eval(position - spread).rgb * 0.25
-        + backdrop.eval(position + spread).rgb * 0.25;
+float sdRoundedBox(float2 p, float2 b, float r) {
+    float2 q = abs(p) - b + r;
+    return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
-half4 main(float2 position) {
-    float2 halfSize = resolution * 0.5 - outset;
-    float radius = halfSize.y;
-    float2 local = position - resolution * 0.5;
-    float2 capsule = float2(max(abs(local.x) - halfSize.x + radius, 0.0), local.y);
-    float distanceToCenter = length(capsule);
-    float distanceToEdge = distanceToCenter - radius;
-    float coverage = 1.0 - smoothstep(-0.5, 0.5, distanceToEdge);
-    if (coverage <= 0.0) return half4(0.0);
+half4 main(float2 coord) {
+    float2 p = coord - float2(outset, outset);
+    float2 viewSize = max(resolution - float2(outset * 2.0, outset * 2.0), float2(1.0));
+    if (p.x < -1.5 || p.y < -1.5 || p.x > viewSize.x + 1.5 || p.y > viewSize.y + 1.5) {
+        return half4(0.0);
+    }
 
-    float2 normal = float2(capsule.x * sign(local.x), capsule.y)
-        / max(distanceToCenter, 0.001);
-    float2 tangent = float2(-normal.y, normal.x);
-    float depth = max(-distanceToEdge, 0.0) / density;
-    half3 surface = mix(backdrop.eval(position).rgb, half3(28.0, 28.0, 30.0) / 255.0, 0.55);
-    if (depth >= 16.0 || glowStrength <= 0.0) return half4(surface * coverage, coverage);
+    float2 halfSize = viewSize * 0.5;
+    float r = clamp(cornerRadius > 0.0 ? cornerRadius : halfSize.y, 1.0, min(halfSize.x, halfSize.y));
+    float d = sdRoundedBox(p - halfSize, halfSize, r);
 
-    float rim = exp(-0.0565 * depth - 0.0322 * depth * depth);
-    float upperLight = 0.18 + 0.82 * pow(max(-normal.y, 0.0), 0.65);
-    float bend = pow(rim, 0.18);
+    float cov = clamp(0.5 - d / 1.5, 0.0, 1.0);
+    if (cov <= 0.004) {
+        return half4(0.0);
+    }
 
-    half3 redLight = sampleLight(position - normal * density * 16.0 * bend, tangent);
-    half3 greenLight = sampleLight(position - normal * density * 62.0 * bend, tangent);
-    half3 blueLight = sampleLight(position - normal * density * 57.0 * bend, tangent);
-    half3 refracted = half3(redLight.r, greenLight.g, blueLight.b);
-    half luminance = dot(refracted, half3(0.2126, 0.7152, 0.0722));
-    refracted = clamp(mix(half3(luminance), refracted, 1.25), 0.0, 1.0);
+    float2 n = float2(
+        sdRoundedBox(p + float2(1.0, 0.0) - halfSize, halfSize, r) - sdRoundedBox(p - float2(1.0, 0.0) - halfSize, halfSize, r),
+        sdRoundedBox(p + float2(0.0, 1.0) - halfSize, halfSize, r) - sdRoundedBox(p - float2(0.0, 1.0) - halfSize, halfSize, r)
+    );
+    float nLen = length(n);
+    n = nLen > 0.0001 ? n / nLen : float2(0.0, -1.0);
 
-    half3 sheen = half3(0.1735, 0.0529, 0.0184) + refracted * half3(0.0953, 0.3152, 0.3822);
-    half3 color = surface + sheen * rim * upperLight * glowStrength;
-    float highlight = exp(-pow((depth - 0.35) / 0.42, 2.0));
-    float highlightLight = 0.12 + 0.88 * sqrt(max((1.0 - normal.y) * 0.5, 0.0));
-    color += half3(0.25) * highlight * highlightLight * glowStrength;
-    return half4(clamp(color, 0.0, 1.0) * coverage, coverage);
+    float bevel = clamp(min(halfSize.x, halfSize.y) * 0.65, 10.0 * density, 26.0 * density);
+    float t = clamp(-d / max(bevel, 1.0), 0.0, 1.0);
+    float gB = 0.04; // pow(5.0, -2.0)
+    float slope = (pow(1.0 + 4.0 * t, -2.0) - gB) / (1.0 - gB);
+
+    float refr = 18.0 * density;
+    float2 offset = n * (-slope * refr);
+    float dispersion = 0.14;
+
+    float2 lo = float2(1.0, 1.0);
+    float2 hi = max(resolution - float2(1.0, 1.0), lo);
+    float2 cR = clamp(coord + offset * (1.0 - dispersion * slope), lo, hi);
+    float2 cG = clamp(coord + offset, lo, hi);
+    float2 cB = clamp(coord + offset * (1.0 + dispersion * slope), lo, hi);
+
+    float3 col;
+    if (slope > 0.001) {
+        float2 sm = n * (1.5 * density * slope);
+        float2 cR1 = clamp(cR - sm, lo, hi);
+        float2 cR2 = clamp(cR + sm, lo, hi);
+        float2 cG1 = clamp(cG - sm, lo, hi);
+        float2 cG2 = clamp(cG + sm, lo, hi);
+        float2 cB1 = clamp(cB - sm, lo, hi);
+        float2 cB2 = clamp(cB + sm, lo, hi);
+        col = float3(
+            (backdrop.eval(cR).r + backdrop.eval(cR1).r + backdrop.eval(cR2).r) / 3.0,
+            (backdrop.eval(cG).g + backdrop.eval(cG1).g + backdrop.eval(cG2).g) / 3.0,
+            (backdrop.eval(cB).b + backdrop.eval(cB1).b + backdrop.eval(cB2).b) / 3.0
+        );
+    } else {
+        col = float3(backdrop.eval(cR).r, backdrop.eval(cG).g, backdrop.eval(cB).b);
+    }
+
+    // Non-linear vibrancy saturation boost
+    float lum = dot(col, float3(0.2126, 0.7152, 0.0722));
+    if (satFactor <= 1.0) {
+        col = mix(float3(lum), col, satFactor);
+    } else {
+        float satNow = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+        float room = 1.0 - smoothstep(0.2, 0.85, satNow);
+        float hl = 1.0 - smoothstep(0.75, 0.98, lum);
+        float amount = 1.0 + (satFactor - 1.0) * mix(0.3, 1.0, room * hl);
+        col = clamp(mix(float3(lum), col, amount), float3(0.0), float3(1.0));
+    }
+
+    // Material tinting: Clear (media/player) vs Regular (adaptive UI surfaces)
+    if (isClear > 0.5) {
+        col = col * (1.0 - dimAmount);
+        col = mix(col, float3(0.06, 0.08, 0.14), clamp(tintAlpha * 0.38, 0.08, 0.34));
+    } else {
+        float lumT = dot(col, float3(0.2126, 0.7152, 0.0722));
+        float e = smoothstep(0.35, 0.75, lumT);
+        col = mix(col, float3(1.0 - e), 0.12 + 0.08 * e);
+        col = mix(col, float3(0.05, 0.07, 0.12), clamp(tintAlpha * 0.35, 0.10, 0.42));
+    }
+
+    // iOS 27 directional specular rim lighting (symmetric internal reflection + lit glow)
+    float2 lightDir = float2(-0.6, -0.8);
+    float facing = dot(n, -lightDir);
+    float lobeF = pow(max(facing, 0.0), 4.5);
+    float lobeB = pow(max(-facing, 0.0), 4.5);
+
+    float bandW = clamp(bevel * 0.3, 2.0 * density, 6.0 * density);
+    float glowIn = clamp((-d - 1.0 * density) / (2.0 * density), 0.0, 1.0);
+    float glow = glowIn * pow(clamp(1.0 - (-d - 3.0 * density) / bandW, 0.0, 1.0), 1.5) * cov;
+    float hair = clamp(1.0 - abs(d + 1.0 * density) / (2.0 * density), 0.0, 1.0) * cov;
+    float spec = (hair * 0.72 * (lobeF + lobeB) + glow * 0.12 * lobeF) * glowStrength;
+    col = clamp(col + float3(spec), float3(0.0), float3(1.0));
+
+    return half4(half3(col * cov), half(cov));
 }
 """

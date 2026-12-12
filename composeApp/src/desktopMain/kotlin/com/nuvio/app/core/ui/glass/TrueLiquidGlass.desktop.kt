@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 
@@ -15,6 +16,8 @@ internal actual fun TrueLiquidGlassSurface(
     hazeState: HazeState?,
     tintAlpha: Float,
     glowStrength: Float,
+    cornerRadius: Dp?,
+    material: GlassMaterialMode,
 ) {
     Box(
         modifier = modifier

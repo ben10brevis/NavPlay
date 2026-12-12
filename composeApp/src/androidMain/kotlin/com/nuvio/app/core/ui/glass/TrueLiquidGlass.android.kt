@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import dev.chrisbanes.haze.HazeState
@@ -17,14 +18,20 @@ internal actual fun TrueLiquidGlassSurface(
     hazeState: HazeState?,
     tintAlpha: Float,
     glowStrength: Float,
+    cornerRadius: Dp?,
+    material: GlassMaterialMode,
 ) {
     val appearance = LocalAppearanceSettings.current
     val effectiveGlow = glowStrength * appearance.glassBorderIntensity
+    val liveBlurEnabled = if (material == GlassMaterialMode.CLEAR) {
+        appearance.playerControlsLiveBlurEnabled && appearance.liveBlurEverywhereEnabled
+    } else {
+        appearance.liveBlurEverywhereEnabled
+    }
     val useShader = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         appearance.glassEnabled &&
         !appearance.reduceTransparency &&
-        appearance.playerControlsLiveBlurEnabled &&
-        appearance.liveBlurEverywhereEnabled &&
+        liveBlurEnabled &&
         hazeState?.blurEnabled == true &&
         effectiveGlow > 0f
 
@@ -34,7 +41,10 @@ internal actual fun TrueLiquidGlassSurface(
                 hazeState = hazeState,
                 modifier = Modifier.matchParentSize(),
                 glowStrength = glowStrength,
-                forceDark = true,
+                forceDark = material == GlassMaterialMode.CLEAR,
+                cornerRadiusDp = cornerRadius,
+                material = material,
+                tintAlpha = tintAlpha,
             )
         }
     } else {

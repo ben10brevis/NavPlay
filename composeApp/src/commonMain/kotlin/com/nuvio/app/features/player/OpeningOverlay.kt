@@ -9,9 +9,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -23,9 +25,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.clip
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
+import com.nuvio.app.core.ui.glass.GlassMaterialMode
+import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
+import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import kotlin.math.roundToInt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,7 +98,9 @@ internal fun OpeningOverlay(
     )
     var logoLoadError by remember(logo) { mutableStateOf(false) }
     val logoUrl = logo?.takeIf { it.isNotBlank() }
+    val openingHazeState = rememberHazeState()
 
+    CompositionLocalProvider(LocalNavPlayHazeState provides openingHazeState) {
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -94,28 +109,34 @@ internal fun OpeningOverlay(
         val logoWidth = minOf(320.dp, maxWidth - 48.dp)
         val logoHeight = minOf(180.dp, maxHeight * 0.4f)
         val titleFontSize = if (maxWidth < 600.dp) 30.sp else 42.sp
-        if (artwork != null) {
-            AsyncImage(
-                model = artwork,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0f to Color.Black.copy(alpha = 0.3f),
-                                0.35f to Color.Black.copy(alpha = 0.6f),
-                                0.7f to Color.Black.copy(alpha = 0.8f),
-                                1f to Color.Black.copy(alpha = 0.9f),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(openingHazeState),
+        ) {
+            if (artwork != null) {
+                AsyncImage(
+                    model = artwork,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0f to Color.Black.copy(alpha = 0.3f),
+                                    0.35f to Color.Black.copy(alpha = 0.6f),
+                                    0.7f to Color.Black.copy(alpha = 0.8f),
+                                    1f to Color.Black.copy(alpha = 0.9f),
+                                ),
                             ),
                         ),
-                    ),
-            )
+                )
+            }
         }
 
         NuvioBackButton(
@@ -208,57 +229,96 @@ internal fun OpeningOverlay(
                         )
                     }
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val showHorizontalProgress = progressActive && (logoUrl == null || logoLoadError)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Crossfade(
-                        targetState = message?.takeIf { it.isNotBlank() },
-                        animationSpec = tween(260),
-                        label = "openingLoadingMessage",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(40.dp),
-                    ) { loadingMessage ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (loadingMessage != null) {
-                                Text(
-                                    text = loadingMessage,
-                                    color = Color.White.copy(alpha = 0.72f),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 24.dp),
-                                )
-                            }
-                        }
-                    }
-                    if (showHorizontalProgress) {
-                        Spacer(modifier = Modifier.height(10.dp))
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                ) {
+                    Spacer(modifier = Modifier.height(20.dp))
+                    val displayPercent = (animatedProgress * 100f).roundToInt().coerceIn(1, 99)
+                    val statusLabel = message?.takeIf { it.isNotBlank() }
+                    if (progressActive || statusLabel != null) {
                         Box(
                             modifier = Modifier
-                                .width(240.dp)
-                                .height(4.dp)
-                                .background(
-                                    color = Color.White.copy(alpha = 0.2f),
-                                    shape = RoundedCornerShape(2.dp),
-                                ),
+                                .widthIn(min = 240.dp, max = 320.dp)
+                                .colorOsFluidDragMotion(maxOffsetDp = 5f, pressScale = 0.97f, maxTiltDegrees = 2f)
+                                .clip(RoundedCornerShape(24.dp)),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(animatedProgress)
-                                    .height(4.dp)
-                                    .background(
-                                        brush = Brush.horizontalGradient(
-                                            colors = listOf(
-                                                MaterialTheme.nuvio.colors.accent,
-                                                MaterialTheme.nuvio.colors.accentStrong,
-                                            ),
-                                        ),
-                                        shape = RoundedCornerShape(2.dp),
-                                    ),
+                            TrueLiquidGlassSurface(
+                                modifier = Modifier.matchParentSize(),
+                                shape = RoundedCornerShape(24.dp),
+                                cornerRadius = 24.dp,
+                                tintAlpha = 0.58f,
+                                material = GlassMaterialMode.CLEAR,
                             )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Crossfade(
+                                        targetState = statusLabel.orEmpty(),
+                                        animationSpec = tween(220),
+                                        label = "openingLoadingMessage",
+                                        modifier = Modifier.weight(1f),
+                                    ) { label ->
+                                        Text(
+                                            text = label,
+                                            color = Color.White.copy(alpha = 0.88f),
+                                            maxLines = 1,
+                                            style = MaterialTheme.nuvioTypeScale.labelSm.copy(
+                                                fontWeight = FontWeight.Medium,
+                                            ),
+                                        )
+                                    }
+                                    if (progressActive) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.nuvio.colors.accent.copy(alpha = 0.24f))
+                                                .padding(horizontal = 10.dp, vertical = 3.dp),
+                                        ) {
+                                            Text(
+                                                text = "$displayPercent%",
+                                                color = Color.White,
+                                                style = MaterialTheme.nuvioTypeScale.labelSm.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontFeatureSettings = "tnum",
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+                                if (progressActive) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.16f)),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(animatedProgress.coerceIn(0.02f, 1f))
+                                                .height(6.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    brush = Brush.horizontalGradient(
+                                                        colors = listOf(
+                                                            MaterialTheme.nuvio.colors.accent,
+                                                            MaterialTheme.nuvio.colors.accentStrong,
+                                                        ),
+                                                    ),
+                                                ),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -276,5 +336,6 @@ internal fun OpeningOverlay(
                 statusContent.placeRelative((constraints.maxWidth - statusContent.width) / 2, statusTop)
             }
         }
+    }
     }
 }

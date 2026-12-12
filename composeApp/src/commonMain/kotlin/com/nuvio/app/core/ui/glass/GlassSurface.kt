@@ -96,39 +96,59 @@ fun GlassSurface(
         Modifier
     }
 
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .then(blurModifier)
-            .background(surfaceBrush)
-            .drawWithCache {
-                val specularBrush = Brush.verticalGradient(
-                    colors = listOf(
-                        style.innerHighlight,
-                        Color.Transparent,
-                    ),
-                    startY = 0f,
-                    endY = size.height * 0.42f,
-                )
-                onDrawBehind {
-                    if (style.specularLighting && !style.reduceTransparency) {
-                        drawRect(brush = specularBrush)
+    if (canBlur) {
+        Box(
+            modifier = modifier
+                .clip(shape),
+        ) {
+            TrueLiquidGlassSurface(
+                modifier = Modifier.matchParentSize(),
+                shape = shape,
+                hazeState = hazeState,
+                tintAlpha = effectiveAlpha,
+                cornerRadius = style.cornerRadius,
+                material = GlassMaterialMode.REGULAR,
+            )
+            Box(
+                modifier = Modifier.padding(contentPadding),
+                content = content,
+            )
+        }
+    } else {
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .then(blurModifier)
+                .background(surfaceBrush)
+                .drawWithCache {
+                    val specularBrush = Brush.verticalGradient(
+                        colors = listOf(
+                            style.innerHighlight,
+                            Color.Transparent,
+                        ),
+                        startY = 0f,
+                        endY = size.height * 0.42f,
+                    )
+                    onDrawBehind {
+                        if (style.specularLighting && !style.reduceTransparency) {
+                            drawRect(brush = specularBrush)
+                        }
                     }
                 }
-            }
-            .then(
-                if (style.borderWidth > 0.dp) {
-                    Modifier.border(
-                        BorderStroke(style.borderWidth, style.borderGradient),
-                        shape = shape,
-                    )
-                } else {
-                    Modifier
-                },
-            )
-            .padding(contentPadding),
-        content = content,
-    )
+                .then(
+                    if (style.borderWidth > 0.dp) {
+                        Modifier.border(
+                            BorderStroke(style.borderWidth, style.borderGradient),
+                            shape = shape,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(contentPadding),
+            content = content,
+        )
+    }
 }
 
 @Composable

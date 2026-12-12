@@ -2,9 +2,12 @@ package com.nuvio.app.features.player
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -743,8 +746,27 @@ internal fun PlayPauseControlButton(
         ) {
             if (isBuffering) {
                 Box(contentAlignment = Alignment.Center) {
+                    val ringSize = metrics.playIconSize * buttonScale
+                    val accentColor = tokens.colors.accent
+                    val sweep = ((bufferingPercent ?: 25).coerceIn(4, 99) / 100f) * 360f
+                    Canvas(modifier = Modifier.size(ringSize + 10.dp)) {
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.16f),
+                            startAngle = 0f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                        drawArc(
+                            color = accentColor,
+                            startAngle = -90f,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                    }
                     GlassLoadingIndicator(
-                        size = metrics.playIconSize * buttonScale,
+                        size = ringSize,
                     )
                     if (bufferingPercent != null) {
                         Text(
@@ -752,6 +774,7 @@ internal fun PlayPauseControlButton(
                             style = MaterialTheme.nuvioTypeScale.labelXs.copy(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum",
                             ),
                             color = Color.White,
                         )
@@ -1106,12 +1129,13 @@ private fun TimePill(
     fontSize: androidx.compose.ui.unit.TextUnit,
 ) {
     Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.Black.copy(alpha = 0.5f))
-            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+        modifier = Modifier.clip(CircleShape),
     ) {
+        TrueLiquidGlassSurface(
+            modifier = Modifier.matchParentSize(),
+            shape = CircleShape,
+            tintAlpha = 0.56f,
+        )
         Text(
             text = text,
             style = MaterialTheme.nuvioTypeScale.labelSm.copy(
@@ -1120,6 +1144,7 @@ private fun TimePill(
                 fontWeight = FontWeight.Medium,
             ),
             color = Color.White,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
 }
