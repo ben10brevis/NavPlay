@@ -631,6 +631,7 @@ private fun OttThemePreviewDialog(
                         NavPlayOttExperience.NETFLIX -> listOf("Trending Now", "Popular on NavPlay", "Telugu Movies")
                         NavPlayOttExperience.PRIME_VIDEO -> listOf("Featured Movies", "Recommended for You", "Telugu Cinema")
                         NavPlayOttExperience.HOTSTAR -> listOf("Latest Releases", "Popular Movies", "Telugu Movies")
+                        NavPlayOttExperience.LIQUID_GLASS -> listOf("Trending in Glass", "Continue Watching", "Recommended")
                         NavPlayOttExperience.NAVPLAY -> listOf("Pan-Indian Hits", "Continue Watching", "Trending Now")
                     }
                     items(rowTitles) { rowTitle ->

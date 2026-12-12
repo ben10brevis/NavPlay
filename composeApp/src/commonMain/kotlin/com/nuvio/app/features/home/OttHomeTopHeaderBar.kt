@@ -35,6 +35,7 @@ internal fun OttHomeTopHeaderBar(
 ) {
     val isPrime = tokens.experience == NavPlayOttExperience.PRIME_VIDEO
     val isHotstar = tokens.experience == NavPlayOttExperience.HOTSTAR
+    val isLiquidGlass = tokens.experience == NavPlayOttExperience.LIQUID_GLASS
     val categories = remember(isHotstar) {
         listOf(
             "ALL" to "Home",
@@ -46,7 +47,11 @@ internal fun OttHomeTopHeaderBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(tokens.surfaceNav.copy(alpha = if (isHotstar) 0.96f else 0.92f))
+            .background(tokens.surfaceNav.copy(alpha = when {
+                isLiquidGlass -> 0.52f
+                isHotstar -> 0.96f
+                else -> 0.92f
+            }))
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -57,12 +62,16 @@ internal fun OttHomeTopHeaderBar(
                 NavPlayOttExperience.NETFLIX -> "NETFLIX"
                 NavPlayOttExperience.PRIME_VIDEO -> "prime video"
                 NavPlayOttExperience.HOTSTAR -> "JioHotstar"
-                NavPlayOttExperience.NAVPLAY -> "NAVPLAY"
+                NavPlayOttExperience.NAVPLAY, NavPlayOttExperience.LIQUID_GLASS -> "NAVPLAY"
             },
-            style = if (isHotstar) {
+            style = if (isHotstar || isLiquidGlass) {
                 TextStyle(
                     brush = Brush.horizontalGradient(
-                        listOf(Color(0xFF1492FF), Color(0xFF0860C4), Color(0xFFEB0066)),
+                        if (isLiquidGlass) {
+                            listOf(Color(0xFF60A5FA), Color(0xFF38BDF8), Color(0xFFA78BFA))
+                        } else {
+                            listOf(Color(0xFF1492FF), Color(0xFF0860C4), Color(0xFFEB0066))
+                        },
                     ),
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Black,

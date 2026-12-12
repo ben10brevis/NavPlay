@@ -92,13 +92,15 @@ fun NuvioScreen(
 ) {
     val tokens = MaterialTheme.nuvio
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val isLiquidGlass = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
+        com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
     NuvioReorderableLazyColumn(
         state = listState,
         onReorder = onReorder,
         itemSpacing = tokens.spacing.listGap,
         modifier = modifier
             .fillMaxSize()
-            .background(tokens.colors.background),
+            .background(if (isLiquidGlass) Color.Transparent else tokens.colors.background),
         contentPadding = PaddingValues(
             start = horizontalPadding,
             top = topPadding ?: tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding,

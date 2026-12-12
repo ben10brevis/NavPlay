@@ -1,6 +1,8 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
@@ -30,8 +32,12 @@ import com.nuvio.app.core.ui.appearance.NavPlayFontWeight
 import com.nuvio.app.core.ui.appearance.NavPlayThemeMode
 import com.nuvio.app.core.ui.appearance.PlatformAppearanceSupport
 import com.nuvio.app.core.ui.appearance.rememberAnimationTokens
+import com.nuvio.app.core.ui.glass.LiquidGlassBackground
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
 import com.nuvio.app.core.ui.glass.rememberNavPlayGlassStyle
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.jetbrains_sans_bold
 import nuvio.composeapp.generated.resources.jetbrains_sans_regular
@@ -518,6 +524,8 @@ fun NuvioTheme(
             fontScale = appearance.textScale,
         )
     }
+    val isLiquidGlass = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
+    val rootHazeState = remember(isLiquidGlass) { if (isLiquidGlass) HazeState() else null }
     CompositionLocalProvider(
         LocalDensity provides scaledDensity,
         LocalNuvioThemeTokens provides tokens,
@@ -528,6 +536,7 @@ fun NuvioTheme(
         LocalAppearanceSettings provides appearance,
         LocalAnimationTokens provides animationTokens,
         LocalGlassStyle provides glassStyle,
+        LocalNavPlayHazeState provides (rootHazeState ?: LocalNavPlayHazeState.current),
         com.nuvio.app.core.ui.ott.LocalOttExperience provides ottExperience,
         com.nuvio.app.core.ui.ott.LocalOttThemeTokens provides ottTokens,
     ) {
@@ -535,7 +544,18 @@ fun NuvioTheme(
             colorScheme = colorScheme,
             typography = typography,
         ) {
-            SkeletonAnimationProvider(content = content)
+            if (isLiquidGlass && rootHazeState != null) {
+                Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
+                    LiquidGlassBackground(
+                        modifier = androidx.compose.ui.Modifier
+                            .fillMaxSize()
+                            .hazeSource(rootHazeState),
+                    )
+                    SkeletonAnimationProvider(content = content)
+                }
+            } else {
+                SkeletonAnimationProvider(content = content)
+            }
         }
     }
 }

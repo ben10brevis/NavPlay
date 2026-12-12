@@ -38,6 +38,12 @@ enum class NavPlayOttExperience(
         description = "Cinematic #0F1014 dark UI with JioHotstar blue-magenta gradients.",
         tagline = "Obsidian #0F1014 • Blue & Magenta Gradient",
     ),
+    LIQUID_GLASS(
+        id = "liquid_glass",
+        displayName = "Liquid Glass",
+        description = "Apple-inspired translucent frosted glass with luminous refraction & depth.",
+        tagline = "Frosted Glass • Refraction & Ambient Depth",
+    ),
 }
 
 @Immutable
@@ -156,11 +162,35 @@ data class OttThemeTokens(
             playerScrubberColor = Color(0xFF1492FF),
         )
 
+        val LiquidGlass = OttThemeTokens(
+            experience = NavPlayOttExperience.LIQUID_GLASS,
+            background = Color(0xFF05070D),
+            surfaceElevated = Color(0xFF0E1424),
+            surfaceCard = Color(0xFF131B2E),
+            surfaceNav = Color(0xFF0A0F1C),
+            accent = Color(0xFF60A5FA),
+            accentSecondary = Color(0xFFA78BFA),
+            onAccent = Color.White,
+            textPrimary = Color(0xFFF8FAFC),
+            textSecondary = Color(0xFFCBD5E1),
+            textMuted = Color(0xFF8896AA),
+            borderSubtle = Color.White.copy(alpha = 0.24f),
+            focusRing = Color(0xFF60A5FA),
+            heroGradientBottom = Color(0xFF05070D),
+            cardCornerRadius = 20.dp,
+            buttonCornerRadius = 20.dp,
+            showTopCategoryBar = true,
+            preferLandscapeFeatured = false,
+            playerOverlayTint = Color(0xFF080C18).copy(alpha = 0.56f),
+            playerScrubberColor = Color(0xFF60A5FA),
+        )
+
         fun forExperience(experience: NavPlayOttExperience): OttThemeTokens = when (experience) {
             NavPlayOttExperience.NAVPLAY -> NavPlay
             NavPlayOttExperience.NETFLIX -> Netflix
             NavPlayOttExperience.PRIME_VIDEO -> PrimeVideo
             NavPlayOttExperience.HOTSTAR -> Hotstar
+            NavPlayOttExperience.LIQUID_GLASS -> LiquidGlass
         }
     }
 }
