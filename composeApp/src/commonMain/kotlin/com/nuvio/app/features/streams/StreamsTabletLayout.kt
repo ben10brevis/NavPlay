@@ -214,6 +214,14 @@ internal fun TabletStreamsLayout(
                                 onRefresh = onRefresh,
                             )
 
+                            StreamSearchAndLanguageBar(
+                                searchQuery = uiState.searchQuery,
+                                selectedLanguage = uiState.selectedLanguage,
+                                onSearchQueryChange = StreamsRepository::setSearchQuery,
+                                onLanguageSelected = StreamsRepository::selectLanguageFilter,
+                                modifier = Modifier.padding(horizontal = 0.dp, vertical = 4.dp),
+                            )
+
                             ActiveScrapersStatusBlock(
                                 groups = uiState.groups,
                                 modifier = Modifier.padding(bottom = 4.dp),

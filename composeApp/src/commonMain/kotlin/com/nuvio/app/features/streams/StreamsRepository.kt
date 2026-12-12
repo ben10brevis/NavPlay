@@ -551,6 +551,18 @@ object StreamsRepository {
         _uiState.update { it.copy(selectedFilter = addonId) }
     }
 
+    fun setSearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    fun selectLanguageFilter(language: String?) {
+        _uiState.update {
+            it.copy(
+                selectedLanguage = language?.takeIf { l -> l.isNotBlank() && !l.equals("All", ignoreCase = true) },
+            )
+        }
+    }
+
     fun consumeAutoPlay() {
         activeRequestKey = null
         _uiState.update {

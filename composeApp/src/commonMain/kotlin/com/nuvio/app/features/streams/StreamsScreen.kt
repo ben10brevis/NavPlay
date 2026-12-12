@@ -537,6 +537,12 @@ private fun MobileStreamsLayout(
                     onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
                     onRefresh = onRefresh,
                 )
+                StreamSearchAndLanguageBar(
+                    searchQuery = uiState.searchQuery,
+                    selectedLanguage = uiState.selectedLanguage,
+                    onSearchQueryChange = StreamsRepository::setSearchQuery,
+                    onLanguageSelected = StreamsRepository::selectLanguageFilter,
+                )
                 StreamList(
                     uiState = uiState,
                     debridEnabled = debridEnabled,

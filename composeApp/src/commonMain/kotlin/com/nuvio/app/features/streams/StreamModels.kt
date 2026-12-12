@@ -346,6 +346,8 @@ data class StreamsUiState(
     val groups: List<AddonStreamGroup> = emptyList(),
     val activeAddonIds: Set<String> = emptySet(),
     val selectedFilter: String? = null,
+    val searchQuery: String = "",
+    val selectedLanguage: String? = null,
     val isAnyLoading: Boolean = false,
     val emptyStateReason: StreamsEmptyStateReason? = null,
     val autoPlayStream: StreamItem? = null,
@@ -355,8 +357,27 @@ data class StreamsUiState(
     val overlayMessage: String? = null,
 ) {
     val filteredGroups: List<AddonStreamGroup>
-        get() = if (selectedFilter == null) groups
-                else groups.filter { it.addonId == selectedFilter }
+        get() {
+            val providerFiltered = if (selectedFilter == null) groups
+            else groups.filter { it.addonId == selectedFilter }
+
+            if (searchQuery.isBlank() && selectedLanguage.isNullOrBlank()) {
+                return providerFiltered
+            }
+
+            return providerFiltered.mapNotNull { group ->
+                val matchingStreams = StreamSearchAndLanguageMatcher.filterAndSortStreams(
+                    streams = group.streams,
+                    searchQuery = searchQuery,
+                    selectedLanguage = selectedLanguage,
+                )
+                if (matchingStreams.isEmpty() && !group.isLoading && group.streams.isNotEmpty()) {
+                    null
+                } else {
+                    group.copy(streams = matchingStreams)
+                }
+            }
+        }
 
     val allStreams: List<StreamItem>
         get() = filteredGroups.flatMap { it.streams }
