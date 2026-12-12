@@ -42,6 +42,9 @@
 # CloudStream (.cs3) DEX extension runtime and compatibility stubs.
 # JSR-223 is a JVM-only optional Rhino integration; Android uses Rhino's direct API.
 -dontwarn javax.script.**
+# java.beans is not part of Android's runtime; Rhino references it only from
+# its optional JavaBeans-to-JSON conversion adapter.
+-dontwarn java.beans.**
 -keep class com.lagradost.** { *; }
 -keep interface com.lagradost.** { *; }
 -dontwarn com.lagradost.**
