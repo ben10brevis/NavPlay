@@ -66,27 +66,6 @@ internal fun NavPlayHomeTopHeader(
     horizontalPadding: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val tokens = MaterialTheme.nuvio
-    val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
-    val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
-    val activeProfile = profileState.activeProfile ?: profileState.profiles.firstOrNull()
-    val profiles = profileState.profiles
-    val haptic = LocalHapticFeedback.current
-    var lastDirection by remember { mutableIntStateOf(1) }
-
-    fun switchByDelta(delta: Int) {
-        if (profiles.size <= 1 || activeProfile == null) return
-        val currentIdx = profiles.indexOfFirst { it.profileIndex == activeProfile.profileIndex }
-            .takeIf { it >= 0 } ?: 0
-        val nextIdx = (currentIdx + delta + profiles.size) % profiles.size
-        val nextProfile = profiles[nextIdx]
-        if (nextProfile.profileIndex != activeProfile.profileIndex) {
-            lastDirection = if (delta >= 0) 1 else -1
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            ProfileRepository.selectProfile(nextProfile.profileIndex)
-        }
-    }
-
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -100,106 +79,132 @@ internal fun NavPlayHomeTopHeader(
             contentDescription = "NavPlay",
         )
 
-        if (activeProfile != null) {
-            val pillShape = RoundedCornerShape(50)
-            val glassBrush = remember(tokens.colors.surfaceElevated, tokens.colors.surface) {
-                Brush.verticalGradient(
-                    colors = listOf(
-                        tokens.colors.surfaceElevated.copy(alpha = 0.72f),
-                        tokens.colors.surface.copy(alpha = 0.42f),
-                    ),
-                )
-            }
-            val rimBrush = remember {
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.34f),
-                        Color.White.copy(alpha = 0.08f),
-                    ),
-                )
-            }
-            val interactionSource = remember { MutableInteractionSource() }
+        NavPlayHomeProfilePill()
+    }
+}
 
-            Row(
-                modifier = Modifier
-                    .graphicsLayer {
-                        shadowElevation = 14f
-                        shape = pillShape
-                        clip = false
-                    }
-                    .clip(pillShape)
-                    .background(glassBrush)
-                    .border(width = 1.dp, brush = rimBrush, shape = pillShape)
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        enabled = profiles.size > 1,
-                        role = Role.Button,
-                        onClick = { switchByDelta(1) },
-                    )
-                    .pointerInput(profiles, activeProfile.profileIndex) {
-                        var totalDrag = 0f
-                        var switchedInGesture = false
-                        detectVerticalDragGestures(
-                            onDragStart = {
-                                totalDrag = 0f
-                                switchedInGesture = false
-                            },
-                            onVerticalDrag = { change, dragAmount ->
-                                change.consume()
-                                totalDrag += dragAmount
-                                if (!switchedInGesture && abs(totalDrag) >= 24f) {
-                                    switchedInGesture = true
-                                    switchByDelta(if (totalDrag < 0f) 1 else -1)
-                                }
-                            },
-                        )
-                    }
-                    .semantics {
-                        contentDescription = if (profiles.size > 1) {
-                            "Active profile ${activeProfile.name}. Swipe up or down to switch profiles."
-                        } else {
-                            "Active profile ${activeProfile.name}"
+@Composable
+private fun NavPlayHomeProfilePill(
+    modifier: Modifier = Modifier,
+) {
+    val tokens = MaterialTheme.nuvio
+    val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
+    val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
+    val activeProfile = profileState.activeProfile ?: profileState.profiles.firstOrNull() ?: return
+    val profiles = profileState.profiles
+    val haptic = LocalHapticFeedback.current
+    var lastDirection by remember { mutableIntStateOf(1) }
+
+    fun switchByDelta(delta: Int) {
+        if (profiles.size <= 1) return
+        val currentIdx = profiles.indexOfFirst { it.profileIndex == activeProfile.profileIndex }
+            .takeIf { it >= 0 } ?: 0
+        val nextIdx = (currentIdx + delta + profiles.size) % profiles.size
+        val nextProfile = profiles[nextIdx]
+        if (nextProfile.profileIndex != activeProfile.profileIndex) {
+            lastDirection = if (delta >= 0) 1 else -1
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            ProfileRepository.selectProfile(nextProfile.profileIndex)
+        }
+    }
+
+    val pillShape = RoundedCornerShape(50)
+    val glassBrush = remember(tokens.colors.surfaceElevated, tokens.colors.surface) {
+        Brush.verticalGradient(
+            colors = listOf(
+                tokens.colors.surfaceElevated.copy(alpha = 0.72f),
+                tokens.colors.surface.copy(alpha = 0.42f),
+            ),
+        )
+    }
+    val rimBrush = remember {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.34f),
+                Color.White.copy(alpha = 0.08f),
+            ),
+        )
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Row(
+        modifier = modifier
+            .graphicsLayer {
+                shadowElevation = 14f
+                shape = pillShape
+                clip = false
+            }
+            .clip(pillShape)
+            .background(glassBrush)
+            .border(width = 1.dp, brush = rimBrush, shape = pillShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = profiles.size > 1,
+                role = Role.Button,
+                onClick = { switchByDelta(1) },
+            )
+            .pointerInput(profiles, activeProfile.profileIndex) {
+                var totalDrag = 0f
+                var switchedInGesture = false
+                detectVerticalDragGestures(
+                    onDragStart = {
+                        totalDrag = 0f
+                        switchedInGesture = false
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        totalDrag += dragAmount
+                        if (!switchedInGesture && abs(totalDrag) >= 24f) {
+                            switchedInGesture = true
+                            switchByDelta(if (totalDrag < 0f) 1 else -1)
                         }
-                    }
-                    .padding(start = if (profiles.size > 1) 8.dp else 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (profiles.size > 1) {
-                    Icon(
-                        imageVector = Icons.Rounded.UnfoldMore,
-                        contentDescription = null,
-                        tint = tokens.colors.textSecondary.copy(alpha = 0.8f),
-                        modifier = Modifier.size(16.dp),
-                    )
+                    },
+                )
+            }
+            .semantics {
+                contentDescription = if (profiles.size > 1) {
+                    "Active profile ${activeProfile.name}. Swipe up or down to switch profiles."
+                } else {
+                    "Active profile ${activeProfile.name}"
                 }
+            }
+            .padding(start = if (profiles.size > 1) 8.dp else 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (profiles.size > 1) {
+            Icon(
+                imageVector = Icons.Rounded.UnfoldMore,
+                contentDescription = null,
+                tint = tokens.colors.textSecondary.copy(alpha = 0.8f),
+                modifier = Modifier.size(16.dp),
+            )
+        }
 
-                Box(
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(
+                targetState = activeProfile,
+                transitionSpec = {
+                    (slideInVertically(tween(220)) { height -> lastDirection * height } + fadeIn(tween(180)))
+                        .togetherWith(
+                            slideOutVertically(tween(220)) { height -> -lastDirection * height } + fadeOut(tween(160)),
+                        )
+                },
+                label = "HomeHeaderProfileSwipe",
+            ) { targetProfile ->
+                ProfileAvatarContent(
+                    profile = targetProfile,
+                    avatars = avatars,
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AnimatedContent(
-                        targetState = activeProfile,
-                        transitionSpec = {
-                            (slideInVertically(tween(220)) { height -> lastDirection * height } + fadeIn(tween(180)))
-                                .togetherWith(
-                                    slideOutVertically(tween(220)) { height -> -lastDirection * height } + fadeOut(tween(160)),
-                                )
-                        },
-                        label = "HomeHeaderProfileSwipe",
-                    ) { targetProfile ->
-                        ProfileAvatarContent(
-                            profile = targetProfile,
-                            avatars = avatars,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape),
-                        )
-                    }
-                }
+                )
             }
         }
     }
@@ -224,12 +229,14 @@ internal fun NavPlayMobileHomeHeader(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AppBrandWordmark(
                 modifier = Modifier.height(38.dp),
                 contentDescription = "NavPlay",
             )
+            NavPlayHomeProfilePill()
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
