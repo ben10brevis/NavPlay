@@ -224,8 +224,8 @@ internal fun NavPlayMobileHomeHeader(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -233,33 +233,16 @@ internal fun NavPlayMobileHomeHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AppBrandWordmark(
-                modifier = Modifier.height(38.dp),
+                modifier = Modifier.height(34.dp),
                 contentDescription = "NavPlay",
             )
             NavPlayHomeProfilePill()
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "For You",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            )
-            Text(
-                text = "UPGRADE",
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF17151A))
-                    .border(1.dp, Color(0xFFD6B36A), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                style = MaterialTheme.typography.labelMedium,
-                color = Color(0xFFE8C77B),
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            )
-        }
+        Text(
+            text = "For You",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        )
     }
 }

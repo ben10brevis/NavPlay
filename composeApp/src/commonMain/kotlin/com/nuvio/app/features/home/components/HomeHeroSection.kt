@@ -489,47 +489,56 @@ fun HomeHeroSection(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                GlassButton(
-                                    onClick = { onItemClick?.invoke(currentItem) },
-                                    enabled = onItemClick != null,
-                                    variant = GlassButtonStyle.ACCENT_GRADIENT,
-                                    shape = RoundedCornerShape(14.dp),
-                                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 13.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PlayArrow,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(19.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(7.dp))
-                                    Text(
-                                        text = "Watch Now",
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
                                 Surface(
                                     modifier = Modifier
-                                        .size(50.dp)
+                                        .weight(1f)
                                         .clickable(enabled = onItemClick != null) {
                                             onItemClick?.invoke(currentItem)
                                         },
-                                    color = Color.White.copy(alpha = 0.18f),
+                                    color = Color.White,
+                                    contentColor = Color.Black,
+                                    shape = RoundedCornerShape(10.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PlayArrow,
+                                            contentDescription = null,
+                                            tint = Color.Black,
+                                            modifier = Modifier.size(21.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Watch Now",
+                                            color = Color.Black,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clickable(enabled = onItemClick != null) {
+                                            onItemClick?.invoke(currentItem)
+                                        },
+                                    color = Color.White.copy(alpha = 0.16f),
                                     contentColor = Color.White,
                                     border = androidx.compose.foundation.BorderStroke(
                                         1.dp,
-                                        Color.White.copy(alpha = 0.28f),
+                                        Color.White.copy(alpha = 0.24f),
                                     ),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Rounded.Add,
                                             contentDescription = "More details",
                                             tint = Color.White,
-                                            modifier = Modifier.size(25.dp),
+                                            modifier = Modifier.size(24.dp),
                                         )
                                     }
                                 }

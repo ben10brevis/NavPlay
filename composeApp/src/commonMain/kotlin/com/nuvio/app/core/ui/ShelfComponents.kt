@@ -264,12 +264,18 @@ fun NuvioPosterCard(
                     if (hasFallback) {
                         coil3.request.ImageRequest.Builder(platformContext)
                             .data(imageUrl)
+                            .size(420, 630)
+                            .precision(coil3.size.Precision.INEXACT)
                             .memoryCacheKeyExtras(
                                 mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to fallbackImageUrl!!)
                             )
                             .build()
                     } else {
-                        imageUrl
+                        coil3.request.ImageRequest.Builder(platformContext)
+                            .data(imageUrl)
+                            .size(420, 630)
+                            .precision(coil3.size.Precision.INEXACT)
+                            .build()
                     }
                 }
                 AsyncImage(

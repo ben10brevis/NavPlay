@@ -52,7 +52,7 @@ internal fun SkeletonAnimationProvider(content: @Composable () -> Unit) {
             animation.progress.snapTo(0f)
             animation.progress.animateTo(
                 targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+                animationSpec = infiniteRepeatable(tween(1250, easing = LinearEasing)),
             )
         }
     }
@@ -109,7 +109,7 @@ internal fun Modifier.skeleton(
                     Brush.linearGradient(
                         colorStops = stops,
                         start = Offset(start, 0f),
-                        end = Offset(start + bandWidth, 0f),
+                        end = Offset(start + bandWidth, size.height * 0.45f),
                     ),
                 )
             }
