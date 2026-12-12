@@ -383,17 +383,23 @@ fun SearchScreen(
             }
                 discoverContent(
                     sectionTitle = if (isPrimeVideo) "Genres" else null,
-                    languageFilter = primeLanguageFilter.takeIf { isPrimeVideo },
+                    languageFilter = primeLanguageFilter,
                     onLanguageSelected = { primeLanguageFilter = it },
-                    state = if (isPrimeVideo && primeLanguageFilter != "All") {
+                    state = if (primeLanguageFilter != "All") {
                         discoverUiState.copy(
                             items = discoverUiState.items.filter { item ->
                                 val language = item.language?.trim()?.lowercase().orEmpty()
+                                val genresText = item.genres.joinToString(" ").lowercase()
+                                val titleAndDesc = "${item.name} ${item.description.orEmpty()}".lowercase()
+                                val combined = "$language $genresText $titleAndDesc"
                                 when (primeLanguageFilter) {
-                                    "English" -> language.contains("english") || language in setOf("en", "eng")
-                                    "Hindi" -> language.contains("hindi") || language in setOf("hi", "hin")
-                                    "Bengali" -> language.contains("bengali") || language in setOf("bn", "ben")
-                                    "Telugu" -> language.contains("telugu") || language in setOf("te", "tel")
+                                    "English" -> language in setOf("en", "eng") || combined.contains("english")
+                                    "Hindi" -> language in setOf("hi", "hin") || combined.contains("hindi")
+                                    "Bengali" -> language in setOf("bn", "ben") || combined.contains("bengali") || combined.contains("bangla")
+                                    "Telugu" -> language in setOf("te", "tel") || combined.contains("telugu")
+                                    "Tamil" -> language in setOf("ta", "tam") || combined.contains("tamil")
+                                    "Malayalam" -> language in setOf("ml", "mal") || combined.contains("malayalam")
+                                    "Kannada" -> language in setOf("kn", "kan") || combined.contains("kannada")
                                     else -> true
                                 }
                             },

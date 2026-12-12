@@ -83,21 +83,21 @@ internal fun LazyListScope.discoverContent(
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                listOf("All", "English", "Hindi", "Bengali", "Telugu").forEach { language ->
+                listOf("All", "English", "Hindi", "Bengali", "Telugu", "Tamil", "Malayalam", "Kannada").forEach { language ->
                     val selected = languageFilter == language
                     androidx.compose.foundation.layout.Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .background(
-                                if (selected) androidx.compose.ui.graphics.Color(0xFF00A8E1)
-                                else androidx.compose.ui.graphics.Color(0xFF080D18),
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.surfaceVariant,
                             )
                             .clickable { onLanguageSelected(language) }
                             .padding(horizontal = 16.dp, vertical = 13.dp),
                     ) {
                         Text(
                             text = language,
-                            color = androidx.compose.ui.graphics.Color.White,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         )
