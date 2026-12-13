@@ -85,7 +85,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
+      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M" -Dkotlin.daemon.jvmargs="-Xmx3072M"
       RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
       RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
     steps:
@@ -124,17 +124,24 @@ jobs:
       - name: Build Full Universal APK
         if: github.event_name == 'push' || inputs.build_android_full == true
         run: |
+          rm -f androidApp/build/outputs/apk/full/release/*.apk
           ./gradlew :androidApp:assembleFullRelease \
             -Pnuvio.android.distribution=full \
             -Pnavplay.universalApk=true \
             -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
             --no-daemon --stacktrace
           mkdir -p release-assets
-          cp androidApp/build/outputs/apk/full/release/*.apk "release-assets/NavPlay-${{ needs.prepare.outputs.tag }}-universal.apk"
+          apk_path="$(find androidApp/build/outputs/apk/full/release -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
+          if [[ -z "${apk_path}" ]]; then
+            echo "Full Universal Release APK not found." >&2
+            exit 1
+          fi
+          cp "${apk_path}" "release-assets/NavPlay-${{ needs.prepare.outputs.tag }}-universal.apk"
 
       - name: Build Lite APK
         if: github.event_name == 'push' || inputs.build_android_lite == true
         run: |
+          rm -f androidApp/build/outputs/apk/full/release/*.apk
           ./gradlew :androidApp:assembleFullRelease \
             -Pnuvio.android.distribution=full \
             -Pnavplay.universalApk=true \
@@ -142,7 +149,12 @@ jobs:
             -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
             --no-daemon --stacktrace
           mkdir -p release-assets
-          cp androidApp/build/outputs/apk/full/release/*.apk "release-assets/NavPlay-${{ needs.prepare.outputs.tag }}-lite.apk"
+          apk_path="$(find androidApp/build/outputs/apk/full/release -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
+          if [[ -z "${apk_path}" ]]; then
+            echo "Lite Release APK not found." >&2
+            exit 1
+          fi
+          cp "${apk_path}" "release-assets/NavPlay-${{ needs.prepare.outputs.tag }}-lite.apk"
 
       - name: Upload Mobile APK artifacts
         uses: actions/upload-artifact@v4
@@ -159,7 +171,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
+      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M" -Dkotlin.daemon.jvmargs="-Xmx3072M"
       CI_USE_DEBUG_SIGNING: "true"
     steps:
       - name: Check out repository
@@ -182,7 +194,12 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleFullRelease --no-daemon --stacktrace
           mkdir -p ../release-tv
-          cp app/build/outputs/apk/full/release/*.apk "../release-tv/NavPlayTV-${{ needs.prepare.outputs.tag }}-universal.apk"
+          tv_apk="$(find app/build/outputs/apk/full/release -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
+          if [[ -z "${tv_apk}" ]]; then
+            echo "TV Universal Release APK not found." >&2
+            exit 1
+          fi
+          cp "${tv_apk}" "../release-tv/NavPlayTV-${{ needs.prepare.outputs.tag }}-universal.apk"
 
       - name: Upload TV APK artifact
         uses: actions/upload-artifact@v4
@@ -199,10 +216,21 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     env:
-      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
+      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M" -Dkotlin.daemon.jvmargs="-Xmx3072M"
+      RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Configure local.properties (if secret available)
+        shell: pwsh
+        run: |
+          if (-not [string]::IsNullOrWhiteSpace($env:RELEASE_PROPERTIES_BASE64)) {
+            $bytes = [System.Convert]::FromBase64String($env:RELEASE_PROPERTIES_BASE64)
+            $content = [System.Text.Encoding]::UTF8.GetString($bytes) -split "`r?`n" |
+              Where-Object { $_ -notmatch '^\s*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)\s*=' }
+            [System.IO.File]::WriteAllLines((Join-Path (Get-Location) "local.properties"), $content, [System.Text.UTF8Encoding]::new($false))
+          }
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -218,15 +246,14 @@ jobs:
         run: |
           if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue)) {
             $wixBin = Get-ChildItem "C:\Program Files (x86)\WiX Toolset*\bin" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($wixBin) {
-              "$($wixBin.FullName)" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-            } else {
+            if (-not $wixBin) {
               choco install wixtoolset -y --no-progress
               $wixBin = Get-ChildItem "C:\Program Files (x86)\WiX Toolset*\bin" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
-              if ($wixBin) {
-                "$($wixBin.FullName)" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-              }
             }
+            if (-not $wixBin) {
+              throw "WiX Toolset bin directory was not found after installation."
+            }
+            Add-Content -Path $env:GITHUB_PATH -Value $wixBin.FullName
           }
 
       - name: Build Windows x64 Installer (.exe)
@@ -236,7 +263,10 @@ jobs:
             "-Pnuvio.app.versionName=${{ needs.prepare.outputs.version }}" `
             --no-daemon --stacktrace
           New-Item -ItemType Directory -Force -Path release-desktop | Out-Null
-          $exe = Get-ChildItem "composeApp\build\compose\binaries\main\exe\*.exe" | Select-Object -First 1
+          $exe = Get-ChildItem "composeApp\build\compose\binaries\main\exe\*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) {
+            throw "Windows Desktop .exe installer was not produced."
+          }
           Copy-Item $exe.FullName "release-desktop\NavPlay-${{ needs.prepare.outputs.tag }}-windows-x64.exe" -Force
 
       - name: Upload Desktop EXE artifact
@@ -258,7 +288,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.prepare.outputs.tag }}
-      PRERELEASE: ${{ github.event_name == 'push' && contains(needs.prepare.outputs.tag, 'beta') || inputs.prerelease }}
+      PRERELEASE: ${{ (github.event_name == 'push' && contains(needs.prepare.outputs.tag, 'beta')) || inputs.prerelease == true }}
       MANUAL_CHANGELOG: ${{ inputs.changelog }}
     steps:
       - name: Check out repository
