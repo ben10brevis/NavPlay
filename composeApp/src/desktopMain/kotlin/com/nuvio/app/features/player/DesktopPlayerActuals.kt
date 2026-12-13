@@ -112,36 +112,141 @@ internal actual fun rememberSubtitleFontImporter(onResult: (Result<SubtitleFont>
     }
 }
 
+private data class DesktopExternalPlayerIntent(
+    val request: ExternalPlayerPlaybackRequest,
+    val playerId: String?,
+)
+
 @Composable
 actual fun rememberExternalPlayerLauncher(
     onResult: (ExternalPlaybackResult?) -> Unit,
 ): (ExternalPlayerIntentResult.Success) -> Boolean = { success ->
-    val url = success.intent as? String
-    val ok = url != null && runCatching {
-        if (Desktop.isDesktopSupported()) {
-            Desktop.getDesktop().browse(URI(url))
-            true
-        } else false
-    }.getOrDefault(false)
+    val ok = when (val intent = success.intent) {
+        is DesktopExternalPlayerIntent ->
+            ExternalPlayerPlatform.open(intent.request, intent.playerId) == ExternalPlayerOpenResult.Opened
+        is ExternalPlayerPlaybackRequest ->
+            ExternalPlayerPlatform.open(intent, null) == ExternalPlayerOpenResult.Opened
+        is String -> launchDesktopExternalUrl(intent, emptyMap(), null)
+        else -> false
+    }
     onResult(null)
     ok
 }
 
-internal actual object ExternalPlayerPlatform {
-    actual fun defaultPlayerId(): String? = null
-    actual fun availablePlayers(): List<ExternalPlayerApp> = emptyList()
-    actual fun open(request: ExternalPlayerPlaybackRequest, playerId: String?): ExternalPlayerOpenResult {
-        val ok = runCatching {
-            if (Desktop.isDesktopSupported()) {
-                Desktop.getDesktop().browse(URI(request.sourceUrl))
-                true
-            } else false
+private data class DesktopExternalPlayerSpec(
+    val id: String,
+    val label: String,
+    val exePaths: List<String>,
+)
+
+private val DESKTOP_EXTERNAL_PLAYERS = listOf(
+    DesktopExternalPlayerSpec(
+        id = "mpv",
+        label = "mpv",
+        exePaths = listOfNotNull(
+            System.getenv("ProgramFiles")?.let { "$it\\mpv\\mpv.exe" },
+            System.getenv("LOCALAPPDATA")?.let { "$it\\Programs\\mpv\\mpv.exe" },
+            System.getenv("USERPROFILE")?.let { "$it\\scoop\\apps\\mpv\\current\\mpv.exe" },
+        ),
+    ),
+    DesktopExternalPlayerSpec(
+        id = "vlc",
+        label = "VLC Media Player",
+        exePaths = listOfNotNull(
+            findWindowsVlcInstallDir()?.let { "$it\\vlc.exe" },
+            System.getenv("ProgramFiles")?.let { "$it\\VideoLAN\\VLC\\vlc.exe" },
+            System.getenv("ProgramFiles(x86)")?.let { "$it\\VideoLAN\\VLC\\vlc.exe" },
+        ),
+    ),
+    DesktopExternalPlayerSpec(
+        id = "potplayer",
+        label = "PotPlayer",
+        exePaths = listOfNotNull(
+            System.getenv("ProgramFiles")?.let { "$it\\DAUM\\PotPlayer\\PotPlayerMini64.exe" },
+            System.getenv("ProgramFiles(x86)")?.let { "$it\\DAUM\\PotPlayer\\PotPlayerMini.exe" },
+        ),
+    ),
+    DesktopExternalPlayerSpec(
+        id = "mpchc",
+        label = "MPC-HC",
+        exePaths = listOfNotNull(
+            System.getenv("ProgramFiles")?.let { "$it\\MPC-HC\\mpc-hc64.exe" },
+            System.getenv("ProgramFiles(x86)")?.let { "$it\\MPC-HC\\mpc-hc.exe" },
+        ),
+    ),
+)
+
+private fun findDesktopPlayerExecutable(playerId: String?): Pair<String, File>? {
+    val ordered = if (playerId != null) {
+        DESKTOP_EXTERNAL_PLAYERS.filter { it.id == playerId } +
+            DESKTOP_EXTERNAL_PLAYERS.filter { it.id != playerId }
+    } else {
+        DESKTOP_EXTERNAL_PLAYERS
+    }
+    for (spec in ordered) {
+        val exe = spec.exePaths.map(::File).firstOrNull { it.isFile }
+        if (exe != null) return spec.id to exe
+    }
+    return null
+}
+
+private fun launchDesktopExternalUrl(
+    sourceUrl: String,
+    headers: Map<String, String>,
+    playerId: String?,
+): Boolean {
+    val found = findDesktopPlayerExecutable(playerId)
+    if (found != null) {
+        val (id, exe) = found
+        val resolvedTarget = resolveDesktopMediaSourceMrl(sourceUrl)
+        val args = buildList {
+            add(exe.absolutePath)
+            if (id == "mpv") {
+                headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value?.let {
+                    add("--user-agent=$it")
+                }
+                headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value?.let {
+                    add("--referrer=$it")
+                }
+            } else if (id == "vlc") {
+                headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value?.let {
+                    add("--http-user-agent=$it")
+                }
+                headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value?.let {
+                    add("--http-referrer=$it")
+                }
+            }
+            add(resolvedTarget)
+        }
+        return runCatching {
+            ProcessBuilder(args).start()
+            true
         }.getOrDefault(false)
+    }
+    return runCatching {
+        if (Desktop.isDesktopSupported()) {
+            Desktop.getDesktop().browse(URI(sourceUrl))
+            true
+        } else false
+    }.getOrDefault(false)
+}
+
+internal actual object ExternalPlayerPlatform {
+    actual fun defaultPlayerId(): String? = findDesktopPlayerExecutable(null)?.first
+
+    actual fun availablePlayers(): List<ExternalPlayerApp> =
+        DESKTOP_EXTERNAL_PLAYERS.mapNotNull { spec ->
+            val installed = spec.exePaths.any { File(it).isFile }
+            if (installed) ExternalPlayerApp(id = spec.id, name = spec.label) else null
+        }
+
+    actual fun open(request: ExternalPlayerPlaybackRequest, playerId: String?): ExternalPlayerOpenResult {
+        val ok = launchDesktopExternalUrl(request.sourceUrl, request.sourceHeaders, playerId)
         return if (ok) ExternalPlayerOpenResult.Opened else ExternalPlayerOpenResult.Failed
     }
 
     actual fun buildIntent(request: ExternalPlayerPlaybackRequest, playerId: String?): ExternalPlayerIntentResult =
-        ExternalPlayerIntentResult.Success(request.sourceUrl)
+        ExternalPlayerIntentResult.Success(DesktopExternalPlayerIntent(request, playerId))
 }
 
 internal actual object PlayerTrackPreferenceStorage {

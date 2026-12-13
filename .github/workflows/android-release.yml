@@ -78,7 +78,7 @@ jobs:
 
           unexpected_changes="$(
             git diff --name-only "${CURRENT_BUMP}..${RELEASE_COMMIT}" \
-              | grep -Ev '^(\.github/workflows/(android-release|update-store-source)\.yml|store(-beta)?\.json|scripts/(build-ios-ipa|generate-release-notes|prepare-ios-dependencies|release-metadata)\.sh|scripts/update-store-source\.py)$' \
+              | grep -Ev '^(\.github/workflows/(android-release|android-release-builds|pr-full-debug-build|pr-full-debug-build-comment|update-store-source)\.yml|store(-beta)?\.json|scripts/(build-ios-ipa|generate-release-notes|prepare-ios-dependencies|release-metadata)\.sh|scripts/update-store-source\.py)$' \
               || true
           )"
           if [[ -n "${unexpected_changes}" ]]; then
@@ -158,7 +158,9 @@ jobs:
     if: inputs.mode != 'dry-run'
     needs: prepare
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     env:
+      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
       RELEASE_VERSION: ${{ needs.prepare.outputs.tag }}
       RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
       RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
@@ -182,6 +184,7 @@ jobs:
           printf '%s' "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${keystore_path}"
           printf '%s' "${RELEASE_PROPERTIES_BASE64}" | base64 --decode > local.properties
 
+          sed -i '1s/^\xEF\xBB\xBF//; s/\r$//' local.properties
           sed -i -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
           printf '\nNUVIO_RELEASE_STORE_FILE=%s\n' "${keystore_path}" >> local.properties
 
@@ -200,7 +203,7 @@ jobs:
           done
 
       - name: Build full release APKs
-        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName="${RELEASE_VERSION}" --stacktrace
+        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.android.distribution=full -Pnavplay.universalApk=true -Pnuvio.app.versionName="${RELEASE_VERSION}" -Pkotlin.daemon.jvmargs=-Xmx3072M --no-daemon --stacktrace
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v7

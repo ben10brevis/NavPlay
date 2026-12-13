@@ -1,6 +1,7 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.isDesktopPlatform
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -119,7 +120,9 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
         SettingsPage.PlaybackP2p -> P2pSettingsRepository.isVisible
         SettingsPage.Usenet, SettingsPage.UsenetSorting, SettingsPage.UsenetDiagnostics, SettingsPage.UsenetStats ->
             UsenetRepository.isSupported
-        SettingsPage.PlaybackBuffer -> !isIos
+        SettingsPage.PlaybackVideo -> !isDesktopPlatform
+        SettingsPage.PlaybackBuffer -> !isIos && !isDesktopPlatform
+        SettingsPage.CustomizationDeveloper -> !isDesktopPlatform
         else -> true
     }
 

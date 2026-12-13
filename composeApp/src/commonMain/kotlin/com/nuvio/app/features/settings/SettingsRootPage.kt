@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.glass.GlassButton
 import com.nuvio.app.core.ui.glass.GlassButtonStyle
 import com.nuvio.app.core.ui.glass.GlassCard
+import com.nuvio.app.isDesktopPlatform
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.ProfileAvatarContent
@@ -137,17 +138,19 @@ internal fun LazyListScope.settingsRootContent(
                                 isTablet = isTablet,
                                 onPageClick = onPageClick,
                             )
-                            SettingsGroupDivider(isTablet = isTablet)
-                            SettingsNavigationRow(
-                                title = "Customization (Developer)",
-                                description = "Background color & wallpaper, nav bar buttons, UI density, cards & motion",
-                                icon = SettingsPage.CustomizationDeveloper.icon,
-                                isTablet = isTablet,
-                                trailingContent = {
-                                    SettingsBadgePill(text = "DEV")
-                                },
-                                onClick = { onPageClick(SettingsPage.CustomizationDeveloper) },
-                            )
+                            if (!isDesktopPlatform) {
+                                SettingsGroupDivider(isTablet = isTablet)
+                                SettingsNavigationRow(
+                                    title = "Customization (Developer)",
+                                    description = "Background color & wallpaper, nav bar buttons, UI density, cards & motion",
+                                    icon = SettingsPage.CustomizationDeveloper.icon,
+                                    isTablet = isTablet,
+                                    trailingContent = {
+                                        SettingsBadgePill(text = "DEV")
+                                    },
+                                    onClick = { onPageClick(SettingsPage.CustomizationDeveloper) },
+                                )
+                            }
                         }
 
                         SettingsCategory.Watch -> {

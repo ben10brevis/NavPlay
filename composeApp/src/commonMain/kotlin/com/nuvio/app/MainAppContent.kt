@@ -547,9 +547,9 @@ internal fun MainAppContent(
 
     LaunchedEffect(appContentGeneration) {
         if (!ownsAppRuntime) return@LaunchedEffect
-        NetworkStatusRepository.ensureStarted()
-        EpisodeReleaseNotificationsRepository.refreshAsync()
-        kotlinx.coroutines.delay(5_000)
+        runCatching { NetworkStatusRepository.ensureStarted() }
+        runCatching { EpisodeReleaseNotificationsRepository.refreshAsync() }
+        kotlinx.coroutines.delay(if (isDesktopPlatform) 1_500L else 5_000L)
         initialHomeReady = true
     }
 

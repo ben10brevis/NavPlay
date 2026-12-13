@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.animateFloatAsState
 import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.isDesktopPlatform
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -59,7 +60,8 @@ fun GlassSurface(
     val isLiquidGlass = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
         com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
     val liveBlurEverywhere = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current.liveBlurEverywhereEnabled
-    val canBlur = (useBackdropBlur || isLiquidGlass || liveBlurEverywhere) &&
+    val canBlur = !isDesktopPlatform &&
+        (useBackdropBlur || isLiquidGlass || liveBlurEverywhere) &&
         style.enabled &&
         !style.reduceTransparency &&
         hazeState != null &&
@@ -172,7 +174,9 @@ fun GlassCard(
     val isLiquidGlass = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
         com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
     val liveBlurEverywhere = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current.liveBlurEverywhereEnabled
-    val effectiveHaze = hazeState ?: if (useBackdropBlur && (isLiquidGlass || liveBlurEverywhere)) LocalNavPlayHazeState.current else null
+    val effectiveHaze = if (isDesktopPlatform) null else {
+        hazeState ?: if (useBackdropBlur && (isLiquidGlass || liveBlurEverywhere)) LocalNavPlayHazeState.current else null
+    }
     GlassSurface(
         modifier = modifier
             .graphicsLayer {

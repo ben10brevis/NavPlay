@@ -469,13 +469,16 @@ private fun AccountSignInSignUpCard(
                 )
             }
 
-            GlassChip(
-                label = if (showServerSetup) "Hide Supabase Server Setup" else "Supabase Server Credentials",
-                selected = showServerSetup,
-                onClick = { showServerSetup = !showServerSetup },
-            )
+            val allowServerSetup = AppFeaturePolicy.customServerConnectionsEnabled || !cloudConfigured
+            if (allowServerSetup) {
+                GlassChip(
+                    label = if (showServerSetup) "Hide Supabase Server Setup" else "Supabase Server Credentials",
+                    selected = showServerSetup,
+                    onClick = { showServerSetup = !showServerSetup },
+                )
+            }
 
-            if (showServerSetup) {
+            if (allowServerSetup && showServerSetup) {
                 Text(
                     text = if (cloudConfigured) {
                         "Connected Supabase: ${activeServer.backendUrl}"

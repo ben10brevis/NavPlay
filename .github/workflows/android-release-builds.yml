@@ -66,15 +66,20 @@ jobs:
       - name: Resolve version metadata
         id: meta
         run: |
-          xcconfig_ver="$(grep -E '^MARKETING_VERSION=' iosApp/Configuration/Version.xcconfig | cut -d= -f2 | tr -d '\r\n')"
+          xcconfig_ver="$(grep -E '^MARKETING_VERSION=' iosApp/Configuration/Version.xcconfig | cut -d= -f2 | tr -d ' \t\r\n')"
+          input_tag="$(printf '%s' "${{ inputs.release_tag }}" | tr -d ' \t\r\n')"
           if [[ "${{ github.event_name }}" == "push" ]]; then
             tag="${GITHUB_REF_NAME}"
-          elif [[ -n "${{ inputs.release_tag }}" ]]; then
-            tag="${{ inputs.release_tag }}"
+          elif [[ -n "${input_tag}" ]]; then
+            tag="${input_tag}"
           else
             tag="v${xcconfig_ver}"
           fi
           ver_clean="${tag#v}"
+          if [[ -z "${tag}" || -z "${ver_clean}" ]]; then
+            echo "Could not resolve release tag or version." >&2
+            exit 1
+          fi
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
           echo "version=${ver_clean}" >> "${GITHUB_OUTPUT}"
 
@@ -85,7 +90,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M" -Dkotlin.daemon.jvmargs="-Xmx3072M"
+      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
       RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
       RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
     steps:
@@ -111,11 +116,12 @@ jobs:
           printf '%s' "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${keystore_path}"
           printf '%s' "${RELEASE_PROPERTIES_BASE64}" | base64 --decode > local.properties
 
+          sed -i '1s/^\xEF\xBB\xBF//; s/\r$//' local.properties
           sed -i -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
           printf '\nNUVIO_RELEASE_STORE_FILE=%s\n' "${keystore_path}" >> local.properties
 
           for prop in NUVIO_RELEASE_STORE_PASSWORD NUVIO_RELEASE_KEY_ALIAS NUVIO_RELEASE_KEY_PASSWORD; do
-            if ! grep -Eq "^${prop}=.+" local.properties; then
+            if ! grep -Eq "^[[:space:]]*${prop}[[:space:]]*=.+" local.properties; then
               echo "Missing required signing property: ${prop}" >&2
               exit 1
             fi
@@ -129,6 +135,7 @@ jobs:
             -Pnuvio.android.distribution=full \
             -Pnavplay.universalApk=true \
             -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
+            -Pkotlin.daemon.jvmargs=-Xmx3072M \
             --no-daemon --stacktrace
           mkdir -p release-assets
           apk_path="$(find androidApp/build/outputs/apk/full/release -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
@@ -147,6 +154,7 @@ jobs:
             -Pnavplay.universalApk=true \
             -Pnavplay.lite=true \
             -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
+            -Pkotlin.daemon.jvmargs=-Xmx3072M \
             --no-daemon --stacktrace
           mkdir -p release-assets
           apk_path="$(find androidApp/build/outputs/apk/full/release -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
@@ -171,7 +179,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M" -Dkotlin.daemon.jvmargs="-Xmx3072M"
+      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
       CI_USE_DEBUG_SIGNING: "true"
     steps:
       - name: Check out repository
@@ -192,7 +200,7 @@ jobs:
         working-directory: navplay-tv
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleFullRelease --no-daemon --stacktrace
+          ./gradlew :app:assembleFullRelease -Pkotlin.daemon.jvmargs=-Xmx3072M --no-daemon --stacktrace
           mkdir -p ../release-tv
           tv_apk="$(find app/build/outputs/apk/full/release -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
           if [[ -z "${tv_apk}" ]]; then
@@ -216,7 +224,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     env:
-      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M" -Dkotlin.daemon.jvmargs="-Xmx3072M"
+      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
       RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
     steps:
       - name: Check out repository
@@ -227,7 +235,7 @@ jobs:
         run: |
           if (-not [string]::IsNullOrWhiteSpace($env:RELEASE_PROPERTIES_BASE64)) {
             $bytes = [System.Convert]::FromBase64String($env:RELEASE_PROPERTIES_BASE64)
-            $content = [System.Text.Encoding]::UTF8.GetString($bytes) -split "`r?`n" |
+            $content = [System.Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xFEFF) -split "`r?`n" |
               Where-Object { $_ -notmatch '^\s*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)\s*=' }
             [System.IO.File]::WriteAllLines((Join-Path (Get-Location) "local.properties"), $content, [System.Text.UTF8Encoding]::new($false))
           }
@@ -259,8 +267,10 @@ jobs:
       - name: Build Windows x64 Installer (.exe)
         shell: pwsh
         run: |
+          Remove-Item "composeApp\build\compose\binaries\main\exe\*.exe" -Force -ErrorAction SilentlyContinue
           .\gradlew.bat :composeApp:packageExe `
             "-Pnuvio.app.versionName=${{ needs.prepare.outputs.version }}" `
+            "-Pkotlin.daemon.jvmargs=-Xmx3072M" `
             --no-daemon --stacktrace
           New-Item -ItemType Directory -Force -Path release-desktop | Out-Null
           $exe = Get-ChildItem "composeApp\build\compose\binaries\main\exe\*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -283,6 +293,9 @@ jobs:
     if: |
       always() &&
       (github.event_name == 'push' || inputs.publish_release == true) &&
+      (needs.build-mobile.result == 'success' || needs.build-mobile.result == 'skipped') &&
+      (needs.build-tv.result == 'success' || needs.build-tv.result == 'skipped') &&
+      (needs.build-desktop.result == 'success' || needs.build-desktop.result == 'skipped') &&
       (needs.build-mobile.result == 'success' || needs.build-tv.result == 'success' || needs.build-desktop.result == 'success')
     runs-on: ubuntu-latest
     env:
@@ -316,7 +329,7 @@ jobs:
               gh release edit "${TAG}" --notes-file release_notes.md
             fi
           else
-            flags=(--title "NavPlay ${TAG}")
+            flags=(--title "NavPlay ${TAG}" --target "${GITHUB_SHA}")
             if [[ -n "${MANUAL_CHANGELOG}" ]]; then
               printf '%s\n' "${MANUAL_CHANGELOG}" > release_notes.md
               flags+=(--notes-file release_notes.md)

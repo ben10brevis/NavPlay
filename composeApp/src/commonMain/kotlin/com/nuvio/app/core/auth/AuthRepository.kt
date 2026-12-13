@@ -62,36 +62,58 @@ object AuthRepository {
 
         sessionStatusJob = scope.launch {
             if (AuthStorage.loadFlag(KEY_SIGNED_OUT_NOTICE)) {
-                _error.value = getString(Res.string.auth_notice_signed_out)
+                runCatching { getString(Res.string.auth_notice_signed_out) }
+                    .getOrNull()
+                    ?.let { _error.value = it }
             }
-            SupabaseProvider.client.auth.sessionStatus.collect { status ->
-                if (AuthStorage.loadAnonymousUserId() != null) return@collect
-                when (status) {
-                    is SessionStatus.Authenticated -> {
-                        val user = status.session.user
-                        val userId = user?.id.orEmpty()
-                        if (!validateRemoteSession(userId)) return@collect
-                        AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, true)
-                        AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
-                        _state.value = AuthState.Authenticated(
-                            userId = userId,
-                            email = user?.email,
-                            isAnonymous = false,
-                        )
-                    }
-                    is SessionStatus.NotAuthenticated -> {
-                        if (AuthStorage.loadFlag(KEY_HAD_ACCOUNT_SESSION)) {
-                            resetAfterLostSession()
-                        } else {
-                            _state.value = AuthState.Unauthenticated
+            runCatching {
+                SupabaseProvider.client.auth.sessionStatus.collect { status ->
+                    if (AuthStorage.loadAnonymousUserId() != null) return@collect
+                    when (status) {
+                        is SessionStatus.Authenticated -> {
+                            val user = status.session.user
+                            val userId = user?.id.orEmpty()
+                            if (!validateRemoteSession(userId)) return@collect
+                            AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, true)
+                            AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
+                            _state.value = AuthState.Authenticated(
+                                userId = userId,
+                                email = user?.email,
+                                isAnonymous = false,
+                            )
+                        }
+                        is SessionStatus.NotAuthenticated -> {
+                            if (AuthStorage.loadFlag(KEY_HAD_ACCOUNT_SESSION)) {
+                                resetAfterLostSession()
+                            } else {
+                                _state.value = AuthState.Unauthenticated
+                            }
+                        }
+                        is SessionStatus.Initializing -> {
+                            if (AuthStorage.loadAnonymousUserId() == null) {
+                                _state.value = AuthState.Loading
+                            }
+                        }
+                        is SessionStatus.RefreshFailure -> {
+                            // Do not hang indefinitely in Loading if a stored session fails to refresh at startup.
+                            val cachedUser = runCatching { SupabaseProvider.client.auth.currentSessionOrNull()?.user }.getOrNull()
+                            if (cachedUser != null && cachedUser.id.isNotBlank()) {
+                                _state.value = AuthState.Authenticated(
+                                    userId = cachedUser.id,
+                                    email = cachedUser.email,
+                                    isAnonymous = false,
+                                )
+                            } else if (_state.value is AuthState.Loading) {
+                                _state.value = AuthState.Unauthenticated
+                            }
                         }
                     }
-                    is SessionStatus.Initializing -> {
-                        if (AuthStorage.loadAnonymousUserId() == null) {
-                            _state.value = AuthState.Loading
-                        }
-                    }
-                    is SessionStatus.RefreshFailure -> Unit
+                }
+            }.onFailure { e ->
+                if (e is CancellationException) throw e
+                log.e(e) { "Auth session status collection failed; falling back to unauthenticated" }
+                if (_state.value is AuthState.Loading) {
+                    _state.value = AuthState.Unauthenticated
                 }
             }
         }

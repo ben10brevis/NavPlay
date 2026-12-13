@@ -18,6 +18,7 @@ import com.nuvio.app.navigation.EntityBrowseRoute
 import com.nuvio.app.navigation.NuvioNavigator
 import com.nuvio.app.navigation.PersonDetailRoute
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.person_role_creator
 import nuvio.composeapp.generated.resources.person_role_director
@@ -45,20 +46,23 @@ internal typealias ContentPlayAction = (
 internal fun rememberOpenMeta(navController: NuvioNavigator): (MetaPreview) -> Unit {
     val scope = rememberCoroutineScope()
     return { preview ->
-        scope.launch {
-            val resolvedId = if (preview.id.startsWith("tmdb:")) {
+        if (preview.id.startsWith("tmdb:")) {
+            scope.launch {
                 val tmdbId = preview.id.removePrefix("tmdb:").toIntOrNull()
-                val resolved = tmdbId?.let {
-                    TmdbService.tmdbToImdb(
-                        tmdbId = it,
-                        mediaType = preview.type,
-                    )
+                val resolvedId = tmdbId?.let { id ->
+                    withTimeoutOrNull(2_500L) {
+                        runCatching {
+                            TmdbService.tmdbToImdb(
+                                tmdbId = id,
+                                mediaType = preview.type,
+                            )
+                        }.getOrNull()
+                    }
                 } ?: preview.id
-                resolved
-            } else {
-                preview.id
+                navController.openPreview(preview.copy(id = resolvedId))
             }
-            navController.openPreview(preview.copy(id = resolvedId))
+        } else {
+            navController.openPreview(preview)
         }
     }
 }

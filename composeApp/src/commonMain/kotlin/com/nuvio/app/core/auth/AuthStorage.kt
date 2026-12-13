@@ -1,5 +1,7 @@
 package com.nuvio.app.core.auth
 
+import io.github.jan.supabase.auth.SessionManager
+
 internal expect object AuthStorage {
     fun loadAnonymousUserId(): String?
     fun saveAnonymousUserId(userId: String)
@@ -7,3 +9,5 @@ internal expect object AuthStorage {
     fun loadFlag(key: String): Boolean
     fun saveFlag(key: String, value: Boolean)
 }
+
+internal expect fun createPlatformAuthSessionManager(): SessionManager?

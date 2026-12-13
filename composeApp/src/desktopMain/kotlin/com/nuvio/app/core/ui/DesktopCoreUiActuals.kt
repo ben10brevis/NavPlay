@@ -27,10 +27,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.Image
 import coil3.ImageLoader
+import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.request.crossfade
 import coil3.toBitmap
 import com.nuvio.app.core.storage.DesktopStorageSupport
+import okio.Path.Companion.toOkioPath
+import java.io.File
 import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
 import java.awt.event.KeyEvent
@@ -118,10 +121,17 @@ internal actual fun publishNativeProfileTabIcon(
 ) = Unit
 
 internal actual fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoader.Builder =
-    crossfade(150)
+    crossfade(120)
         .memoryCache {
             MemoryCache.Builder()
-                .maxSizeBytes(20L * 1024 * 1024)
+                .maxSizeBytes(64L * 1024 * 1024)
+                .build()
+        }
+        .diskCache {
+            val cacheDir = File(DesktopStorageSupport.appDataDir, "image_cache").apply { mkdirs() }
+            DiskCache.Builder()
+                .directory(cacheDir.toOkioPath())
+                .maxSizeBytes(150L * 1024 * 1024)
                 .build()
         }
 internal actual val platformProvidesImageLoader: Boolean = false

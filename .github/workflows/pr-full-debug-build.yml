@@ -17,6 +17,9 @@ jobs:
   full-debug-build:
     name: Build fullDebug APK
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
 
     steps:
       - name: Checkout
@@ -37,13 +40,14 @@ jobs:
         run: |
           if [ -n "$LOCAL_PROPERTIES_BASE64" ]; then
             printf '%s' "$LOCAL_PROPERTIES_BASE64" | base64 --decode > local.properties
+            sed -i '1s/^\xEF\xBB\xBF//; s/\r$//' local.properties
             sed -i -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
           else
             touch local.properties
           fi
 
       - name: Build fullDebug APK
-        run: ./gradlew :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -Pnavplay.universalApk=true --stacktrace
+        run: ./gradlew :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore -Pnavplay.universalApk=true -Pkotlin.daemon.jvmargs=-Xmx3072M --no-daemon --stacktrace
 
       - name: Upload fullDebug APK
         uses: actions/upload-artifact@v7

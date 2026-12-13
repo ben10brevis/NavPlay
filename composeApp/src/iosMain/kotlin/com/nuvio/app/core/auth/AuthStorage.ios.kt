@@ -1,6 +1,9 @@
 package com.nuvio.app.core.auth
 
+import io.github.jan.supabase.auth.SessionManager
 import platform.Foundation.NSUserDefaults
+
+internal actual fun createPlatformAuthSessionManager(): SessionManager? = null
 
 actual object AuthStorage {
     private const val KEY_ANONYMOUS_USER_ID = "anonymous_user_id"

@@ -6,4 +6,6 @@ actual fun getPlatform(): Platform = object : Platform {
 
 internal actual val isIos: Boolean = false
 
-internal actual val supportsPosterNavigationMotion: Boolean = true
+internal actual val isDesktopPlatform: Boolean = true
+
+internal actual val supportsPosterNavigationMotion: Boolean = false

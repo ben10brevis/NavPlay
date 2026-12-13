@@ -39,6 +39,7 @@ import com.nuvio.app.core.ui.glass.LiquidGlassBackground
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
 import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
 import com.nuvio.app.core.ui.glass.rememberNavPlayGlassStyle
+import com.nuvio.app.isDesktopPlatform
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import nuvio.composeapp.generated.resources.Res
@@ -549,7 +550,7 @@ fun NuvioTheme(
     val isLiquidGlass = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
     val glassBackdropActive = appearance.glassEnabled && !appearance.reduceTransparency
     val rootHazeState = remember(isLiquidGlass || glassBackdropActive) {
-        if (isLiquidGlass || glassBackdropActive) HazeState(initialBlurEnabled = true) else null
+        if (!isDesktopPlatform && (isLiquidGlass || glassBackdropActive)) HazeState(initialBlurEnabled = true) else null
     }
     CompositionLocalProvider(
         LocalDensity provides scaledDensity,

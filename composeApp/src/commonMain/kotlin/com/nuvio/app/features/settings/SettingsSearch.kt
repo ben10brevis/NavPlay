@@ -37,6 +37,7 @@ import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.isDesktopPlatform
 import com.nuvio.app.isIos
 import com.nuvio.app.supportsPosterNavigationMotion
 import nuvio.composeapp.generated.resources.*
@@ -121,7 +122,12 @@ internal fun settingsSearchEntries(
         PlayerSettingsRepository.ensureLoaded()
         PlayerSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
-    val playbackSections = visiblePlaybackSections(isIos, playerSettings.androidPlaybackEngine, P2pSettingsRepository.isVisible)
+    val playbackSections = visiblePlaybackSections(
+        ios = isIos,
+        engine = playerSettings.androidPlaybackEngine,
+        p2pVisible = P2pSettingsRepository.isVisible,
+        desktop = isDesktopPlatform,
+    )
     val entries = mutableListOf<SettingsSearchEntry>()
 
     fun add(
@@ -226,12 +232,14 @@ internal fun settingsSearchEntries(
         title = layoutPage,
         description = stringResource(Res.string.compose_settings_root_layout_description),
     )
-    addPage(
-        page = SettingsPage.CustomizationDeveloper,
-        key = "customization_developer",
-        title = "Customization (Developer)",
-        description = "Customize navigation bar buttons, tabs, UI density, card geometry, motion & theme overrides",
-    )
+    if (!isDesktopPlatform) {
+        addPage(
+            page = SettingsPage.CustomizationDeveloper,
+            key = "customization_developer",
+            title = "Customization (Developer)",
+            description = "Customize navigation bar buttons, tabs, UI density, card geometry, motion & theme overrides",
+        )
+    }
     addPage(
         page = SettingsPage.About,
         key = "about",
@@ -662,7 +670,7 @@ internal fun settingsSearchEntries(
             if (pluginsEnabled) add(PlaybackSearchRow("allowed-plugins", stringResource(Res.string.settings_playback_allowed_plugins)))
         },
     )
-    if (!isIos) {
+    if (!isIos && !isDesktopPlatform) {
         addPlaybackRows(
             addRow = ::addRow,
             pageLabel = playbackPage,

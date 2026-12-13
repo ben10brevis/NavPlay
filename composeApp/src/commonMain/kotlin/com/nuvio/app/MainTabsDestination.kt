@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material3.Scaffold
@@ -41,10 +42,12 @@ import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileSwitcherTab
 import com.nuvio.app.features.settings.NavBarStyle
 import com.nuvio.app.features.settings.ThemeSettingsRepository
+import com.nuvio.app.isDesktopPlatform
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_nav_home
+import nuvio.composeapp.generated.resources.compose_nav_library
 import nuvio.composeapp.generated.resources.compose_nav_live
 import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_search
@@ -92,6 +95,7 @@ internal fun MainTabsDestination(
         }
         val homeLabel = stringResource(Res.string.compose_nav_home)
         val searchLabel = stringResource(Res.string.compose_nav_search)
+        val libraryLabel = stringResource(Res.string.compose_nav_library)
         val liveLabel = stringResource(Res.string.compose_nav_live)
         val profileLabel = stringResource(Res.string.compose_nav_profile)
         val floatingNavigationItems = buildList {
@@ -114,6 +118,16 @@ internal fun MainTabsDestination(
                     ),
                 )
             }
+            if (appearance.navBarShowLibraryTab) {
+                add(
+                    FloatingNavigationItem(
+                        selected = selectedTab == AppScreenTab.Library,
+                        onClick = { onTabSelected(AppScreenTab.Library) },
+                        icon = Icons.Rounded.Bookmarks,
+                        label = libraryLabel,
+                    ),
+                )
+            }
             if (appearance.navBarShowDownloadsTab) {
                 add(
                     FloatingNavigationItem(
@@ -124,7 +138,7 @@ internal fun MainTabsDestination(
                     ),
                 )
             }
-            if (appearance.navBarShowLiveTab) {
+            if (!isDesktopPlatform && appearance.navBarShowLiveTab) {
                 add(
                     FloatingNavigationItem(
                         selected = selectedTab == AppScreenTab.Live,
@@ -176,6 +190,14 @@ internal fun MainTabsDestination(
                                 contentDescription = stringResource(Res.string.compose_nav_search),
                             )
                         }
+                        if (appearance.navBarShowLibraryTab) {
+                            NavItem(
+                                selected = selectedTab == AppScreenTab.Library,
+                                onClick = { onTabSelected(AppScreenTab.Library) },
+                                icon = Icons.Rounded.Bookmarks,
+                                contentDescription = libraryLabel,
+                            )
+                        }
                         if (appearance.navBarShowDownloadsTab) {
                             NavItem(
                                 selected = selectedTab == AppScreenTab.Downloads,
@@ -184,7 +206,7 @@ internal fun MainTabsDestination(
                                 contentDescription = "Downloads",
                             )
                         }
-                        if (appearance.navBarShowLiveTab) {
+                        if (!isDesktopPlatform && appearance.navBarShowLiveTab) {
                             NavItem(
                                 selected = selectedTab == AppScreenTab.Live,
                                 onClick = { onTabSelected(AppScreenTab.Live) },
@@ -232,7 +254,7 @@ internal fun MainTabsDestination(
                     FloatingNavigationBar(
                         modifier = Modifier
                             .align(if (ottShowsTopBar) Alignment.BottomCenter else Alignment.TopCenter)
-                            .widthIn(max = 416.dp),
+                            .widthIn(max = 520.dp),
                         scrollState = tabletNavBarScrollState,
                         hazeState = navBarHazeState,
                         contentPadding = if (ottShowsTopBar) {

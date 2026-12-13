@@ -7,6 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -15,12 +16,59 @@ import uk.co.caprica.vlcj.factory.MediaPlayerFactory
 
 class DesktopPlayerSurfaceTest {
     @Test
+    fun resolveDesktopMediaSourceMrl_preservesHttpAndConvertsFileUri() {
+        assertEquals(
+            "https://example.com/movie.mkv",
+            resolveDesktopMediaSourceMrl("https://example.com/movie.mkv"),
+        )
+        val temp = File.createTempFile("navplay-test", ".mp4")
+        try {
+            val resolved = resolveDesktopMediaSourceMrl(temp.toURI().toString())
+            assertTrue(resolved.endsWith(temp.name))
+        } finally {
+            temp.delete()
+        }
+    }
+
+    @Test
     fun parseVlcTrackLanguage_extractsBracketedLanguageAndIgnoresUnd() {
         assertEquals("Hindi", parseVlcTrackLanguage("Track 1 - [Hindi]"))
         assertEquals("English", parseVlcTrackLanguage("Audio 2 [English]"))
         assertNull(parseVlcTrackLanguage("Track 3 - [und]"))
         assertNull(parseVlcTrackLanguage("Stereo"))
         assertNull(parseVlcTrackLanguage(null))
+    }
+
+    @Test
+    fun buildDesktopAudioTracks_fallsBackToMediaInfoAndSelectsPreferredLanguage() {
+        val fallbackTracks = buildDesktopAudioTracks(
+            descriptions = emptyList(),
+            mediaTracks = listOf(
+                DesktopVlcMediaTrackInfo(id = 1, language = "eng", description = null, codecName = "ac3", channels = 6),
+                DesktopVlcMediaTrackInfo(id = 2, language = "hin", description = "Hindi Dub", codecName = "aac", channels = 2),
+            ),
+            selectedTrackId = 1,
+        )
+        assertEquals(2, fallbackTracks.size)
+        assertEquals("eng (AC3 5.1)", fallbackTracks[0].label)
+        assertTrue(fallbackTracks[0].isSelected)
+        assertEquals("Hindi Dub (AAC Stereo)", fallbackTracks[1].label)
+
+        val preferred = findPreferredDesktopAudioTrack(fallbackTracks, listOf("hi", "en"))
+        assertEquals(2, preferred?.index)
+    }
+
+    @Test
+    fun buildDesktopSubtitleTracks_attachesCodecBadgeFromMediaInfo() {
+        val subs = buildDesktopSubtitleTracks(
+            descriptions = listOf(DesktopVlcTrackDescription(id = 4, description = "Track 1 - [English]")),
+            mediaTracks = listOf(DesktopVlcMediaTrackInfo(id = 4, language = "en", description = null, codecName = "ass")),
+            selectedTrackId = 4,
+        )
+        assertEquals(1, subs.size)
+        assertEquals("en", subs.first().language)
+        assertEquals(SubtitleFormatBadge.ASS, subs.first().formatBadge)
+        assertTrue(subs.first().isSelected)
     }
 
     @Test

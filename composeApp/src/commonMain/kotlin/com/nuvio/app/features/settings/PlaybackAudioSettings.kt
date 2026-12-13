@@ -20,6 +20,7 @@ import com.nuvio.app.features.player.NightMode
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.effectiveDownmixEnabled
 import com.nuvio.app.features.player.languageLabelForCode
+import com.nuvio.app.isDesktopPlatform
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -61,7 +62,7 @@ internal fun PlaybackAudioSettings(
                     isTablet = isTablet,
                     onClick = { showSecondaryAudioDialog = true },
                 )
-                if (!isIos) {
+                if (!isIos && !isDesktopPlatform) {
                     SettingsGroupDivider(isTablet = isTablet)
                     // The night mode processor sits in ExoPlayer's audio sink.
                     SettingsNavigationRow(
@@ -92,7 +93,7 @@ internal fun PlaybackAudioSettings(
             }
         }
 
-        if (!isIos) {
+        if (!isIos && !isDesktopPlatform) {
             // The downmix runs in the app's FFmpeg decoder, which ExoPlayer only prefers with that decoder priority.
             val downmixAvailable = !settings.externalPlayerEnabled &&
                 settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv &&

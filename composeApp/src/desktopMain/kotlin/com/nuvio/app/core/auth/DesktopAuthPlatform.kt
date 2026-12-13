@@ -1,9 +1,18 @@
 package com.nuvio.app.core.auth
 
 import com.nuvio.app.core.storage.DesktopStorageSupport
+import io.github.jan.supabase.auth.SessionManager
+import io.github.jan.supabase.auth.user.UserSession
 import java.net.InetAddress
+import kotlinx.serialization.json.Json
 
 private const val AUTH_STORE = "nuvio_auth"
+private const val SUPABASE_SESSION_STORE = "nuvio_supabase_session"
+private val desktopAuthJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+    explicitNulls = false
+}
 
 internal actual object AuthStorage {
     actual fun loadAnonymousUserId(): String? =
@@ -22,6 +31,22 @@ internal actual object AuthStorage {
 
     actual fun saveFlag(key: String, value: Boolean) {
         DesktopStorageSupport.putBoolean(AUTH_STORE, key, value)
+    }
+}
+
+internal actual fun createPlatformAuthSessionManager(): SessionManager? = object : SessionManager {
+    override suspend fun saveSession(session: UserSession) {
+        val encoded = runCatching { desktopAuthJson.encodeToString(session) }.getOrNull() ?: return
+        DesktopStorageSupport.savePayload(SUPABASE_SESSION_STORE, encoded)
+    }
+
+    override suspend fun loadSession(): UserSession? {
+        val raw = DesktopStorageSupport.loadPayload(SUPABASE_SESSION_STORE) ?: return null
+        return runCatching { desktopAuthJson.decodeFromString<UserSession>(raw) }.getOrNull()
+    }
+
+    override suspend fun deleteSession() {
+        DesktopStorageSupport.savePayload(SUPABASE_SESSION_STORE, null)
     }
 }
 

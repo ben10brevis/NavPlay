@@ -1,15 +1,16 @@
 package com.nuvio.app.core.ui.appearance
 
-internal actual object AppearanceSettingsStorage {
-    private val inMemory = mutableMapOf<Int, String>()
+import com.nuvio.app.core.storage.DesktopStorageSupport
 
-    actual fun loadPayload(profileId: Int): String? = inMemory[profileId]
+internal actual object AppearanceSettingsStorage {
+    actual fun loadPayload(profileId: Int): String? =
+        DesktopStorageSupport.loadPayload("nuvio_appearance_p$profileId")
 
     actual fun savePayload(payload: String, profileId: Int) {
-        inMemory[profileId] = payload
+        DesktopStorageSupport.savePayload("nuvio_appearance_p$profileId", payload)
     }
 
     actual fun clearPayload(profileId: Int) {
-        inMemory.remove(profileId)
+        DesktopStorageSupport.savePayload("nuvio_appearance_p$profileId", null)
     }
 }

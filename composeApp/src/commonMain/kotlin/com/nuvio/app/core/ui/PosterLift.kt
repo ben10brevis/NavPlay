@@ -24,6 +24,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
+import com.nuvio.app.isDesktopPlatform
 import androidx.compose.ui.unit.Dp
 
 internal val LocalPosterClickAnchor = staticCompositionLocalOf<((PosterZoomAnchor) -> Unit)?> { null }
@@ -75,6 +76,15 @@ internal fun Modifier.posterCardClickable(
     zoomImageUrl: String? = null,
     zoomCornerRadius: Dp = NuvioTokens.Radius.poster,
 ): Modifier {
+    if (isDesktopPlatform) {
+        if (onClick == null && onLongClick == null) return this
+        return this.combinedClickable(
+            interactionSource = null,
+            indication = LocalIndication.current,
+            onClick = { onClick?.invoke() },
+            onLongClick = onLongClick,
+        )
+    }
     val graphicsContext = LocalGraphicsContext.current
     val anim = LocalAnimationTokens.current
     val haptics = LocalHapticFeedback.current

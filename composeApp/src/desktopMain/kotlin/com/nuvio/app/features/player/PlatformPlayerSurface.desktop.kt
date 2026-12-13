@@ -22,10 +22,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.sun.jna.NativeLibrary
 import java.io.File
+import java.net.URI
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.SwingUtilities
+import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
@@ -41,6 +44,114 @@ import uk.co.caprica.vlcj.player.embedded.videosurface.callback.BufferFormat
 import uk.co.caprica.vlcj.player.embedded.videosurface.callback.BufferFormatCallback
 import uk.co.caprica.vlcj.player.embedded.videosurface.callback.RenderCallback
 import uk.co.caprica.vlcj.player.embedded.videosurface.callback.format.RV32BufferFormat
+
+/**
+ * Thread-safe video frame transfer buffer between VLC's native render callback thread and the
+ * Swing EDT where Compose/Skia renders. The Skia [Bitmap] itself is owned exclusively by the EDT.
+ */
+private class DesktopFrameTransfer {
+    private val lock = Any()
+    private var stagingBytes = ByteArray(0)
+    private var readyBytes = ByteArray(0)
+    private var readyWidth = 0
+    private var readyHeight = 0
+    private var dirty = false
+
+    private var edtBytes = ByteArray(0)
+    private var edtBitmap: Bitmap? = null
+    private var edtComposeBitmap: ImageBitmap? = null
+    private var edtWidth = 0
+    private var edtHeight = 0
+
+    fun submitFrame(src: ByteBuffer, width: Int, height: Int): Boolean {
+        val expectedBytes = width * height * 4
+        if (expectedBytes <= 0 || src.remaining() < expectedBytes) return false
+        if (stagingBytes.size != expectedBytes) {
+            stagingBytes = ByteArray(expectedBytes)
+        }
+        src.get(stagingBytes, 0, expectedBytes)
+        synchronized(lock) {
+            val prevReady = readyBytes
+            readyBytes = stagingBytes
+            stagingBytes = if (prevReady.size == expectedBytes) prevReady else ByteArray(expectedBytes)
+            readyWidth = width
+            readyHeight = height
+            dirty = true
+        }
+        return true
+    }
+
+    fun acquireComposeBitmapOnEdt(): ImageBitmap? {
+        var w = 0
+        var h = 0
+        var hasNewFrame = false
+        synchronized(lock) {
+            if (dirty && readyWidth > 0 && readyHeight > 0) {
+                w = readyWidth
+                h = readyHeight
+                val prevEdt = edtBytes
+                edtBytes = readyBytes
+                readyBytes = if (prevEdt.size == edtBytes.size) prevEdt else ByteArray(0)
+                dirty = false
+                hasNewFrame = true
+            }
+        }
+        if (hasNewFrame) {
+            val info = ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
+            if (edtBitmap == null || edtWidth != w || edtHeight != h) {
+                runCatching { edtBitmap?.close() }
+                val bmp = Bitmap().apply { allocPixels(info) }
+                edtBitmap = bmp
+                edtComposeBitmap = bmp.asComposeImageBitmap()
+                edtWidth = w
+                edtHeight = h
+            }
+            val bmp = edtBitmap
+            if (bmp != null && edtBytes.size == w * h * 4) {
+                bmp.installPixels(info, edtBytes, w * 4)
+                bmp.notifyPixelsChanged()
+            }
+        }
+        return edtComposeBitmap
+    }
+
+    fun closeOnEdt() {
+        synchronized(lock) {
+            dirty = false
+            readyWidth = 0
+            readyHeight = 0
+            readyBytes = ByteArray(0)
+        }
+        stagingBytes = ByteArray(0)
+        edtBytes = ByteArray(0)
+        edtComposeBitmap = null
+        runCatching { edtBitmap?.close() }
+        edtBitmap = null
+    }
+}
+
+internal fun findWindowsVlcInstallDir(): String? {
+    val candidates = buildList {
+        System.getenv("VLC_PLUGIN_PATH")?.takeIf { it.isNotBlank() }?.let { pluginDir ->
+            File(pluginDir).parentFile?.absolutePath?.let(::add)
+        }
+        System.getenv("ProgramFiles")?.takeIf { it.isNotBlank() }?.let { add("$it\\VideoLAN\\VLC") }
+        System.getenv("ProgramW6432")?.takeIf { it.isNotBlank() }?.let { add("$it\\VideoLAN\\VLC") }
+        System.getenv("ProgramFiles(x86)")?.takeIf { it.isNotBlank() }?.let { add("$it\\VideoLAN\\VLC") }
+        System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }?.let { add("$it\\Programs\\VideoLAN\\VLC") }
+        add("C:\\Program Files\\VideoLAN\\VLC")
+        add("C:\\Program Files (x86)\\VideoLAN\\VLC")
+        System.getenv("PATH")?.split(File.pathSeparatorChar)?.forEach { entry ->
+            if (entry.isNotBlank()) add(entry.trim())
+        }
+    }.distinct()
+    return candidates.firstOrNull { dir -> File(dir, "libvlc.dll").isFile }
+}
+
+internal fun resolveDesktopMediaSourceMrl(sourceUrl: String): String {
+    if (!sourceUrl.startsWith("file:", ignoreCase = true)) return sourceUrl
+    return runCatching { File(URI(sourceUrl)).absolutePath }.getOrDefault(sourceUrl)
+}
 
 @Composable
 actual fun PlatformPlayerSurface(
@@ -65,32 +176,33 @@ actual fun PlatformPlayerSurface(
     onError: (String?) -> Unit,
 ) {
     var frameTick by remember { mutableLongStateOf(0L) }
-    val latestFrameRef = remember { AtomicReference<ImageBitmap?>(null) }
     var vlcMissingMessage by remember { mutableStateOf<String?>(null) }
 
     val holder = remember {
         runCatching {
-            val vlcPaths = listOf(
-                "C:\\Program Files\\VideoLAN\\VLC",
-                "C:\\Program Files (x86)\\VideoLAN\\VLC",
-            )
-            vlcPaths.firstOrNull { File(it, "libvlc.dll").isFile }?.let { dir ->
-                NativeLibrary.addSearchPath("libvlc", dir)
-                NativeLibrary.addSearchPath("libvlccore", dir)
+            val vlcDir = findWindowsVlcInstallDir()
+            val args = buildList {
+                add("--no-video-title-show")
+                add("--quiet")
+                add("--no-osd")
+                // Disable hardware zero-copy so CallbackVideoSurface always receives RV32 frames on Windows.
+                add("--avcodec-hw=none")
+                add("--avcodec-threads=4")
+                add("--network-caching=1000")
+                add("--file-caching=300")
+                if (vlcDir != null) {
+                    NativeLibrary.addSearchPath("libvlc", vlcDir)
+                    NativeLibrary.addSearchPath("libvlccore", vlcDir)
+                    val pluginDir = File(vlcDir, "plugins")
+                    if (pluginDir.isDirectory) {
+                        add("--plugin-path=${pluginDir.absolutePath}")
+                    }
+                }
             }
-            // Disable hardware zero-copy so CallbackVideoSurface always receives RV32 frames on Windows,
-            // and cap VLC decode/network buffers to keep desktop memory footprint low.
-            MediaPlayerFactory(
-                "--no-video-title-show",
-                "--quiet",
-                "--no-osd",
-                "--avcodec-hw=none",
-                "--avcodec-threads=4",
-                "--network-caching=800",
-                "--file-caching=300",
-            )
+            MediaPlayerFactory(*args.toTypedArray())
         }.getOrElse { err ->
-            vlcMissingMessage = "VLC runtime (libvlc) not found. Install VLC media player for Windows playback (${err.message})."
+            vlcMissingMessage =
+                "VLC media player (64-bit) is required for built-in Desktop playback. Install VLC or use Open in External Player (${err.message})."
             null
         }
     }
@@ -105,7 +217,7 @@ actual fun PlatformPlayerSurface(
                 color = Color.White,
             )
         }
-        LaunchedEffect(Unit) {
+        LaunchedEffect(vlcMissingMessage) {
             onError(vlcMissingMessage)
         }
         return
@@ -114,38 +226,32 @@ actual fun PlatformPlayerSurface(
     val mediaPlayer = remember(holder) { holder.mediaPlayers().newEmbeddedMediaPlayer() }
     val pendingInitialSeekMs = remember(mediaPlayer) { AtomicReference<Long?>(null) }
     val pendingInitialKeyRef = remember(mediaPlayer) { AtomicReference<String?>(null) }
+    val cachedAudioTracksRef = remember(mediaPlayer) { AtomicReference<List<AudioTrack>>(emptyList()) }
+    val cachedSubtitleTracksRef = remember(mediaPlayer) { AtomicReference<List<SubtitleTrack>>(emptyList()) }
+    val preferredAudioAppliedRef = remember(mediaPlayer) { AtomicBoolean(false) }
+    val frameTransfer = remember(mediaPlayer) { DesktopFrameTransfer() }
 
     DisposableEffect(mediaPlayer, holder) {
         val disposed = AtomicBoolean(false)
         val uiPending = AtomicBoolean(false)
-        var videoWidth = 0
-        var videoHeight = 0
-        var pixelBuffers = arrayOf(ByteArray(0), ByteArray(0))
-        var frameBitmaps = arrayOf(Bitmap(), Bitmap())
-        var composeBitmaps = arrayOf<ImageBitmap?>(null, null)
-        var activeBufferIdx = 0
-        var imageInfo = ImageInfo(1, 1, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
+        val lastProgressSnapshotMs = AtomicLong(0L)
+        val playbackState = object {
+            @Volatile var videoWidth = 0
+            @Volatile var videoHeight = 0
+            @Volatile var lastPosition = 0L
+            @Volatile var lastDuration = 0L
+            @Volatile var isPlayingState = false
+            @Volatile var isBufferingState = true
+            @Volatile var curW = 0
+            @Volatile var curH = 0
+        }
 
         val bufferFormatCallback = object : BufferFormatCallback {
             override fun getBufferFormat(sourceWidth: Int, sourceHeight: Int): BufferFormat {
                 val w = sourceWidth.coerceAtLeast(1)
                 val h = sourceHeight.coerceAtLeast(1)
-                videoWidth = w
-                videoHeight = h
-                val needed = w * h * 4
-                imageInfo = ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
-                if (pixelBuffers[0].size != needed) {
-                    pixelBuffers = arrayOf(ByteArray(needed), ByteArray(needed))
-                    frameBitmaps.forEach { runCatching { it.close() } }
-                    frameBitmaps = arrayOf(
-                        Bitmap().apply { allocPixels(imageInfo) },
-                        Bitmap().apply { allocPixels(imageInfo) },
-                    )
-                    composeBitmaps = arrayOf(
-                        frameBitmaps[0].asComposeImageBitmap(),
-                        frameBitmaps[1].asComposeImageBitmap(),
-                    )
-                }
+                playbackState.videoWidth = w
+                playbackState.videoHeight = h
                 return RV32BufferFormat(w, h)
             }
 
@@ -159,20 +265,7 @@ actual fun PlatformPlayerSurface(
             if (w <= 0 || h <= 0 || nativeBuffers.isEmpty()) return@RenderCallback
             val src = nativeBuffers[0].duplicate()
             src.rewind()
-            val expectedBytes = w * h * 4
-            if (src.remaining() < expectedBytes) return@RenderCallback
-
-            val nextIdx = 1 - activeBufferIdx
-            val dst = pixelBuffers[nextIdx]
-            if (dst.size != expectedBytes) return@RenderCallback
-            src.get(dst, 0, expectedBytes)
-            val bmp = frameBitmaps[nextIdx]
-            bmp.installPixels(imageInfo, dst, w * 4)
-            bmp.notifyPixelsChanged()
-            activeBufferIdx = nextIdx
-
-            latestFrameRef.set(composeBitmaps[nextIdx])
-            if (uiPending.compareAndSet(false, true)) {
+            if (frameTransfer.submitFrame(src, w, h) && uiPending.compareAndSet(false, true)) {
                 SwingUtilities.invokeLater {
                     uiPending.set(false)
                     if (!disposed.get()) {
@@ -191,31 +284,30 @@ actual fun PlatformPlayerSurface(
             ),
         )
 
-        var lastPosition = 0L
-        var lastDuration = 0L
-        var isPlayingState = false
-        var isBufferingState = true
-        var curW = 0
-        var curH = 0
-
         fun refreshDurationFromPlayer() {
+            if (disposed.get()) return
             val len = runCatching { mediaPlayer.status().length() }.getOrDefault(0L)
             if (len > 0L) {
-                lastDuration = len
+                playbackState.lastDuration = len
             }
         }
 
         fun applyPendingInitialSeekIfReady() {
+            if (disposed.get()) return
             val target = pendingInitialSeekMs.get() ?: return
             if (target <= 0L) {
                 pendingInitialSeekMs.set(null)
                 return
             }
-            if (lastDuration > 0L || runCatching { mediaPlayer.status().isSeekable }.getOrDefault(false)) {
+            if (playbackState.lastDuration > 0L || runCatching { mediaPlayer.status().isSeekable }.getOrDefault(false)) {
                 pendingInitialSeekMs.set(null)
-                val clamped = if (lastDuration > 0L) target.coerceIn(0L, lastDuration) else target
+                val clamped = if (playbackState.lastDuration > 0L) {
+                    target.coerceIn(0L, playbackState.lastDuration)
+                } else {
+                    target
+                }
                 mediaPlayer.controls().setTime(clamped)
-                lastPosition = clamped
+                playbackState.lastPosition = clamped
                 val key = pendingInitialKeyRef.getAndSet(null)
                 if (key != null) {
                     SwingUtilities.invokeLater {
@@ -225,15 +317,24 @@ actual fun PlatformPlayerSurface(
             }
         }
 
-        fun emitSnapshot() {
+        fun emitSnapshot(force: Boolean = true) {
+            if (disposed.get()) return
+            if (!force) {
+                val now = System.currentTimeMillis()
+                val prev = lastProgressSnapshotMs.get()
+                if (now - prev < 200L) return
+                lastProgressSnapshotMs.set(now)
+            } else {
+                lastProgressSnapshotMs.set(System.currentTimeMillis())
+            }
             val snap = PlayerPlaybackSnapshot(
-                isLoading = isBufferingState,
+                isLoading = playbackState.isBufferingState,
                 isOpening = false,
-                isPlaying = isPlayingState,
-                positionMs = lastPosition,
-                durationMs = lastDuration,
-                videoWidth = curW,
-                videoHeight = curH,
+                isPlaying = playbackState.isPlayingState,
+                positionMs = playbackState.lastPosition,
+                durationMs = playbackState.lastDuration,
+                videoWidth = playbackState.curW,
+                videoHeight = playbackState.curH,
             )
             SwingUtilities.invokeLater {
                 if (!disposed.get()) onSnapshot(snap)
@@ -242,69 +343,97 @@ actual fun PlatformPlayerSurface(
 
         val listener = object : MediaPlayerEventAdapter() {
             override fun playing(mediaPlayer: MediaPlayer) {
-                isPlayingState = true
-                isBufferingState = false
+                playbackState.isPlayingState = true
+                playbackState.isBufferingState = false
                 refreshDurationFromPlayer()
                 applyPendingInitialSeekIfReady()
-                emitSnapshot()
+                emitSnapshot(force = true)
             }
 
             override fun paused(mediaPlayer: MediaPlayer) {
-                isPlayingState = false
-                isBufferingState = false
+                playbackState.isPlayingState = false
+                playbackState.isBufferingState = false
                 refreshDurationFromPlayer()
-                emitSnapshot()
+                emitSnapshot(force = true)
             }
 
             override fun stopped(mediaPlayer: MediaPlayer) {
-                isPlayingState = false
-                isBufferingState = false
-                emitSnapshot()
+                playbackState.isPlayingState = false
+                playbackState.isBufferingState = false
+                emitSnapshot(force = true)
+            }
+
+            override fun finished(mediaPlayer: MediaPlayer) {
+                playbackState.isPlayingState = false
+                playbackState.isBufferingState = false
+                val snap = PlayerPlaybackSnapshot(
+                    isLoading = false,
+                    isOpening = false,
+                    isPlaying = false,
+                    isEnded = true,
+                    positionMs = playbackState.lastDuration.takeIf { it > 0L } ?: playbackState.lastPosition,
+                    durationMs = playbackState.lastDuration,
+                    videoWidth = playbackState.curW,
+                    videoHeight = playbackState.curH,
+                )
+                SwingUtilities.invokeLater {
+                    if (!disposed.get()) onSnapshot(snap)
+                }
             }
 
             override fun buffering(mediaPlayer: MediaPlayer, newCache: Float) {
-                isBufferingState = newCache < 100f
-                refreshDurationFromPlayer()
-                emitSnapshot()
+                playbackState.isBufferingState = newCache < 100f
+                if (!playbackState.isBufferingState) {
+                    refreshDurationFromPlayer()
+                }
+                emitSnapshot(force = !playbackState.isBufferingState)
             }
 
             override fun timeChanged(mediaPlayer: MediaPlayer, newTime: Long) {
-                lastPosition = newTime.coerceAtLeast(0L)
-                if (lastDuration <= 0L) refreshDurationFromPlayer()
-                emitSnapshot()
+                playbackState.lastPosition = newTime.coerceAtLeast(0L)
+                if (playbackState.lastDuration <= 0L) refreshDurationFromPlayer()
+                emitSnapshot(force = false)
             }
 
             override fun positionChanged(mediaPlayer: MediaPlayer, newPosition: Float) {
-                if (lastDuration > 0L && newPosition in 0f..1f) {
-                    lastPosition = (newPosition * lastDuration).toLong().coerceIn(0L, lastDuration)
-                    emitSnapshot()
+                val dur = playbackState.lastDuration
+                if (dur > 0L && newPosition in 0f..1f) {
+                    playbackState.lastPosition = (newPosition * dur).toLong().coerceIn(0L, dur)
+                    emitSnapshot(force = false)
                 }
             }
 
             override fun lengthChanged(mediaPlayer: MediaPlayer, newLength: Long) {
-                lastDuration = newLength.coerceAtLeast(0L)
+                playbackState.lastDuration = newLength.coerceAtLeast(0L)
                 applyPendingInitialSeekIfReady()
-                emitSnapshot()
+                emitSnapshot(force = true)
             }
 
             override fun videoOutput(mediaPlayer: MediaPlayer, newCount: Int) {
-                curW = videoWidth
-                curH = videoHeight
+                playbackState.curW = playbackState.videoWidth
+                playbackState.curH = playbackState.videoHeight
                 refreshDurationFromPlayer()
-                emitSnapshot()
+                emitSnapshot(force = true)
             }
 
             override fun elementaryStreamAdded(mediaPlayer: MediaPlayer, type: TrackType, id: Int) {
-                emitSnapshot()
+                if (type == TrackType.AUDIO) {
+                    cachedAudioTracksRef.set(emptyList())
+                } else if (type == TrackType.TEXT) {
+                    cachedSubtitleTracksRef.set(emptyList())
+                }
+                emitSnapshot(force = true)
             }
 
             override fun elementaryStreamSelected(mediaPlayer: MediaPlayer, type: TrackType, id: Int) {
-                emitSnapshot()
+                emitSnapshot(force = true)
             }
 
             override fun error(mediaPlayer: MediaPlayer) {
+                playbackState.isBufferingState = false
+                playbackState.isPlayingState = false
                 SwingUtilities.invokeLater {
-                    if (!disposed.get()) onError("VLC playback error")
+                    if (!disposed.get()) onError("Unable to play this stream in VLC")
                 }
             }
         }
@@ -312,92 +441,156 @@ actual fun PlatformPlayerSurface(
 
         val controller = object : PlayerEngineController {
             override fun play() {
+                if (disposed.get()) return
                 mediaPlayer.controls().setPause(false)
                 if (!mediaPlayer.status().isPlaying) {
                     mediaPlayer.controls().play()
                 }
-                isPlayingState = true
-                emitSnapshot()
+                playbackState.isPlayingState = true
+                emitSnapshot(force = true)
             }
 
             override fun pause() {
+                if (disposed.get()) return
                 mediaPlayer.controls().setPause(true)
-                isPlayingState = false
-                emitSnapshot()
+                playbackState.isPlayingState = false
+                emitSnapshot(force = true)
             }
 
             override fun seekTo(positionMs: Long) {
+                if (disposed.get()) return
                 refreshDurationFromPlayer()
-                val maxPos = lastDuration.takeIf { it > 0L } ?: Long.MAX_VALUE
+                val maxPos = playbackState.lastDuration.takeIf { it > 0L } ?: Long.MAX_VALUE
                 val target = positionMs.coerceIn(0L, maxPos)
                 mediaPlayer.controls().setTime(target)
-                lastPosition = target
-                emitSnapshot()
+                playbackState.lastPosition = target
+                emitSnapshot(force = true)
             }
 
             override fun seekBy(offsetMs: Long) {
+                if (disposed.get()) return
                 refreshDurationFromPlayer()
-                val current = mediaPlayer.status().time().takeIf { it >= 0L } ?: lastPosition
+                val current = mediaPlayer.status().time().takeIf { it >= 0L } ?: playbackState.lastPosition
                 seekTo(current + offsetMs)
             }
 
             override fun retry() {
-                mediaPlayer.controls().stop()
-                mediaPlayer.controls().play()
+                if (disposed.get()) return
+                thread(isDaemon = true, name = "navplay-vlc-retry") {
+                    if (disposed.get()) return@thread
+                    runCatching {
+                        mediaPlayer.controls().stop()
+                        mediaPlayer.controls().play()
+                    }
+                }
             }
-            override fun setPlaybackSpeed(speed: Float) { mediaPlayer.controls().setRate(speed) }
-            override fun setMuted(muted: Boolean) { mediaPlayer.audio().setMute(muted) }
+
+            override fun setPlaybackSpeed(speed: Float) {
+                if (!disposed.get()) mediaPlayer.controls().setRate(speed)
+            }
+
+            override fun setMuted(muted: Boolean) {
+                if (!disposed.get()) mediaPlayer.audio().setMute(muted)
+            }
 
             override fun getAudioTracks(): List<AudioTrack> {
+                if (disposed.get()) return emptyList()
                 val selectedId = runCatching { mediaPlayer.audio().track() }.getOrDefault(-1)
-                return mediaPlayer.audio().trackDescriptions()
-                    .filter { it.id() >= 0 }
-                    .map { td ->
-                        val desc = td.description()?.takeIf { it.isNotBlank() } ?: "Audio ${td.id()}"
-                        AudioTrack(
-                            index = td.id(),
-                            id = td.id().toString(),
-                            label = desc,
-                            language = parseVlcTrackLanguage(desc),
-                            isSelected = td.id() == selectedId,
+                val descriptions = runCatching {
+                    mediaPlayer.audio().trackDescriptions().mapNotNull { td ->
+                        td?.let { DesktopVlcTrackDescription(id = it.id(), description = it.description()) }
+                    }
+                }.getOrDefault(emptyList())
+                val mediaTracks = runCatching {
+                    mediaPlayer.media().info()?.audioTracks().orEmpty().map { info ->
+                        DesktopVlcMediaTrackInfo(
+                            id = info.id(),
+                            language = info.language(),
+                            description = info.description(),
+                            codecName = info.codecName(),
+                            channels = info.channels(),
                         )
                     }
+                }.getOrDefault(emptyList())
+                val built = buildDesktopAudioTracks(
+                    descriptions = descriptions,
+                    mediaTracks = mediaTracks,
+                    selectedTrackId = selectedId,
+                )
+                if (built.isNotEmpty()) {
+                    cachedAudioTracksRef.set(built)
+                    return built
+                }
+                return cachedAudioTracksRef.get().map { it.copy(isSelected = it.index == selectedId) }
             }
 
             override fun getSubtitleTracks(): List<SubtitleTrack> {
+                if (disposed.get()) return emptyList()
                 val selectedId = runCatching { mediaPlayer.subpictures().track() }.getOrDefault(-1)
-                return mediaPlayer.subpictures().trackDescriptions()
-                    .filter { it.id() >= 0 }
-                    .map { td ->
-                        val desc = td.description()?.takeIf { it.isNotBlank() } ?: "Subtitle ${td.id()}"
-                        SubtitleTrack(
-                            index = td.id(),
-                            id = td.id().toString(),
-                            label = desc,
-                            language = parseVlcTrackLanguage(desc),
-                            isSelected = td.id() == selectedId,
+                val descriptions = runCatching {
+                    mediaPlayer.subpictures().trackDescriptions().mapNotNull { td ->
+                        td?.let { DesktopVlcTrackDescription(id = it.id(), description = it.description()) }
+                    }
+                }.getOrDefault(emptyList())
+                val mediaTracks = runCatching {
+                    mediaPlayer.media().info()?.textTracks().orEmpty().map { info ->
+                        DesktopVlcMediaTrackInfo(
+                            id = info.id(),
+                            language = info.language(),
+                            description = info.description(),
+                            codecName = info.codecName(),
                         )
                     }
+                }.getOrDefault(emptyList())
+                val built = buildDesktopSubtitleTracks(
+                    descriptions = descriptions,
+                    mediaTracks = mediaTracks,
+                    selectedTrackId = selectedId,
+                )
+                if (built.isNotEmpty()) {
+                    cachedSubtitleTracksRef.set(built)
+                    return built
+                }
+                return cachedSubtitleTracksRef.get().map { it.copy(isSelected = it.index == selectedId) }
             }
 
-            override fun applyAudioLanguagePreferences(languages: List<String>) = Unit
+            override fun applyAudioLanguagePreferences(languages: List<String>) {
+                if (disposed.get() || preferredAudioAppliedRef.get() || languages.isEmpty()) return
+                val tracks = getAudioTracks()
+                if (tracks.isEmpty()) return
+                preferredAudioAppliedRef.set(true)
+                val preferred = findPreferredDesktopAudioTrack(tracks, languages) ?: return
+                if (!preferred.isSelected) {
+                    selectAudioTrack(preferred.index)
+                }
+            }
 
             override fun selectAudioTrack(index: Int) {
-                mediaPlayer.audio().setTrack(index)
-                emitSnapshot()
+                if (disposed.get()) return
+                runCatching { mediaPlayer.audio().setTrack(index) }
+                val cached = cachedAudioTracksRef.get()
+                if (cached.isNotEmpty()) {
+                    cachedAudioTracksRef.set(cached.map { it.copy(isSelected = it.index == index) })
+                }
+                emitSnapshot(force = true)
             }
 
             override fun selectSubtitleTrack(index: Int) {
-                mediaPlayer.subpictures().setTrack(index)
-                emitSnapshot()
+                if (disposed.get()) return
+                runCatching { mediaPlayer.subpictures().setTrack(index) }
+                val cached = cachedSubtitleTracksRef.get()
+                if (cached.isNotEmpty()) {
+                    cachedSubtitleTracksRef.set(cached.map { it.copy(isSelected = it.index == index) })
+                }
+                emitSnapshot(force = true)
             }
 
             override fun setSubtitleUri(url: String) {
-                mediaPlayer.subpictures().setSubTitleUri(url)
+                if (!disposed.get()) mediaPlayer.subpictures().setSubTitleUri(url)
             }
 
             override fun clearExternalSubtitle() {
-                mediaPlayer.subpictures().setTrack(-1)
+                if (!disposed.get()) mediaPlayer.subpictures().setTrack(-1)
             }
 
             override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
@@ -408,18 +601,24 @@ actual fun PlatformPlayerSurface(
 
         onDispose {
             disposed.set(true)
-            latestFrameRef.set(null)
-            mediaPlayer.events().removeMediaPlayerEventListener(listener)
-            mediaPlayer.controls().stop()
-            mediaPlayer.release()
-            holder.release()
-            frameBitmaps.forEach { runCatching { it.close() } }
+            runCatching { mediaPlayer.events().removeMediaPlayerEventListener(listener) }
+            frameTransfer.closeOnEdt()
+            // Never call blocking libvlc stop()/release() synchronously on the Swing EDT;
+            // doing so deadlocks window close ('X') or Back navigation while VLC threads wind down.
+            thread(isDaemon = true, name = "navplay-vlc-dispose") {
+                runCatching { mediaPlayer.controls().stop() }
+                runCatching { mediaPlayer.release() }
+                runCatching { holder.release() }
+            }
         }
     }
 
     LaunchedEffect(sourceUrl, sourceAudioUrl, initialPositionRequestKey) {
+        cachedAudioTracksRef.set(emptyList())
+        cachedSubtitleTracksRef.set(emptyList())
+        preferredAudioAppliedRef.set(false)
+        val mrl = resolveDesktopMediaSourceMrl(sourceUrl)
         val options = buildList {
-            add(":http-reconnect")
             sourceHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }?.value?.let {
                 add(":http-user-agent=$it")
             }
@@ -427,7 +626,7 @@ actual fun PlatformPlayerSurface(
                 add(":http-referrer=$it")
             }
             sourceAudioUrl?.takeIf { it.isNotBlank() }?.let {
-                add(":input-slave=$it")
+                add(":input-slave=${resolveDesktopMediaSourceMrl(it)}")
             }
         }.toTypedArray()
 
@@ -441,16 +640,16 @@ actual fun PlatformPlayerSurface(
         }
 
         if (playWhenReady) {
-            mediaPlayer.media().play(sourceUrl, *options)
+            mediaPlayer.media().play(mrl, *options)
         } else {
-            mediaPlayer.media().prepare(sourceUrl, *options)
+            mediaPlayer.media().prepare(mrl, *options)
         }
     }
 
     Canvas(modifier = modifier.fillMaxSize().background(Color.Black)) {
         @Suppress("UNUSED_VARIABLE")
         val tick = frameTick
-        val bmp = latestFrameRef.get() ?: return@Canvas
+        val bmp = frameTransfer.acquireComposeBitmapOnEdt() ?: return@Canvas
         val cw = size.width
         val ch = size.height
         val bw = bmp.width.toFloat().coerceAtLeast(1f)
@@ -469,6 +668,177 @@ actual fun PlatformPlayerSurface(
             dstSize = IntSize(dw, dh),
         )
     }
+}
+
+internal data class DesktopVlcTrackDescription(
+    val id: Int,
+    val description: String?,
+)
+
+internal data class DesktopVlcMediaTrackInfo(
+    val id: Int,
+    val language: String?,
+    val description: String?,
+    val codecName: String?,
+    val channels: Int = 0,
+)
+
+internal fun buildDesktopAudioTracks(
+    descriptions: List<DesktopVlcTrackDescription>,
+    mediaTracks: List<DesktopVlcMediaTrackInfo>,
+    selectedTrackId: Int,
+): List<AudioTrack> {
+    val validDescriptions = descriptions.filter { it.id >= 0 }
+    val validMediaTracks = mediaTracks.filter { it.id >= 0 }
+    val infoById = validMediaTracks.associateBy { it.id }
+    val singleFallbackInfo = if (validDescriptions.size == 1 && validMediaTracks.size == 1) {
+        validMediaTracks.first()
+    } else {
+        null
+    }
+    if (validDescriptions.isNotEmpty()) {
+        return validDescriptions.map { td ->
+            val info = infoById[td.id] ?: singleFallbackInfo
+            val rawDesc = td.description?.trim().orEmpty()
+            val infoDesc = info?.description?.trim().orEmpty()
+            val language = normalizeDesktopTrackLanguage(info?.language)
+                ?: parseVlcTrackLanguage(rawDesc)
+                ?: parseVlcTrackLanguage(infoDesc)
+            val baseLabel = when {
+                rawDesc.isNotBlank() -> rawDesc
+                infoDesc.isNotBlank() -> infoDesc
+                language != null -> language
+                else -> "Audio ${td.id}"
+            }
+            val metaSuffix = formatDesktopAudioMetaSuffix(info, baseLabel)
+            AudioTrack(
+                index = td.id,
+                id = td.id.toString(),
+                label = if (metaSuffix != null) "$baseLabel ($metaSuffix)" else baseLabel,
+                language = language,
+                isSelected = td.id == selectedTrackId,
+            )
+        }
+    }
+    return validMediaTracks.map { info ->
+        val language = normalizeDesktopTrackLanguage(info.language)
+            ?: parseVlcTrackLanguage(info.description)
+        val baseLabel = info.description?.trim()?.takeIf { it.isNotBlank() }
+            ?: language
+            ?: "Audio ${info.id}"
+        val metaSuffix = formatDesktopAudioMetaSuffix(info, baseLabel)
+        AudioTrack(
+            index = info.id,
+            id = info.id.toString(),
+            label = if (metaSuffix != null) "$baseLabel ($metaSuffix)" else baseLabel,
+            language = language,
+            isSelected = info.id == selectedTrackId,
+        )
+    }
+}
+
+internal fun buildDesktopSubtitleTracks(
+    descriptions: List<DesktopVlcTrackDescription>,
+    mediaTracks: List<DesktopVlcMediaTrackInfo>,
+    selectedTrackId: Int,
+): List<SubtitleTrack> {
+    val validDescriptions = descriptions.filter { it.id >= 0 }
+    val validMediaTracks = mediaTracks.filter { it.id >= 0 }
+    val infoById = validMediaTracks.associateBy { it.id }
+    val singleFallbackInfo = if (validDescriptions.size == 1 && validMediaTracks.size == 1) {
+        validMediaTracks.first()
+    } else {
+        null
+    }
+    if (validDescriptions.isNotEmpty()) {
+        return validDescriptions.map { td ->
+            val info = infoById[td.id] ?: singleFallbackInfo
+            val rawDesc = td.description?.trim().orEmpty()
+            val infoDesc = info?.description?.trim().orEmpty()
+            val language = normalizeDesktopTrackLanguage(info?.language)
+                ?: parseVlcTrackLanguage(rawDesc)
+                ?: parseVlcTrackLanguage(infoDesc)
+            val label = when {
+                rawDesc.isNotBlank() -> rawDesc
+                infoDesc.isNotBlank() -> infoDesc
+                language != null -> language
+                else -> "Subtitle ${td.id}"
+            }
+            SubtitleTrack(
+                index = td.id,
+                id = td.id.toString(),
+                label = label,
+                language = language,
+                isSelected = td.id == selectedTrackId,
+                isForced = label.contains("forced", ignoreCase = true),
+                formatBadge = subtitleFormatBadgeForCodec(info?.codecName),
+            )
+        }
+    }
+    return validMediaTracks.map { info ->
+        val language = normalizeDesktopTrackLanguage(info.language)
+            ?: parseVlcTrackLanguage(info.description)
+        val label = info.description?.trim()?.takeIf { it.isNotBlank() }
+            ?: language
+            ?: "Subtitle ${info.id}"
+        SubtitleTrack(
+            index = info.id,
+            id = info.id.toString(),
+            label = label,
+            language = language,
+            isSelected = info.id == selectedTrackId,
+            isForced = label.contains("forced", ignoreCase = true),
+            formatBadge = subtitleFormatBadgeForCodec(info.codecName),
+        )
+    }
+}
+
+internal fun findPreferredDesktopAudioTrack(
+    tracks: List<AudioTrack>,
+    targetLanguages: List<String>,
+): AudioTrack? {
+    for (target in targetLanguages) {
+        val normalizedTarget = normalizeLanguageCode(target) ?: continue
+        val match = tracks.firstOrNull { track ->
+            val trackCode = normalizeLanguageCode(track.language)
+                ?: normalizeLanguageCode(parseVlcTrackLanguage(track.label))
+            trackCode == normalizedTarget ||
+                track.label.contains(target, ignoreCase = true)
+        }
+        if (match != null) return match
+    }
+    return null
+}
+
+private fun normalizeDesktopTrackLanguage(raw: String?): String? {
+    val trimmed = raw?.trim()?.takeIf { it.isNotBlank() && !it.equals("und", ignoreCase = true) }
+        ?: return null
+    return trimmed
+}
+
+private fun formatDesktopAudioMetaSuffix(
+    info: DesktopVlcMediaTrackInfo?,
+    existingLabel: String,
+): String? {
+    if (info == null) return null
+    val parts = buildList {
+        val codec = info.codecName?.trim()?.uppercase()?.takeIf {
+            it.isNotBlank() && !existingLabel.contains(it, ignoreCase = true)
+        }
+        if (codec != null) add(codec)
+        val channels = when (info.channels) {
+            1 -> "Mono"
+            2 -> "Stereo"
+            6 -> "5.1"
+            8 -> "7.1"
+            in 3..32 -> "${info.channels}ch"
+            else -> null
+        }
+        if (channels != null && !existingLabel.contains(channels, ignoreCase = true)) {
+            add(channels)
+        }
+    }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" ")
 }
 
 private val VLC_TRACK_LANG_REGEX = Regex("\\[([^\\]]+)]")

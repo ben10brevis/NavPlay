@@ -44,6 +44,10 @@ class SettingsNavigationTest {
             assertTrue(PlaybackSection.Interface in ios)
         }
         assertTrue(PlaybackSection.P2p in visiblePlaybackSections(false, AndroidPlaybackEngine.Auto, true))
+        val desktop = visiblePlaybackSections(ios = false, engine = AndroidPlaybackEngine.Auto, p2pVisible = false, desktop = true)
+        assertFalse(PlaybackSection.Video in desktop)
+        assertFalse(PlaybackSection.Buffer in desktop)
+        assertTrue(PlaybackSection.Player in desktop)
     }
 
     @Test

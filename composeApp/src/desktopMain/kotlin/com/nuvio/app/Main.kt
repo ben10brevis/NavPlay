@@ -18,6 +18,11 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import kotlin.concurrent.thread
+import kotlin.system.exitProcess
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.app_icon_original
+import org.jetbrains.compose.resources.painterResource
 
 fun main() {
     System.setProperty("java.net.preferIPv4Stack", "true")
@@ -40,8 +45,16 @@ fun main() {
         )
 
         Window(
-            onCloseRequest = ::exitApplication,
+            onCloseRequest = {
+                // Force-exit watchdog ensures clicking 'X' always terminates even if a native/network thread lingers.
+                thread(isDaemon = true, name = "navplay-exit-watchdog") {
+                    runCatching { Thread.sleep(450L) }
+                    exitProcess(0)
+                }
+                exitApplication()
+            },
             title = "NavPlay",
+            icon = painterResource(Res.drawable.app_icon_original),
             state = windowState,
             onKeyEvent = { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.F11) {
@@ -65,4 +78,5 @@ fun main() {
             }
         }
     }
+    exitProcess(0)
 }

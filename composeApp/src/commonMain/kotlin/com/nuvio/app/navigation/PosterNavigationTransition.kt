@@ -92,7 +92,7 @@ private fun PosterNavigationEntry(
                 }
             }.background(MaterialTheme.colorScheme.background),
         ) {
-            if (openingRequest == null || openingRequest.contentReady) {
+            if (openingRequest == null || openingRequest.contentReady || state.active !== openingRequest) {
                 content()
             }
             if (incoming) {

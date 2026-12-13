@@ -28,6 +28,7 @@ import com.nuvio.app.features.player.SubtitleLanguageOption
 import com.nuvio.app.features.player.hasPreferredSubtitleLanguage
 import com.nuvio.app.features.player.languageLabelForCode
 import com.nuvio.app.features.player.toStorageHexString
+import com.nuvio.app.isDesktopPlatform
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -73,11 +74,13 @@ internal fun PlaybackSubtitleSettings(
                     isTablet = isTablet,
                     enabled = !settings.externalPlayerEnabled,
                 )
-                SettingsGroupDivider(isTablet = isTablet)
-                AudioSyncPlaybackSettingsRows(
-                    isTablet = isTablet,
-                    enabled = !settings.externalPlayerEnabled,
-                )
+                if (!isDesktopPlatform) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    AudioSyncPlaybackSettingsRows(
+                        isTablet = isTablet,
+                        enabled = !settings.externalPlayerEnabled,
+                    )
+                }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_subtitle_strip_sdh),
@@ -141,7 +144,7 @@ internal fun PlaybackSubtitleSettings(
                 enabled = subtitleRenderingEnabled,
                 onStyleChanged = PlayerSettingsRepository::setSubtitleStyle,
             )
-            val showLibassSettings = !isIos && settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv
+            val showLibassSettings = !isIos && !isDesktopPlatform && settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv
             if (showLibassSettings) {
                 SettingsGroup(isTablet = isTablet) {
                     SettingsSwitchRow(

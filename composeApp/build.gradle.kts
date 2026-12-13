@@ -330,8 +330,8 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
     }
     appVersionName.set(releaseAppVersionName)
     appVersionCode.set(releaseAppVersionCode)
-    supabaseUrl.set(runtimeConfigValue("NUVIO_SUPABASE_URL"))
-    supabaseAnonKey.set(runtimeConfigValue("NUVIO_SUPABASE_ANON_KEY"))
+    supabaseUrl.set(runtimeConfigValue("NUVIO_SUPABASE_URL", "https://pposrzjomkpodoqqlqis.supabase.co"))
+    supabaseAnonKey.set(runtimeConfigValue("NUVIO_SUPABASE_ANON_KEY", "sb_publishable_00FFwc4-gI7k7jDkHud01g_CgzyeWEw"))
     supabaseFallbackUrl.set(runtimeConfigValue("NUVIO_SUPABASE_FALLBACK_URL"))
     sentryDsn.set(runtimeConfigValue("SENTRY_DSN"))
     tmdbApiKey.set(runtimeConfigValue("TMDB_API_KEY"))
@@ -664,15 +664,14 @@ compose.desktop {
     application {
         mainClass = "com.nuvio.app.MainKt"
         jvmArgs(
-            "-Xmx128m",
-            "-Xms24m",
-            "-XX:+UseSerialGC",
-            "-XX:ReservedCodeCacheSize=48m",
-            "-XX:MaxDirectMemorySize=48m",
-            "-XX:MaxMetaspaceSize=96m",
-            "-XX:MinHeapFreeRatio=15",
-            "-XX:MaxHeapFreeRatio=50",
-            "-XX:SoftRefLRUPolicyMSPerMB=25",
+            "-Xmx512m",
+            "-Xms64m",
+            "-XX:+UseG1GC",
+            "-XX:MaxGCPauseMillis=20",
+            "-XX:ReservedCodeCacheSize=96m",
+            "-XX:MaxDirectMemorySize=256m",
+            "-XX:MaxMetaspaceSize=160m",
+            "-XX:SoftRefLRUPolicyMSPerMB=50",
             "-Djava.net.preferIPv4Stack=true",
             "-Dorg.jetbrains.skiko.maxSwapchainCount=2",
             "--enable-native-access=ALL-UNNAMED",
@@ -683,11 +682,12 @@ compose.desktop {
             packageVersion = desktopPackageVersion
             description = "NavPlay Native Streaming Application"
             vendor = "NavPlay"
-            modules("java.instrument", "java.management", "java.naming", "java.net.http", "java.prefs", "java.sql", "jdk.unsupported")
+            modules("java.instrument", "java.management", "java.naming", "java.net.http", "java.prefs", "java.sql", "jdk.crypto.ec", "jdk.unsupported")
             windows {
                 menuGroup = "NavPlay"
                 shortcut = true
                 perUserInstall = true
+                iconFile.set(project.file("src/desktopMain/resources/navplay.ico"))
             }
         }
     }
