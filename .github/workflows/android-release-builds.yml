@@ -349,11 +349,16 @@ jobs:
       (needs.build-desktop.result == 'success' || needs.build-desktop.result == 'skipped') &&
       (needs.build-android-full.result == 'success' || needs.build-android-lite.result == 'success' || needs.build-tv.result == 'success' || needs.build-desktop.result == 'success')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.prepare.outputs.tag }}
-      PRERELEASE: ${{ (github.event_name == 'push' && contains(needs.prepare.outputs.tag, 'beta')) || inputs.prerelease == true }}
+      PRERELEASE: ${{ contains(needs.prepare.outputs.tag, 'beta') || inputs.prerelease == true }}
       MANUAL_CHANGELOG: ${{ inputs.changelog }}
+      RELEASE_BRANCH: ${{ github.ref_name }}
+      EVENT_NAME: ${{ github.event_name }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -380,7 +385,10 @@ jobs:
               gh release edit "${TAG}" --notes-file release_notes.md
             fi
           else
-            flags=(--title "NavPlay ${TAG}" --target "${GITHUB_SHA}")
+            flags=(--title "NavPlay ${TAG}")
+            if [[ "${EVENT_NAME}" == "workflow_dispatch" ]] && ! git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+              flags+=(--target "${RELEASE_BRANCH}")
+            fi
             if [[ -n "${MANUAL_CHANGELOG}" ]]; then
               printf '%s\n' "${MANUAL_CHANGELOG}" > release_notes.md
               flags+=(--notes-file release_notes.md)
