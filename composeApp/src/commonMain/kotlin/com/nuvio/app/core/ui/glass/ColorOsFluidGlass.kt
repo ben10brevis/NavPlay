@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.appearance.NavPlayDragMotionQuality
+import com.nuvio.app.isDesktopPlatform
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -44,7 +45,8 @@ fun Modifier.colorOsLiveBlurGlass(
 ): Modifier {
     val appearance = LocalAppearanceSettings.current
     val style = LocalGlassStyle.current
-    val blurWanted = forceLiveBlur ?: (appearance.playerControlsLiveBlurEnabled && appearance.liveBlurEverywhereEnabled)
+    val blurWanted = !isDesktopPlatform &&
+        (forceLiveBlur ?: (appearance.playerControlsLiveBlurEnabled && appearance.liveBlurEverywhereEnabled))
     val canBlur = blurWanted &&
         style.enabled &&
         !style.reduceTransparency &&

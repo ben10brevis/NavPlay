@@ -50,8 +50,8 @@ import org.jetbrains.compose.resources.painterResource
 import kotlin.math.abs
 
 private fun jellyTabLabelStyle(compactSize: Boolean, active: Boolean) = TextStyle(
-    fontSize = if (compactSize) 12.sp else 13.sp,
-    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+    fontSize = if (compactSize) 11.sp else 11.5.sp,
+    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
     textAlign = TextAlign.Center,
 )
 
@@ -119,7 +119,7 @@ internal fun JellyTabRow(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth()
                                 .wrapContentHeight(Alignment.Top, unbounded = true)
-                                .padding(horizontal = 4.dp),
+                                .padding(horizontal = 2.dp),
                         )
                     }
                 }

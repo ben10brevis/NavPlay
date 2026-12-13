@@ -56,8 +56,7 @@ internal fun availableAvatarCatalog(
     memberCatalog: List<AvatarCatalogItem>,
     hasMemberAccess: Boolean,
 ): List<AvatarCatalogItem> = (
-    NavPlayDefaultAvatars.catalog +
-        standardCatalog +
+    (if (standardCatalog.isEmpty()) NavPlayDefaultAvatars.catalog else standardCatalog) +
         if (hasMemberAccess) memberCatalog else emptyList()
     ).distinctBy { it.id }
 
@@ -265,9 +264,9 @@ object AvatarRepository {
 
     private fun publishCatalog() {
         _avatars.value = availableAvatarCatalog(
-            standardCatalog = standardCatalog,
-            memberCatalog = memberCatalog,
-            hasMemberAccess = hasMemberAccess,
+            standardCatalog = emptyList(),
+            memberCatalog = emptyList(),
+            hasMemberAccess = false,
         )
     }
 }

@@ -350,6 +350,17 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         }
     }
 
+    LaunchedEffect(showAudioModal, showSubtitleModal, playerController) {
+        if ((!showAudioModal && !showSubtitleModal) || playerController == null) return@LaunchedEffect
+        repeat(8) {
+            refreshTracks()
+            val audioReady = !showAudioModal || audioTracks.isNotEmpty()
+            val subtitleReady = !showSubtitleModal || subtitleTracks.isNotEmpty()
+            if (audioReady && subtitleReady) return@LaunchedEffect
+            delay(250)
+        }
+    }
+
     LaunchedEffect(playbackSnapshot.isLoading, playerController, playerControllerSourceUrl, activeSourceUrl) {
         if (!playbackSnapshot.isLoading) loadChaptersIfNeeded()
     }

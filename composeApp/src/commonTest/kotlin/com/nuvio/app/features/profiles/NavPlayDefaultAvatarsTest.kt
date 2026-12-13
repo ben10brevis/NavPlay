@@ -9,9 +9,9 @@ class NavPlayDefaultAvatarsTest {
     fun builtInAvatarsHaveUniqueIdsAndNames() {
         val ids = NavPlayDefaultAvatars.presets.map { it.id }.toSet()
         val names = NavPlayDefaultAvatars.presets.map { it.displayName }.toSet()
-        assertEquals(12, NavPlayDefaultAvatars.presets.size)
-        assertEquals(12, ids.size)
-        assertEquals(12, names.size)
+        assertEquals(20, NavPlayDefaultAvatars.presets.size)
+        assertEquals(20, ids.size)
+        assertEquals(20, names.size)
     }
 
     @Test
@@ -27,7 +27,7 @@ class NavPlayDefaultAvatarsTest {
             memberCatalog = emptyList(),
             hasMemberAccess = false,
         )
-        assertTrue(catalog.size >= 12)
-        assertEquals(NavPlayDefaultAvatars.catalog.map { it.id }, catalog.take(12).map { it.id })
+        assertTrue(catalog.size >= 20)
+        assertEquals(NavPlayDefaultAvatars.catalog.map { it.id }, catalog.take(20).map { it.id })
     }
 }

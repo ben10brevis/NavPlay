@@ -261,11 +261,18 @@ internal fun PlayerScreenRuntime.handleDoubleTapSeek(direction: PlayerSeekDirect
 
 internal fun PlayerScreenRuntime.cycleResizeMode() {
     val nextMode = resizeMode.next()
-    resizeMode = nextMode
-    lastSyncedSettingsResizeMode = nextMode
-    PlayerSettingsRepository.setResizeMode(nextMode)
+    setResizeMode(nextMode)
+}
+
+internal fun PlayerScreenRuntime.setResizeMode(mode: PlayerResizeMode) {
+    resizeMode = mode
+    lastSyncedSettingsResizeMode = mode
+    PlayerSettingsRepository.setResizeMode(mode)
+    if (mode == PlayerResizeMode.Fit) {
+        videoZoomScale = 1.0f
+    }
     showGestureMessage(
-        when (nextMode) {
+        when (mode) {
             PlayerResizeMode.Fit -> resizeModeFitLabel
             PlayerResizeMode.Fill -> resizeModeFillLabel
             PlayerResizeMode.Zoom -> resizeModeZoomLabel
@@ -274,15 +281,26 @@ internal fun PlayerScreenRuntime.cycleResizeMode() {
     controlsVisible = true
 }
 
+internal fun PlayerScreenRuntime.setVideoZoomScale(scale: Float) {
+    videoZoomScale = scale.coerceIn(1.0f, 2.5f)
+    controlsVisible = true
+}
+
 internal fun PlayerScreenRuntime.cyclePlaybackSpeed() {
     if (partyBlocksControl()) return
     val speeds = listOf(1f, 1.25f, 1.5f, 2f)
     val current = playbackSnapshot.playbackSpeed
     val next = speeds.firstOrNull { it > current + 0.01f } ?: speeds.first()
+    setPlaybackSpeed(next)
+}
+
+internal fun PlayerScreenRuntime.setPlaybackSpeed(speed: Float) {
+    if (partyBlocksControl()) return
+    val clamped = speed.coerceIn(0.25f, 3f)
     partyRateNudge = null
-    playerController?.setPlaybackSpeed(next)
-    publishPartyPlayback(rate = next)
-    showGestureMessage(formatPlaybackSpeedLabel(next))
+    playerController?.setPlaybackSpeed(clamped)
+    publishPartyPlayback(rate = clamped)
+    showGestureMessage(formatPlaybackSpeedLabel(clamped))
     controlsVisible = true
 }
 

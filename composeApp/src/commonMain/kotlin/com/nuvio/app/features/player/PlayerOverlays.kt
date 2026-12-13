@@ -109,39 +109,79 @@ internal fun GestureFeedbackPill(
         stringResource(resource, *feedback.secondaryMessageArgs.toTypedArray())
     } ?: feedback.secondaryMessage
 
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(backgroundColor)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(iconBackgroundColor),
-            contentAlignment = Alignment.Center,
+    if (feedback.isDanger) {
+        Row(
+            modifier = modifier
+                .clip(RoundedCornerShape(24.dp))
+                .background(backgroundColor)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-        Text(
-            text = messageText,
-            style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.SemiBold),
-            color = Color.White,
-        )
-        secondaryMessageText?.let { secondaryMessage ->
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(iconBackgroundColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
             Text(
-                text = secondaryMessage,
-                style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontWeight = FontWeight.SemiBold),
-                color = feedback.secondaryMessageColor ?: Color.White.copy(alpha = 0.92f),
+                text = messageText,
+                style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.SemiBold),
+                color = Color.White,
             )
+            secondaryMessageText?.let { secondaryMessage ->
+                Text(
+                    text = secondaryMessage,
+                    style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontWeight = FontWeight.SemiBold),
+                    color = feedback.secondaryMessageColor ?: Color.White.copy(alpha = 0.92f),
+                )
+            }
+        }
+    } else {
+        LiquidGlassCapsule(
+            modifier = modifier,
+            shape = RoundedCornerShape(24.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(iconBackgroundColor),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Text(
+                    text = messageText,
+                    style = MaterialTheme.nuvioTypeScale.bodyLg.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White,
+                )
+                secondaryMessageText?.let { secondaryMessage ->
+                    Text(
+                        text = secondaryMessage,
+                        style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontWeight = FontWeight.SemiBold),
+                        color = feedback.secondaryMessageColor ?: Color.White.copy(alpha = 0.92f),
+                    )
+                }
+            }
         }
     }
 }

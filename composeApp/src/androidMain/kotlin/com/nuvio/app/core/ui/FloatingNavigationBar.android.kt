@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,7 +110,11 @@ internal actual fun FloatingNavigationBar(
         },
         label = "jelly_labels",
     )
-    val iconSize = if (compactSize) 24.dp else 28.dp
+    val isDynamicIslandSplit = appearance.navBarDynamicIslandEnabled &&
+        !compactSize &&
+        items.size >= 2 &&
+        labelFraction > 0.5f
+    val iconSize = if (compactSize) 24.dp else 26.dp
     val labelHeight = jellyTabLabelHeight(items, compactSize)
     val configuredBaseHeight = appearance.navBarHeightDp.dp
     val trackHeight = maxOf(
@@ -117,12 +123,8 @@ internal actual fun FloatingNavigationBar(
     )
     val navCornerShape = RoundedCornerShape(appearance.navBarCornerRadiusDp.coerceIn(0, 50).dp)
     val widthFraction = appearance.navBarWidthFraction.coerceIn(0.72f, 1.0f)
-    val maxBarWidth = 400.dp * widthFraction
-    val horizontalPadding = (58.dp - 30.dp * labelFraction) * widthFraction
-    val isDynamicIslandSplit = appearance.navBarDynamicIslandEnabled &&
-        !compactSize &&
-        items.size >= 2 &&
-        labelFraction > 0.5f
+    val maxBarWidth = 420.dp * widthFraction
+    val horizontalPadding = (50.dp - 34.dp * labelFraction) * widthFraction
     val splitFraction by animateFloatAsState(
         targetValue = if (isDynamicIslandSplit) 1f else 0f,
         animationSpec = if (appearance.animationsEnabled) {
@@ -134,7 +136,7 @@ internal actual fun FloatingNavigationBar(
     )
     val splitGap = (10f * splitFraction).dp
     val metaballBlendK = if (splitFraction < 0.02f) {
-        16.dp
+        0.dp
     } else {
         (kotlin.math.sin(splitFraction.toDouble() * kotlin.math.PI) * 26.0).toFloat().dp
     }
@@ -143,7 +145,10 @@ internal actual fun FloatingNavigationBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(contentPadding)
-            .padding(horizontal = horizontalPadding),
+            .padding(horizontal = horizontalPadding)
+            .graphicsLayer {
+                translationY = 4.dp.toPx() * (1f - labelFraction)
+            },
         contentAlignment = Alignment.BottomCenter,
     ) {
         if (appearance.navBarDynamicIslandEnabled && !compactSize && items.size >= 2) {
@@ -152,40 +157,55 @@ internal actual fun FloatingNavigationBar(
             val densityLocal = LocalDensity.current
             val trackHeightPx = with(densityLocal) { trackHeight.toPx() }
             val gapPx = with(densityLocal) { splitGap.toPx() }
-            val outsetPx = with(densityLocal) { 20.dp.toPx() }
-            var containerSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-            val isMorphing = splitFraction < 0.98f
+            val isUnifiedGlass = splitFraction < 0.98f
+            val isMergedCapsule = splitFraction <= 0.02f
 
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .widthIn(max = maxBarWidth)
                     .fillMaxWidth()
-                    .height(trackHeight)
-                    .onSizeChanged { containerSize = it },
+                    .height(trackHeight),
             ) {
-                // During split/merge transition, render unified WWDC25 sminPoly metaball glass bridge
-                if (isMorphing && containerSize.width > 0 && containerSize.height > 0) {
-                    val totalW = containerSize.width.toFloat()
-                    val circleW = trackHeightPx * splitFraction + (totalW / items.size) * (1f - splitFraction)
-                    val mainW = (totalW - circleW - gapPx).coerceAtLeast(trackHeightPx)
-                    val r1 = Rect(outsetPx, outsetPx, outsetPx + mainW, outsetPx + trackHeightPx)
-                    val r2 = Rect(
-                        outsetPx + totalW - circleW,
-                        outsetPx,
-                        outsetPx + totalW,
-                        outsetPx + trackHeightPx,
-                    )
-                    GlassBarSurface(
-                        hazeState = hazeState,
-                        modifier = Modifier.matchParentSize(),
-                        glowStrength = glowStrength,
-                        cornerRadiusDp = trackHeight / 2,
-                        material = GlassMaterialMode.REGULAR,
-                        shape1Rect = r1,
-                        shape2Rect = r2,
-                        radius2Dp = trackHeight / 2,
-                        blendKDp = metaballBlendK,
-                    )
+                val mergedSlotWidth = maxWidth / items.size
+                val detachedWidth = trackHeight * splitFraction + mergedSlotWidth * (1f - splitFraction)
+                val detachedWidthPx = with(densityLocal) { detachedWidth.toPx() }
+                val totalW = with(densityLocal) { maxWidth.toPx() }
+
+                // During merge / split transition, render unified sminPoly metaball or merged single capsule
+                if (isUnifiedGlass && totalW > 0f) {
+                    if (isMergedCapsule) {
+                        GlassBarSurface(
+                            hazeState = hazeState,
+                            modifier = Modifier.matchParentSize(),
+                            glowStrength = glowStrength,
+                            cornerRadiusDp = trackHeight / 2,
+                            material = GlassMaterialMode.REGULAR,
+                            shape1Rect = Rect(0f, 0f, totalW, trackHeightPx),
+                            shape2Rect = null,
+                            radius2Dp = trackHeight / 2,
+                            blendKDp = 0.dp,
+                        )
+                    } else {
+                        val mainW = (totalW - detachedWidthPx - gapPx).coerceAtLeast(trackHeightPx)
+                        val r1 = Rect(0f, 0f, mainW, trackHeightPx)
+                        val r2 = Rect(
+                            totalW - detachedWidthPx,
+                            0f,
+                            totalW,
+                            trackHeightPx,
+                        )
+                        GlassBarSurface(
+                            hazeState = hazeState,
+                            modifier = Modifier.matchParentSize(),
+                            glowStrength = glowStrength,
+                            cornerRadiusDp = trackHeight / 2,
+                            material = GlassMaterialMode.REGULAR,
+                            shape1Rect = r1,
+                            shape2Rect = r2,
+                            radius2Dp = trackHeight / 2,
+                            blendKDp = metaballBlendK,
+                        )
+                    }
                 }
 
                 Row(
@@ -206,11 +226,13 @@ internal actual fun FloatingNavigationBar(
                         glowStrength = glowStrength,
                         accentColor = accentColor,
                         selectedSurface = selectedSurface,
-                        drawOwnGlass = !isMorphing,
+                        drawOwnGlass = !isUnifiedGlass,
                     )
                     JellyFloatingBarPill(
                         items = listOf(detachedItem),
-                        modifier = Modifier.size(trackHeight),
+                        modifier = Modifier
+                            .width(detachedWidth)
+                            .height(trackHeight),
                         labelFraction = if (detachedItem.isSearch) 0f else labelFraction,
                         compactSize = compactSize,
                         iconSize = iconSize,
@@ -219,7 +241,7 @@ internal actual fun FloatingNavigationBar(
                         glowStrength = glowStrength,
                         accentColor = accentColor,
                         selectedSurface = selectedSurface,
-                        drawOwnGlass = !isMorphing,
+                        drawOwnGlass = !isUnifiedGlass,
                     )
                 }
             }

@@ -1,39 +1,19 @@
 package com.nuvio.app.features.profiles
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Diamond
-import androidx.compose.material.icons.rounded.Eco
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.NightlightRound
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 
 @Immutable
 data class NavPlayAvatarPreset(
@@ -41,7 +21,8 @@ data class NavPlayAvatarPreset(
     val displayName: String,
     val primaryHex: String,
     val secondaryHex: String,
-    val icon: ImageVector,
+    val drawableRes: DrawableResource,
+    val category: String = "navplay",
 ) {
     val primaryColor: Color get() = parseHexColor(primaryHex)
     val secondaryColor: Color get() = parseHexColor(secondaryHex)
@@ -50,7 +31,7 @@ data class NavPlayAvatarPreset(
         id = id,
         displayName = displayName,
         storagePath = "",
-        category = "navplay",
+        category = category,
         sortOrder = sortOrder,
         isActive = true,
         bgColor = primaryHex,
@@ -62,88 +43,164 @@ object NavPlayDefaultAvatars {
 
     val presets: List<NavPlayAvatarPreset> = listOf(
         NavPlayAvatarPreset(
-            id = "${ID_PREFIX}aurora",
-            displayName = "Aurora",
-            primaryHex = "#9D4EDD",
-            secondaryHex = "#38BDF8",
-            icon = Icons.Rounded.AutoAwesome,
+            id = "${ID_PREFIX}simba",
+            displayName = "Simba",
+            primaryHex = "#D97706",
+            secondaryHex = "#F59E0B",
+            drawableRes = Res.drawable.avatar_simba,
+            category = "Disney",
         ),
         NavPlayAvatarPreset(
-            id = "${ID_PREFIX}nova",
-            displayName = "Nova",
+            id = "${ID_PREFIX}mal",
+            displayName = "Mal",
+            primaryHex = "#9333EA",
+            secondaryHex = "#A855F7",
+            drawableRes = Res.drawable.avatar_mal,
+            category = "Disney",
+        ),
+        NavPlayAvatarPreset(
+            id = "${ID_PREFIX}olaf",
+            displayName = "Olaf",
             primaryHex = "#38BDF8",
-            secondaryHex = "#6366F1",
-            icon = Icons.Rounded.Bolt,
+            secondaryHex = "#E0F2FE",
+            drawableRes = Res.drawable.avatar_olaf,
+            category = "Disney",
         ),
         NavPlayAvatarPreset(
-            id = "${ID_PREFIX}cyber",
-            displayName = "Cyber",
-            primaryHex = "#6366F1",
-            secondaryHex = "#00D4FF",
-            icon = Icons.Rounded.Memory,
+            id = "${ID_PREFIX}jack",
+            displayName = "Jack Skellington",
+            primaryHex = "#475569",
+            secondaryHex = "#94A3B8",
+            drawableRes = Res.drawable.avatar_jack,
+            category = "Disney",
         ),
         NavPlayAvatarPreset(
-            id = "${ID_PREFIX}director",
-            displayName = "Director",
-            primaryHex = "#F43F5E",
-            secondaryHex = "#9D4EDD",
-            icon = Icons.Rounded.Movie,
+            id = "${ID_PREFIX}mickey",
+            displayName = "Mickey Mouse",
+            primaryHex = "#DC2626",
+            secondaryHex = "#F59E0B",
+            drawableRes = Res.drawable.avatar_mickey,
+            category = "Disney",
         ),
         NavPlayAvatarPreset(
-            id = "${ID_PREFIX}cosmos",
-            displayName = "Cosmos",
-            primaryHex = "#0EA5E9",
+            id = "${ID_PREFIX}ironman",
+            displayName = "Iron Man",
+            primaryHex = "#B91C1C",
+            secondaryHex = "#F59E0B",
+            drawableRes = Res.drawable.avatar_ironman,
+            category = "Marvel",
+        ),
+        NavPlayAvatarPreset(
+            id = "${ID_PREFIX}hulk",
+            displayName = "Hulk",
+            primaryHex = "#15803D",
+            secondaryHex = "#4ADE80",
+            drawableRes = Res.drawable.avatar_hulk,
+            category = "Marvel",
+        ),
+        NavPlayAvatarPreset(
+            id = "${ID_PREFIX}spiderman",
+            displayName = "Spider-Man",
+            primaryHex = "#DC2626",
+            secondaryHex = "#2563EB",
+            drawableRes = Res.drawable.avatar_spiderman,
+            category = "Marvel",
+        ),
+        NavPlayAvatarPreset(
+            id = "${ID_PREFIX}blackpanther",
+            displayName = "Black Panther",
+            primaryHex = "#6D28D9",
+            secondaryHex = "#312E81",
+            drawableRes = Res.drawable.avatar_blackpanther,
+            category = "Marvel",
+        ),
+        NavPlayAvatarPreset(
+            id = "${ID_PREFIX}mandalorian",
+            displayName = "Mandalorian",
+            primaryHex = "#64748B",
+            secondaryHex = "#94A3B8",
+            drawableRes = Res.drawable.avatar_mandalorian,
+            category = "Star Wars",
+        ),
+        NavPlayAvatarPreset(
+            id = "${ID_PREFIX}darth_vader",
+            displayName = "Darth Vader",
+            primaryHex = "#1E293B",
+            secondaryHex = "#475569",
+            drawableRes = Res.drawable.avatar_darth_vader,
+            category = "Star Wars",
+        ),
+        NavPlayAvatarPreset(
+            id = "${ID_PREFIX}neytiri",
+            displayName = "Neytiri",
+            primaryHex = "#0284C7",
             secondaryHex = "#22D3EE",
-            icon = Icons.Rounded.Public,
+            drawableRes = Res.drawable.avatar_neytiri,
+            category = "Featured",
         ),
         NavPlayAvatarPreset(
-            id = "${ID_PREFIX}crimson",
-            displayName = "Crimson",
-            primaryHex = "#EF4444",
-            secondaryHex = "#F97316",
-            icon = Icons.Rounded.LocalFireDepartment,
-        ),
-        NavPlayAvatarPreset(
-            id = "${ID_PREFIX}emerald",
-            displayName = "Emerald",
-            primaryHex = "#10B981",
-            secondaryHex = "#14B8A6",
-            icon = Icons.Rounded.Eco,
-        ),
-        NavPlayAvatarPreset(
-            id = "${ID_PREFIX}gold",
-            displayName = "Cinema Gold",
-            primaryHex = "#F59E0B",
-            secondaryHex = "#FBBF24",
-            icon = Icons.Rounded.Star,
-        ),
-        NavPlayAvatarPreset(
-            id = "${ID_PREFIX}nebula",
-            displayName = "Nebula",
-            primaryHex = "#EC4899",
-            secondaryHex = "#8B5CF6",
-            icon = Icons.Rounded.RocketLaunch,
-        ),
-        NavPlayAvatarPreset(
-            id = "${ID_PREFIX}prism",
-            displayName = "Prism",
-            primaryHex = "#8B5CF6",
-            secondaryHex = "#06B6D4",
-            icon = Icons.Rounded.Diamond,
-        ),
-        NavPlayAvatarPreset(
-            id = "${ID_PREFIX}obsidian",
-            displayName = "Obsidian",
+            id = "${ID_PREFIX}kylo_ren",
+            displayName = "Kylo Ren",
             primaryHex = "#334155",
-            secondaryHex = "#6366F1",
-            icon = Icons.Rounded.NightlightRound,
+            secondaryHex = "#EF4444",
+            drawableRes = Res.drawable.avatar_kylo_ren,
+            category = "Star Wars",
         ),
         NavPlayAvatarPreset(
-            id = "${ID_PREFIX}zenith",
-            displayName = "Zenith",
-            primaryHex = "#14B8A6",
-            secondaryHex = "#3B82F6",
-            icon = Icons.Rounded.Explore,
+            id = "${ID_PREFIX}bb8",
+            displayName = "BB-8",
+            primaryHex = "#EA580C",
+            secondaryHex = "#FDBA74",
+            drawableRes = Res.drawable.avatar_bb8,
+            category = "Star Wars",
+        ),
+        NavPlayAvatarPreset(
+            id = "${ID_PREFIX}pawan_kalyan",
+            displayName = "Pawan Kalyan",
+            primaryHex = "#0D9488",
+            secondaryHex = "#DC2626",
+            drawableRes = Res.drawable.avatar_pawan_kalyan,
+            category = "Icons",
+        ),
+        NavPlayAvatarPreset(
+            id = "${ID_PREFIX}mahesh_babu",
+            displayName = "Mahesh Babu",
+            primaryHex = "#334155",
+            secondaryHex = "#38BDF8",
+            drawableRes = Res.drawable.avatar_mahesh_babu,
+            category = "Icons",
+        ),
+        NavPlayAvatarPreset(
+            id = "${ID_PREFIX}jr_ntr",
+            displayName = "Jr NTR",
+            primaryHex = "#0369A1",
+            secondaryHex = "#60A5FA",
+            drawableRes = Res.drawable.avatar_jr_ntr,
+            category = "Icons",
+        ),
+        NavPlayAvatarPreset(
+            id = "${ID_PREFIX}ram_charan",
+            displayName = "Ram Charan",
+            primaryHex = "#2563EB",
+            secondaryHex = "#60A5FA",
+            drawableRes = Res.drawable.avatar_ram_charan,
+            category = "Icons",
+        ),
+        NavPlayAvatarPreset(
+            id = "${ID_PREFIX}prabhas",
+            displayName = "Prabhas",
+            primaryHex = "#1E293B",
+            secondaryHex = "#64748B",
+            drawableRes = Res.drawable.avatar_prabhas,
+            category = "Icons",
+        ),
+        NavPlayAvatarPreset(
+            id = "${ID_PREFIX}allu_arjun",
+            displayName = "Allu Arjun",
+            primaryHex = "#16A34A",
+            secondaryHex = "#F59E0B",
+            drawableRes = Res.drawable.avatar_allu_arjun,
+            category = "Icons",
         ),
     )
 
@@ -171,40 +228,12 @@ fun NavPlayAvatarBadge(
     modifier: Modifier = Modifier,
     iconFraction: Float = 0.50f,
 ) {
-    val primary = preset.primaryColor
-    val secondary = preset.secondaryColor
-    BoxWithConstraints(
-        modifier = modifier
-            .clip(CircleShape)
-            .drawWithCache {
-                val bgBrush = Brush.linearGradient(
-                    colors = listOf(primary, secondary),
-                    start = Offset.Zero,
-                    end = Offset(size.width, size.height),
-                )
-                val sheenBrush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.28f),
-                        Color.Transparent,
-                    ),
-                    startY = 0f,
-                    endY = size.height * 0.52f,
-                )
-                onDrawBehind {
-                    drawRect(brush = bgBrush)
-                    drawRect(brush = sheenBrush)
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        val iconSize = (minOf(maxWidth, maxHeight) * iconFraction).coerceAtLeast(12.dp)
-        Icon(
-            imageVector = preset.icon,
-            contentDescription = preset.displayName,
-            tint = Color.White,
-            modifier = Modifier.size(iconSize),
-        )
-    }
+    Image(
+        painter = painterResource(preset.drawableRes),
+        contentDescription = preset.displayName,
+        modifier = modifier.clip(CircleShape),
+        contentScale = ContentScale.Crop,
+    )
 }
 
 @Composable

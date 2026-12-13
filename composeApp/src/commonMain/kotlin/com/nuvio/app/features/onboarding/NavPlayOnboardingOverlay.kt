@@ -96,7 +96,7 @@ private val onboardingStepSpecs = listOf(
         targetLabel = "Look at the Profile icon in the navigation bar -> Tap or long-press anytime",
         targetIcon = Icons.Rounded.Person,
         actionLabel = "Open Profiles",
-        previewPills = listOf("6 Profiles", "12 Avatars", "PIN Lock"),
+        previewPills = listOf("6 Profiles", "20 Avatars", "PIN Lock"),
         accentStart = Color(0xFF9D4EDD),
         accentEnd = Color(0xFF38BDF8),
     ),

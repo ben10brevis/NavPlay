@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -145,10 +147,19 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     }
     val gestureCallbacks = rememberSurfaceGestureCallbacks()
     val fold = LocalFold.current?.takeIf { !isInPip }
-    val videoModifier = if (fold != null) Modifier.fillMaxWidth().height(fold.top) else Modifier.fillMaxSize()
+    val animatedVideoZoomScale by animateFloatAsState(
+        targetValue = if (isInPip || partyPanelInset > 0.dp) 1f else videoZoomScale,
+        animationSpec = tween(160),
+        label = "playerVideoZoomScale",
+    )
+    val videoModifier = (if (fold != null) Modifier.fillMaxWidth().height(fold.top) else Modifier.fillMaxSize())
+        .graphicsLayer {
+            scaleX = animatedVideoZoomScale
+            scaleY = animatedVideoZoomScale
+        }
     val panelModifier = if (fold != null) Modifier.fillMaxSize().padding(top = fold.bottom) else Modifier.fillMaxSize()
     val playbackGesturesEnabled = initialLoadCompleted && errorMessage == null
-    val playerHazeState = rememberHazeState()
+    val playerHazeState = remember { HazeState(initialBlurEnabled = false) }
     val keyFocusRequester = remember { FocusRequester() }
     LaunchedEffect(keyFocusRequester) {
         keyFocusRequester.requestFocus()
@@ -241,7 +252,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     clearKeys = activeStream?.behaviorHints?.clearKeys,
                     externalSubtitles = externalSubtitles,
                     streamType = activeStreamType,
-                    modifier = videoModifier.hazeSource(playerHazeState),
+                    modifier = videoModifier,
                     playWhenReady = shouldPlay,
                     initialPositionMs = activeInitialPositionMs.takeIf { it > 0L },
                     initialPositionRequestKey = initialPositionRequestKey,
@@ -437,7 +448,11 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onSeekBack = { seekBy(-10_000L) },
             onSeekForward = { seekBy(10_000L) },
             onResizeModeClick = { cycleResizeMode() },
+            onResizeModeSelect = { mode -> setResizeMode(mode) },
+            videoZoomScale = videoZoomScale,
+            onVideoZoomScaleChange = { scale -> setVideoZoomScale(scale) },
             onSpeedClick = { cyclePlaybackSpeed() },
+            onSpeedSelect = { speed -> setPlaybackSpeed(speed) },
             onSubtitleClick = {
                 refreshTracks()
                 showSubtitleModal = true

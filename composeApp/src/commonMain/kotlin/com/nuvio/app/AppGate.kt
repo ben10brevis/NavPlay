@@ -369,7 +369,15 @@ internal fun AppGate(
                 val authenticatedState = authState as AuthState.Authenticated
                 ProfileRepository.ensureLoaded(authenticatedState.userId)
                 if (gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name) {
-                    enterProfileGate(ProfileRepository.state.value.profiles, syncOnEnter = true)
+                    if (authenticatedState.isAnonymous && ProfileRepository.state.value.profiles.isEmpty()) {
+                        autoSkipProfileSelection = true
+                        profileSelectionLoading = false
+                        editingProfile = null
+                        skipProfileSelectionEnterAnimation = false
+                        gateScreen = AppGateScreen.ProfileEdit.name
+                    } else {
+                        enterProfileGate(ProfileRepository.state.value.profiles, syncOnEnter = true)
+                    }
                 }
             }
         }
@@ -479,13 +487,41 @@ internal fun AppGate(
                     )
                 }
                 AppGateScreen.ProfileEdit.name -> {
+                    val handleProfileEditBack: () -> Unit = {
+                        val currentProfiles = ProfileRepository.state.value.profiles
+                        if (
+                            currentProfiles.isEmpty() &&
+                            (authState as? AuthState.Authenticated)?.isAnonymous == true
+                        ) {
+                            scope.launch { AuthRepository.signOut() }
+                        } else {
+                            gateScreen = AppGateScreen.ProfileSelection.name
+                        }
+                    }
                     PlatformBackHandler(enabled = gateScreen == AppGateScreen.ProfileEdit.name) {
-                        gateScreen = AppGateScreen.ProfileSelection.name
+                        handleProfileEditBack()
                     }
                     ProfileEditScreen(
                         profile = editingProfile,
-                        onBack = { gateScreen = AppGateScreen.ProfileSelection.name },
-                        onSaved = { gateScreen = AppGateScreen.ProfileSelection.name },
+                        onBack = handleProfileEditBack,
+                        onSaved = {
+                            val savedProfiles = ProfileRepository.state.value.profiles
+                            if (autoSkipProfileSelection && savedProfiles.size == 1) {
+                                val onlyProfile = savedProfiles.first()
+                                if (!onlyProfile.pinEnabled) {
+                                    selectProfile(onlyProfile, sync = false)
+                                    autoSkipProfileSelection = false
+                                    gateScreen = AppGateScreen.Main.name
+                                    if (!renderMainContent) {
+                                        onActivate?.invoke(AppScreenTab.Home)
+                                    }
+                                } else {
+                                    gateScreen = AppGateScreen.ProfileSelection.name
+                                }
+                            } else {
+                                gateScreen = AppGateScreen.ProfileSelection.name
+                            }
+                        },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
