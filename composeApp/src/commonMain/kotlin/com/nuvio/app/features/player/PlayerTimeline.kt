@@ -167,7 +167,7 @@ internal fun PlayerTimeline(
                             )
                             val progressFraction = (state.value / rangeEnd).coerceIn(0f, 1f)
                             drawRoundRect(
-                                color = Color.White,
+                                brush = accentBrush,
                                 topLeft = trackOrigin,
                                 size = Size(size.width * progressFraction, trackHeight),
                                 cornerRadius = radius,

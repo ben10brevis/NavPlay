@@ -2,12 +2,9 @@ package com.nuvio.app.features.player
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,20 +25,15 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.ClosedCaption
-import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.Tune
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.appearance.NavPlayButtonSize
@@ -92,7 +84,6 @@ import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.appIconPainter
 import com.nuvio.app.core.ui.gradientMask
 import com.nuvio.app.core.ui.nuvioTypeScale
-import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
 import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 import com.nuvio.app.core.ui.glass.colorOsLiveBlurGlass
 import com.nuvio.app.features.streams.StreamBadge
@@ -277,20 +268,15 @@ internal fun PlayerControlsShell(
                 )
             } else {
                 if (showPlaybackControls) {
-                    PlayerTopBar(
+                    PlayerToolbar(
                         isLocked = isLocked,
                         onLockToggle = onLockToggle,
                         onBack = onBack,
                         onPartyClick = onPartyClick,
                         partyActive = partyActive,
                         onSwitchEngineClick = onSwitchEngineClick,
-                        onOpenInExternalPlayer = onOpenInExternalPlayer,
-                        onVideoSettingsClick = onVideoSettingsClick,
-                        gestureController = gestureController,
-                        onInteraction = onInteraction,
                         modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .fillMaxWidth()
+                            .align(Alignment.TopEnd)
                             .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
                             .padding(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding / 4),
                     )
@@ -362,31 +348,15 @@ internal fun PlayerControlsShell(
                         .windowInsetsPadding(playerTimelineBottomInsets(metrics))
                         .padding(horizontal = metrics.horizontalPadding),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (!hideDetails && appearance.playerShowOverlayMetadata && !isMinimalLayout) {
-                                PlayerTimelineDetails(
-                                    title = title,
-                                    seasonNumber = seasonNumber,
-                                    episodeNumber = episodeNumber,
-                                    episodeTitle = episodeTitle,
-                                    releaseInfo = releaseInfo,
-                                    metrics = metrics,
-                                    badges = badges,
-                                )
-                            }
-                        }
-                        PlayerQuickTrackPill(
-                            playbackSnapshot = playbackSnapshot,
-                            onSubtitleClick = onSubtitleClick,
-                            onAudioClick = onAudioClick,
-                            onSpeedClick = onSpeedClick,
-                            onInteraction = onInteraction,
-                            modifier = Modifier.padding(start = 12.dp, bottom = 2.dp),
+                    if (!hideDetails && appearance.playerShowOverlayMetadata && !isMinimalLayout) {
+                        PlayerTimelineDetails(
+                            title = title,
+                            seasonNumber = seasonNumber,
+                            episodeNumber = episodeNumber,
+                            episodeTitle = episodeTitle,
+                            releaseInfo = releaseInfo,
+                            metrics = metrics,
+                            badges = badges,
                         )
                     }
                     PlayerChapterTitle(chapters = effectiveChapters, positionMs = displayedPositionMs)
@@ -400,18 +370,23 @@ internal fun PlayerControlsShell(
                         },
                         chapters = effectiveChapters,
                     )
-                    PlayerBottomPillRow(
+                    PlayerControlActions(
                         playbackSnapshot = playbackSnapshot,
                         displayedPositionMs = displayedPositionMs,
                         showRemainingTime = showRemainingTime,
                         onRuntimeClick = onRuntimeClick,
                         metrics = metrics,
                         resizeMode = resizeMode,
+                        onSubtitleClick = onSubtitleClick,
+                        onAudioClick = onAudioClick,
                         onSourcesClick = onSourcesClick,
                         onEpisodesClick = onEpisodesClick,
                         onChaptersClick = onChaptersClick,
                         onNextEpisodeClick = onNextEpisodeClick,
+                        onSpeedClick = onSpeedClick,
                         onResizeModeClick = onResizeModeClick,
+                        onVideoSettingsClick = onVideoSettingsClick,
+                        onOpenInExternalPlayer = onOpenInExternalPlayer,
                         onStreamInfoClick = onStreamInfoClick,
                         onSubmitIntroClick = onSubmitIntroClick,
                         onInteraction = onInteraction,
@@ -576,7 +551,7 @@ private fun PlayerHeader(
                     }
                     if (onVideoSettingsClick != null) {
                         PlayerHeaderIconButton(
-                            icon = Icons.Rounded.Tune,
+                            icon = Icons.Rounded.Build,
                             contentDescription = stringResource(Res.string.player_action_video_settings),
                             buttonSize = metrics.headerIconSize + 16.dp,
                             iconSize = metrics.headerIconSize,
@@ -613,14 +588,14 @@ internal fun PlayerHeaderIconButton(
             .colorOsFluidDragMotion(maxOffsetDp = 6f, pressScale = 0.92f, maxTiltDegrees = 3f)
             .size(buttonSize)
             .clip(CircleShape)
+            .colorOsLiveBlurGlass(
+                shape = CircleShape,
+                tintAlpha = glassAlpha,
+                borderWidth = 0.75.dp,
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        TrueLiquidGlassSurface(
-            modifier = Modifier.matchParentSize(),
-            shape = CircleShape,
-            tintAlpha = glassAlpha,
-        )
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
@@ -691,23 +666,26 @@ private fun SideControlButton(
         modifier = Modifier
             .colorOsFluidDragMotion(maxOffsetDp = 9f, pressScale = 0.92f, maxTiltDegrees = 4f)
             .clip(CircleShape)
-            .clickable(onClick = onClick),
+            .then(
+                if (useGlassPill) {
+                    Modifier.colorOsLiveBlurGlass(
+                        shape = CircleShape,
+                        tintAlpha = glassAlpha,
+                        borderWidth = 0.85.dp,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(metrics.sideButtonPadding * buttonScale),
         contentAlignment = Alignment.Center,
     ) {
-        if (useGlassPill) {
-            TrueLiquidGlassSurface(
-                modifier = Modifier.matchParentSize(),
-                shape = CircleShape,
-                tintAlpha = glassAlpha,
-            )
-        }
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = Color.White,
-            modifier = Modifier
-                .padding(metrics.sideButtonPadding * buttonScale)
-                .size(metrics.playIconSize * buttonScale),
+            modifier = Modifier.size(metrics.playIconSize * buttonScale),
         )
     }
 }
@@ -734,68 +712,58 @@ internal fun PlayPauseControlButton(
         modifier = Modifier
             .colorOsFluidDragMotion(maxOffsetDp = 10f, pressScale = 0.91f, maxTiltDegrees = 4f)
             .clip(CircleShape)
-            .clickable(onClick = onClick),
+            .then(
+                if (useGlassPill) {
+                    Modifier
+                        .colorOsLiveBlurGlass(
+                            shape = CircleShape,
+                            tintColor = Color(0xFF0A0F1A),
+                            tintAlpha = glassAlpha,
+                            borderWidth = 1.dp,
+                        )
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    tokens.colors.accent.copy(alpha = 0.24f),
+                                    Color.Transparent,
+                                ),
+                            ),
+                        )
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(metrics.playButtonPadding * buttonScale),
         contentAlignment = Alignment.Center,
     ) {
-        if (useGlassPill) {
-            TrueLiquidGlassSurface(
-                modifier = Modifier.matchParentSize(),
-                shape = CircleShape,
-                tintAlpha = glassAlpha,
-            )
-        }
-        Box(
-            modifier = Modifier.padding(metrics.playButtonPadding * buttonScale),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (isBuffering) {
-                Box(contentAlignment = Alignment.Center) {
-                    val ringSize = metrics.playIconSize * buttonScale
-                    val accentColor = tokens.colors.accent
-                    val sweep = ((bufferingPercent ?: 25).coerceIn(4, 99) / 100f) * 360f
-                    Canvas(modifier = Modifier.size(ringSize + 10.dp)) {
-                        drawArc(
-                            color = Color.White.copy(alpha = 0.16f),
-                            startAngle = 0f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
-                        )
-                        drawArc(
-                            color = accentColor,
-                            startAngle = -90f,
-                            sweepAngle = sweep,
-                            useCenter = false,
-                            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
-                        )
-                    }
-                    GlassLoadingIndicator(
-                        size = ringSize,
-                    )
-                    if (bufferingPercent != null) {
-                        Text(
-                            text = "$bufferingPercent%",
-                            style = MaterialTheme.nuvioTypeScale.labelXs.copy(
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = Color.White,
-                        )
-                    }
-                }
-            } else {
-                Icon(
-                    painter = playPausePainter,
-                    contentDescription = if (isPlaying) {
-                        stringResource(Res.string.compose_action_pause)
-                    } else {
-                        stringResource(Res.string.detail_btn_play)
-                    },
-                    tint = Color.White,
-                    modifier = Modifier.size(metrics.playIconSize * buttonScale),
+        if (isBuffering) {
+            Box(contentAlignment = Alignment.Center) {
+                GlassLoadingIndicator(
+                    size = metrics.playIconSize * buttonScale,
                 )
+                if (bufferingPercent != null) {
+                    Text(
+                        text = "$bufferingPercent%",
+                        style = MaterialTheme.nuvioTypeScale.labelXs.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = Color.White,
+                    )
+                }
             }
+        } else {
+            Icon(
+                painter = playPausePainter,
+                contentDescription = if (isPlaying) {
+                    stringResource(Res.string.compose_action_pause)
+                } else {
+                    stringResource(Res.string.detail_btn_play)
+                },
+                tint = Color.White,
+                modifier = Modifier.size(metrics.playIconSize * buttonScale),
+            )
         }
     }
 }
@@ -824,6 +792,12 @@ private fun ProgressControls(
     onChaptersClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val aspectRatioPainter = appIconPainter(AppIconResource.PlayerAspectRatio)
+    val subtitlesPainter = appIconPainter(AppIconResource.PlayerSubtitles)
+    val audioPainter = appIconPainter(AppIconResource.PlayerAudioFilled)
+    val sourcePainter = appIconPainter(AppIconResource.PlayerSource)
+    val episodesPainter = appIconPainter(AppIconResource.PlayerEpisodes)
+
     Column(modifier = modifier) {
         PlayerChapterTitle(
             chapters = chapters,
@@ -844,17 +818,17 @@ private fun ProgressControls(
         ) {
             val appearance = LocalAppearanceSettings.current
             val pillAlpha = if (appearance.glassEnabled) appearance.playerGlassOpacity.coerceIn(0.25f, 0.88f) else 0.72f
-            val pillShape = CircleShape
+            val pillShape = RoundedCornerShape(24.dp)
             Box(
                 modifier = Modifier
                     .colorOsFluidDragMotion(maxOffsetDp = 8f, pressScale = 0.97f, maxTiltDegrees = 2f)
-                    .clip(pillShape),
+                    .clip(pillShape)
+                    .colorOsLiveBlurGlass(
+                        shape = pillShape,
+                        tintAlpha = pillAlpha,
+                        borderWidth = 0.85.dp,
+                    ),
             ) {
-                TrueLiquidGlassSurface(
-                    modifier = Modifier.matchParentSize(),
-                    shape = pillShape,
-                    tintAlpha = pillAlpha,
-                )
                 Row(
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.Center,
@@ -862,7 +836,7 @@ private fun ProgressControls(
                 ) {
                     PlayerActionPillButton(
                         label = stringResource(resizeMode.labelRes),
-                        icon = Icons.Rounded.AspectRatio,
+                        painter = aspectRatioPainter,
                         onClick = onResizeModeClick,
                     )
                     if (appearance.playerShowSpeedButton) {
@@ -874,12 +848,12 @@ private fun ProgressControls(
                     }
                     PlayerActionPillButton(
                         label = stringResource(Res.string.compose_player_subs),
-                        icon = Icons.Rounded.ClosedCaption,
+                        painter = subtitlesPainter,
                         onClick = onSubtitleClick,
                     )
                     PlayerActionPillButton(
                         label = stringResource(Res.string.compose_player_audio),
-                        icon = Icons.Rounded.Language,
+                        painter = audioPainter,
                         onClick = onAudioClick,
                     )
                     if (onChaptersClick != null) {
@@ -892,14 +866,14 @@ private fun ProgressControls(
                     if (onSourcesClick != null) {
                         PlayerActionPillButton(
                             label = stringResource(Res.string.compose_player_sources),
-                            icon = Icons.Rounded.Dns,
+                            painter = sourcePainter,
                             onClick = onSourcesClick,
                         )
                     }
                     if (onEpisodesClick != null) {
                         PlayerActionPillButton(
                             label = stringResource(Res.string.compose_player_episodes),
-                            icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                            painter = episodesPainter,
                             onClick = onEpisodesClick,
                         )
                     }
@@ -1039,29 +1013,15 @@ internal fun LockedPlayerOverlay(
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val appearance = LocalAppearanceSettings.current
             Box(
                 modifier = Modifier
-                    .colorOsFluidDragMotion(maxOffsetDp = 6f, pressScale = 0.92f, maxTiltDegrees = 3f)
                     .size(78.dp)
                     .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.52f))
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)
                     .clickable(onClick = onUnlock),
                 contentAlignment = Alignment.Center,
             ) {
-                if (appearance.glassEnabled) {
-                    TrueLiquidGlassSurface(
-                        modifier = Modifier.matchParentSize(),
-                        shape = CircleShape,
-                        tintAlpha = (appearance.playerGlassOpacity * 0.76f).coerceIn(0.28f, 0.86f),
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(Color.Black.copy(alpha = 0.52f))
-                            .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
-                    )
-                }
                 Icon(
                     imageVector = Icons.Rounded.Lock,
                     contentDescription = stringResource(Res.string.compose_player_unlock_controls),
@@ -1133,13 +1093,12 @@ private fun TimePill(
     fontSize: androidx.compose.ui.unit.TextUnit,
 ) {
     Box(
-        modifier = Modifier.clip(CircleShape),
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.Black.copy(alpha = 0.5f))
+            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
-        TrueLiquidGlassSurface(
-            modifier = Modifier.matchParentSize(),
-            shape = CircleShape,
-            tintAlpha = 0.56f,
-        )
         Text(
             text = text,
             style = MaterialTheme.nuvioTypeScale.labelSm.copy(
@@ -1148,7 +1107,6 @@ private fun TimePill(
                 fontWeight = FontWeight.Medium,
             ),
             color = Color.White,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
 }
