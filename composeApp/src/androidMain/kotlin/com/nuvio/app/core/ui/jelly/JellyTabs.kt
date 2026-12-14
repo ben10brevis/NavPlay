@@ -80,6 +80,7 @@ internal fun JellyTabRow(
     iconSize: Dp,
     compactSize: Boolean,
     modifier: Modifier,
+    labelFractionProvider: (() -> Float)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     val palette = MaterialTheme.themePalette
@@ -90,6 +91,7 @@ internal fun JellyTabRow(
     val iconModifier = Modifier.size(iconSize)
         .then(if (active) Modifier.gradientMask(palette.accentBrush()) else Modifier)
     val iconTint = if (active) Color.White else color
+    val resolveLabelFraction: () -> Float = labelFractionProvider ?: { labelFraction }
     Row(
         modifier = modifier.padding(4.dp).clearAndSetSemantics {},
         verticalAlignment = Alignment.CenterVertically,
@@ -104,13 +106,35 @@ internal fun JellyTabRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(iconSize).graphicsLayer { translationY = 2.dp.toPx() * labelFraction }) {
+                    Box(
+                        Modifier
+                            .size(iconSize)
+                            .graphicsLayer {
+                                val f = resolveLabelFraction().coerceIn(0f, 1f)
+                                val halfLabelPx = labelHeight.toPx() * 0.5f
+                                val twoDpPx = 2.dp.toPx()
+                                translationY = (halfLabelPx - twoDpPx) * (1f - f) + twoDpPx
+                            },
+                    ) {
                         when {
                             item.icon != null -> Icon(item.icon, null, iconModifier, tint = iconTint)
                             item.drawable != null -> Icon(painterResource(item.drawable), null, iconModifier, tint = iconTint)
                         }
                     }
-                    Box(Modifier.height(labelHeight * labelFraction).fillMaxWidth().clipToBounds().alpha(labelFraction)) {
+                    Box(
+                        Modifier
+                            .height(labelHeight)
+                            .fillMaxWidth()
+                            .clipToBounds()
+                            .graphicsLayer {
+                                val f = resolveLabelFraction().coerceIn(0f, 1f)
+                                alpha = f
+                                translationY = -3.dp.toPx() * (1f - f)
+                                val s = 0.88f + 0.12f * f
+                                scaleX = s
+                                scaleY = s
+                            },
+                    ) {
                         Text(
                             text = item.label,
                             color = color,
@@ -136,8 +160,10 @@ internal fun JellyTabTargets(
     motion: JellyMotion,
     compactSize: Boolean,
     modifier: Modifier,
+    labelFractionProvider: (() -> Float)? = null,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val resolveLabelFraction: () -> Float = labelFractionProvider ?: { labelFraction }
     Row(modifier.padding(horizontal = 4.dp).selectableGroup()) {
         items.forEachIndexed { index, item ->
             val visualIndex = visualNavIndex(index, items.size, isRtl)
@@ -176,11 +202,16 @@ internal fun JellyTabTargets(
                         Box(
                             Modifier
                                 .then(if (compactSize) Modifier.size(24.dp) else Modifier)
-                                .graphicsLayer { translationY = 2.dp.toPx() * labelFraction },
+                                .graphicsLayer {
+                                    val f = resolveLabelFraction().coerceIn(0f, 1f)
+                                    val halfLabelPx = labelHeight.toPx() * 0.5f
+                                    val twoDpPx = 2.dp.toPx()
+                                    translationY = (halfLabelPx - twoDpPx) * (1f - f) + twoDpPx
+                                },
                         ) {
                             item.content(onClick)
                         }
-                        Spacer(Modifier.height(labelHeight * labelFraction))
+                        Spacer(Modifier.height(labelHeight))
                     }
                 }
             }

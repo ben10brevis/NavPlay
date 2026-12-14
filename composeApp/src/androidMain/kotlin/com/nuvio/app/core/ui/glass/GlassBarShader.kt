@@ -73,7 +73,8 @@ half4 main(float2 coord) {
     n = nLen > 0.0001 ? n / nLen : float2(0.0, -1.0);
 
     // Exact QWEA0/Liquid-Glass-Android bevel & inverse-power gravitational-lens profile
-    float shortSide = min(viewSize.x, viewSize.y);
+    float activeHeight = (shape1.z > 0.5) ? (shape1.w * 2.0) : viewSize.y;
+    float shortSide = min(viewSize.x, activeHeight);
     float bevel = clamp(shortSide * 0.30, 8.0 * density, 26.0 * density);
     float t = clamp(-d / max(bevel, 1.0), 0.0, 1.0);
     float falloff = 2.0;

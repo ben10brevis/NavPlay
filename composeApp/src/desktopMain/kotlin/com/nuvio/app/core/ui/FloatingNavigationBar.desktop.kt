@@ -1,7 +1,7 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,14 +46,12 @@ internal actual fun FloatingNavigationBar(
     compactSize: Boolean,
     glowEnabled: Boolean,
 ) {
-    val labelFraction by animateFloatAsState(
+    val rawLabelFraction by animateFloatAsState(
         targetValue = scrollState?.labelVisibility ?: 1f,
-        animationSpec = tween(
-            durationMillis = NuvioTokens.Motion.sheetEnterMillis,
-            easing = NuvioTokens.Motion.standard,
-        ),
+        animationSpec = spring(stiffness = 420f, dampingRatio = 0.95f),
         label = "desktop_nav_label_fraction",
     )
+    val labelFraction = rawLabelFraction.coerceIn(0f, 1f)
     val baseHeight = if (compactSize) 48.dp else 50.dp
     val expandedExtra = if (compactSize) 6.dp else 14.dp
     val barHeight = baseHeight + expandedExtra * labelFraction

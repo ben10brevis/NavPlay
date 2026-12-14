@@ -2,6 +2,7 @@ package com.nuvio.app.core.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -75,28 +76,29 @@ class NuvioNavBarScrollState {
             val deltaY = available.y
             if (deltaY == 0f) return Offset.Zero
 
+            if ((labelVisibility == 1f && deltaY > 0f) || (labelVisibility == 0f && deltaY < 0f)) {
+                accumulatedDelta = 0f
+                return Offset.Zero
+            }
+
             accumulatedDelta += deltaY
 
             if (accumulatedDelta < -SCROLL_THRESHOLD && labelVisibility != 0f) {
-                // Scrolling down past threshold → snap collapse
+                // Scrolling down past threshold → collapse
                 labelVisibility = 0f
                 accumulatedDelta = 0f
             } else if (accumulatedDelta > SCROLL_THRESHOLD && labelVisibility != 1f) {
-                // Scrolling up past threshold → snap expand
+                // Scrolling up past threshold → expand
                 labelVisibility = 1f
                 accumulatedDelta = 0f
             }
-
-            // Reset accumulator if direction changed
-            if (deltaY < 0f && accumulatedDelta > 0f) accumulatedDelta = deltaY
-            if (deltaY > 0f && accumulatedDelta < 0f) accumulatedDelta = deltaY
 
             return Offset.Zero // Don't consume any scroll
         }
     }
 
     companion object {
-        private const val SCROLL_THRESHOLD = 60f
+        private const val SCROLL_THRESHOLD = 32f
     }
 }
 
@@ -120,14 +122,12 @@ fun NuvioNavigationBar(
     compactSize: Boolean = false,
     content: @Composable NuvioNavigationBarScope.() -> Unit,
 ) {
-    val labelFraction by animateFloatAsState(
+    val rawLabelFraction by animateFloatAsState(
         targetValue = scrollState?.labelVisibility ?: 1f,
-        animationSpec = tween(
-            durationMillis = NuvioTokens.Motion.sheetEnterMillis,
-            easing = NuvioTokens.Motion.standard,
-        ),
+        animationSpec = spring(stiffness = 420f, dampingRatio = 0.95f),
         label = "nav_label_alpha",
     )
+    val labelFraction = rawLabelFraction.coerceIn(0f, 1f)
 
     // Dynamic horizontal padding: pill shrinks when labels are hidden — driven by same labelFraction
     val expandedHorizontalPadding = 28.dp
