@@ -257,6 +257,180 @@ class AndroidDownloadTransferTest {
             DownloadSettingsRepository.update { original }
         }
     }
+
+    @Test
+    fun parallelResumeFailurePreservesPartialProgressWithoutRestartingFromZero(): Unit = runBlocking {
+        val original = DownloadSettingsRepository.current
+        try {
+            DownloadSettingsRepository.update { it.copy(parallelConnections = 2) }
+            val totalSize = 5 * 1024 * 1024
+            val payload = ByteArray(totalSize) { (it % 251).toByte() }
+            var failAllRangeRequests = false
+            val dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    val rangeHeader = request.getHeader("Range")
+                    if (rangeHeader == null) {
+                        return MockResponse()
+                            .setResponseCode(200)
+                            .setHeader("Accept-Ranges", "bytes")
+                            .setHeader("ETag", "\"v-keep-progress\"")
+                            .setHeader("Content-Length", totalSize.toString())
+                            .setBody(okio.Buffer().write(payload))
+                    }
+                    if (failAllRangeRequests) {
+                        return MockResponse().setResponseCode(503)
+                    }
+                    val match = Regex("bytes=(\\d+)-(\\d*)").matchEntire(rangeHeader)
+                        ?: return MockResponse().setResponseCode(416)
+                    val start = match.groupValues[1].toInt()
+                    val end = match.groupValues[2].toIntOrNull() ?: (totalSize - 1)
+                    val slice = payload.copyOfRange(start, end + 1)
+                    return MockResponse()
+                        .setResponseCode(206)
+                        .setHeader("Accept-Ranges", "bytes")
+                        .setHeader("ETag", "\"v-keep-progress\"")
+                        .setHeader("Content-Range", "bytes $start-$end/$totalSize")
+                        .setHeader("Content-Length", slice.size.toString())
+                        .setBody(okio.Buffer().write(slice))
+                        .throttleBody(256L * 1024L, 250, TimeUnit.MILLISECONDS)
+                }
+            }
+
+            MockWebServer().use { server ->
+                server.dispatcher = dispatcher
+                val directory = temporary.newFolder()
+                val item = downloadItem(server.url("/movie.mkv").toString()).copy(fileName = "movie.mkv")
+
+                val firstAttempt = async(Dispatchers.Default) {
+                    transferAndroidDownload(
+                        item = item,
+                        directory = directory,
+                        validator = null,
+                        onHeaders = { _, _ -> },
+                        onProgress = { _, _ -> },
+                    )
+                }
+                withTimeout(5_000) {
+                    while (measurePartialDownloadedBytes(directory, "movie.mkv") < 512 * 1024L) {
+                        delay(25)
+                    }
+                }
+                withTimeout(3_000) { firstAttempt.cancelAndJoin() }
+                val pausedBytes = measurePartialDownloadedBytes(directory, "movie.mkv")
+
+                // Even if resume encounters persistent 503 errors, it must NOT reset to 0% or wipe .part/.part.meta
+                failAllRangeRequests = true
+                val failedResumeProgress = mutableListOf<Long>()
+                assertFailsWith<IOException> {
+                    transferAndroidDownload(
+                        item = item,
+                        directory = directory,
+                        validator = "\"v-keep-progress\"",
+                        onHeaders = { _, _ -> },
+                        onProgress = { bytes, _ -> failedResumeProgress.add(bytes) },
+                    )
+                }
+                assertTrue(failedResumeProgress.all { it >= pausedBytes }, "Progress must never reset to 0: $failedResumeProgress")
+                assertTrue(parallelMetaFile(directory, "movie.mkv").isFile)
+                assertTrue(measurePartialDownloadedBytes(directory, "movie.mkv") >= pausedBytes)
+
+                // Recovering afterward resumes cleanly from pausedBytes to 100%
+                failAllRangeRequests = false
+                val recoveredProgress = mutableListOf<Long>()
+                val completedFile = transferAndroidDownload(
+                    item = item,
+                    directory = directory,
+                    validator = "\"v-keep-progress\"",
+                    onHeaders = { _, _ -> },
+                    onProgress = { bytes, _ -> recoveredProgress.add(bytes) },
+                )
+                assertTrue(recoveredProgress.first() >= pausedBytes)
+                assertEquals(totalSize.toLong(), completedFile.length())
+                assertTrue(completedFile.readBytes().contentEquals(payload))
+            }
+        } finally {
+            DownloadSettingsRepository.update { original }
+        }
+    }
+
+    @Test
+    fun parallelResumeRecoversFromTransientSegmentFailure(): Unit = runBlocking {
+        val original = DownloadSettingsRepository.current
+        try {
+            DownloadSettingsRepository.update { it.copy(parallelConnections = 2) }
+            val totalSize = 5 * 1024 * 1024
+            val payload = ByteArray(totalSize) { (it % 251).toByte() }
+            val rangeAttempts = java.util.concurrent.atomic.AtomicInteger(0)
+            var injectTransientFailure = false
+            val dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    val rangeHeader = request.getHeader("Range")
+                    if (rangeHeader == null) {
+                        return MockResponse()
+                            .setResponseCode(200)
+                            .setHeader("Accept-Ranges", "bytes")
+                            .setHeader("ETag", "\"v-transient\"")
+                            .setHeader("Content-Length", totalSize.toString())
+                            .setBody(okio.Buffer().write(payload))
+                    }
+                    if (injectTransientFailure && rangeAttempts.incrementAndGet() == 1) {
+                        return MockResponse().setResponseCode(429)
+                    }
+                    val match = Regex("bytes=(\\d+)-(\\d*)").matchEntire(rangeHeader)
+                        ?: return MockResponse().setResponseCode(416)
+                    val start = match.groupValues[1].toInt()
+                    val end = match.groupValues[2].toIntOrNull() ?: (totalSize - 1)
+                    val slice = payload.copyOfRange(start, end + 1)
+                    return MockResponse()
+                        .setResponseCode(206)
+                        .setHeader("Accept-Ranges", "bytes")
+                        .setHeader("ETag", "\"v-transient\"")
+                        .setHeader("Content-Range", "bytes $start-$end/$totalSize")
+                        .setHeader("Content-Length", slice.size.toString())
+                        .setBody(okio.Buffer().write(slice))
+                        .throttleBody(256L * 1024L, 200, TimeUnit.MILLISECONDS)
+                }
+            }
+
+            MockWebServer().use { server ->
+                server.dispatcher = dispatcher
+                val directory = temporary.newFolder()
+                val item = downloadItem(server.url("/movie.mkv").toString()).copy(fileName = "movie.mkv")
+
+                val firstAttempt = async(Dispatchers.Default) {
+                    transferAndroidDownload(
+                        item = item,
+                        directory = directory,
+                        validator = null,
+                        onHeaders = { _, _ -> },
+                        onProgress = { _, _ -> },
+                    )
+                }
+                withTimeout(5_000) {
+                    while (measurePartialDownloadedBytes(directory, "movie.mkv") < 512 * 1024L) {
+                        delay(25)
+                    }
+                }
+                withTimeout(3_000) { firstAttempt.cancelAndJoin() }
+                val pausedBytes = measurePartialDownloadedBytes(directory, "movie.mkv")
+
+                injectTransientFailure = true
+                val resumedProgress = mutableListOf<Long>()
+                val completedFile = transferAndroidDownload(
+                    item = item,
+                    directory = directory,
+                    validator = "\"v-transient\"",
+                    onHeaders = { _, _ -> },
+                    onProgress = { bytes, _ -> resumedProgress.add(bytes) },
+                )
+                assertTrue(resumedProgress.all { it >= pausedBytes }, "Transient segment 429 must retry in-place, not reset to 0: $resumedProgress")
+                assertEquals(totalSize.toLong(), completedFile.length())
+                assertTrue(completedFile.readBytes().contentEquals(payload))
+            }
+        } finally {
+            DownloadSettingsRepository.update { original }
+        }
+    }
 }
 
 internal fun downloadItem(url: String = "https://example.com/video.mkv", id: String = "test-download") = DownloadItem(

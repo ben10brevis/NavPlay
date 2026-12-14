@@ -163,8 +163,10 @@ internal class AndroidDownloadScheduler(val context: Context) {
         val transfer = store.get(fileName) ?: return
         if (transfer.item.status != DownloadStatus.Downloading) return
         immediateJobs.remove(fileName)?.cancel()
+        val diskBytes = measurePartialDownloadedBytes(directory, fileName)
         val paused = store.update(fileName, transfer.generation) {
-            it.copy(item = it.item.copy(status = DownloadStatus.Paused, errorMessage = null))
+            val bestBytes = maxOf(it.item.downloadedBytes, diskBytes)
+            it.copy(item = it.item.copy(status = DownloadStatus.Paused, downloadedBytes = bestBytes, errorMessage = null))
         }
         cancelScheduled(transfer)
         paused?.let { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
