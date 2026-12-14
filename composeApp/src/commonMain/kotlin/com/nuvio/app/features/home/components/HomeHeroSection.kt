@@ -1,7 +1,9 @@
 package com.nuvio.app.features.home.components
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -13,6 +15,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,8 +24,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.shadow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Add
@@ -162,6 +170,8 @@ fun HomeHeroSection(
     val isHotstar = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR
     val isNetflix = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.NETFLIX
     val isPrimeVideo = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.PRIME_VIDEO
+    val isLiquidGlass = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
+    val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     BoxWithConstraints(
         modifier = modifier
@@ -171,7 +181,12 @@ fun HomeHeroSection(
                 itemCount = items.size,
                 coroutineScope = coroutineScope,
             )
-            .clip(RoundedCornerShape(bottomStart = if (isHotstar) 0.dp else 28.dp, bottomEnd = if (isHotstar) 0.dp else 28.dp)),
+            .clip(
+                RoundedCornerShape(
+                    bottomStart = if (isNetflix) 24.dp else 0.dp,
+                    bottomEnd = if (isNetflix) 24.dp else 0.dp,
+                ),
+            ),
     ) {
         val baseLayout = homeHeroLayout(
             maxWidthDp = maxWidth.value,
@@ -180,23 +195,30 @@ fun HomeHeroSection(
         )
         val layout = when {
             !baseLayout.isTablet && isNetflix -> baseLayout.copy(
-                heroHeight = (maxHeight * 0.58f).coerceIn(340.dp, 480.dp),
+                heroHeight = (maxHeight * 0.56f).coerceIn(340.dp, 480.dp),
                 bottomFadeHeight = 180.dp,
             )
             !baseLayout.isTablet && isPrimeVideo -> baseLayout.copy(
-                heroHeight = (maxHeight * 0.78f).coerceIn(560.dp, 700.dp),
+                heroHeight = (maxHeight * 0.62f).coerceIn(440.dp, 540.dp),
                 contentWidthFraction = 0.92f,
                 contentHorizontalPadding = 20.dp,
-                contentVerticalPadding = 20.dp,
-                bottomFadeHeight = 190.dp,
+                contentVerticalPadding = 16.dp,
+                bottomFadeHeight = 200.dp,
+            )
+            !baseLayout.isTablet -> baseLayout.copy(
+                heroHeight = maxOf(baseLayout.heroHeight, 440.dp),
+                contentVerticalPadding = 14.dp,
+                bottomFadeHeight = 210.dp,
             )
             else -> baseLayout
         }
         val isNavPlayMobile = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY &&
             !layout.isTablet
+        val isLiquidGlassMobile = isLiquidGlass && !layout.isTablet
         val isHotstarMobile = isHotstar && !layout.isTablet
         val isPrimeVideoMobile = isPrimeVideo && !layout.isTablet
-        val isPortraitStackMobile = isNavPlayMobile || isHotstarMobile || isPrimeVideoMobile
+        val isPortraitStackMobile = isNavPlayMobile || isLiquidGlassMobile || isHotstarMobile || isPrimeVideoMobile
+        val density = LocalDensity.current.density
         val heroWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
         val heroHeightPx = with(LocalDensity.current) { layout.heroHeight.toPx() }
         val scrollOffsetPx by remember(listState, heroHeightPx) {
@@ -228,6 +250,24 @@ fun HomeHeroSection(
                 }
             }
             .sortedBy(HeroPageLayer::visibility)
+        val deckLayers = if (isPortraitStackMobile && items.size > 1) {
+            (-2..2).mapNotNull { delta ->
+                val page = (currentPage + delta).coerceIn(0, pagerState.pageCount - 1)
+                val offset = heroPageOffset(pagerState, page)
+                val dist = abs(offset)
+                if (dist >= 2.15f) {
+                    null
+                } else {
+                    HeroPageLayer(
+                        itemIndex = page % items.size,
+                        visibility = (1f - dist).coerceIn(0f, 1f),
+                        offset = offset,
+                    )
+                }
+            }.distinctBy { it.offset }
+        } else {
+            visiblePages
+        }
         val currentItem = visiblePages
             .lastOrNull()
             ?.itemIndex
@@ -249,105 +289,140 @@ fun HomeHeroSection(
                 Box(modifier = Modifier.fillMaxSize())
             }
 
-            if (isPortraitStackMobile) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth(0.82f)
-                        .height(layout.heroHeight - 18.dp)
-                        .offset(x = 18.dp, y = 8.dp)
-                        .clip(RoundedCornerShape(28.dp)),
-                ) {
-                    AsyncImage(
-                        model = items[(currentPage + 2) % items.size].poster
-                            ?: items[(currentPage + 2) % items.size].banner,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                    )
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
+            // Full-bleed top-to-middle atmospheric backdrop (bleeds behind status bar & floating header)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(layout.heroHeight)
+                    .heroStretchZoom(stretchPx),
+            ) {
+                visiblePages.forEach { layer ->
+                    key("backdrop-${layer.itemIndex}") {
+                        val backdropUrl = items[layer.itemIndex].banner ?: items[layer.itemIndex].poster
+                        val backdropFocus = rememberBackdropFocusState(backdropUrl)
+                        AsyncImage(
+                            model = backdropUrl,
+                            contentDescription = if (isPortraitStackMobile) null else items[layer.itemIndex].name,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (isPortraitStackMobile) Modifier.blur(22.dp) else Modifier)
+                                .graphicsLayer {
+                                    alpha = layer.visibility * backdropFocus.revealAlpha *
+                                        if (isPortraitStackMobile) 0.72f else 1f
+                                    val s = if (isPortraitStackMobile) 1.12f else 1f
+                                    scaleX = s
+                                    scaleY = s
+                                },
+                            alignment = backdropFocus.focusedAlignment(
+                                if (layout.isTablet) Alignment.TopCenter else Alignment.Center,
+                            ),
+                            contentScale = ContentScale.Crop,
+                            onSuccess = { state -> backdropFocus.onImageLoaded(state.result.image) },
+                            onError = { backdropFocus.onImageFailed() },
+                        )
+                    }
                 }
+            }
+
+            // 3D Fanned & Continuous Moving Posters Stage (Top-to-Middle mobile hero)
+            if (isPortraitStackMobile) {
+                val deckTopPadding = statusBarTopPadding + 52.dp
+                val deckCardHeight = (layout.heroHeight * 0.48f).coerceIn(188.dp, 260.dp)
+                val cardStepPx = heroWidthPx * 0.30f
+                val cardCorner = 20.dp
                 Box(
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth(0.82f)
-                        .height(layout.heroHeight - 10.dp)
-                        .offset(x = 9.dp, y = 4.dp)
-                        .clip(RoundedCornerShape(28.dp)),
+                        .fillMaxWidth()
+                        .padding(top = deckTopPadding)
+                        .height(deckCardHeight),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    AsyncImage(
-                        model = items[(currentPage + 1) % items.size].poster
-                            ?: items[(currentPage + 1) % items.size].banner,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                    )
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
+                    deckLayers.forEach { layer ->
+                        val item = items[layer.itemIndex]
+                        val dist = abs(layer.offset)
+                        val cardScale = (1f - 0.16f * dist.coerceAtMost(1.8f)).coerceAtLeast(0.70f)
+                        val cardAlpha = (1f - (dist - 1f).coerceAtLeast(0f) * 0.85f).coerceIn(0f, 1f)
+                        val cardUrl = item.poster ?: item.banner
+                        val rimColor = Color.White.copy(alpha = (0.36f - 0.14f * dist).coerceIn(0.08f, 0.36f))
+                        Box(
+                            modifier = Modifier
+                                .zIndex(10f - dist)
+                                .height(deckCardHeight)
+                                .aspectRatio(0.675f)
+                                .graphicsLayer {
+                                    translationX = -layer.offset * cardStepPx
+                                    translationY = dist * dist * 6f * density
+                                    scaleX = cardScale
+                                    scaleY = cardScale
+                                    rotationY = (layer.offset * 14f).coerceIn(-24f, 24f)
+                                    cameraDistance = 14f * density
+                                    alpha = cardAlpha
+                                    shadowElevation = if (dist < 0.5f) 24f else 10f
+                                    shape = RoundedCornerShape(cardCorner)
+                                    clip = true
+                                }
+                                .border(
+                                    width = if (dist < 0.5f) 1.2.dp else 0.75.dp,
+                                    brush = Brush.verticalGradient(
+                                        listOf(rimColor, rimColor.copy(alpha = 0.08f)),
+                                    ),
+                                    shape = RoundedCornerShape(cardCorner),
+                                )
+                                .clickable(enabled = dist < 0.35f && onItemClick != null) {
+                                    onItemClick?.invoke(item)
+                                },
+                        ) {
+                            AsyncImage(
+                                model = cardUrl,
+                                contentDescription = if (dist < 1f) item.name else null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
+                            )
+                            val veilAlpha = (dist * 0.34f).coerceIn(0f, 0.52f)
+                            if (veilAlpha > 0.01f) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = veilAlpha)),
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
             Box(
-                modifier = if (isPortraitStackMobile) {
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth(0.86f)
-                        .height(layout.heroHeight)
-                        .clip(RoundedCornerShape(28.dp))
-                } else {
-                    Modifier.fillMaxSize()
-                },
+                modifier = Modifier.fillMaxSize(),
             ) {
+                // Top scrim for floating status bar / wordmark legibility
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(layout.heroHeight)
-                        .heroStretchZoom(stretchPx),
-                ) {
-                    visiblePages.forEach { layer ->
-                        key(layer.itemIndex) {
-                            val layerImageUrl = if (isPortraitStackMobile) {
-                                items[layer.itemIndex].poster ?: items[layer.itemIndex].banner
-                            } else {
-                                items[layer.itemIndex].banner ?: items[layer.itemIndex].poster
-                            }
-                            val backdropFocus = rememberBackdropFocusState(layerImageUrl)
-                            AsyncImage(
-                                model = layerImageUrl,
-                                contentDescription = items[layer.itemIndex].name,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        alpha = layer.visibility * backdropFocus.revealAlpha
-                                        translationX = if (isPortraitStackMobile) {
-                                            layer.offset * heroWidthPx * 0.16f
-                                        } else {
-                                            0f
-                                        }
-                                        translationY = 0f
-                                        scaleX = if (isPortraitStackMobile) 0.96f + (0.04f * layer.visibility) else 1f
-                                        scaleY = if (isPortraitStackMobile) 0.96f + (0.04f * layer.visibility) else 1f
-                                    },
-                                alignment = backdropFocus.focusedAlignment(
-                                    if (layout.isTablet) Alignment.TopCenter else Alignment.Center,
+                        .height(statusBarTopPadding + 84.dp)
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.background.copy(alpha = 0.56f),
+                                    MaterialTheme.colorScheme.background.copy(alpha = 0.20f),
+                                    Color.Transparent,
                                 ),
-                                contentScale = ContentScale.Crop,
-                                onSuccess = { state -> backdropFocus.onImageLoaded(state.result.image) },
-                                onError = { backdropFocus.onImageFailed() },
-                            )
-                        }
-                    }
-                }
+                            ),
+                        ),
+                )
 
+                // Atmospheric center depth & multi-stop bottom cutout blend into Home background
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.background.copy(alpha = 0.02f),
-                                    MaterialTheme.colorScheme.background.copy(alpha = 0.12f),
-                                    MaterialTheme.colorScheme.background.copy(alpha = 0.34f),
-                                    MaterialTheme.colorScheme.background.copy(alpha = 0.78f),
+                                colorStops = arrayOf(
+                                    0.0f to Color.Transparent,
+                                    0.42f to MaterialTheme.colorScheme.background.copy(alpha = 0.14f),
+                                    0.72f to MaterialTheme.colorScheme.background.copy(alpha = 0.58f),
+                                    0.90f to MaterialTheme.colorScheme.background.copy(alpha = 0.92f),
+                                    1.0f to MaterialTheme.colorScheme.background,
                                 ),
                             ),
                         ),
@@ -385,9 +460,11 @@ fun HomeHeroSection(
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.background.copy(alpha = 0f),
-                                    MaterialTheme.colorScheme.background,
+                                colorStops = arrayOf(
+                                    0.0f to MaterialTheme.colorScheme.background.copy(alpha = 0f),
+                                    0.45f to MaterialTheme.colorScheme.background.copy(alpha = 0.45f),
+                                    0.80f to MaterialTheme.colorScheme.background.copy(alpha = 0.90f),
+                                    1.0f to MaterialTheme.colorScheme.background,
                                 ),
                             ),
                         ),
@@ -483,7 +560,7 @@ fun HomeHeroSection(
                         Spacer(modifier = Modifier.height(14.dp))
                         val tokens = MaterialTheme.nuvio
                         val appearance = LocalAppearanceSettings.current
-                        if (isNavPlayMobile) {
+                        if (isNavPlayMobile || isLiquidGlassMobile) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -495,25 +572,25 @@ fun HomeHeroSection(
                                         .clickable(enabled = onItemClick != null) {
                                             onItemClick?.invoke(currentItem)
                                         },
-                                    color = Color.White,
-                                    contentColor = Color.Black,
-                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    contentColor = MaterialTheme.colorScheme.background,
+                                    shape = RoundedCornerShape(12.dp),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
                                         horizontalArrangement = Arrangement.Center,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.PlayArrow,
                                             contentDescription = null,
-                                            tint = Color.Black,
-                                            modifier = Modifier.size(21.dp),
+                                            tint = MaterialTheme.colorScheme.background,
+                                            modifier = Modifier.size(20.dp),
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = "Watch Now",
-                                            color = Color.Black,
+                                            color = MaterialTheme.colorScheme.background,
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                         )
@@ -521,24 +598,24 @@ fun HomeHeroSection(
                                 }
                                 Surface(
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .size(46.dp)
                                         .clickable(enabled = onItemClick != null) {
                                             onItemClick?.invoke(currentItem)
                                         },
-                                    color = Color.White.copy(alpha = 0.16f),
-                                    contentColor = Color.White,
-                                    border = androidx.compose.foundation.BorderStroke(
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f),
+                                    contentColor = MaterialTheme.colorScheme.onBackground,
+                                    border = BorderStroke(
                                         1.dp,
-                                        Color.White.copy(alpha = 0.24f),
+                                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.22f),
                                     ),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(12.dp),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Rounded.Add,
                                             contentDescription = "More details",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(24.dp),
+                                            tint = MaterialTheme.colorScheme.onBackground,
+                                            modifier = Modifier.size(22.dp),
                                         )
                                     }
                                 }
@@ -678,11 +755,12 @@ fun HomeHeroSection(
                         }
                     }
 
-                    if (items.size > 1 && !isPortraitStackMobile) {
-                        Spacer(modifier = Modifier.height(if (layout.isTablet) 14.dp else 12.dp))
+                    if (items.size > 1) {
+                        Spacer(modifier = Modifier.height(if (layout.isTablet) 14.dp else 10.dp))
                         val tokens = MaterialTheme.nuvio
+                        val dotHeight = if (isPortraitStackMobile) 5.dp else 8.dp
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (isPortraitStackMobile) 6.dp else 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             items.forEachIndexed { index, _ ->
@@ -710,8 +788,8 @@ fun HomeHeroSection(
                                         .graphicsLayer {
                                             alpha = 0.35f + (0.65f * activeFraction)
                                         }
-                                        .width(8.dp + (24.dp * activeFraction))
-                                        .height(8.dp),
+                                        .width((if (isPortraitStackMobile) 6.dp else 8.dp) + ((if (isPortraitStackMobile) 18.dp else 24.dp) * activeFraction))
+                                        .height(dotHeight),
                                 )
                             }
                         }

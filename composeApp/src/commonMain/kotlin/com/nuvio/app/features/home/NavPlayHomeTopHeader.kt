@@ -219,13 +219,38 @@ private fun NavPlayHomeProfilePill(
 @Composable
 internal fun NavPlayMobileHomeHeader(
     modifier: Modifier = Modifier,
+    floatingOverHero: Boolean = false,
+    scrolled: Boolean = false,
 ) {
-    androidx.compose.foundation.layout.Column(
-        modifier = modifier
+    val bgColor = MaterialTheme.colorScheme.background
+    val headerModifier = if (floatingOverHero) {
+        modifier
             .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = if (scrolled) {
+                        listOf(
+                            bgColor.copy(alpha = 0.92f),
+                            bgColor.copy(alpha = 0.72f),
+                            Color.Transparent,
+                        )
+                    } else {
+                        listOf(
+                            bgColor.copy(alpha = 0.56f),
+                            bgColor.copy(alpha = 0.22f),
+                            Color.Transparent,
+                        )
+                    },
+                ),
+            )
+    } else {
+        modifier.fillMaxWidth()
+    }
+    androidx.compose.foundation.layout.Column(
+        modifier = headerModifier
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 20.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 20.dp, vertical = if (floatingOverHero) 8.dp else 6.dp),
+        verticalArrangement = Arrangement.spacedBy(if (floatingOverHero) 0.dp else 12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -238,11 +263,13 @@ internal fun NavPlayMobileHomeHeader(
             )
             NavPlayHomeProfilePill()
         }
-        Text(
-            text = "For You",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-        )
+        if (!floatingOverHero) {
+            Text(
+                text = "For You",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            )
+        }
     }
 }

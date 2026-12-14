@@ -32,6 +32,8 @@ internal fun OttHomeTopHeaderBar(
     tokens: OttThemeTokens,
     selectedCategory: String,
     onSelectCategory: (String) -> Unit,
+    floatingOverHero: Boolean = false,
+    scrolled: Boolean = false,
 ) {
     val isPrime = tokens.experience == NavPlayOttExperience.PRIME_VIDEO
     val isHotstar = tokens.experience == NavPlayOttExperience.HOTSTAR
@@ -43,15 +45,38 @@ internal fun OttHomeTopHeaderBar(
             "SERIES" to "TV Shows",
         )
     }
-
-    Row(
-        modifier = Modifier
+    val barModifier = if (floatingOverHero) {
+        Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = if (scrolled) {
+                        listOf(
+                            tokens.surfaceNav.copy(alpha = 0.88f),
+                            tokens.surfaceNav.copy(alpha = 0.68f),
+                            Color.Transparent,
+                        )
+                    } else {
+                        listOf(
+                            Color.Black.copy(alpha = 0.48f),
+                            Color.Black.copy(alpha = 0.20f),
+                            Color.Transparent,
+                        )
+                    },
+                ),
+            )
+    } else {
+        Modifier
             .fillMaxWidth()
             .background(tokens.surfaceNav.copy(alpha = when {
                 isLiquidGlass -> 0.52f
                 isHotstar -> 0.96f
                 else -> 0.92f
             }))
+    }
+
+    Row(
+        modifier = barModifier
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -128,10 +153,16 @@ internal fun OttHomeTopHeaderBar(
                         .padding(horizontal = 5.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
+                    val overDarkBackdrop = floatingOverHero && !scrolled
                     Text(
                         text = label,
                         maxLines = 1,
-                        color = if (selected) tokens.textPrimary else tokens.textSecondary,
+                        color = when {
+                            overDarkBackdrop && selected -> Color.White
+                            overDarkBackdrop -> Color.White.copy(alpha = 0.82f)
+                            selected -> tokens.textPrimary
+                            else -> tokens.textSecondary
+                        },
                         fontSize = 11.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     )
