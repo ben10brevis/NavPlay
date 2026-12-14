@@ -413,64 +413,46 @@ fun NuvioTheme(
     appearance: AppearanceSettings = AppearanceSettings.Default,
     content: @Composable () -> Unit,
 ) {
-    val ottExperience = appearance.ottExperience
-    val isCustomOtt = ottExperience != com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY
-    val ottTokens = remember(ottExperience) {
-        com.nuvio.app.core.ui.ott.OttThemeTokens.forExperience(ottExperience)
+    val ottExperience = com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY
+    val ottTokens = com.nuvio.app.core.ui.ott.OttThemeTokens.NavPlay
+    val isDark = when (appearance.themeMode) {
+        NavPlayThemeMode.SYSTEM -> darkTheme
+        NavPlayThemeMode.LIGHT -> false
+        NavPlayThemeMode.DARK, NavPlayThemeMode.AMOLED_BLACK -> true
     }
-    val isDark = if (isCustomOtt) {
-        true
-    } else {
-        when (appearance.themeMode) {
-            NavPlayThemeMode.SYSTEM -> darkTheme
-            NavPlayThemeMode.LIGHT -> false
-            NavPlayThemeMode.DARK, NavPlayThemeMode.AMOLED_BLACK -> true
-        }
-    }
-    val useAmoled = !isCustomOtt && (amoled || (isDark && appearance.themeMode == NavPlayThemeMode.AMOLED_BLACK))
-    val dynamicScheme = if (!isCustomOtt && appearance.useDynamicColor && PlatformAppearanceSupport.supportsDynamicColor) {
+    val useAmoled = amoled || (isDark && appearance.themeMode == NavPlayThemeMode.AMOLED_BLACK)
+    val dynamicScheme = if (appearance.useDynamicColor && PlatformAppearanceSupport.supportsDynamicColor) {
         PlatformAppearanceSupport.dynamicColorScheme(isDark)
     } else {
         null
     }
 
-    val palette = remember(appTheme, customThemeColors, appearance, isDark, dynamicScheme, isCustomOtt, ottTokens) {
+    val palette = remember(appTheme, customThemeColors, appearance, isDark, dynamicScheme) {
         val primary = when {
-            isCustomOtt && !appearance.allowAccentOverrideInOtt -> ottTokens.accent
             dynamicScheme != null -> dynamicScheme.primary
             else -> appearance.resolvedPrimaryAccentColor()
         }
         val secondary = when {
-            isCustomOtt && !appearance.allowAccentOverrideInOtt -> ottTokens.accentSecondary
             dynamicScheme != null -> dynamicScheme.secondary
             else -> appearance.resolvedSecondaryAccentColor()
         }
         val customBgColor = appearance.resolvedCustomBackgroundColor()
         val bg = when {
             customBgColor != null -> customBgColor
-            isCustomOtt -> ottTokens.background
             !isDark -> Color(0xFFF4F6FB)
             useAmoled -> Color.Black
             else -> Color(0xFF0B0E17)
         }
-        val elevated = when {
-            isCustomOtt -> ottTokens.surfaceElevated
-            isDark -> Color(0xFF131724)
-            else -> Color(0xFFFFFFFF)
-        }
-        val card = when {
-            isCustomOtt -> ottTokens.surfaceCard
-            isDark -> Color(0xFF1A2032)
-            else -> Color(0xFFE9EEF7)
-        }
+        val elevated = if (isDark) Color(0xFF131724) else Color(0xFFFFFFFF)
+        val card = if (isDark) Color(0xFF1A2032) else Color(0xFFE9EEF7)
         ThemeColorPalette(
             secondary = primary,
             secondaryVariant = secondary,
             accentGradient = listOf(primary, secondary),
             nativeAccentHex = appearance.customAccentHex,
-            onSecondary = if (isCustomOtt) ottTokens.onAccent else contentColorFor(primary),
+            onSecondary = contentColorFor(primary),
             onSecondaryVariant = contentColorFor(secondary),
-            focusRing = if (isCustomOtt) ottTokens.focusRing else secondary,
+            focusRing = secondary,
             focusBackground = primary.copy(alpha = 0.22f),
             background = bg,
             backgroundElevated = elevated,
@@ -547,10 +529,9 @@ fun NuvioTheme(
             fontScale = appearance.textScale,
         )
     }
-    val isLiquidGlass = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
     val glassBackdropActive = appearance.glassEnabled && !appearance.reduceTransparency
-    val rootHazeState = remember(isLiquidGlass || glassBackdropActive) {
-        if (!isDesktopPlatform && (isLiquidGlass || glassBackdropActive)) HazeState(initialBlurEnabled = true) else null
+    val rootHazeState = remember(glassBackdropActive) {
+        if (!isDesktopPlatform && glassBackdropActive) HazeState(initialBlurEnabled = true) else null
     }
     CompositionLocalProvider(
         LocalDensity provides scaledDensity,
@@ -570,7 +551,7 @@ fun NuvioTheme(
             colorScheme = colorScheme,
             typography = typography,
         ) {
-            if ((isLiquidGlass || glassBackdropActive || hasCustomBgImage) && rootHazeState != null) {
+            if ((glassBackdropActive || hasCustomBgImage) && rootHazeState != null) {
                 Box(
                     modifier = androidx.compose.ui.Modifier
                         .fillMaxSize()
@@ -581,25 +562,19 @@ fun NuvioTheme(
                             .fillMaxSize()
                             .hazeSource(rootHazeState),
                     ) {
-                        if (isLiquidGlass) {
-                            LiquidGlassBackground(
-                                modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            Box(
-                                modifier = androidx.compose.ui.Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        androidx.compose.ui.graphics.Brush.radialGradient(
-                                            colors = listOf(
-                                                palette.secondary.copy(alpha = if (isDark) 0.12f else 0.08f),
-                                                palette.background,
-                                            ),
-                                            radius = 1200f,
+                        Box(
+                            modifier = androidx.compose.ui.Modifier
+                                .fillMaxSize()
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.radialGradient(
+                                        colors = listOf(
+                                            palette.secondary.copy(alpha = if (isDark) 0.12f else 0.08f),
+                                            palette.background,
                                         ),
+                                        radius = 1200f,
                                     ),
-                            )
-                        }
+                                ),
+                        )
                         if (hasCustomBgImage) {
                             AsyncImage(
                                 model = appearance.customBackgroundImageUrl,

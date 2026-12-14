@@ -1055,24 +1055,6 @@ fun HomeScreen(
             Modifier
         }
 
-        val ottExperience = com.nuvio.app.core.ui.ott.LocalOttExperience.current
-        val ottTokens = com.nuvio.app.core.ui.ott.LocalOttThemeTokens.current
-        var selectedOttCategory by remember(ottExperience) { mutableStateOf("ALL") }
-        val filteredHeroItems = remember(effectiveHeroItems, selectedOttCategory, ottExperience) {
-            if (ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY || selectedOttCategory == "ALL") {
-                effectiveHeroItems
-            } else {
-                val filtered = effectiveHeroItems.filter { item ->
-                    when (selectedOttCategory) {
-                        "MOVIES" -> item.type.equals("movie", ignoreCase = true)
-                        "SERIES" -> item.type.equals("series", ignoreCase = true) || item.type.equals("tv", ignoreCase = true)
-                        else -> true
-                    }
-                }
-                filtered.ifEmpty { effectiveHeroItems }
-            }
-        }
-
         val floatMobileHeaderOverHero = maxWidth < 600.dp && showHeroSlot
 
         NuvioScreen(
@@ -1083,55 +1065,20 @@ fun HomeScreen(
         ) {
             // When mobile hero is visible, the hero artwork bleeds top-to-middle from y=0 behind
             // the floating header overlay; otherwise keep the header as a scrolled list item.
-            if (!floatMobileHeaderOverHero &&
-                maxWidth < 600.dp &&
-                ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY
-            ) {
+            if (!floatMobileHeaderOverHero && maxWidth < 600.dp) {
                 item(key = "navplay_mobile_home_header", contentType = "navplay_header") {
                     NavPlayMobileHomeHeader()
                 }
-            } else if (!floatMobileHeaderOverHero &&
-                maxWidth < 600.dp &&
-                ottExperience != com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY
-            ) {
-                item(key = "ott_mobile_home_header", contentType = "ott_header") {
-                    OttHomeTopHeaderBar(
-                        tokens = ottTokens,
-                        selectedCategory = selectedOttCategory,
-                        onSelectCategory = { selectedOttCategory = it },
-                    )
-                }
             } else if (maxWidth >= 600.dp) {
-                if (ottTokens.showTopCategoryBar) {
-                    item(key = "ott_top_category_bar", contentType = "ott_header") {
-                        OttHomeTopHeaderBar(
-                            tokens = ottTokens,
-                            selectedCategory = selectedOttCategory,
-                            onSelectCategory = { selectedOttCategory = it },
-                        )
-                    }
-                } else {
-                    item(key = "navplay_home_top_header", contentType = "navplay_header") {
-                        NavPlayHomeTopHeader(
-                            horizontalPadding = homeSectionPadding,
-                        )
-                    }
-                }
-            }
-            if (ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR &&
-                (selectedOttCategory == "MOVIES" || selectedOttCategory == "SERIES")
-            ) {
-                item(key = "hotstar_category_banner", contentType = "hotstar_banner") {
-                    HotstarCategoryBanner(
-                        selectedCategory = selectedOttCategory,
+                item(key = "navplay_home_top_header", contentType = "navplay_header") {
+                    NavPlayHomeTopHeader(
                         horizontalPadding = homeSectionPadding,
-                        tokens = ottTokens,
                     )
                 }
             }
             if (showHeroSlot) {
                 item(key = "home_hero", contentType = "hero") {
-                    val homeHeroState = rememberHomeHeroState(filteredHeroItems)
+                    val homeHeroState = rememberHomeHeroState(effectiveHeroItems)
                     Crossfade(
                         targetState = showHeroSkeleton,
                         modifier = Modifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
@@ -1311,16 +1258,11 @@ fun HomeScreen(
                     }
 
                     regionalContent?.sections.orEmpty().forEach { regionalSection ->
-                        val categoryFilteredRegional = when (selectedOttCategory) {
-                            "MOVIES" -> regionalSection.items.filter { it.type.equals("movie", ignoreCase = true) }
-                            "SERIES" -> regionalSection.items.filter { it.type.equals("series", ignoreCase = true) || it.type.equals("tv", ignoreCase = true) }
-                            else -> regionalSection.items
-                        }
-                        if (categoryFilteredRegional.isNotEmpty()) {
+                        if (regionalSection.items.isNotEmpty()) {
                             item(key = regionalSection.key, contentType = "catalog") {
                                 HomeCatalogRowSection(
                                     section = regionalSection,
-                                    entries = categoryFilteredRegional.take(HOME_CATALOG_PREVIEW_LIMIT),
+                                    entries = regionalSection.items.take(HOME_CATALOG_PREVIEW_LIMIT),
                                     modifier = Modifier.padding(bottom = sectionBottomPadding),
                                     sectionPadding = homeSectionPadding,
                                     onViewAllClick = null,
@@ -1351,35 +1293,28 @@ fun HomeScreen(
                         } else {
                             val section = sectionsMap[settingsItem.key]
                             if (section != null && section.items.isNotEmpty()) {
-                                val categoryFilteredItems = when (selectedOttCategory) {
-                                    "MOVIES" -> section.items.filter { it.type.equals("movie", ignoreCase = true) }
-                                    "SERIES" -> section.items.filter { it.type.equals("series", ignoreCase = true) || it.type.equals("tv", ignoreCase = true) }
-                                    else -> section.items
-                                }
-                                if (categoryFilteredItems.isNotEmpty()) {
-                                    item(key = keyedSettingsItem.lazyKey, contentType = "catalog") {
-                                        val orderedEntries = remember(categoryFilteredItems, appearance.contentRegion) {
-                                            HomeRegionalTmdbService.prioritizeAddonItemsForRegion(
-                                                items = categoryFilteredItems,
-                                                region = appearance.contentRegion,
-                                            ).take(HOME_CATALOG_PREVIEW_LIMIT)
-                                        }
-                                        HomeCatalogRowSection(
-                                            section = section,
-                                            entries = orderedEntries,
-                                            modifier = Modifier.padding(bottom = sectionBottomPadding),
-                                            sectionPadding = homeSectionPadding,
-                                            onViewAllClick = if (section.canOpenCatalog(HOME_CATALOG_PREVIEW_LIMIT)) {
-                                                onCatalogClick?.let { { it(section) } }
-                                            } else {
-                                                null
-                                            },
-                                            watchedKeys = watchedUiState.watchedKeys,
-                                            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                                            onPosterClick = onPosterClick,
-                                            onPosterLongClick = onPosterLongClick,
-                                        )
+                                item(key = keyedSettingsItem.lazyKey, contentType = "catalog") {
+                                    val orderedEntries = remember(section.items, appearance.contentRegion) {
+                                        HomeRegionalTmdbService.prioritizeAddonItemsForRegion(
+                                            items = section.items,
+                                            region = appearance.contentRegion,
+                                        ).take(HOME_CATALOG_PREVIEW_LIMIT)
                                     }
+                                    HomeCatalogRowSection(
+                                        section = section,
+                                        entries = orderedEntries,
+                                        modifier = Modifier.padding(bottom = sectionBottomPadding),
+                                        sectionPadding = homeSectionPadding,
+                                        onViewAllClick = if (section.canOpenCatalog(HOME_CATALOG_PREVIEW_LIMIT)) {
+                                            onCatalogClick?.let { { it(section) } }
+                                        } else {
+                                            null
+                                        },
+                                        watchedKeys = watchedUiState.watchedKeys,
+                                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                        onPosterClick = onPosterClick,
+                                        onPosterLongClick = onPosterLongClick,
+                                    )
                                 }
                             }
                         }
@@ -1394,23 +1329,11 @@ fun HomeScreen(
                     homeListState.firstVisibleItemIndex > 0 || homeListState.firstVisibleItemScrollOffset > 56
                 }
             }
-            if (ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY) {
-                NavPlayMobileHomeHeader(
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    floatingOverHero = true,
-                    scrolled = headerScrolled,
-                )
-            } else {
-                Box(modifier = Modifier.align(Alignment.TopCenter)) {
-                    OttHomeTopHeaderBar(
-                        tokens = ottTokens,
-                        selectedCategory = selectedOttCategory,
-                        onSelectCategory = { selectedOttCategory = it },
-                        floatingOverHero = true,
-                        scrolled = headerScrolled,
-                    )
-                }
-            }
+            NavPlayMobileHomeHeader(
+                modifier = Modifier.align(Alignment.TopCenter),
+                floatingOverHero = true,
+                scrolled = headerScrolled,
+            )
         }
     }
 }

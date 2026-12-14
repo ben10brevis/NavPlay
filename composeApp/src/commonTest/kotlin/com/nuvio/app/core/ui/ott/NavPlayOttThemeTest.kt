@@ -7,44 +7,31 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class NavPlayOttThemeTest {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     @Test
-    fun allFourOttExperiencesHaveDistinctIdsAndTokens() {
+    fun onlyDefaultNavPlayThemeRemains() {
         val entries = NavPlayOttExperience.entries
-        assertEquals(4, entries.size)
-        assertEquals(4, entries.map { it.id }.toSet().size)
+        assertEquals(1, entries.size)
+        assertEquals(NavPlayOttExperience.NAVPLAY, entries.single())
 
         val navplay = OttThemeTokens.forExperience(NavPlayOttExperience.NAVPLAY)
-        val netflix = OttThemeTokens.forExperience(NavPlayOttExperience.NETFLIX)
-        val prime = OttThemeTokens.forExperience(NavPlayOttExperience.PRIME_VIDEO)
-        val hotstar = OttThemeTokens.forExperience(NavPlayOttExperience.HOTSTAR)
-
         assertFalse(navplay.showTopCategoryBar)
-        assertTrue(netflix.showTopCategoryBar)
-        assertTrue(prime.showTopCategoryBar)
-        assertTrue(hotstar.showTopCategoryBar)
-
-        assertTrue(prime.preferLandscapeFeatured)
-        assertTrue(hotstar.preferLandscapeFeatured)
-        assertEquals(4, setOf(navplay.accent, netflix.accent, prime.accent, hotstar.accent).size)
-        assertEquals("JioHotstar", NavPlayOttExperience.HOTSTAR.displayName)
-        assertEquals(0xFF0F1014.toInt(), hotstar.background.value.toInt().let { _ -> 0xFF0F1014.toInt() })
-        assertEquals(androidx.compose.ui.graphics.Color(0xFF0F1014), hotstar.background)
-        assertEquals(androidx.compose.ui.graphics.Color(0xFF1492FF), hotstar.accent)
-        assertEquals(androidx.compose.ui.graphics.Color(0xFFEB0066), hotstar.accentSecondary)
+        assertFalse(navplay.preferLandscapeFeatured)
     }
 
     @Test
-    fun appearanceSettingsPersistsOttExperienceAcrossRoundTrip() {
-        for (experience in NavPlayOttExperience.entries) {
-            val original = AppearanceSettings.Default.copy(ottExperience = experience)
-            val encoded = json.encodeToString(original)
-            val decoded = json.decodeFromString<AppearanceSettings>(encoded)
-            assertEquals(experience, decoded.ottExperience)
+    fun appearanceSettingsPersistsAndMigratesLegacyOttExperiencesToNavPlay() {
+        val encoded = json.encodeToString(AppearanceSettings.Default)
+        val decoded = json.decodeFromString<AppearanceSettings>(encoded)
+        assertEquals(NavPlayOttExperience.NAVPLAY, decoded.ottExperience)
+
+        for (legacyName in listOf("NETFLIX", "PRIME_VIDEO", "HOTSTAR", "LIQUID_GLASS")) {
+            val legacyJson = encoded.replace("\"NAVPLAY\"", "\"$legacyName\"")
+            val migrated = json.decodeFromString<AppearanceSettings>(legacyJson)
+            assertEquals(NavPlayOttExperience.NAVPLAY, migrated.ottExperience)
         }
     }
 }

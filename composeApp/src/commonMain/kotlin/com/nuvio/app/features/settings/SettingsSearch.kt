@@ -215,12 +215,6 @@ internal fun settingsSearchEntries(
         category = accountCategory,
     )
     addPage(
-        page = SettingsPage.Themes,
-        key = "themes_ott",
-        title = "Themes",
-        description = "Choose between NavPlay, Netflix, Prime Video & Disney+ Hotstar",
-    )
-    addPage(
         page = SettingsPage.Appearance,
         key = "appearance",
         title = appearancePage,

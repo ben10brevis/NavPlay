@@ -56,7 +56,6 @@ import com.nuvio.app.core.ui.glass.GlassButtonStyle
 import com.nuvio.app.core.ui.glass.GlassChip
 import com.nuvio.app.core.ui.glass.GlassSlider
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.core.ui.ott.NavPlayOttExperience
 import kotlin.math.roundToInt
 
 private enum class DeveloperCustomizationTab(val label: String) {
@@ -133,10 +132,10 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                     )
                 }
             }
-            if (settings.uiDensityScale != 1.0f || settings.allowAccentOverrideInOtt) {
+            if (settings.uiDensityScale != 1.0f) {
                 SettingsGroupDivider(isTablet = isTablet)
                 Text(
-                    text = "Active overrides: Density ${(settings.uiDensityScale * 100).roundToInt()}% • OTT Accent Override ${if (settings.allowAccentOverrideInOtt) "ON" else "OFF"}",
+                    text = "Active overrides: Density ${(settings.uiDensityScale * 100).roundToInt()}%",
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.colors.accent,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -712,32 +711,6 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
-                DevChipRow(
-                    title = "Active Streaming Experience",
-                    description = "Quickly switch between all four OTT UI themes.",
-                    isTablet = isTablet,
-                ) {
-                    NavPlayOttExperience.entries.forEach { exp ->
-                        GlassChip(
-                            label = exp.displayName,
-                            selected = settings.ottExperience == exp,
-                            onClick = {
-                                AppearanceSettingsRepository.update { it.copy(ottExperience = exp) }
-                            },
-                        )
-                    }
-                }
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
-                    title = "Override Accent in OTT Themes",
-                    description = "Apply your custom accent color even when using Netflix, Prime, or Hotstar themes.",
-                    checked = settings.allowAccentOverrideInOtt,
-                    isTablet = isTablet,
-                    onCheckedChange = { allow ->
-                        AppearanceSettingsRepository.update { it.copy(allowAccentOverrideInOtt = allow) }
-                    },
-                )
-                SettingsGroupDivider(isTablet = isTablet)
                 DevAccentSwatchRow(
                     selected = settings.accentPreset,
                     onSelect = { preset ->

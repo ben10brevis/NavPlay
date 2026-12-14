@@ -68,9 +68,9 @@ internal fun LazyListScope.settingsRootContent(
         item(key = "settings_quick_glass_tiles") {
             SettingsQuickActionTiles(
                 isTablet = isTablet,
-                onThemesClick = { onPageClick(SettingsPage.Themes) },
                 onAppearanceClick = { onPageClick(SettingsPage.Appearance) },
                 onDownloadsClick = LocalOpenDownloads.current,
+                onLayoutClick = { onPageClick(SettingsPage.Layout) },
             )
         }
     }
@@ -113,18 +113,6 @@ internal fun LazyListScope.settingsRootContent(
                         }
 
                         SettingsCategory.Look -> {
-                            val activeExperience = com.nuvio.app.core.ui.ott.LocalOttExperience.current
-                            SettingsNavigationRow(
-                                title = "Themes",
-                                description = "Choose between NavPlay, Netflix, Prime Video & Disney+ Hotstar",
-                                icon = SettingsPage.Themes.icon,
-                                isTablet = isTablet,
-                                trailingContent = {
-                                    SettingsBadgePill(text = activeExperience.displayName)
-                                },
-                                onClick = { onPageClick(SettingsPage.Themes) },
-                            )
-                            SettingsGroupDivider(isTablet = isTablet)
                             SettingsPageRow(
                                 page = SettingsPage.Appearance,
                                 description = Res.string.settings_appearance_description,
@@ -290,7 +278,7 @@ private fun SettingsProfileHeroCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${profileState.profiles.size.coerceAtLeast(1)} profile(s) • Liquid Glass",
+                        text = "${profileState.profiles.size.coerceAtLeast(1)} profile(s)",
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.colors.textMuted,
                     )
@@ -351,12 +339,11 @@ private fun SettingsProfileHeroCard(
 @Composable
 private fun SettingsQuickActionTiles(
     isTablet: Boolean,
-    onThemesClick: () -> Unit,
     onAppearanceClick: () -> Unit,
     onDownloadsClick: (() -> Unit)?,
+    onLayoutClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val activeExperience = com.nuvio.app.core.ui.ott.LocalOttExperience.current
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -365,26 +352,26 @@ private fun SettingsQuickActionTiles(
         GlassCard(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onThemesClick),
+                .clickable(onClick = onAppearanceClick),
             shape = tokens.shapes.card,
             useBackdropBlur = true,
             contentPadding = PaddingValues(if (isTablet) 16.dp else 14.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(
-                    imageVector = SettingsPage.Themes.icon,
+                    imageVector = SettingsPage.Appearance.icon,
                     contentDescription = null,
                     tint = tokens.colors.accent,
                     modifier = Modifier.size(22.dp),
                 )
                 Text(
-                    text = "Themes",
+                    text = "Appearance",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = tokens.colors.textPrimary,
                 )
                 Text(
-                    text = activeExperience.displayName,
+                    text = "NavPlay Glass & Colors",
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.colors.textMuted,
                     maxLines = 1,
@@ -396,26 +383,26 @@ private fun SettingsQuickActionTiles(
         GlassCard(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onDownloadsClick ?: onAppearanceClick),
+                .clickable(onClick = onDownloadsClick ?: onLayoutClick),
             shape = tokens.shapes.card,
             useBackdropBlur = true,
             contentPadding = PaddingValues(if (isTablet) 16.dp else 14.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(
-                    imageVector = if (onDownloadsClick != null) Icons.Rounded.Download else SettingsPage.Appearance.icon,
+                    imageVector = if (onDownloadsClick != null) Icons.Rounded.Download else SettingsPage.Layout.icon,
                     contentDescription = null,
                     tint = tokens.colors.accent,
                     modifier = Modifier.size(22.dp),
                 )
                 Text(
-                    text = if (onDownloadsClick != null) "Downloads" else "Liquid Glass",
+                    text = if (onDownloadsClick != null) "Downloads" else "Layout",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = tokens.colors.textPrimary,
                 )
                 Text(
-                    text = if (onDownloadsClick != null) "1x–64x Speed & Files" else "Blur, Tint & Borders",
+                    text = if (onDownloadsClick != null) "1x–64x Speed & Files" else "Navigation & Grids",
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.colors.textMuted,
                     maxLines = 1,

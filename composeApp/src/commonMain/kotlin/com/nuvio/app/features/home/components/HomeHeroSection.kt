@@ -36,8 +36,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
-import com.nuvio.app.core.ui.glass.GlassButton
-import com.nuvio.app.core.ui.glass.GlassButtonStyle
 import com.nuvio.app.core.ui.nuvio
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
@@ -166,11 +164,6 @@ fun HomeHeroSection(
         pagerState.animateScrollToPage(nextPage)
     }
 
-    val ottExperience = com.nuvio.app.core.ui.ott.LocalOttExperience.current
-    val isHotstar = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.HOTSTAR
-    val isNetflix = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.NETFLIX
-    val isPrimeVideo = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.PRIME_VIDEO
-    val isLiquidGlass = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
     val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     BoxWithConstraints(
@@ -180,12 +173,6 @@ fun HomeHeroSection(
                 pagerState = pagerState,
                 itemCount = items.size,
                 coroutineScope = coroutineScope,
-            )
-            .clip(
-                RoundedCornerShape(
-                    bottomStart = if (isNetflix) 24.dp else 0.dp,
-                    bottomEnd = if (isNetflix) 24.dp else 0.dp,
-                ),
             ),
     ) {
         val baseLayout = homeHeroLayout(
@@ -193,31 +180,16 @@ fun HomeHeroSection(
             viewportHeightDp = viewportHeight?.value,
             mobileBelowSectionHeightHintDp = mobileBelowSectionHeightHint?.value,
         )
-        val layout = when {
-            !baseLayout.isTablet && isNetflix -> baseLayout.copy(
-                heroHeight = (maxHeight * 0.56f).coerceIn(340.dp, 480.dp),
-                bottomFadeHeight = 180.dp,
-            )
-            !baseLayout.isTablet && isPrimeVideo -> baseLayout.copy(
-                heroHeight = (maxHeight * 0.62f).coerceIn(440.dp, 540.dp),
-                contentWidthFraction = 0.92f,
-                contentHorizontalPadding = 20.dp,
-                contentVerticalPadding = 16.dp,
-                bottomFadeHeight = 200.dp,
-            )
-            !baseLayout.isTablet -> baseLayout.copy(
+        val layout = if (!baseLayout.isTablet) {
+            baseLayout.copy(
                 heroHeight = maxOf(baseLayout.heroHeight, 440.dp),
                 contentVerticalPadding = 14.dp,
                 bottomFadeHeight = 210.dp,
             )
-            else -> baseLayout
+        } else {
+            baseLayout
         }
-        val isNavPlayMobile = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY &&
-            !layout.isTablet
-        val isLiquidGlassMobile = isLiquidGlass && !layout.isTablet
-        val isHotstarMobile = isHotstar && !layout.isTablet
-        val isPrimeVideoMobile = isPrimeVideo && !layout.isTablet
-        val isPortraitStackMobile = isNavPlayMobile || isLiquidGlassMobile || isHotstarMobile || isPrimeVideoMobile
+        val isPortraitStackMobile = !layout.isTablet
         val density = LocalDensity.current.density
         val heroWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
         val heroHeightPx = with(LocalDensity.current) { layout.heroHeight.toPx() }
@@ -427,21 +399,6 @@ fun HomeHeroSection(
                             ),
                         ),
                 )
-                if (isHotstar) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color(0xFF0F1014).copy(alpha = 0.92f),
-                                        Color(0xFF0F1014).copy(alpha = 0.45f),
-                                        Color.Transparent,
-                                    ),
-                                ),
-                            ),
-                    )
-                }
 
                 if (!isPortraitStackMobile) Text(
                     text = "NAVPLAY",
@@ -470,49 +427,6 @@ fun HomeHeroSection(
                         ),
                 )
 
-                if (isHotstarMobile) {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 16.dp, bottom = 112.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Surface(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clickable(enabled = onItemClick != null) { onItemClick?.invoke(currentItem) },
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.20f),
-                            contentColor = Color.White,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = "Open details",
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            }
-                        }
-                        Surface(
-                            modifier = Modifier
-                                .size(54.dp)
-                                .clickable(enabled = onItemClick != null) { onItemClick?.invoke(currentItem) },
-                            shape = CircleShape,
-                            color = Color.White,
-                            contentColor = Color.Black,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PlayArrow,
-                                    contentDescription = "Open details",
-                                    modifier = Modifier.size(29.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -525,7 +439,7 @@ fun HomeHeroSection(
                             },
                         )
                         .padding(vertical = layout.contentVerticalPadding),
-                    horizontalAlignment = if (layout.isTablet || isPrimeVideo) Alignment.Start else Alignment.CenterHorizontally,
+                    horizontalAlignment = if (layout.isTablet) Alignment.Start else Alignment.CenterHorizontally,
                 ) {
                     Box(
                         modifier = Modifier
@@ -548,7 +462,6 @@ fun HomeHeroSection(
                                         layout = layout,
                                         showImdbRating = showImdbRating && appearance.showRatings,
                                         showMdbListRatings = showMdbListRatings && appearance.showRatings,
-                                        isPrimeVideo = isPrimeVideoMobile,
                                         onItemClick = onItemClick,
                                     )
                                 }
@@ -558,199 +471,63 @@ fun HomeHeroSection(
 
                     if (!layout.isTablet) {
                         Spacer(modifier = Modifier.height(14.dp))
-                        val tokens = MaterialTheme.nuvio
-                        val appearance = LocalAppearanceSettings.current
-                        if (isNavPlayMobile || isLiquidGlassMobile) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable(enabled = onItemClick != null) {
-                                            onItemClick?.invoke(currentItem)
-                                        },
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    contentColor = MaterialTheme.colorScheme.background,
-                                    shape = RoundedCornerShape(12.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.PlayArrow,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.background,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "Watch Now",
-                                            color = MaterialTheme.colorScheme.background,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    modifier = Modifier
-                                        .size(46.dp)
-                                        .clickable(enabled = onItemClick != null) {
-                                            onItemClick?.invoke(currentItem)
-                                        },
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f),
-                                    contentColor = MaterialTheme.colorScheme.onBackground,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.22f),
-                                    ),
-                                    shape = RoundedCornerShape(12.dp),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Add,
-                                            contentDescription = "More details",
-                                            tint = MaterialTheme.colorScheme.onBackground,
-                                            modifier = Modifier.size(22.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        } else if (isPrimeVideoMobile) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Surface(
-                                    modifier = Modifier.weight(1f).clickable(enabled = onItemClick != null) {
-                                        onItemClick?.invoke(currentItem)
-                                    },
-                                    color = Color.White,
-                                    contentColor = Color.Black,
-                                    shape = RoundedCornerShape(8.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(19.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Play Movie", fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                                Surface(
-                                    modifier = Modifier.weight(1f).clickable(enabled = onItemClick != null) {
-                                        onItemClick?.invoke(currentItem)
-                                    },
-                                    color = Color(0xFF30343A),
-                                    contentColor = Color.White,
-                                    shape = RoundedCornerShape(8.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Download", fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                            }
-                        } else if (isHotstar && !isHotstarMobile) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Surface(
-                                    modifier = Modifier.clickable(enabled = onItemClick != null) {
-                                        onItemClick?.invoke(currentItem)
-                                    },
-                                    color = Color.White,
-                                    contentColor = Color.Black,
-                                    shape = RoundedCornerShape(8.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 11.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.PlayArrow,
-                                            contentDescription = null,
-                                            tint = Color.Black,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Text(
-                                            text = "Play Now",
-                                            color = Color.Black,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    modifier = Modifier.clickable(enabled = onItemClick != null) {
-                                        onItemClick?.invoke(currentItem)
-                                    },
-                                    color = Color.White.copy(alpha = 0.18f),
-                                    contentColor = Color.White,
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
-                                    shape = RoundedCornerShape(8.dp),
-                                ) {
-                                    Text(
-                                        text = "More Info",
-                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
-                        } else if (appearance.glassEnabled) {
-                            GlassButton(
-                                onClick = { onItemClick?.invoke(currentItem) },
-                                enabled = onItemClick != null,
-                                variant = GlassButtonStyle.ACCENT_GRADIENT,
-                                shape = RoundedCornerShape(40.dp),
-                                contentPadding = PaddingValues(horizontal = 26.dp, vertical = 12.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PlayArrow,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(Res.string.home_view_details),
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Surface(
                                 modifier = Modifier
+                                    .weight(1f)
                                     .clickable(enabled = onItemClick != null) {
                                         onItemClick?.invoke(currentItem)
                                     },
-                                color = tokens.colors.accent,
-                                contentColor = tokens.colors.onAccent,
-                                shape = RoundedCornerShape(40.dp),
+                                color = MaterialTheme.colorScheme.onBackground,
+                                contentColor = MaterialTheme.colorScheme.background,
+                                shape = RoundedCornerShape(12.dp),
                             ) {
-                                Text(
-                                    text = stringResource(Res.string.home_view_details),
-                                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.background,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Watch Now",
+                                        color = MaterialTheme.colorScheme.background,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clickable(enabled = onItemClick != null) {
+                                        onItemClick?.invoke(currentItem)
+                                    },
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f),
+                                contentColor = MaterialTheme.colorScheme.onBackground,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.onBackground.copy(alpha = 0.22f),
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = "More details",
+                                        tint = MaterialTheme.colorScheme.onBackground,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -850,7 +627,6 @@ private fun HeroContentBlock(
     layout: HomeHeroLayout,
     showImdbRating: Boolean,
     showMdbListRatings: Boolean,
-    isPrimeVideo: Boolean,
     onItemClick: ((MetaPreview) -> Unit)?,
 ) {
     var logoLoadError by remember(item.type, item.id, item.logo) {
@@ -862,7 +638,7 @@ private fun HeroContentBlock(
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(),
-        horizontalAlignment = if (layout.isTablet || isPrimeVideo) Alignment.Start else Alignment.CenterHorizontally,
+        horizontalAlignment = if (layout.isTablet) Alignment.Start else Alignment.CenterHorizontally,
     ) {
         if (logoUrl != null && !logoLoadError) {
             AsyncImage(
@@ -874,7 +650,7 @@ private fun HeroContentBlock(
                     .clickable(enabled = onItemClick != null) {
                         onItemClick?.invoke(item)
                     },
-                alignment = if (layout.isTablet || isPrimeVideo) Alignment.CenterStart else Alignment.Center,
+                alignment = if (layout.isTablet) Alignment.CenterStart else Alignment.Center,
                 contentScale = ContentScale.Fit,
                 onError = { logoLoadError = true },
             )
@@ -886,14 +662,10 @@ private fun HeroContentBlock(
                     .clickable(enabled = onItemClick != null) {
                         onItemClick?.invoke(item)
                     },
-                style = if (layout.isTablet) {
-                    MaterialTheme.typography.displaySmall
-                } else {
-                    MaterialTheme.typography.displaySmall
-                },
+                style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Black,
-                textAlign = if (layout.isTablet || isPrimeVideo) TextAlign.Start else TextAlign.Center,
+                textAlign = if (layout.isTablet) TextAlign.Start else TextAlign.Center,
                 maxLines = 3,
                 overflow = TextOverflow.Clip,
             )

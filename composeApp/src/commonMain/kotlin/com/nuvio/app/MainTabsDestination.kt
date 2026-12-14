@@ -249,22 +249,17 @@ internal fun MainTabsDestination(
                 }
 
                 if (isTabletLayout && !useNativeBottomTabs) {
-                    val ottShowsTopBar = com.nuvio.app.core.ui.ott.LocalOttThemeTokens.current.showTopCategoryBar
                     val tabletNavBarScrollState = remember { NuvioNavBarScrollState().apply { collapse() } }
                     FloatingNavigationBar(
                         modifier = Modifier
-                            .align(if (ottShowsTopBar) Alignment.BottomCenter else Alignment.TopCenter)
+                            .align(Alignment.TopCenter)
                             .widthIn(max = 520.dp),
                         scrollState = tabletNavBarScrollState,
                         hazeState = navBarHazeState,
-                        contentPadding = if (ottShowsTopBar) {
-                            com.nuvio.app.core.ui.floatingNavigationBarPadding()
-                        } else {
-                            PaddingValues(
-                                top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 10.dp,
-                                bottom = 8.dp,
-                            )
-                        },
+                        contentPadding = PaddingValues(
+                            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 10.dp,
+                            bottom = 8.dp,
+                        ),
                         compactSize = true,
                         items = floatingNavigationItems,
                         glowEnabled = navBarGlowEnabled,

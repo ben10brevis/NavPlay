@@ -56,11 +56,6 @@ internal enum class SettingsPage(
         category = SettingsCategory.Look,
         parentPage = null,
     ),
-    Themes(
-        titleRes = Res.string.settings_appearance_section_theme,
-        category = SettingsCategory.Look,
-        parentPage = Root,
-    ),
     Layout(
         titleRes = Res.string.compose_settings_page_layout,
         category = SettingsCategory.Look,
@@ -273,7 +268,6 @@ internal fun settingsCategoryForName(name: String): SettingsCategory = when (nam
 internal val SettingsPage.icon: ImageVector
     get() = when (this) {
         SettingsPage.Root -> Icons.Rounded.Settings
-        SettingsPage.Themes -> Icons.Default.Palette
         SettingsPage.Account -> Icons.Default.Person
         SettingsPage.SupportersContributors -> Icons.Default.Favorite
         SettingsPage.LicensesAttributions -> Icons.Default.Info

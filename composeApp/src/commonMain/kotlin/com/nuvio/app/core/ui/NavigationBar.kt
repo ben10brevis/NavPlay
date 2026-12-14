@@ -142,14 +142,7 @@ fun NuvioNavigationBar(
         contentAlignment = Alignment.BottomCenter,
     ) {
         // The floating pill
-        val ottExperience = com.nuvio.app.core.ui.ott.LocalOttExperience.current
-        val ottTokens = com.nuvio.app.core.ui.ott.LocalOttThemeTokens.current
-        val isLiquidGlass = ottExperience == com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
-        val pillBaseColor = if (ottExperience != com.nuvio.app.core.ui.ott.NavPlayOttExperience.NAVPLAY) {
-            ottTokens.surfaceNav
-        } else {
-            Color(0xFF1C1C1E)
-        }
+        val pillBaseColor = Color(0xFF1C1C1E)
         val pillModifier = Modifier
             .padding(horizontal = horizontalPadding)
             .fillMaxWidth()
@@ -157,28 +150,13 @@ fun NuvioNavigationBar(
             .then(
                 if (hazeState != null && !isDesktopPlatform) {
                     Modifier.hazeEffect(state = hazeState) {
-                        blurRadius = if (isLiquidGlass) 16.dp else 14.dp
+                        blurRadius = 14.dp
                     }
                 } else {
                     Modifier
                 },
             )
-            .background(pillBaseColor.copy(alpha = when {
-                isLiquidGlass -> 0.46f
-                hazeState != null -> 0.68f
-                else -> 0.90f
-            }))
-            .then(
-                if (isLiquidGlass) {
-                    Modifier.border(
-                        width = 1.dp,
-                        brush = com.nuvio.app.core.ui.glass.LiquidGlassGradients.SpecularRim,
-                        shape = RoundedCornerShape(NuvioTokens.Radius.full),
-                    )
-                } else {
-                    Modifier
-                },
-            )
+            .background(pillBaseColor.copy(alpha = if (hazeState != null) 0.68f else 0.90f))
 
         Box(modifier = pillModifier) {
             Row(

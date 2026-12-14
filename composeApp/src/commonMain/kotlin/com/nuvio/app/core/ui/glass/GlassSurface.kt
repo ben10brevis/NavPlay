@@ -57,11 +57,9 @@ fun GlassSurface(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val isLiquidGlass = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
-        com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
     val liveBlurEverywhere = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current.liveBlurEverywhereEnabled
     val canBlur = !isDesktopPlatform &&
-        (useBackdropBlur || isLiquidGlass || liveBlurEverywhere) &&
+        (useBackdropBlur || liveBlurEverywhere) &&
         style.enabled &&
         !style.reduceTransparency &&
         hazeState != null &&
@@ -171,11 +169,9 @@ fun GlassCard(
         Modifier
     }
 
-    val isLiquidGlass = com.nuvio.app.core.ui.ott.LocalOttExperience.current ==
-        com.nuvio.app.core.ui.ott.NavPlayOttExperience.LIQUID_GLASS
     val liveBlurEverywhere = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current.liveBlurEverywhereEnabled
     val effectiveHaze = if (isDesktopPlatform) null else {
-        hazeState ?: if (useBackdropBlur && (isLiquidGlass || liveBlurEverywhere)) LocalNavPlayHazeState.current else null
+        hazeState ?: if (useBackdropBlur && liveBlurEverywhere) LocalNavPlayHazeState.current else null
     }
     GlassSurface(
         modifier = modifier

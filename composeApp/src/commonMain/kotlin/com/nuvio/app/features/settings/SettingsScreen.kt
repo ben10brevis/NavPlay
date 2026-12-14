@@ -136,7 +136,6 @@ private fun settingsPageTitles(): Map<SettingsPage, String> {
     for (page in SettingsPage.entries) {
         titles[page] = stringResource(page.titleRes)
     }
-    titles[SettingsPage.Themes] = "Themes"
     titles[SettingsPage.CustomizationDeveloper] = "Customization (Developer)"
     return titles
 }
@@ -698,9 +697,6 @@ private fun MobileSettingsScreen(
                 SettingsPage.Streams -> streamsSettingsContent(
                     isTablet = false,
                 )
-                SettingsPage.Themes -> themesSettingsContent(
-                    isTablet = false,
-                )
                 SettingsPage.CustomizationDeveloper -> customizationDeveloperSettingsContent(
                     isTablet = false,
                 )
@@ -1120,9 +1116,6 @@ private fun TabletSettingsScreen(
                         onPageChange = ::openInlinePage,
                     )
                     SettingsPage.Streams -> streamsSettingsContent(
-                        isTablet = true,
-                    )
-                    SettingsPage.Themes -> themesSettingsContent(
                         isTablet = true,
                     )
                     SettingsPage.CustomizationDeveloper -> customizationDeveloperSettingsContent(
