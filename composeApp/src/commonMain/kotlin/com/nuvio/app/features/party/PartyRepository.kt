@@ -86,12 +86,15 @@ object PartyRepository {
     private var resumedAt: TimeMark? = null
     private val ignoredWaiting = mutableSetOf<String>()
     private var rejoining = false
+    private var sessionJoinedWithoutProfile = false
 
     init {
         scope.launch {
             AuthRepository.state.collect { auth ->
                 val signedIn = auth is AuthState.Authenticated && !auth.isAnonymous
-                if (!signedIn && _state.value.party != null) {
+                if (signedIn) {
+                    refreshEnabled()
+                } else if (_state.value.party != null) {
                     mutex.withLock { stopSession() }
                 }
             }
@@ -113,11 +116,32 @@ object PartyRepository {
 
     fun nowMs(): Long = clock.nowMs()
 
-    suspend fun create(media: PartyMedia): PartyError? =
-        start { identity -> PartyApi.create(identity, media, null) }
+    suspend fun create(media: PartyMedia, initialPlayback: PartyPlayback? = null): PartyError? =
+        start(joinedWithoutProfile = false) { identity ->
+            PartyApi.create(identity, media, initialPlayback)
+        }
 
-    suspend fun join(code: String): PartyError? =
-        start { identity -> PartyApi.join(normalizePartyCode(code), identity) }
+    suspend fun join(code: String): PartyError? {
+        val normalized = normalizePartyCode(code)
+        val companionActiveOnProfile = PartyCompanion.state.value.link != null
+        val useNullProfileFirst = companionActiveOnProfile
+        return start(joinedWithoutProfile = useNullProfileFirst) { identity ->
+            val firstIdentity = if (useNullProfileFirst) identity.copy(profileIndex = null) else identity
+            val snapshot = PartyApi.join(normalized, firstIdentity)
+            val collidedWithCompanion = companionActiveOnProfile &&
+                snapshot.memberId != null &&
+                snapshot.memberId == PartyCompanion.state.value.link?.memberId
+            val retryableError = firstIdentity.profileIndex != null &&
+                snapshot.error != null &&
+                snapshot.error !in setOf("party_not_found", "party_full", "rate_limited", "unavailable")
+            if (collidedWithCompanion || retryableError) {
+                sessionJoinedWithoutProfile = true
+                PartyApi.join(normalized, identity.copy(profileIndex = null))
+            } else {
+                snapshot
+            }
+        }
+    }
 
     suspend fun preview(code: String): PartyPreview =
         withContext(dispatcher) {
@@ -226,13 +250,18 @@ object PartyRepository {
         }
     }
 
-    private suspend fun start(request: suspend (PartyIdentity) -> PartySnapshot): PartyError? {
+    private suspend fun start(
+        joinedWithoutProfile: Boolean = false,
+        request: suspend (PartyIdentity) -> PartySnapshot,
+    ): PartyError? {
         if (!isSupported) return PartyError.Unavailable
         if (!canUse) return PartyError.SignInRequired
         return withContext(dispatcher) {
             mutex.withLock {
                 _state.update { it.copy(busy = true) }
                 try {
+                    sessionJoinedWithoutProfile = joinedWithoutProfile
+                    PartyCompanion.stop()
                     val sentAt = clock.mark()
                     val snapshot = request(identity())
                     partyErrorOf(snapshot.error)?.let { error ->
@@ -240,7 +269,6 @@ object PartyRepository {
                         return@withLock error
                     }
                     val party = snapshot.toActiveParty() ?: return@withLock PartyError.Network
-                    PartyCompanion.stop()
                     stopSession()
                     clock.reset()
                     snapshot.serverTimeMs?.let { clock.addSample(it, sentAt) }
@@ -299,6 +327,7 @@ object PartyRepository {
         localPresence = null
         _playback.value = null
         _sharedStream.value = null
+        sessionJoinedWithoutProfile = false
         _state.value = PartyUiState()
         PartyChat.stop()
     }
@@ -603,7 +632,13 @@ object PartyRepository {
             try {
                 mutex.withLock {
                     if (_state.value.party?.id != party.id) return@withLock
-                    val snapshot = runRemote { PartyApi.join(party.code, identity()) }
+                    val baseIdentity = identity()
+                    val rejoinIdentity = if (sessionJoinedWithoutProfile) {
+                        baseIdentity.copy(profileIndex = null)
+                    } else {
+                        baseIdentity
+                    }
+                    val snapshot = runRemote { PartyApi.join(party.code, rejoinIdentity) }
                     val rejoined = snapshot?.takeIf { it.error == null }?.toActiveParty()
                     if (rejoined == null) {
                         stopSession()

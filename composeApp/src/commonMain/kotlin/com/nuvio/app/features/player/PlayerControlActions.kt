@@ -291,6 +291,8 @@ internal fun PlayerBottomToolbar(
     resizeMode: PlayerResizeMode,
     onSettingsClick: () -> Unit,
     settingsExpanded: Boolean,
+    onPartyClick: (() -> Unit)? = null,
+    partyActive: Boolean = false,
     onInteraction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -328,6 +330,18 @@ internal fun PlayerBottomToolbar(
                     onZoomClick()
                 },
             )
+            if (onPartyClick != null) {
+                PlayerCapsuleIconHitTarget(
+                    description = stringResource(Res.string.party_title),
+                    icon = Icons.Rounded.Groups,
+                    iconSize = 21.dp,
+                    tint = if (partyActive) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.92f),
+                    onClick = {
+                        onInteraction()
+                        onPartyClick()
+                    },
+                )
+            }
             PlayerCapsuleIconHitTarget(
                 description = stringResource(Res.string.compose_player_speed),
                 icon = Icons.Rounded.Speed,
@@ -763,6 +777,13 @@ private fun PlaybackSettingsMenuRow(
     }
 }
 
+private data class PlayerActionCapsuleSpec(
+    val label: String,
+    val onClick: () -> Unit,
+    val icon: ImageVector? = null,
+    val active: Boolean = false,
+)
+
 @Composable
 internal fun PlayerBottomActionCapsules(
     playbackSnapshot: PlayerPlaybackSnapshot,
@@ -776,6 +797,8 @@ internal fun PlayerBottomActionCapsules(
     onChaptersClick: (() -> Unit)?,
     onNextEpisodeClick: (() -> Unit)?,
     onSubmitIntroClick: (() -> Unit)?,
+    onPartyClick: (() -> Unit)? = null,
+    partyActive: Boolean = false,
     onInteraction: () -> Unit,
 ) {
     val infoLabel = stringResource(Res.string.cd_stream_info)
@@ -783,15 +806,26 @@ internal fun PlayerBottomActionCapsules(
     val episodesLabel = stringResource(Res.string.compose_player_episodes)
     val chaptersLabel = stringResource(Res.string.compose_player_chapters)
     val nextLabel = stringResource(Res.string.player_next_episode)
+    val partyLabel = stringResource(Res.string.party_title)
     val introLabel = stringResource(Res.string.submit_intro_action)
 
     val actionCapsules = buildList {
-        add(infoLabel to onStreamInfoClick)
-        onSourcesClick?.let { add(sourcesLabel to it) }
-        onEpisodesClick?.let { add(episodesLabel to it) }
-        onChaptersClick?.let { add(chaptersLabel to it) }
-        onNextEpisodeClick?.let { add(nextLabel to it) }
-        onSubmitIntroClick?.let { add(introLabel to it) }
+        add(PlayerActionCapsuleSpec(label = infoLabel, onClick = onStreamInfoClick))
+        onSourcesClick?.let { add(PlayerActionCapsuleSpec(label = sourcesLabel, onClick = it)) }
+        onEpisodesClick?.let { add(PlayerActionCapsuleSpec(label = episodesLabel, onClick = it)) }
+        onChaptersClick?.let { add(PlayerActionCapsuleSpec(label = chaptersLabel, onClick = it)) }
+        onNextEpisodeClick?.let { add(PlayerActionCapsuleSpec(label = nextLabel, onClick = it)) }
+        onPartyClick?.let {
+            add(
+                PlayerActionCapsuleSpec(
+                    label = partyLabel,
+                    onClick = it,
+                    icon = Icons.Rounded.Groups,
+                    active = partyActive,
+                ),
+            )
+        }
+        onSubmitIntroClick?.let { add(PlayerActionCapsuleSpec(label = introLabel, onClick = it)) }
     }
     val scrollState = rememberScrollState()
 
@@ -810,25 +844,39 @@ internal fun PlayerBottomActionCapsules(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                actionCapsules.forEach { (label, onClick) ->
+                actionCapsules.forEach { item ->
+                    val contentColor = if (item.active) MaterialTheme.colorScheme.primary else Color.White
                     LiquidGlassCapsule(
                         modifier = Modifier.height(36.dp),
                         onClick = {
                             onInteraction()
-                            onClick()
+                            item.onClick()
                         },
                         contentPadding = PaddingValues(horizontal = 16.dp),
                     ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.nuvioTypeScale.labelSm.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (item.icon != null) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = null,
+                                    tint = contentColor,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.nuvioTypeScale.labelSm.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                ),
+                                color = contentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }

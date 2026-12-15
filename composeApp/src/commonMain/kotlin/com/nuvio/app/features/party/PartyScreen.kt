@@ -11,6 +11,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -65,6 +68,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.party_companion_chatting_as
 import nuvio.composeapp.generated.resources.party_host_hint
 import nuvio.composeapp.generated.resources.party_hosted_by
 import nuvio.composeapp.generated.resources.party_join_action
@@ -72,6 +76,7 @@ import nuvio.composeapp.generated.resources.party_join_description
 import nuvio.composeapp.generated.resources.party_join_title
 import nuvio.composeapp.generated.resources.party_joined_title
 import nuvio.composeapp.generated.resources.party_seats
+import nuvio.composeapp.generated.resources.party_tab_chat
 import nuvio.composeapp.generated.resources.party_title
 import nuvio.composeapp.generated.resources.party_watch_with_party
 import org.jetbrains.compose.resources.stringResource
@@ -91,6 +96,10 @@ fun PartyScreen(
     val state by PartyRepository.state.collectAsStateWithLifecycle()
     val companion by PartyCompanion.state.collectAsStateWithLifecycle()
     val linkable = initialCode.isEmpty() && state.party == null
+    var showCompanion by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(linkable, companion.active) {
+        if (!linkable || !companion.active) showCompanion = false
+    }
     if (linkable) {
         DisposableEffect(Unit) {
             PartyCompanion.start()
@@ -98,14 +107,23 @@ fun PartyScreen(
         }
     }
     AnimatedContent(
-        targetState = linkable && companion.active,
+        targetState = linkable && companion.active && showCompanion,
         transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(150)) },
         modifier = Modifier.fillMaxSize(),
     ) { linked ->
         if (linked) {
-            PartyCompanionScreen(onBack = onBack)
+            PartyCompanionScreen(
+                onBack = onBack,
+                onSwitchToJoin = { showCompanion = false },
+            )
         } else {
-            PartyHome(initialCode = initialCode, onBack = onBack, onWatch = onWatch)
+            PartyHome(
+                initialCode = initialCode,
+                companionLink = companion.link.takeIf { linkable },
+                onOpenCompanion = { showCompanion = true },
+                onBack = onBack,
+                onWatch = onWatch,
+            )
         }
     }
 }
@@ -113,6 +131,8 @@ fun PartyScreen(
 @Composable
 private fun PartyHome(
     initialCode: String,
+    companionLink: PartyCompanionLink?,
+    onOpenCompanion: () -> Unit,
     onBack: () -> Unit,
     onWatch: (PartyMedia) -> Unit,
 ) {
@@ -168,6 +188,8 @@ private fun PartyHome(
                         when (target) {
                             PartyScreenMode.Join -> JoinContent(
                                 initialCode = pendingCode,
+                                companionLink = companionLink,
+                                onOpenCompanion = onOpenCompanion,
                                 onJoined = { newParty ->
                                     pendingCode = ""
                                     joining = false
@@ -259,6 +281,8 @@ internal fun PartyPage(
 @Composable
 private fun JoinContent(
     initialCode: String,
+    companionLink: PartyCompanionLink?,
+    onOpenCompanion: () -> Unit,
     onJoined: (ActiveParty) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -356,6 +380,44 @@ private fun JoinContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (companionLink != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(tokens.colors.surfaceCard.copy(alpha = 0.72f))
+                    .border(1.dp, tokens.colors.accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                companionLink.seat?.let { PartyAvatar(member = it, size = 34.dp) }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = companionLink.media.displayTitle(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = tokens.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(
+                            Res.string.party_companion_chatting_as,
+                            companionLink.seat?.displayName.orEmpty(),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                DialogButton(
+                    text = stringResource(Res.string.party_tab_chat),
+                    onClick = onOpenCompanion,
+                )
+            }
+        }
         AnimatedContent(
             targetState = preview,
             contentKey = { it != null },

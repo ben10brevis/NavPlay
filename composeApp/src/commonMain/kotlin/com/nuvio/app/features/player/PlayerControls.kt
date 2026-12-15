@@ -454,6 +454,14 @@ internal fun PlayerControlsShell(
                                     showPlaybackSettingsMenu = !showPlaybackSettingsMenu
                                 },
                                 settingsExpanded = showPlaybackSettingsMenu,
+                                onPartyClick = onPartyClick?.let { partyClick ->
+                                    {
+                                        showPlaybackSettingsMenu = false
+                                        showZoomMenu = false
+                                        partyClick()
+                                    }
+                                },
+                                partyActive = partyActive,
                                 onInteraction = onInteraction,
                                 modifier = Modifier.align(Alignment.End),
                             )
@@ -500,6 +508,14 @@ internal fun PlayerControlsShell(
                                     showPlaybackSettingsMenu = !showPlaybackSettingsMenu
                                 },
                                 settingsExpanded = showPlaybackSettingsMenu,
+                                onPartyClick = onPartyClick?.let { partyClick ->
+                                    {
+                                        showPlaybackSettingsMenu = false
+                                        showZoomMenu = false
+                                        partyClick()
+                                    }
+                                },
+                                partyActive = partyActive,
                                 onInteraction = onInteraction,
                                 modifier = Modifier.padding(start = 12.dp, bottom = 2.dp),
                             )
@@ -529,6 +545,14 @@ internal fun PlayerControlsShell(
                         onChaptersClick = onChaptersClick,
                         onNextEpisodeClick = onNextEpisodeClick,
                         onSubmitIntroClick = onSubmitIntroClick,
+                        onPartyClick = onPartyClick?.let { partyClick ->
+                            {
+                                showPlaybackSettingsMenu = false
+                                showZoomMenu = false
+                                partyClick()
+                            }
+                        },
+                        partyActive = partyActive,
                         onInteraction = onInteraction,
                     )
                 }

@@ -61,6 +61,8 @@ internal fun CodeField(
     focusRequester: FocusRequester,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    slotHeight: Dp = 64.dp,
+    textStyle: TextStyle = MaterialTheme.typography.headlineLarge,
 ) {
     var focused by remember { mutableStateOf(false) }
     BasicTextField(
@@ -88,8 +90,8 @@ internal fun CodeField(
             CodeSlots(
                 code = code,
                 activeIndex = if (focused && enabled) code.length.coerceAtMost(PARTY_CODE_LENGTH - 1) else null,
-                textStyle = MaterialTheme.typography.headlineLarge,
-                slotHeight = 64.dp,
+                textStyle = textStyle,
+                slotHeight = slotHeight,
             )
         },
     )

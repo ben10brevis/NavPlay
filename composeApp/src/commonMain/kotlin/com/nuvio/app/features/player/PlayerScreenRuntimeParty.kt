@@ -51,6 +51,7 @@ import com.nuvio.app.core.sync.AppVisibility
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.party.PartyChat
 import com.nuvio.app.features.party.PartyCorrection
+import com.nuvio.app.features.party.PartyError
 import com.nuvio.app.features.party.PartyEvent
 import com.nuvio.app.features.party.PartyMedia
 import com.nuvio.app.features.party.PartyMemberStatus
@@ -104,6 +105,7 @@ internal fun PlayerScreenRuntime.partyBlocksControl(): Boolean {
 }
 
 internal fun PlayerScreenRuntime.openPartyPanel() {
+    partyJoinError = null
     if (PartyChat.unread.value > 0) showPartyChat = true
     showPartyPanel = true
     controlsActivityTick += 1
@@ -210,9 +212,29 @@ internal fun PlayerScreenRuntime.publishPartyPlayback(
 }
 
 internal fun PlayerScreenRuntime.startParty() {
+    partyJoinError = null
+    val initialPlayback = PartyPlayback(
+        seq = 1L,
+        paused = !shouldPlay,
+        positionMs = currentPlaybackPositionMs().coerceAtLeast(0L),
+        rate = playbackSnapshot.playbackSpeed.coerceIn(0.25f, 4f),
+        at = PartyRepository.nowMs(),
+        mediaKey = partyKey,
+    )
     scope.launch {
-        val error = PartyRepository.create(currentPartyMedia()) ?: return@launch
+        val error = PartyRepository.create(currentPartyMedia(), initialPlayback) ?: return@launch
         NuvioToastController.show(getString(error.messageRes))
+    }
+}
+
+internal fun PlayerScreenRuntime.joinParty(code: String) {
+    partyJoinError = null
+    scope.launch {
+        val error = PartyRepository.join(code)
+        if (error != null) {
+            partyJoinError = error
+            NuvioToastController.show(getString(error.messageRes))
+        }
     }
 }
 
@@ -558,7 +580,10 @@ internal fun BoxScope.RenderParty(
             playerMedia = currentPartyMedia(),
             isSupported = PartyRepository.available.collectAsStateWithLifecycle().value,
             canStart = PartyRepository.canUse,
+            joinError = partyJoinError,
+            onClearJoinError = { partyJoinError = null },
             onStart = { startParty() },
+            onJoin = { code -> joinParty(code) },
             onSwitchParty = {
                 PartyRepository.publishMedia(currentPartyMedia(), positionMs = playbackSnapshot.positionMs)
             },

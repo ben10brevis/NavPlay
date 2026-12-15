@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -53,6 +55,9 @@ import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.party_behind_title
 import nuvio.composeapp.generated.resources.party_catch_up
 import nuvio.composeapp.generated.resources.party_experimental
+import nuvio.composeapp.generated.resources.party_join_action
+import nuvio.composeapp.generated.resources.party_join_description
+import nuvio.composeapp.generated.resources.party_join_title
 import nuvio.composeapp.generated.resources.party_now_watching
 import nuvio.composeapp.generated.resources.party_share_unavailable
 import nuvio.composeapp.generated.resources.party_sign_in_required
@@ -90,7 +95,10 @@ internal fun PartyPanel(
     playerMedia: PartyMedia,
     isSupported: Boolean,
     canStart: Boolean,
+    joinError: PartyError? = null,
+    onClearJoinError: () -> Unit = {},
     onStart: () -> Unit,
+    onJoin: (String) -> Unit = {},
     onSwitchParty: () -> Unit,
     onWatchWithParty: () -> Unit,
     onLeave: () -> Unit,
@@ -166,7 +174,10 @@ internal fun PartyPanel(
                             busy = state.busy,
                             isSupported = isSupported,
                             canStart = canStart,
+                            joinError = joinError,
+                            onClearJoinError = onClearJoinError,
                             onStart = onStart,
+                            onJoin = onJoin,
                         )
                         target.page == PanelPage.Chat -> PartyChatContent(
                             members = current.members,
@@ -198,9 +209,14 @@ private fun StartContent(
     busy: Boolean,
     isSupported: Boolean,
     canStart: Boolean,
+    joinError: PartyError?,
+    onClearJoinError: () -> Unit,
     onStart: () -> Unit,
+    onJoin: (String) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    var code by remember { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -227,15 +243,60 @@ private fun StartContent(
         when {
             !isSupported -> PartyNote(stringResource(Res.string.party_unavailable))
             !canStart -> PartyNote(stringResource(Res.string.party_sign_in_required))
-            else -> DialogButton(
-                text = stringResource(Res.string.party_start_action),
-                onClick = onStart,
-                style = DialogButtonStyle.Primary,
-                loading = busy,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-            )
+            else -> {
+                DialogButton(
+                    text = stringResource(Res.string.party_start_action),
+                    onClick = onStart,
+                    style = DialogButtonStyle.Primary,
+                    loading = busy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    color = tokens.colors.borderSubtle,
+                )
+                Text(
+                    text = stringResource(Res.string.party_join_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = tokens.colors.textPrimary,
+                )
+                Text(
+                    text = stringResource(Res.string.party_join_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textSecondary,
+                )
+                CodeField(
+                    code = code,
+                    onCodeChange = { next ->
+                        code = next
+                        onClearJoinError()
+                    },
+                    onDone = {
+                        if (isValidPartyCode(code) && !busy) onJoin(code)
+                    },
+                    focusRequester = focusRequester,
+                    enabled = !busy,
+                    slotHeight = 46.dp,
+                    textStyle = MaterialTheme.typography.titleLarge,
+                )
+                if (joinError != null) {
+                    Text(
+                        text = stringResource(joinError.messageRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.colors.danger,
+                    )
+                }
+                DialogButton(
+                    text = stringResource(Res.string.party_join_action),
+                    onClick = { onJoin(code) },
+                    enabled = isValidPartyCode(code) && !busy,
+                    loading = busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
         ExperimentalNote()
     }

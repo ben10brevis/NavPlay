@@ -34,24 +34,32 @@ import nuvio.composeapp.generated.resources.action_back
 import nuvio.composeapp.generated.resources.party_companion_chatting_as
 import nuvio.composeapp.generated.resources.party_companion_seat_left
 import nuvio.composeapp.generated.resources.party_error_ended
+import nuvio.composeapp.generated.resources.party_join_action
+import nuvio.composeapp.generated.resources.party_join_title
 import nuvio.composeapp.generated.resources.party_reconnecting
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun PartyCompanionScreen(onBack: () -> Unit) {
+internal fun PartyCompanionScreen(
+    onBack: () -> Unit,
+    onSwitchToJoin: (() -> Unit)? = null,
+) {
     val state by PartyCompanion.state.collectAsStateWithLifecycle()
     val link = state.link
     val error = state.error
     PartyPage(onBack = onBack) {
         when {
-            link != null -> LinkedChat(link)
-            error != null -> CompanionError(error = error, onBack = onBack)
+            link != null -> LinkedChat(link = link, onSwitchToJoin = onSwitchToJoin)
+            error != null -> CompanionError(error = error, onBack = onBack, onSwitchToJoin = onSwitchToJoin)
         }
     }
 }
 
 @Composable
-private fun LinkedChat(link: PartyCompanionLink) {
+private fun LinkedChat(
+    link: PartyCompanionLink,
+    onSwitchToJoin: (() -> Unit)? = null,
+) {
     val tokens = MaterialTheme.nuvio
     val seat = link.seat
     Column(modifier = Modifier.fillMaxSize()) {
@@ -83,6 +91,12 @@ private fun LinkedChat(link: PartyCompanionLink) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (onSwitchToJoin != null) {
+                DialogButton(
+                    text = stringResource(Res.string.party_join_action),
+                    onClick = onSwitchToJoin,
+                )
+            }
         }
         PartyChatContent(
             members = link.members,
@@ -98,6 +112,7 @@ private fun LinkedChat(link: PartyCompanionLink) {
 private fun CompanionError(
     error: PartyCompanionError,
     onBack: () -> Unit,
+    onSwitchToJoin: (() -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     Column(
@@ -125,6 +140,13 @@ private fun CompanionError(
             color = tokens.colors.textPrimary,
             textAlign = TextAlign.Center,
         )
+        if (onSwitchToJoin != null) {
+            DialogButton(
+                text = stringResource(Res.string.party_join_title),
+                onClick = onSwitchToJoin,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         DialogButton(
             text = stringResource(Res.string.action_back),
             onClick = onBack,
