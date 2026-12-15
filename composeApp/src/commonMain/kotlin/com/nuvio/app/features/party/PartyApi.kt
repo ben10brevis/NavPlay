@@ -144,3 +144,19 @@ internal object PartyApi {
 
     private const val MISSING_FUNCTION = "PGRST202"
 }
+
+internal fun Throwable.isMissingPartyRpc(): Boolean {
+    var current: Throwable? = this
+    while (current != null) {
+        if (current is PostgrestRestException) {
+            if (current.code == "PGRST202" || current.statusCode == 404) return true
+            if (current.message?.contains("Could not find the function", ignoreCase = true) == true) return true
+        }
+        val msg = current.message
+        if (msg != null && (msg.contains("PGRST202") || msg.contains("Could not find the function", ignoreCase = true))) {
+            return true
+        }
+        current = current.cause
+    }
+    return false
+}

@@ -15,7 +15,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import kotlin.random.Random
+import kotlin.time.Clock
 
 enum class PartyChatStatus {
     Sent,
@@ -144,12 +147,20 @@ object PartyChat {
     private suspend fun sync() {
         syncLock.withLock {
             val target = room?.partyId ?: return
+            if (PartyRepository.isRealtimeDirectSession) {
+                loaded = true
+                return
+            }
             val after = if (loaded) _messages.value.lastOrNull { it.id != null }?.id else null
             val history = try {
                 PartyApi.listMessages(target, SyncClientIdentity.currentClientId(), after)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
+                if (error.isMissingPartyRpc()) {
+                    loaded = true
+                    return
+                }
                 log.w(error) { "Chat history failed" }
                 return
             }
@@ -165,11 +176,19 @@ object PartyChat {
     }
 
     private suspend fun deliver(target: String, message: PartyChatMessage) {
+        if (PartyRepository.isRealtimeDirectSession) {
+            deliverDirect(target, message)
+            return
+        }
         val result = try {
             PartyApi.sendMessage(target, SyncClientIdentity.currentClientId(), message.body, message.key)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
+            if (error.isMissingPartyRpc()) {
+                deliverDirect(target, message)
+                return
+            }
             log.w(error) { "Chat message failed" }
             null
         }
@@ -180,6 +199,35 @@ object PartyChat {
             return
         }
         apply(listOf(sent), replaceOlder = false, notify = false)
+    }
+
+    private suspend fun deliverDirect(target: String, message: PartyChatMessage) {
+        val currentRoom = room ?: return
+        if (target != currentRoom.partyId) return
+        val self = currentRoom.members.firstOrNull { it.id == currentRoom.memberId }
+        val sentAt = message.sentAt
+        val generatedId = Clock.System.now().toEpochMilliseconds() * 1000L + Random.nextInt(1000)
+        val payload = PartyChatPayload(
+            id = generatedId,
+            memberId = currentRoom.memberId,
+            name = self?.displayName ?: message.name,
+            avatarUrl = self?.avatarUrl ?: message.avatarUrl,
+            avatarColor = self?.avatarColor ?: message.avatarColor,
+            body = message.body,
+            clientId = message.clientId,
+            sentAt = sentAt,
+            mine = false,
+        )
+        val ok = PartyRepository.broadcastDirectChat(
+            target,
+            PartyApi.json.encodeToJsonElement(PartyChatPayload.serializer(), payload).jsonObject,
+        )
+        if (target != room?.partyId) return
+        if (!ok) {
+            setStatus(message.key, PartyChatStatus.Failed)
+            return
+        }
+        apply(listOf(payload.copy(mine = true)), replaceOlder = false, notify = false)
     }
 
     private fun apply(payloads: List<PartyChatPayload>, replaceOlder: Boolean, notify: Boolean) {

@@ -153,12 +153,20 @@ internal fun PartyPanel(
                         }
                         Spacer(Modifier.height(20.dp))
                         if (party != null) {
+                            val voiceState by PartyVoice.state.collectAsStateWithLifecycle()
                             PartyTabs(
                                 chatSelected = showChat,
                                 unread = unread,
                                 onSelect = onShowChatChange,
                             )
-                            Spacer(Modifier.height(16.dp))
+                            if (voiceState.supported) {
+                                Spacer(Modifier.height(10.dp))
+                                PartyVoiceBar(
+                                    voiceState = voiceState,
+                                    selfMemberId = party.memberId,
+                                )
+                            }
+                            Spacer(Modifier.height(14.dp))
                         }
                     }
                 }

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +46,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -90,6 +92,7 @@ import nuvio.composeapp.generated.resources.party_remove_title
 import nuvio.composeapp.generated.resources.party_seats
 import nuvio.composeapp.generated.resources.party_share_description
 import nuvio.composeapp.generated.resources.party_share_title
+import nuvio.composeapp.generated.resources.party_voice_speaking
 import nuvio.composeapp.generated.resources.party_you
 import org.jetbrains.compose.resources.stringResource
 
@@ -212,6 +215,7 @@ private fun MembersSection(
     selfBehindMs: Long?,
 ) {
     val tokens = MaterialTheme.nuvio
+    val voiceState by PartyVoice.state.collectAsStateWithLifecycle()
     val initialIds = remember { party.members.map { it.id }.toSet() }
     Column {
         Row(
@@ -239,6 +243,7 @@ private fun MembersSection(
                         party = party,
                         member = member,
                         ringColor = ringColor,
+                        speaking = member.id in voiceState.speakingMemberIds,
                         onRemove = if (party.isHost && member.id != party.memberId) {
                             { onRemove(member) }
                         } else {
@@ -260,16 +265,17 @@ private fun MemberRow(
     party: ActiveParty,
     member: PartyMember,
     ringColor: Color,
+    speaking: Boolean = false,
     onRemove: (() -> Unit)?,
     selfBehindMs: Long?,
 ) {
     val tokens = MaterialTheme.nuvio
     val isSelf = member.id == party.memberId
     val behindMs = if (isSelf) selfBehindMs else party.behindMs(member)
-    val status = if (behindMs != null) {
-        stringResource(Res.string.party_behind, formatPlaybackTime(behindMs))
-    } else {
-        stringResource(party.statusRes(member))
+    val status = when {
+        speaking -> stringResource(Res.string.party_voice_speaking)
+        behindMs != null -> stringResource(Res.string.party_behind, formatPlaybackTime(behindMs))
+        else -> stringResource(party.statusRes(member))
     }
     Row(
         modifier = Modifier
@@ -317,12 +323,25 @@ private fun MemberRow(
                         (fadeOut(tween(120)) + slideOutVertically(tween(160)) { -it / 2 })
                 },
             ) { label ->
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.colors.textMuted,
-                    maxLines = 1,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (speaking) {
+                        Icon(
+                            imageVector = Icons.Rounded.Mic,
+                            contentDescription = null,
+                            tint = tokens.colors.accentStrong,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (speaking) tokens.colors.accentStrong else tokens.colors.textMuted,
+                        maxLines = 1,
+                    )
+                }
             }
         }
         if (onRemove != null) {

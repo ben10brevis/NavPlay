@@ -83,4 +83,12 @@
     <string name="party_chat_new_messages">New messages</string>
     <string name="party_companion_chatting_as">Chatting as %1$s</string>
     <string name="party_companion_seat_left">Your other device left the watch party.</string>
+    <string name="party_mic_on">Mic on</string>
+    <string name="party_mic_off">Mic off</string>
+    <string name="party_mic_turn_on">Turn on mic</string>
+    <string name="party_mic_mute">Mute mic</string>
+    <string name="party_mic_permission_needed">Microphone permission is needed to talk in Watch Party.</string>
+    <string name="party_voice_speaker_on">Voice audio on</string>
+    <string name="party_voice_speaker_off">Voice audio muted</string>
+    <string name="party_voice_speaking">Speaking</string>
 </resources>

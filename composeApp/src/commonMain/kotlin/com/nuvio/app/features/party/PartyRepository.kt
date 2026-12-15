@@ -11,6 +11,7 @@ import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.ProfileRepository
 import io.github.jan.supabase.realtime.Presence
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,7 +35,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -42,8 +46,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
@@ -87,6 +93,11 @@ object PartyRepository {
     private val ignoredWaiting = mutableSetOf<String>()
     private var rejoining = false
     private var sessionJoinedWithoutProfile = false
+    private var sessionRealtimeDirect = false
+    private var pendingRealtimeStream: PartyStream? = null
+
+    internal val isRealtimeDirectSession: Boolean
+        get() = sessionRealtimeDirect
 
     init {
         scope.launch {
@@ -118,7 +129,12 @@ object PartyRepository {
 
     suspend fun create(media: PartyMedia, initialPlayback: PartyPlayback? = null): PartyError? =
         start(joinedWithoutProfile = false) { identity ->
-            PartyApi.create(identity, media, initialPlayback)
+            try {
+                PartyApi.create(identity, media, initialPlayback)
+            } catch (error: Throwable) {
+                if (!error.isMissingPartyRpc()) throw error
+                return@start createRealtimeSnapshot(identity, media, initialPlayback)
+            }
         }
 
     suspend fun join(code: String): PartyError? {
@@ -126,41 +142,77 @@ object PartyRepository {
         val companionActiveOnProfile = PartyCompanion.state.value.link != null
         val useNullProfileFirst = companionActiveOnProfile
         return start(joinedWithoutProfile = useNullProfileFirst) { identity ->
-            val firstIdentity = if (useNullProfileFirst) identity.copy(profileIndex = null) else identity
-            val snapshot = PartyApi.join(normalized, firstIdentity)
-            val collidedWithCompanion = companionActiveOnProfile &&
-                snapshot.memberId != null &&
-                snapshot.memberId == PartyCompanion.state.value.link?.memberId
-            val retryableError = firstIdentity.profileIndex != null &&
-                snapshot.error != null &&
-                snapshot.error !in setOf("party_not_found", "party_full", "rate_limited", "unavailable")
-            if (collidedWithCompanion || retryableError) {
-                sessionJoinedWithoutProfile = true
-                PartyApi.join(normalized, identity.copy(profileIndex = null))
-            } else {
-                snapshot
+            try {
+                val firstIdentity = if (useNullProfileFirst) identity.copy(profileIndex = null) else identity
+                val snapshot = PartyApi.join(normalized, firstIdentity)
+                val collidedWithCompanion = companionActiveOnProfile &&
+                    snapshot.memberId != null &&
+                    snapshot.memberId == PartyCompanion.state.value.link?.memberId
+                val retryableError = firstIdentity.profileIndex != null &&
+                    snapshot.error != null &&
+                    snapshot.error !in setOf("party_not_found", "party_full", "rate_limited", "unavailable")
+                if (collidedWithCompanion || retryableError) {
+                    sessionJoinedWithoutProfile = true
+                    PartyApi.join(normalized, identity.copy(profileIndex = null))
+                } else {
+                    snapshot
+                }
+            } catch (error: Throwable) {
+                if (!error.isMissingPartyRpc()) throw error
+                joinRealtimeSnapshot(normalized, identity)
             }
         }
     }
 
-    suspend fun preview(code: String): PartyPreview =
-        withContext(dispatcher) {
+    suspend fun preview(code: String): PartyPreview {
+        val normalized = normalizePartyCode(code)
+        _state.value.party?.takeIf { it.code == normalized }?.let { active ->
+            return PartyPreview(
+                media = active.media,
+                host = active.member(active.hostMemberId),
+                members = active.members.size,
+                maxMembers = active.maxMembers,
+            )
+        }
+        return withContext(dispatcher) {
             try {
-                PartyApi.preview(normalizePartyCode(code))
+                PartyApi.preview(normalized)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                log.w(error) { "Watch party preview failed" }
-                PartyPreview(error = "network")
+                if (error.isMissingPartyRpc()) {
+                    previewRealtime(normalized)
+                } else {
+                    log.w(error) { "Watch party preview failed" }
+                    PartyPreview(error = "network")
+                }
             }
         }
+    }
 
     fun leave() {
         scope.launch {
             mutex.withLock {
                 val party = _state.value.party ?: return@withLock
-                stopSession()
-                runRemote { PartyApi.leave(party.id, deviceId()) }
+                val direct = sessionRealtimeDirect
+                val activeChannel = channel
+                if (direct) {
+                    val nextHost = party.members.firstOrNull { it.id != party.memberId }?.id
+                    runCatching {
+                        activeChannel?.send(
+                            "member_left",
+                            buildJsonObject {
+                                put("member_id", party.memberId)
+                                put("reason", "left")
+                                nextHost?.let { put("host_member_id", it) }
+                            },
+                        )
+                    }
+                    stopSession()
+                } else {
+                    stopSession()
+                    runRemote { PartyApi.leave(party.id, deviceId()) }
+                }
             }
         }
     }
@@ -169,6 +221,13 @@ object PartyRepository {
         scope.launch {
             mutex.withLock {
                 val party = _state.value.party ?: return@withLock
+                if (sessionRealtimeDirect) {
+                    runCatching {
+                        channel?.send("ended", buildJsonObject { put("reason", "host_ended") })
+                    }
+                    stopSession()
+                    return@withLock
+                }
                 val result = runRemote { PartyApi.end(party.id, deviceId()) } ?: return@withLock
                 if (result.error == null) stopSession()
             }
@@ -178,6 +237,27 @@ object PartyRepository {
     fun removeMember(memberId: String) {
         scope.launch {
             val party = _state.value.party ?: return@launch
+            if (sessionRealtimeDirect) {
+                if (!party.isHost || memberId == party.memberId) return@launch
+                updateParty { current ->
+                    current.copy(
+                        members = current.members.filterNot { it.id == memberId },
+                        presence = current.presence - memberId,
+                    )
+                }
+                runCatching {
+                    channel?.send(
+                        "member_left",
+                        buildJsonObject {
+                            put("member_id", memberId)
+                            put("reason", "removed")
+                            party.hostMemberId?.let { put("host_member_id", it) }
+                        },
+                    )
+                }
+                broadcastRoomState()
+                return@launch
+            }
             val snapshot = runRemote { PartyApi.removeMember(party.id, deviceId(), memberId) } ?: return@launch
             applySnapshot(snapshot)
         }
@@ -188,6 +268,12 @@ object PartyRepository {
             val party = _state.value.party ?: return@launch
             if (!party.isHost || party.hostOnly == enabled) return@launch
             updateParty { it.copy(hostOnly = enabled) }
+            if (sessionRealtimeDirect) {
+                runCatching {
+                    channel?.send("control", buildJsonObject { put("host_only", enabled) })
+                }
+                return@launch
+            }
             val snapshot = runRemote { PartyApi.setHostOnly(party.id, deviceId(), enabled) }
             if (snapshot?.party == null) updateParty { it.copy(hostOnly = party.hostOnly) }
             snapshot?.let(::applySnapshot)
@@ -228,6 +314,15 @@ object PartyRepository {
                 nextPlayback(party, paused = false, positionMs = positionMs, rate = 1f, waiting = false, mediaKey = media.key, at = clock.nowMs())
                     .also { _playback.value = it }
             }
+            if (sessionRealtimeDirect) {
+                val payload = buildJsonObject {
+                    put("media", PartyApi.json.encodeToJsonElement(PartyMedia.serializer(), media))
+                    next?.let { put("playback", PartyApi.json.encodeToJsonElement(PartyPlayback.serializer(), it)) }
+                }
+                runCatching { channel?.send("media", payload) }
+                broadcastRoomState()
+                return@launch
+            }
             persistJob?.cancel()
             val snapshot = runRemote { PartyApi.update(party.id, deviceId(), media, next) }
             snapshot?.let(::applySnapshot)
@@ -261,18 +356,35 @@ object PartyRepository {
                 _state.update { it.copy(busy = true) }
                 try {
                     sessionJoinedWithoutProfile = joinedWithoutProfile
+                    pendingRealtimeStream = null
                     PartyCompanion.stop()
                     val sentAt = clock.mark()
                     val snapshot = request(identity())
                     partyErrorOf(snapshot.error)?.let { error ->
                         if (error == PartyError.Unavailable) _enabled.value = false
+                        pendingRealtimeStream = null
                         return@withLock error
                     }
-                    val party = snapshot.toActiveParty() ?: return@withLock PartyError.Network
+                    val party = snapshot.toActiveParty() ?: run {
+                        pendingRealtimeStream = null
+                        return@withLock PartyError.Network
+                    }
+                    val directMode = party.id.startsWith(REALTIME_ROOM_PREFIX)
+                    val initialStream = pendingRealtimeStream
+                    pendingRealtimeStream = null
                     stopSession()
                     clock.reset()
                     snapshot.serverTimeMs?.let { clock.addSample(it, sentAt) }
-                    startSession(party, snapshot.party?.playback)
+                    val connected = startSession(
+                        party = party,
+                        playback = snapshot.party?.playback,
+                        realtimeDirect = directMode,
+                    )
+                    if (directMode && !connected) {
+                        stopSession()
+                        return@withLock PartyError.Network
+                    }
+                    initialStream?.let { _sharedStream.value = it }
                     null
                 } catch (error: CancellationException) {
                     throw error
@@ -280,16 +392,26 @@ object PartyRepository {
                     log.w(error) { "Watch party request failed" }
                     PartyError.Network
                 } finally {
+                    pendingRealtimeStream = null
                     _state.update { it.copy(busy = false) }
                 }
             }
         }
     }
 
-    private fun startSession(party: ActiveParty, playback: PartyPlayback?) {
+    private suspend fun startSession(
+        party: ActiveParty,
+        playback: PartyPlayback?,
+        realtimeDirect: Boolean = false,
+    ): Boolean {
         val job = SupervisorJob(scope.coroutineContext[Job])
         val session = CoroutineScope(dispatcher + job)
-        val partyChannel = PartyChannel(party.id, party.memberId)
+        val partyChannel = PartyChannel(
+            partyId = party.id,
+            memberId = party.memberId,
+            privateChannel = !realtimeDirect,
+        )
+        sessionRealtimeDirect = realtimeDirect
         sessionJob = job
         sessionScope = session
         channel = partyChannel
@@ -299,20 +421,30 @@ object PartyRepository {
         resumedAt = null
         _playback.value = playback?.takeIf { it.mediaKey == null || it.mediaKey == party.media.key }
         _state.value = PartyUiState(party = party)
-        session.launch {
-            runCatching {
-                partyChannel.open(
-                    scope = session,
-                    onMessage = { event, payload -> session.launch { onMessage(event, payload) } },
-                    onPresence = { joins, leaves -> session.launch { onPresence(joins, leaves) } },
-                    onConnected = { connected -> session.launch { onConnection(connected) } },
-                )
-            }.onFailure { log.w(it) { "Watch party channel failed" } }
+        runCatching {
+            partyChannel.open(
+                scope = session,
+                onMessage = { event, payload -> session.launch { onMessage(event, payload) } },
+                onPresence = { joins, leaves -> session.launch { onPresence(joins, leaves) } },
+                onConnected = { connected -> session.launch { onConnection(connected) } },
+            )
+        }.onFailure { log.w(it) { "Watch party channel failed" } }
+        val subscribed = if (realtimeDirect) {
+            partyChannel.awaitSubscribed(REALTIME_CONNECT_TIMEOUT_MS)
+        } else {
+            true
+        }
+        if (realtimeDirect && !subscribed) {
+            return false
         }
         session.launch { heartbeatLoop() }
-        session.launch { refineClock() }
+        if (!realtimeDirect) {
+            session.launch { refineClock() }
+        }
         session.launch { coordinatorLoop() }
         PartyChat.start(PartyChatRoom(party.id, party.memberId, party.members))
+        PartyVoice.start(party.id, party.memberId)
+        return true
     }
 
     private suspend fun stopSession() {
@@ -328,8 +460,10 @@ object PartyRepository {
         _playback.value = null
         _sharedStream.value = null
         sessionJoinedWithoutProfile = false
+        sessionRealtimeDirect = false
         _state.value = PartyUiState()
         PartyChat.stop()
+        PartyVoice.stop()
     }
 
     private fun finish(event: PartyEvent) {
@@ -355,6 +489,23 @@ object PartyRepository {
         runCatching { channel?.send("status", presence) }
         _playback.value?.let { current -> runCatching { channel?.send("state", encodePlayback(current)) } }
         if (party.isHost && party.sharing) _sharedStream.value?.let { sendStream(it) }
+        if (sessionRealtimeDirect) {
+            if (party.isHost) {
+                broadcastRoomState()
+            } else {
+                val selfMember = party.member(party.memberId)
+                if (selfMember != null) {
+                    runCatching {
+                        channel?.send(
+                            "join_request",
+                            buildJsonObject {
+                                put("member", PartyApi.json.encodeToJsonElement(PartyMember.serializer(), selfMember))
+                            },
+                        )
+                    }
+                }
+            }
+        }
         requestState(party)
         PartyChat.refresh()
     }
@@ -400,6 +551,41 @@ object PartyRepository {
                     ?.takeIf { isShareableStreamUrl(it.url) }
             }
             "chat" -> PartyChat.receive(payload)
+            "voice" -> PartyVoice.receive(payload)
+            "join_request" -> {
+                if (!sessionRealtimeDirect || !party.isHost) return
+                val joining = payload["member"]?.let { decode(it, PartyMember.serializer()) } ?: return
+                val existing = party.members.any { it.id == joining.id }
+                if (!existing && party.members.size >= party.maxMembers) {
+                    runCatching {
+                        channel?.send(
+                            "join_rejected",
+                            buildJsonObject {
+                                put("member_id", joining.id)
+                                put("error", "party_full")
+                            },
+                        )
+                    }
+                    return
+                }
+                val updatedMembers = party.members.filterNot { it.id == joining.id } + joining
+                updateParty { it.copy(members = updatedMembers) }
+                broadcastRoomState()
+                if (!existing) _events.tryEmit(PartyEvent.MemberJoined(joining.displayName))
+            }
+            "preview_request" -> {
+                if (sessionRealtimeDirect && party.isHost) broadcastRoomState()
+            }
+            "room_state" -> {
+                if (!sessionRealtimeDirect || party.isHost) return
+                val snapshot = payload["snapshot"]?.let { decode(it, PartySnapshot.serializer()) } ?: return
+                applySnapshot(snapshot)
+                val stream = payload["stream"]
+                    ?.takeIf { it !is JsonNull }
+                    ?.let { decode(it, PartyStream.serializer()) }
+                    ?.takeIf { isShareableStreamUrl(it.url) }
+                if (stream != null) _sharedStream.value = stream
+            }
         }
     }
 
@@ -562,6 +748,7 @@ object PartyRepository {
     )
 
     private fun schedulePersist() {
+        if (sessionRealtimeDirect) return
         persistJob?.cancel()
         persistJob = sessionScope?.launch {
             delay(PERSIST_DELAY)
@@ -573,8 +760,12 @@ object PartyRepository {
 
     private suspend fun heartbeatLoop() {
         while (currentScopeActive()) {
-            delay(HEARTBEAT_INTERVAL)
+            delay(if (sessionRealtimeDirect) REALTIME_HEARTBEAT_INTERVAL else HEARTBEAT_INTERVAL)
             val party = _state.value.party ?: return
+            if (sessionRealtimeDirect) {
+                if (party.isHost && party.connected) broadcastRoomState()
+                continue
+            }
             val snapshot = runRemote { PartyApi.heartbeat(party.id, deviceId()) } ?: continue
             applySnapshot(snapshot)
         }
@@ -628,10 +819,16 @@ object PartyRepository {
         val party = _state.value.party ?: return
         if (rejoining) return
         rejoining = true
+        val wasDirect = sessionRealtimeDirect
         scope.launch {
             try {
                 mutex.withLock {
                     if (_state.value.party?.id != party.id) return@withLock
+                    if (wasDirect) {
+                        stopSession()
+                        _events.tryEmit(PartyEvent.Ended)
+                        return@withLock
+                    }
                     val baseIdentity = identity()
                     val rejoinIdentity = if (sessionJoinedWithoutProfile) {
                         baseIdentity.copy(profileIndex = null)
@@ -657,6 +854,203 @@ object PartyRepository {
                 rejoining = false
             }
         }
+    }
+
+    internal suspend fun broadcastDirectChat(partyId: String, payload: JsonObject): Boolean {
+        val activeChannel = channel ?: return false
+        if (_state.value.party?.id != partyId || !sessionRealtimeDirect) return false
+        if (!activeChannel.awaitSubscribed(3_000L)) return false
+        return runCatching {
+            activeChannel.send("chat", payload)
+            true
+        }.getOrDefault(false)
+    }
+
+    internal suspend fun sendVoiceBroadcast(partyId: String, payload: JsonObject) {
+        val activeChannel = channel ?: return
+        if (_state.value.party?.id != partyId || !activeChannel.isConnected) return
+        runCatching { activeChannel.send("voice", payload) }
+    }
+
+    private fun realtimeRoomId(code: String): String = "$REALTIME_ROOM_PREFIX${normalizePartyCode(code)}"
+
+    private fun realtimeMemberId(deviceId: String): String =
+        "m-${deviceId.trim().ifEmpty { generatePartyCode() }}"
+
+    private fun generatePartyCode(): String = buildString {
+        repeat(PARTY_CODE_LENGTH) { append(PARTY_CODE_ALPHABET[Random.nextInt(PARTY_CODE_ALPHABET.length)]) }
+    }
+
+    private fun createRealtimeSnapshot(
+        identity: PartyIdentity,
+        media: PartyMedia,
+        initialPlayback: PartyPlayback?,
+    ): PartySnapshot {
+        val code = generatePartyCode()
+        val roomId = realtimeRoomId(code)
+        val memberId = realtimeMemberId(identity.deviceId)
+        val self = PartyMember(
+            id = memberId,
+            displayName = identity.displayName,
+            avatarUrl = identity.avatarUrl,
+            avatarColor = identity.avatarColor,
+        )
+        val playback = initialPlayback?.copy(memberId = memberId)
+        return PartySnapshot(
+            party = PartyInfo(
+                id = roomId,
+                code = code,
+                hostMemberId = memberId,
+                hostOnly = false,
+                media = media,
+                playback = playback,
+                maxMembers = REALTIME_MAX_MEMBERS,
+            ),
+            members = listOf(self),
+            memberId = memberId,
+            serverTimeMs = clock.nowMs(),
+        )
+    }
+
+    private suspend fun joinRealtimeSnapshot(
+        normalizedCode: String,
+        identity: PartyIdentity,
+    ): PartySnapshot {
+        if (!isValidPartyCode(normalizedCode)) return PartySnapshot(error = "party_not_found")
+        val roomId = realtimeRoomId(normalizedCode)
+        val memberId = realtimeMemberId(identity.deviceId)
+        val self = PartyMember(
+            id = memberId,
+            displayName = identity.displayName,
+            avatarUrl = identity.avatarUrl,
+            avatarColor = identity.avatarColor,
+        )
+        val handshakeJob = SupervisorJob()
+        val handshakeScope = CoroutineScope(dispatcher + handshakeJob)
+        val probe = PartyChannel(
+            partyId = roomId,
+            memberId = memberId,
+            events = listOf("room_state", "join_rejected"),
+            privateChannel = false,
+        )
+        val deferred = CompletableDeferred<Pair<PartySnapshot, PartyStream?>>()
+        try {
+            probe.open(
+                scope = handshakeScope,
+                onMessage = { event, payload ->
+                    when (event) {
+                        "join_rejected" -> {
+                            if (payload.string("member_id") == memberId) {
+                                val err = payload.string("error") ?: "party_full"
+                                deferred.complete(PartySnapshot(error = err) to null)
+                            }
+                        }
+                        "room_state" -> {
+                            val snap = payload["snapshot"]?.let { decode(it, PartySnapshot.serializer()) }
+                            if (snap?.party != null) {
+                                val mergedMembers = (snap.members.filterNot { it.id == memberId } + self)
+                                val stream = payload["stream"]
+                                    ?.takeIf { it !is JsonNull }
+                                    ?.let { decode(it, PartyStream.serializer()) }
+                                deferred.complete(
+                                    snap.copy(members = mergedMembers, memberId = memberId) to stream,
+                                )
+                            }
+                        }
+                    }
+                },
+                onConnected = {},
+            )
+            if (!probe.awaitSubscribed(REALTIME_CONNECT_TIMEOUT_MS)) {
+                return PartySnapshot(error = "network")
+            }
+            val joinPayload = buildJsonObject {
+                put("member", PartyApi.json.encodeToJsonElement(PartyMember.serializer(), self))
+            }
+            handshakeScope.launch {
+                runCatching { probe.send("join_request", joinPayload) }
+                delay(900)
+                if (!deferred.isCompleted) {
+                    runCatching { probe.send("join_request", joinPayload) }
+                }
+            }
+            val reply = withTimeoutOrNull(REALTIME_REPLY_TIMEOUT_MS) { deferred.await() }
+                ?: return PartySnapshot(error = "party_not_found")
+            pendingRealtimeStream = reply.second
+            return reply.first
+        } finally {
+            probe.close()
+            handshakeJob.cancel()
+        }
+    }
+
+    private suspend fun previewRealtime(normalizedCode: String): PartyPreview {
+        if (!isValidPartyCode(normalizedCode)) return PartyPreview(error = "party_not_found")
+        val roomId = realtimeRoomId(normalizedCode)
+        val probeId = "pv-${realtimeMemberId(deviceId())}"
+        val handshakeJob = SupervisorJob()
+        val handshakeScope = CoroutineScope(dispatcher + handshakeJob)
+        val probe = PartyChannel(
+            partyId = roomId,
+            memberId = probeId,
+            events = listOf("room_state"),
+            privateChannel = false,
+        )
+        val deferred = CompletableDeferred<PartySnapshot>()
+        return try {
+            probe.open(
+                scope = handshakeScope,
+                onMessage = { event, payload ->
+                    if (event == "room_state") {
+                        payload["snapshot"]?.let { decode(it, PartySnapshot.serializer()) }?.let { snap ->
+                            if (snap.party != null) deferred.complete(snap)
+                        }
+                    }
+                },
+                onConnected = {},
+            )
+            if (!probe.awaitSubscribed(6_000L)) return PartyPreview(error = "network")
+            handshakeScope.launch {
+                runCatching { probe.send("preview_request", buildJsonObject { put("member_id", probeId) }) }
+            }
+            val snap = withTimeoutOrNull(3_500L) { deferred.await() }
+                ?: return PartyPreview(error = "party_not_found")
+            val info = snap.party ?: return PartyPreview(error = "party_not_found")
+            PartyPreview(
+                media = info.media,
+                host = snap.members.firstOrNull { it.id == info.hostMemberId },
+                members = snap.members.size,
+                maxMembers = info.maxMembers,
+            )
+        } finally {
+            probe.close()
+            handshakeJob.cancel()
+        }
+    }
+
+    private suspend fun broadcastRoomState() {
+        val party = _state.value.party ?: return
+        if (!sessionRealtimeDirect || !party.isHost) return
+        val snapshot = PartySnapshot(
+            party = PartyInfo(
+                id = party.id,
+                code = party.code,
+                hostMemberId = party.hostMemberId,
+                hostOnly = party.hostOnly,
+                media = party.media,
+                playback = _playback.value,
+                maxMembers = party.maxMembers,
+            ),
+            members = party.members,
+            serverTimeMs = clock.nowMs(),
+        )
+        val payload = buildJsonObject {
+            put("snapshot", PartyApi.json.encodeToJsonElement(PartySnapshot.serializer(), snapshot))
+            _sharedStream.value?.let { stream ->
+                put("stream", PartyApi.json.encodeToJsonElement(PartyStream.serializer(), stream))
+            }
+        }
+        runCatching { channel?.send("room_state", payload) }
     }
 
     private fun currentScopeActive(): Boolean = sessionScope?.isActive == true
@@ -730,12 +1124,17 @@ object PartyRepository {
     private const val DEFAULT_NAME = "NavPlay"
     private val COLOR_PATTERN = Regex("^#[0-9A-Fa-f]{6}$")
     private val HEARTBEAT_INTERVAL = 2.minutes
+    private val REALTIME_HEARTBEAT_INTERVAL = 15.seconds
     private val PERSIST_DELAY = 1.5.seconds
     private val COORDINATOR_TICK = 0.5.seconds
     private val RESUME_GRACE = 3.seconds
     private val WAIT_LIMIT = 15.seconds
     private val CLOCK_SAMPLE_GAP = 0.4.seconds
     private const val CLOCK_SAMPLES = 4
+    private const val REALTIME_ROOM_PREFIX = "rt-"
+    private const val REALTIME_MAX_MEMBERS = 8
+    private const val REALTIME_CONNECT_TIMEOUT_MS = 8_000L
+    private const val REALTIME_REPLY_TIMEOUT_MS = 4_500L
 }
 
 fun normalizePartyCode(input: String): String =

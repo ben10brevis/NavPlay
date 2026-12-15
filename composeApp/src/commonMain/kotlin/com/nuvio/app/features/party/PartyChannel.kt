@@ -9,7 +9,9 @@ import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonObject
 
@@ -17,6 +19,7 @@ internal class PartyChannel(
     private val partyId: String,
     private val memberId: String,
     private val events: List<String> = PARTY_EVENTS,
+    private val privateChannel: Boolean = true,
 ) {
     private var channel: RealtimeChannel? = null
     private var jobs: List<Job> = emptyList()
@@ -31,7 +34,7 @@ internal class PartyChannel(
         onPresence: ((joins: Map<String, Presence>, leaves: Map<String, Presence>) -> Unit)? = null,
     ) {
         val created = SupabaseProvider.client.channel("watch-party:$partyId") {
-            isPrivate = true
+            isPrivate = privateChannel
             broadcast {
                 receiveOwnBroadcasts = false
                 acknowledgeBroadcasts = false
@@ -58,6 +61,15 @@ internal class PartyChannel(
         created.subscribe(blockUntilSubscribed = false)
     }
 
+    suspend fun awaitSubscribed(timeoutMs: Long): Boolean {
+        val current = channel ?: return false
+        if (current.status.value == RealtimeChannel.Status.SUBSCRIBED) return true
+        return withTimeoutOrNull(timeoutMs) {
+            current.status.first { it == RealtimeChannel.Status.SUBSCRIBED }
+            true
+        } ?: false
+    }
+
     suspend fun send(event: String, payload: JsonObject) {
         val current = channel ?: return
         if (current.status.value != RealtimeChannel.Status.SUBSCRIBED) return
@@ -79,7 +91,23 @@ internal class PartyChannel(
     }
 
     companion object {
-        val PARTY_EVENTS = listOf("state", "state_request", "status", "control", "member_joined", "member_left", "ended", "media", "stream", "chat")
-        val COMPANION_EVENTS = listOf("chat", "media", "member_left", "ended")
+        val PARTY_EVENTS = listOf(
+            "state",
+            "state_request",
+            "status",
+            "control",
+            "member_joined",
+            "member_left",
+            "ended",
+            "media",
+            "stream",
+            "chat",
+            "voice",
+            "room_state",
+            "join_request",
+            "join_rejected",
+            "preview_request",
+        )
+        val COMPANION_EVENTS = listOf("chat", "voice", "media", "member_left", "ended")
     }
 }

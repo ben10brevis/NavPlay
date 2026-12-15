@@ -81,6 +81,11 @@ open class MainActivity : AppCompatActivity() {
     private val downloadPermissionLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
     ) { _ -> }
+    private val voicePermissionLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        com.nuvio.app.features.party.PartyVoicePlatform.onPermissionResult(granted)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (savedInstanceState == null) {
@@ -161,6 +166,9 @@ open class MainActivity : AppCompatActivity() {
         com.nuvio.app.features.downloads.DownloadSettingsStorage.initialize(applicationContext)
         com.nuvio.app.features.downloads.DownloadPermissionPlatform.initialize(applicationContext) { perms ->
             downloadPermissionLauncher.launch(perms)
+        }
+        com.nuvio.app.features.party.PartyVoicePlatform.initialize(applicationContext) {
+            voicePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
         }
         DownloadsPlatformDownloader.initialize(applicationContext)
         DownloadsLiveStatusPlatform.initialize(applicationContext)

@@ -63,6 +63,9 @@ import com.nuvio.app.features.party.PartySource
 import com.nuvio.app.features.party.PartyStream
 import com.nuvio.app.features.party.isShareableStreamUrl
 import com.nuvio.app.features.party.PartySync
+import com.nuvio.app.features.party.PartyVoice
+import com.nuvio.app.features.party.PartyVoiceUiState
+import com.nuvio.app.features.party.PartyMicPillButton
 import com.nuvio.app.features.party.UnreadBadge
 import com.nuvio.app.features.party.messageRes
 import com.nuvio.app.features.party.partyMediaKey
@@ -531,6 +534,7 @@ internal fun BoxScope.RenderParty(
 ) {
     val partyState by PartyRepository.state.collectAsStateWithLifecycle()
     val playback by PartyRepository.playback.collectAsStateWithLifecycle()
+    val voiceState by PartyVoice.state.collectAsStateWithLifecycle()
     val unread by PartyChat.unread.collectAsStateWithLifecycle()
     var notice by remember { mutableStateOf<PartyNotice?>(null) }
     LaunchedEffect(Unit) {
@@ -550,10 +554,12 @@ internal fun BoxScope.RenderParty(
             }
             val noticeText = notice?.text()
             PartyStatusPill(
-                visible = (controlsVisible || waitingNames.isNotEmpty() || !party.connected || noticeText != null || (partyBehind && !shouldPlay)) &&
+                visible = (controlsVisible || waitingNames.isNotEmpty() || !party.connected || noticeText != null || (partyBehind && !shouldPlay) || voiceState.micEnabled || voiceState.speakingMemberIds.isNotEmpty()) &&
                     !playerControlsLocked && !showPartyPanel,
                 members = party.members,
                 unread = unread,
+                voiceState = voiceState,
+                selfMemberId = party.memberId,
                 message = when {
                     !party.connected -> stringResource(Res.string.party_reconnecting)
                     waitingNames.isNotEmpty() -> stringResource(Res.string.party_waiting_for, waitingNames.joinToString())
@@ -634,6 +640,8 @@ private fun PartyStatusPill(
     visible: Boolean,
     members: List<PartyMember>,
     unread: Int,
+    voiceState: PartyVoiceUiState,
+    selfMemberId: String,
     message: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -658,6 +666,13 @@ private fun PartyStatusPill(
                 size = 28.dp,
                 ringColor = Color.Black.copy(alpha = 0.5f),
             )
+            if (voiceState.supported) {
+                PartyMicPillButton(
+                    voiceState = voiceState,
+                    speaking = selfMemberId in voiceState.speakingMemberIds,
+                    compact = true,
+                )
+            }
             UnreadBadge(count = unread, icon = true)
             AnimatedContent(
                 targetState = message,
