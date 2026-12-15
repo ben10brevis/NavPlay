@@ -16,6 +16,8 @@ uniform float4 tintColor;
 uniform float dimAmount;
 uniform float satFactor;
 uniform float isLightMode;
+uniform float refractionStrength;
+uniform float glassStrength;
 
 float sdRoundedBox(float2 p, float2 b, float r) {
     float2 q = abs(p) - b + r;
@@ -72,7 +74,7 @@ half4 main(float2 coord) {
     float nLen = length(n);
     n = nLen > 0.0001 ? n / nLen : float2(0.0, -1.0);
 
-    // Exact QWEA0/Liquid-Glass-Android bevel & inverse-power gravitational-lens profile
+    // Optical bevel & inverse-power gravitational-lens profile scaled by refractionStrength
     float activeHeight = (shape1.z > 0.5) ? (shape1.w * 2.0) : viewSize.y;
     float shortSide = min(viewSize.x, activeHeight);
     float bevel = clamp(shortSide * 0.30, 8.0 * density, 26.0 * density);
@@ -83,11 +85,11 @@ half4 main(float2 coord) {
 
     // Non-folding monotonic refraction cap (monoCap) + inward sampling (-1.0)
     float monoCap = bevel * (1.0 - gB) / (4.0 * falloff);
-    float refr = min(shortSide * 0.35, monoCap);
+    float refr = min(shortSide * 0.35, monoCap) * clamp(refractionStrength, 0.0, 1.5);
     float2 offset = n * (-slope * refr);
 
     // Fast 3-channel chromatic dispersion along normal
-    float dispersion = 0.14;
+    float dispersion = 0.14 * clamp(refractionStrength, 0.0, 1.5);
     float2 lo = float2(outset + 1.0, outset + 1.0);
     float2 hi = max(float2(outset, outset) + viewSize - float2(1.0, 1.0), lo);
     float2 cR = clamp(coord + offset * (1.0 - dispersion * slope), lo, hi);
@@ -100,33 +102,34 @@ half4 main(float2 coord) {
         backdrop.eval(cB).b
     );
 
-    // Non-linear vibrancy saturation curve (exact QWEA0/Liquid-Glass-Android)
+    // Non-linear vibrancy saturation curve modulated by glassStrength
     float lum = dot(col, float3(0.2126, 0.7152, 0.0722));
-    if (satFactor <= 1.0) {
-        col = mix(float3(lum), col, satFactor);
+    float effectiveSat = mix(1.0, satFactor, clamp(glassStrength, 0.0, 1.0));
+    if (effectiveSat <= 1.0) {
+        col = mix(float3(lum), col, effectiveSat);
     } else {
         float satNow = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
         float room = 1.0 - smoothstep(0.2, 0.85, satNow);
         float hl = 1.0 - smoothstep(0.75, 0.98, lum);
-        float amount = 1.0 + (satFactor - 1.0) * mix(0.3, 1.0, room * hl);
+        float amount = 1.0 + (effectiveSat - 1.0) * mix(0.3, 1.0, room * hl);
         col = clamp(mix(float3(lum), col, amount), float3(0.0), float3(1.0));
     }
 
-    // Material tinting: Regular (iOS 27 White / Adaptive) vs Clear (0-blur over video)
+    // Material tinting: Clear optical glass (iOS 27 style)
     if (adaptiveTint > 0.5) {
         if (isLightMode > 0.5) {
-            col = mix(col, float3(0.97, 0.985, 1.0), 0.38);
+            col = mix(col, float3(0.97, 0.985, 1.0), 0.22 * clamp(glassStrength, 0.2, 1.0));
         } else {
             float lumT = dot(col, float3(0.2126, 0.7152, 0.0722));
             float e = smoothstep(0.35, 0.75, lumT);
-            col = mix(col, float3(1.0 - e), 0.14 + 0.08 * e);
+            col = mix(col, float3(1.0 - e), (0.06 + 0.06 * e) * clamp(glassStrength, 0.2, 1.0));
         }
     } else {
-        col = mix(col, tintColor.rgb, tintColor.a);
+        col = mix(col, tintColor.rgb, tintColor.a * clamp(glassStrength, 0.2, 1.0));
     }
-    col = col * (1.0 - dimAmount);
+    col = col * (1.0 - clamp(dimAmount, 0.0, 0.88));
 
-    // Exact iOS 26/27 directional specular rim lighting (symmetric internal reflection + lit glow)
+    // iOS 27 directional specular rim lighting (symmetric internal reflection + lit glow)
     float2 lightDir = normalize(float2(-0.6, -0.8));
     float facing = dot(n, -lightDir);
     float lobeF = pow(max(facing, 0.0), 4.5);
@@ -136,7 +139,7 @@ half4 main(float2 coord) {
     float glowIn = clamp((-d - 1.0 * density) / (2.0 * density), 0.0, 1.0);
     float glow = glowIn * pow(clamp(1.0 - (-d - 3.0 * density) / bandW, 0.0, 1.0), 1.5) * cov;
     float hair = clamp(1.0 - abs(d + 1.0 * density) / (2.0 * density), 0.0, 1.0) * cov;
-    float spec = (hair * 0.70 * (lobeF + lobeB) + glow * 0.10 * lobeF) * specStrength;
+    float spec = (hair * 0.75 * (lobeF + lobeB) + glow * 0.14 * lobeF) * specStrength * (0.4 + 0.6 * clamp(glassStrength, 0.0, 1.0));
 
     if (isLightMode > 0.5 && adaptiveTint > 0.5) {
         float edgeShade = hair * (1.0 - max(lobeF, lobeB)) * 0.07 * specStrength;

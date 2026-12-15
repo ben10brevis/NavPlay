@@ -79,17 +79,19 @@ fun GlassButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val style = LocalGlassStyle.current
     val anim = LocalAnimationTokens.current
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val animFactor = (0.25f + 0.75f * style.animationIntensity).coerceIn(0.25f, 1f)
     val scaleX by animateFloatAsState(
-        targetValue = if (pressed) anim.squishScaleX else 1f,
+        targetValue = if (pressed) 1f + (anim.squishScaleX - 1f) * animFactor else 1f,
         animationSpec = anim.liquidSquishSpring(),
         label = "glassBtnScaleX",
     )
     val scaleY by animateFloatAsState(
-        targetValue = if (pressed) anim.squishScaleY else 1f,
+        targetValue = if (pressed) 1f - (1f - anim.squishScaleY) * animFactor else 1f,
         animationSpec = anim.liquidSquishSpring(),
         label = "glassBtnScaleY",
     )
@@ -131,11 +133,20 @@ fun GlassButton(
             )
         }
         GlassButtonStyle.FROSTED, GlassButtonStyle.SUBTLE -> {
+            val resolvedTintAlpha = if (style.enabled) {
+                if (variant == GlassButtonStyle.FROSTED) {
+                    (style.tintOpacity * 1.15f).coerceIn(0.10f, 0.88f)
+                } else {
+                    (style.tintOpacity * 0.65f).coerceIn(0.06f, 0.62f)
+                }
+            } else {
+                0.90f
+            }
             GlassSurface(
                 modifier = modifier.then(clickMod),
                 hazeState = hazeState,
                 useBackdropBlur = variant == GlassButtonStyle.FROSTED && hazeState != null,
-                tintAlpha = if (variant == GlassButtonStyle.FROSTED) 0.56f else 0.34f,
+                tintAlpha = resolvedTintAlpha,
                 shape = shape,
                 elevation = if (variant == GlassButtonStyle.FROSTED) 8.dp else 0.dp,
                 contentPadding = contentPadding,
@@ -164,6 +175,7 @@ fun GlassIconButton(
     hazeState: HazeState? = LocalNavPlayHazeState.current,
 ) {
     val tokens = MaterialTheme.nuvio
+    val style = LocalGlassStyle.current
     val anim = LocalAnimationTokens.current
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -197,8 +209,12 @@ fun GlassIconButton(
         hazeState = hazeState,
         useBackdropBlur = hazeState != null,
         shape = CircleShape,
-        tintColor = if (selected) tokens.colors.accent.copy(alpha = 0.32f) else LocalGlassStyle.current.backgroundTint,
-        tintAlpha = if (selected) 0.48f else 0.54f,
+        tintColor = if (selected) tokens.colors.accent.copy(alpha = 0.32f) else style.backgroundTint,
+        tintAlpha = if (selected) {
+            (style.tintOpacity * 1.15f).coerceIn(0.24f, 0.82f)
+        } else {
+            (style.tintOpacity * 1.05f).coerceIn(0.10f, 0.86f)
+        },
         elevation = 6.dp,
     ) {
         Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
@@ -222,21 +238,23 @@ fun GlassChip(
     hazeState: HazeState? = null,
 ) {
     val tokens = MaterialTheme.nuvio
+    val style = LocalGlassStyle.current
     val anim = LocalAnimationTokens.current
+    val chipAlpha = if (style.enabled) (style.tintOpacity * 0.95f).coerceIn(0.10f, 0.72f) else 0.82f
     val bgColor by animateColorAsState(
         targetValue = if (selected) {
-            tokens.colors.accent.copy(alpha = 0.28f)
+            tokens.colors.accent.copy(alpha = if (style.enabled) 0.26f else 0.32f)
         } else {
-            tokens.colors.surfaceCard.copy(alpha = 0.56f)
+            tokens.colors.surfaceCard.copy(alpha = chipAlpha)
         },
         animationSpec = anim.fadeTween(),
         label = "glassChipBg",
     )
     val borderColor by animateColorAsState(
         targetValue = if (selected) {
-            tokens.colors.accentStrong.copy(alpha = 0.85f)
+            tokens.colors.accentStrong.copy(alpha = (0.55f + 0.35f * style.borderIntensity).coerceIn(0.35f, 0.95f))
         } else {
-            Color.White.copy(alpha = 0.16f)
+            Color.White.copy(alpha = if (style.enabled) (0.24f * style.borderIntensity).coerceIn(0.04f, 0.36f) else 0.14f)
         },
         animationSpec = anim.fadeTween(),
         label = "glassChipBorder",
@@ -288,22 +306,14 @@ fun GlassSlider(
     enabled: Boolean = true,
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
-    val tokens = MaterialTheme.nuvio
-    Slider(
+    LiquidGlassSlider(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
-        enabled = enabled,
         valueRange = valueRange,
-        steps = steps,
-        onValueChangeFinished = onValueChangeFinished,
-        colors = SliderDefaults.colors(
-            thumbColor = tokens.colors.accentStrong,
-            activeTrackColor = tokens.colors.accent,
-            inactiveTrackColor = Color.White.copy(alpha = 0.16f),
-            activeTickColor = Color.White.copy(alpha = 0.45f),
-            inactiveTickColor = Color.White.copy(alpha = 0.2f),
-        ),
+        enabled = enabled,
+        showValueText = false,
+        onValueChangeFinished = onValueChangeFinished?.let { cb -> { cb() } },
     )
 }
 
@@ -320,12 +330,13 @@ fun GlassTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     val tokens = MaterialTheme.nuvio
+    val style = LocalGlassStyle.current
     GlassSurface(
         modifier = modifier.fillMaxWidth().heightIn(min = 48.dp),
         hazeState = null,
         useBackdropBlur = false,
-        shape = RoundedCornerShape(16.dp),
-        tintAlpha = 0.48f,
+        shape = RoundedCornerShape(style.cornerRadius.coerceIn(10.dp, 22.dp)),
+        tintAlpha = (style.tintOpacity * 1.1f).coerceIn(0.14f, 0.88f),
         elevation = 0.dp,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
     ) {
@@ -379,12 +390,13 @@ fun GlassSearchBar(
     hazeState: HazeState? = LocalNavPlayHazeState.current,
 ) {
     val tokens = MaterialTheme.nuvio
+    val style = LocalGlassStyle.current
     GlassSurface(
         modifier = modifier.fillMaxWidth().heightIn(min = 50.dp),
         hazeState = hazeState,
         useBackdropBlur = hazeState != null,
         shape = RoundedCornerShape(25.dp),
-        tintAlpha = 0.56f,
+        tintAlpha = (style.tintOpacity * 1.05f).coerceIn(0.12f, 0.88f),
         elevation = 8.dp,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
     ) {
@@ -443,6 +455,7 @@ fun <T> GlassDropdown(
     leadingLabel: String? = null,
 ) {
     val tokens = MaterialTheme.nuvio
+    val style = LocalGlassStyle.current
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
         GlassSurface(
@@ -452,7 +465,7 @@ fun <T> GlassDropdown(
             hazeState = null,
             useBackdropBlur = false,
             shape = RoundedCornerShape(14.dp),
-            tintAlpha = 0.52f,
+            tintAlpha = (style.tintOpacity * 1.05f).coerceIn(0.12f, 0.88f),
             elevation = 2.dp,
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         ) {

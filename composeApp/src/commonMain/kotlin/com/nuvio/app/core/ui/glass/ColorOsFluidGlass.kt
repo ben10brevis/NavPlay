@@ -45,18 +45,26 @@ fun Modifier.colorOsLiveBlurGlass(
 ): Modifier {
     val appearance = LocalAppearanceSettings.current
     val style = LocalGlassStyle.current
+    val lg = appearance.liquidGlass
     val blurWanted = !isDesktopPlatform &&
         (forceLiveBlur ?: (appearance.playerControlsLiveBlurEnabled && appearance.liveBlurEverywhereEnabled))
+    val resolvedBlurDp = if (lg.backgroundBlur > 0.005f) {
+        (lg.backgroundBlur * 20f).dp
+    } else {
+        0.dp
+    }
     val canBlur = blurWanted &&
         style.enabled &&
         !style.reduceTransparency &&
         hazeState != null &&
-        appearance.playerControlsBlurRadiusDp > 0
+        resolvedBlurDp > 0.dp
 
-    val effectiveAlpha = if (canBlur) {
-        (tintAlpha * 0.62f).coerceIn(0.20f, 0.78f)
+    val effectiveAlpha = if (!style.enabled || style.reduceTransparency) {
+        0.90f
+    } else if (canBlur) {
+        (tintAlpha * (0.40f + 0.45f * (1f - lg.transparency))).coerceIn(0.10f, 0.78f)
     } else {
-        tintAlpha.coerceIn(0.24f, 0.88f)
+        (tintAlpha * (0.45f + 0.55f * (1f - lg.transparency))).coerceIn(0.12f, 0.84f)
     }
 
     val blurModifier = if (canBlur) {
@@ -64,8 +72,8 @@ fun Modifier.colorOsLiveBlurGlass(
             state = hazeState!!,
             style = HazeStyle(
                 backgroundColor = tintColor,
-                tints = listOf(HazeTint(tintColor.copy(alpha = effectiveAlpha * 0.55f))),
-                blurRadius = appearance.playerControlsBlurRadiusDp.dp,
+                tints = listOf(HazeTint(tintColor.copy(alpha = effectiveAlpha * 0.45f))),
+                blurRadius = resolvedBlurDp,
                 noiseFactor = 0f,
             ),
         )
@@ -73,8 +81,8 @@ fun Modifier.colorOsLiveBlurGlass(
         Modifier
     }
 
-    val specularBorder = if (style.enabled) {
-        val rimAlpha = (0.28f * appearance.glassBorderIntensity).coerceIn(0.06f, 0.42f)
+    val specularBorder = if (style.enabled && lg.edgeGlow > 0.02f) {
+        val rimAlpha = (0.34f * lg.edgeGlow * (0.5f + 0.5f * lg.glassStrength)).coerceIn(0.04f, 0.52f)
         Modifier.border(
             width = borderWidth,
             brush = Brush.linearGradient(
@@ -116,7 +124,8 @@ fun Modifier.colorOsFluidDragMotion(
 ): Modifier = composed {
     val appearance = LocalAppearanceSettings.current
     val quality = appearance.dragMotionQuality
-    if (!appearance.animationsEnabled || quality == NavPlayDragMotionQuality.OFF) {
+    val animFactor = appearance.liquidGlass.animationIntensity.coerceIn(0f, 1f)
+    if (!appearance.animationsEnabled || quality == NavPlayDragMotionQuality.OFF || animFactor <= 0.02f) {
         return@composed this
     }
 
@@ -129,8 +138,9 @@ fun Modifier.colorOsFluidDragMotion(
         stiffness = if (quality == NavPlayDragMotionQuality.COLOROS_FLUID) 360f else 520f,
     )
 
+    val resolvedPressScale = 1f - ((1f - pressScale) * (0.35f + 0.65f * animFactor))
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) pressScale else 1f,
+        targetValue = if (isPressed) resolvedPressScale else 1f,
         animationSpec = springSpec,
         label = "colorOsScale",
     )
@@ -145,7 +155,7 @@ fun Modifier.colorOsFluidDragMotion(
         label = "colorOsDy",
     )
 
-    val maxPx = maxOffsetDp * 2.5f
+    val maxPx = maxOffsetDp * 2.5f * (0.3f + 0.7f * animFactor)
     this
         .pointerInput(quality, maxPx) {
             awaitPointerEventScope {

@@ -73,36 +73,45 @@ internal fun LiquidGlassCapsule(
     contentAlignment: Alignment = Alignment.Center,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val glassStyle = com.nuvio.app.core.ui.glass.LocalGlassStyle.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val animFactor = if (glassStyle.enabled) (0.35f + 0.65f * glassStyle.animationIntensity) else 0.5f
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null && enabled) 0.94f else 1f,
+        targetValue = if (isPressed && onClick != null && enabled) 1f - (0.06f * animFactor) else 1f,
         animationSpec = spring(dampingRatio = 0.68f, stiffness = 500f),
         label = "liquidGlassScale",
     )
+    val baseHighlight = if (glassStyle.enabled) (0.14f * glassStyle.glassStrength).coerceIn(0.02f, 0.20f) else 0f
     val highlightAlpha by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null && enabled) 0.22f else 0.13f,
+        targetValue = if (isPressed && onClick != null && enabled) (baseHighlight + 0.09f).coerceAtMost(0.28f) else baseHighlight,
         animationSpec = tween(120),
         label = "liquidGlassHighlight",
     )
 
-    val borderBrush = remember {
+    val rimAlpha = if (glassStyle.enabled) (0.28f * glassStyle.borderIntensity).coerceIn(0.02f, 0.42f) else 0.14f
+    val borderBrush = remember(rimAlpha) {
         Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.25f),
-                Color.White.copy(alpha = 0.12f),
-                Color.White.copy(alpha = 0.21f),
+                Color.White.copy(alpha = rimAlpha),
+                Color.White.copy(alpha = rimAlpha * 0.45f),
+                Color.White.copy(alpha = rimAlpha * 0.85f),
             ),
         )
     }
 
-    val bodyBrush = remember(isPressed) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = if (isPressed) 0.14f else 0.09f),
-                Color.Black.copy(alpha = 0.14f),
-            ),
-        )
+    val darkBodyAlpha = if (glassStyle.enabled) (0.08f + (1f - glassStyle.transparency) * 0.52f).coerceIn(0.08f, 0.68f) else 0.84f
+    val bodyBrush = remember(isPressed, glassStyle.enabled, darkBodyAlpha, glassStyle.glassStrength) {
+        if (!glassStyle.enabled) {
+            Brush.verticalGradient(listOf(Color(0xFF141822).copy(alpha = darkBodyAlpha), Color(0xFF0E121A).copy(alpha = darkBodyAlpha)))
+        } else {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (isPressed) 0.16f else (0.10f * glassStyle.glassStrength).coerceIn(0.03f, 0.16f)),
+                    Color.Black.copy(alpha = darkBodyAlpha),
+                ),
+            )
+        }
     }
 
     Box(

@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,9 +29,12 @@ import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioStatusModal
+import com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.labelRes
 import com.nuvio.app.isIos
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cd_selected
@@ -57,6 +61,7 @@ internal fun LazyListScope.appearanceSettingsContent(
     onAppIconFailureDismissed: () -> Unit,
     selectedAppLanguage: AppLanguage,
     onAppLanguageSelected: (AppLanguage) -> Unit,
+    onLiquidGlassClick: () -> Unit = {},
 ) {
     item {
         SettingsSection(
@@ -150,9 +155,42 @@ internal fun LazyListScope.appearanceSettingsContent(
         }
     }
 
+    item(key = "appearance_liquid_glass_section") {
+        val lg = LocalAppearanceSettings.current.liquidGlass
+        SettingsSection(
+            title = "Liquid Glass",
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = "Enable Liquid Glass",
+                    description = "Clear optical glass surfaces, refraction, edge glow, and animated navbar lens.",
+                    checked = lg.enabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(enabled = enabled) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = "Liquid Glass Customization",
+                    description = if (lg.enabled) {
+                        "Strength ${(lg.glassStrength * 100).roundToInt()}% • Transparency ${(lg.transparency * 100).roundToInt()}% • Blur ${(lg.backgroundBlur * 100).roundToInt()}%"
+                    } else {
+                        "Disabled — tap to preview and configure"
+                    },
+                    icon = Icons.Rounded.AutoAwesome,
+                    isTablet = isTablet,
+                    onClick = onLiquidGlassClick,
+                )
+            }
+        }
+    }
+
     navPlayAppearanceStudioSections(
         isTablet = isTablet,
         onAmoledToggle = onAmoledToggle,
+        onOpenLiquidGlassClick = onLiquidGlassClick,
     )
 }
 

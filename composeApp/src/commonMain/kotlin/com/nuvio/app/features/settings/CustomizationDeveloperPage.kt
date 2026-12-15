@@ -224,7 +224,8 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                     valueRange = 48f..76f,
                     isTablet = isTablet,
                     onValueChange = { h ->
-                        AppearanceSettingsRepository.update { it.copy(navBarHeightDp = h.roundToInt()) }
+                        val height = h.roundToInt()
+                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(navbarHeightDp = height) }
                     },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
@@ -270,7 +271,8 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                             label = label,
                             selected = settings.navBarCornerRadiusDp == radius,
                             onClick = {
-                                AppearanceSettingsRepository.update { it.copy(navBarCornerRadiusDp = radius) }
+                                val frac = ((radius - 10f) / 22f).coerceIn(0f, 1f)
+                                AppearanceSettingsRepository.updateLiquidGlass { it.copy(navbarCornerRadius = frac) }
                             },
                         )
                     }
@@ -283,7 +285,8 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                     valueRange = 0f..36f,
                     isTablet = isTablet,
                     onValueChange = { r ->
-                        AppearanceSettingsRepository.update { it.copy(navBarCornerRadiusDp = r.roundToInt()) }
+                        val frac = ((r - 10f) / 22f).coerceIn(0f, 1f)
+                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(navbarCornerRadius = frac) }
                     },
                 )
                 SettingsGroupDivider(isTablet = isTablet)

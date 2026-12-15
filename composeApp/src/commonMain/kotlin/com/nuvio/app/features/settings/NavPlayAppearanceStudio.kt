@@ -126,6 +126,7 @@ private object AppearanceStudioFilterState {
 internal fun LazyListScope.navPlayAppearanceStudioSections(
     isTablet: Boolean,
     onAmoledToggle: (Boolean) -> Unit,
+    onOpenLiquidGlassClick: () -> Unit = {},
 ) {
     item(key = "navplay_studio_category_bar") {
         SettingsSection(
@@ -206,6 +207,7 @@ internal fun LazyListScope.navPlayAppearanceStudioSections(
     item(key = "navplay_studio_liquid_glass") {
         if (!AppearanceStudioFilterState.isVisible(AppearanceStudioCategory.GLASS)) return@item
         val settings = LocalAppearanceSettings.current
+        val lg = settings.liquidGlass
         SettingsSection(
             title = "Liquid Glass Studio",
             isTablet = isTablet,
@@ -216,13 +218,21 @@ internal fun LazyListScope.navPlayAppearanceStudioSections(
                     isTablet = isTablet,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = "Open Full Liquid Glass Studio",
+                    description = "Interactive Navbar & glass preview, refraction, lens speed, and reset controls",
+                    icon = Icons.Rounded.AutoAwesome,
+                    isTablet = isTablet,
+                    onClick = onOpenLiquidGlassClick,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = "Enable Liquid Glass",
-                    description = "Translucent materials, backdrop blur, and specular edge lighting.",
-                    checked = settings.glassEnabled,
+                    description = "Translucent clear optical glass materials, refraction, and specular edge lighting.",
+                    checked = lg.enabled,
                     isTablet = isTablet,
                     onCheckedChange = { enabled ->
-                        AppearanceSettingsRepository.update { it.copy(glassEnabled = enabled) }
+                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(enabled = enabled) }
                     },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
@@ -230,68 +240,82 @@ internal fun LazyListScope.navPlayAppearanceStudioSections(
                     title = "Reduce Transparency",
                     description = "Increase surface solidity for higher contrast readability.",
                     checked = settings.reduceTransparency,
-                    enabled = settings.glassEnabled,
+                    enabled = lg.enabled,
                     isTablet = isTablet,
                     onCheckedChange = { reduce ->
                         AppearanceSettingsRepository.update { it.copy(reduceTransparency = reduce) }
                     },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
-                    title = "Subtle Glass Grain",
-                    description = "Add fine frosted texture on blurred panels and overlays.",
-                    checked = settings.subtleNoiseEnabled,
-                    enabled = settings.glassEnabled && !settings.reduceTransparency,
-                    isTablet = isTablet,
-                    onCheckedChange = { noise ->
-                        AppearanceSettingsRepository.update { it.copy(subtleNoiseEnabled = noise) }
-                    },
-                )
-                SettingsGroupDivider(isTablet = isTablet)
                 StudioSliderRow(
-                    title = "Backdrop Blur Strength",
-                    valueLabel = "${(settings.glassBlurStrength * 100).roundToInt()}%",
-                    value = settings.glassBlurStrength,
+                    title = "Glass Strength",
+                    valueLabel = "${(lg.glassStrength * 100).roundToInt()}%",
+                    value = lg.glassStrength,
                     valueRange = 0f..1f,
-                    enabled = settings.glassEnabled && !settings.reduceTransparency,
+                    enabled = lg.enabled && !settings.reduceTransparency,
                     isTablet = isTablet,
                     onValueChange = { strength ->
-                        AppearanceSettingsRepository.update { it.copy(glassBlurStrength = strength) }
+                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(glassStrength = strength) }
                     },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 StudioSliderRow(
-                    title = "Glass Tint Opacity",
-                    valueLabel = "${(settings.glassTintOpacity * 100).roundToInt()}%",
-                    value = settings.glassTintOpacity,
-                    valueRange = 0.15f..0.92f,
-                    enabled = settings.glassEnabled,
-                    isTablet = isTablet,
-                    onValueChange = { opacity ->
-                        AppearanceSettingsRepository.update { it.copy(glassTintOpacity = opacity) }
-                    },
-                )
-                SettingsGroupDivider(isTablet = isTablet)
-                StudioSliderRow(
-                    title = "Specular Border Glow",
-                    valueLabel = "${(settings.glassBorderIntensity * 100).roundToInt()}%",
-                    value = settings.glassBorderIntensity,
+                    title = "Transparency",
+                    valueLabel = "${(lg.transparency * 100).roundToInt()}%",
+                    value = lg.transparency,
                     valueRange = 0f..1f,
-                    enabled = settings.glassEnabled,
+                    enabled = lg.enabled && !settings.reduceTransparency,
                     isTablet = isTablet,
-                    onValueChange = { intensity ->
-                        AppearanceSettingsRepository.update { it.copy(glassBorderIntensity = intensity) }
+                    onValueChange = { transp ->
+                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(transparency = transp) }
                     },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 StudioSliderRow(
-                    title = "Glass Corner Radius",
-                    valueLabel = "${settings.glassCornerRadiusDp} dp",
-                    value = settings.glassCornerRadiusDp.toFloat(),
-                    valueRange = 8f..32f,
+                    title = "Refraction",
+                    valueLabel = "${(lg.refraction * 100).roundToInt()}%",
+                    value = lg.refraction,
+                    valueRange = 0f..1f,
+                    enabled = lg.enabled && !settings.reduceTransparency,
+                    isTablet = isTablet,
+                    onValueChange = { refr ->
+                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(refraction = refr) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                StudioSliderRow(
+                    title = "Edge Glow",
+                    valueLabel = "${(lg.edgeGlow * 100).roundToInt()}%",
+                    value = lg.edgeGlow,
+                    valueRange = 0f..1f,
+                    enabled = lg.enabled && !settings.reduceTransparency,
+                    isTablet = isTablet,
+                    onValueChange = { glow ->
+                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(edgeGlow = glow) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                StudioSliderRow(
+                    title = "Background Blur",
+                    valueLabel = "${(lg.backgroundBlur * 100).roundToInt()}%",
+                    value = lg.backgroundBlur,
+                    valueRange = 0f..1f,
+                    enabled = lg.enabled && !settings.reduceTransparency,
+                    isTablet = isTablet,
+                    onValueChange = { blur ->
+                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(backgroundBlur = blur) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                StudioSliderRow(
+                    title = "Corner Radius",
+                    valueLabel = "${(lg.cornerRadius * 100).roundToInt()}%",
+                    value = lg.cornerRadius,
+                    valueRange = 0f..1f,
+                    enabled = lg.enabled,
                     isTablet = isTablet,
                     onValueChange = { radius ->
-                        AppearanceSettingsRepository.update { it.copy(glassCornerRadiusDp = radius.roundToInt()) }
+                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(cornerRadius = radius) }
                     },
                 )
             }
@@ -893,8 +917,8 @@ private fun LiquidGlassLivePreview(
                         )
                     }
                     Text(
-                        text = if (settings.glassEnabled) {
-                            "Blur ${(settings.glassBlurStrength * 100).roundToInt()}% • Tint ${(settings.glassTintOpacity * 100).roundToInt()}% • ${settings.glassCornerRadiusDp}dp"
+                        text = if (settings.liquidGlass.enabled) {
+                            "Strength ${(settings.liquidGlass.glassStrength * 100).roundToInt()}% • Transp ${(settings.liquidGlass.transparency * 100).roundToInt()}% • Blur ${(settings.liquidGlass.backgroundBlur * 100).roundToInt()}%"
                         } else {
                             "Solid surface mode (Liquid Glass disabled)"
                         },
@@ -1178,11 +1202,12 @@ private fun StudioSliderRow(
                 fontWeight = FontWeight.SemiBold,
             )
         }
-        GlassSlider(
+        com.nuvio.app.core.ui.glass.LiquidGlassSlider(
             value = value.coerceIn(valueRange.start, valueRange.endInclusive),
             onValueChange = onValueChange,
             valueRange = valueRange,
             enabled = enabled,
+            showValueText = false,
         )
     }
 }

@@ -67,16 +67,26 @@ fun DialogSurface(
     val tokens = MaterialTheme.nuvio
     val glassStyle = LocalGlassStyle.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val dialogAlpha = if (glassStyle.enabled) {
+        (glassStyle.tintOpacity + 0.44f).coerceIn(0.46f, 0.94f)
+    } else {
+        1f
+    }
     val dialogBg = if (glassStyle.enabled) {
-        if (isDark) Color(0xEE111624) else Color(0xF7FCFDFF)
+        (if (isDark) Color(0xFF0E1320) else Color(0xFFFCFDFF)).copy(alpha = dialogAlpha)
     } else {
         tokens.colors.surfaceDialog
     }
+    val borderAlphaTop = if (glassStyle.enabled) {
+        ((if (isDark) 0.40f else 0.90f) * glassStyle.borderIntensity).coerceIn(0.04f, 0.92f)
+    } else {
+        0.14f
+    }
     val rimBrush = Brush.linearGradient(
         listOf(
-            Color.White.copy(alpha = if (isDark) 0.30f else 0.92f),
-            tokens.colors.accent.copy(alpha = 0.22f),
-            Color.White.copy(alpha = if (isDark) 0.10f else 0.35f),
+            Color.White.copy(alpha = borderAlphaTop),
+            tokens.colors.accent.copy(alpha = if (glassStyle.enabled) 0.20f * glassStyle.borderIntensity else 0f),
+            Color.White.copy(alpha = borderAlphaTop * 0.35f),
         ),
     )
     BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
@@ -84,10 +94,10 @@ fun DialogSurface(
             modifier = modifier
                 .fillMaxWidth()
                 .widthIn(max = tokens.components.dialogMaxWidth),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(glassStyle.cornerRadius.coerceIn(14.dp, 30.dp)),
             color = dialogBg,
             contentColor = tokens.colors.textPrimary,
-            shadowElevation = 20.dp,
+            shadowElevation = if (glassStyle.enabled) 18.dp else 12.dp,
             border = BorderStroke(0.9.dp, rimBrush),
         ) {
             Column(

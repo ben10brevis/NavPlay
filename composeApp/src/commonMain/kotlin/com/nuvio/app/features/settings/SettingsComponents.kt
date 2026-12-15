@@ -97,9 +97,10 @@ private fun SettingsCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val glassStyle = LocalGlassStyle.current
     GlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(glassStyle.cornerRadius.coerceIn(14.dp, 28.dp)),
         useBackdropBlur = true,
         contentPadding = PaddingValues(0.dp),
         content = content,

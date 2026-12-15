@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui.glass
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -35,7 +35,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.animation.core.animateFloatAsState
 import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.isDesktopPlatform
@@ -57,7 +56,8 @@ fun GlassSurface(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val liveBlurEverywhere = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current.liveBlurEverywhereEnabled
+    val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
+    val liveBlurEverywhere = appearance.liveBlurEverywhereEnabled
     val canBlur = !isDesktopPlatform &&
         (useBackdropBlur || liveBlurEverywhere) &&
         style.enabled &&
@@ -67,33 +67,42 @@ fun GlassSurface(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     val effectiveAlpha = when {
-        canBlur -> (tintAlpha * 0.78f).coerceIn(0.18f, 0.85f)
-        !isDark -> tintAlpha.coerceAtLeast(0.88f)
-        else -> tintAlpha
+        !style.enabled || style.reduceTransparency -> if (isDark) 0.92f else 0.96f
+        canBlur -> (tintAlpha * 0.78f).coerceIn(0.08f, 0.85f)
+        !isDark -> tintAlpha.coerceIn(0.18f, 0.94f)
+        else -> tintAlpha.coerceIn(0.06f, 0.90f)
     }
 
-    val surfaceBrush = remember(tintColor, effectiveAlpha, isDark, style.specularLighting) {
-        val topTint = if (style.specularLighting) {
-            tintColor.copy(alpha = effectiveAlpha)
+    val surfaceBrush = remember(tintColor, effectiveAlpha, style.enabled, style.glassStrength) {
+        if (!style.enabled) {
+            Brush.verticalGradient(listOf(tintColor.copy(alpha = effectiveAlpha), tintColor.copy(alpha = effectiveAlpha)))
         } else {
-            tintColor.copy(alpha = effectiveAlpha)
+            val topTint = tintColor.copy(alpha = effectiveAlpha)
+            val bottomShift = (0.04f + 0.05f * style.glassStrength).coerceAtMost(0.10f)
+            val bottomTint = tintColor.copy(alpha = (effectiveAlpha + bottomShift).coerceAtMost(0.95f))
+            Brush.verticalGradient(listOf(topTint, bottomTint))
         }
-        val bottomTint = tintColor.copy(alpha = (effectiveAlpha + 0.08f).coerceAtMost(0.96f))
-        Brush.verticalGradient(listOf(topTint, bottomTint))
     }
 
-    val blurModifier = if (useBackdropBlur && canBlur) {
+    val blurModifier = if ((useBackdropBlur || liveBlurEverywhere) && canBlur) {
         Modifier.hazeEffect(
             state = hazeState,
             style = HazeStyle(
                 backgroundColor = tintColor,
-                tints = listOf(HazeTint(tintColor.copy(alpha = effectiveAlpha * 0.55f))),
-                blurRadius = style.blurRadius.coerceAtMost(16.dp),
-                noiseFactor = 0f,
+                tints = listOf(HazeTint(tintColor.copy(alpha = (effectiveAlpha * 0.45f).coerceIn(0f, 0.4f)))),
+                blurRadius = style.blurRadius.coerceAtMost(22.dp),
+                noiseFactor = if (style.subtleNoiseTexture) 0.04f else 0f,
             ),
         )
     } else {
         Modifier
+    }
+
+    val tokens = MaterialTheme.nuvio
+    val borderBrush = if (style.enabled) {
+        style.borderGradient
+    } else {
+        Brush.verticalGradient(listOf(tokens.colors.borderSubtle, tokens.colors.borderSubtle))
     }
 
     Box(
@@ -102,24 +111,46 @@ fun GlassSurface(
             .then(blurModifier)
             .background(surfaceBrush)
             .drawWithCache {
+                val topSheenAlpha = if (style.enabled && style.specularLighting) {
+                    (style.innerHighlight.alpha * (0.65f + 0.45f * style.refraction)).coerceIn(0f, 0.38f)
+                } else {
+                    0f
+                }
                 val specularBrush = Brush.verticalGradient(
                     colors = listOf(
-                        style.innerHighlight,
+                        Color.White.copy(alpha = topSheenAlpha),
                         Color.Transparent,
                     ),
                     startY = 0f,
-                    endY = size.height * 0.42f,
+                    endY = size.height * (0.28f + 0.16f * style.glassStrength),
+                )
+                // Optical bottom caustic reflection driven by refraction & glassStrength
+                val causticAlpha = if (style.enabled && style.refraction > 0.05f) {
+                    (0.08f * style.refraction * style.glassStrength).coerceIn(0f, 0.12f)
+                } else {
+                    0f
+                }
+                val causticBrush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = causticAlpha),
+                        Color.Transparent,
+                    ),
+                    center = Offset(size.width * 0.24f, size.height * 0.92f),
+                    radius = (size.maxDimension * 0.65f).coerceAtLeast(1f),
                 )
                 onDrawBehind {
-                    if (style.specularLighting && !style.reduceTransparency) {
+                    if (topSheenAlpha > 0f) {
                         drawRect(brush = specularBrush)
+                    }
+                    if (causticAlpha > 0f) {
+                        drawRect(brush = causticBrush)
                     }
                 }
             }
             .then(
                 if (style.borderWidth > 0.dp) {
                     Modifier.border(
-                        BorderStroke(style.borderWidth, style.borderGradient),
+                        BorderStroke(style.borderWidth, borderBrush),
                         shape = shape,
                     )
                 } else {
@@ -147,8 +178,9 @@ fun GlassCard(
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val motionScale = 1f - ((1f - anim.pressScale) * (0.35f + 0.65f * style.animationIntensity))
     val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) anim.pressScale else 1f,
+        targetValue = if (pressed && onClick != null) motionScale else 1f,
         animationSpec = anim.pressSpring(),
         label = "glassCardScale",
     )

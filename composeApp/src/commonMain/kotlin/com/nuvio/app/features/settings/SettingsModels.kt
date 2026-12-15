@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VideoSettings
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -140,6 +141,11 @@ internal enum class SettingsPage(
         titleRes = Res.string.settings_appearance_title,
         category = SettingsCategory.Look,
         parentPage = Root,
+    ),
+    LiquidGlass(
+        titleRes = Res.string.settings_appearance_liquid_glass,
+        category = SettingsCategory.Look,
+        parentPage = Appearance,
     ),
     CustomizationDeveloper(
         titleRes = Res.string.settings_appearance_title,
@@ -273,6 +279,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.LicensesAttributions -> Icons.Default.Info
         SettingsPage.Playback -> Icons.Rounded.PlayArrow
         SettingsPage.Appearance -> Icons.Default.Palette
+        SettingsPage.LiquidGlass -> Icons.Rounded.AutoAwesome
         SettingsPage.CustomizationDeveloper -> Icons.Default.Build
         SettingsPage.Layout -> Icons.Default.GridView
         SettingsPage.About -> Icons.Default.Info

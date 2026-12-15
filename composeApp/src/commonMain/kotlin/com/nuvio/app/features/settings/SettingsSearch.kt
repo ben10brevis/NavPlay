@@ -392,6 +392,20 @@ internal fun settingsSearchEntries(
         pageLabel = appearancePage,
         section = stringResource(Res.string.settings_appearance_section_theme),
     )
+    addPage(
+        page = SettingsPage.LiquidGlass,
+        key = "liquid-glass-studio",
+        title = "Liquid Glass",
+        description = "Customize optical glass strength, transparency, refraction, edge glow, blur, and floating navbar lens",
+    )
+    addRow(
+        page = SettingsPage.LiquidGlass,
+        key = "liquid-glass-navbar-customization",
+        title = "Navbar Customization & Active Lens",
+        description = "Navbar glass opacity, active lens intensity & glow, animation speed, smoothness, height & accent",
+        pageLabel = "Liquid Glass",
+        section = "Navbar Customization",
+    )
     addRow(
         page = SettingsPage.Appearance,
         key = "amoled",

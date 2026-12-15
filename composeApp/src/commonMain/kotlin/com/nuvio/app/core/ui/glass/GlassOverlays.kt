@@ -101,10 +101,10 @@ fun GlassDialog(
             modifier = modifier
                 .fillMaxWidth(0.9f)
                 .widthIn(max = 460.dp),
-            style = style.copy(cornerRadius = 28.dp),
+            style = style.copy(cornerRadius = style.cornerRadius.coerceIn(16.dp, 30.dp)),
             hazeState = hazeState,
             useBackdropBlur = hazeState != null,
-            tintAlpha = (style.tintOpacity + 0.24f).coerceAtMost(0.95f),
+            tintAlpha = if (style.enabled) (style.tintOpacity + 0.36f).coerceIn(0.42f, 0.92f) else 0.96f,
             contentPadding = PaddingValues(22.dp),
         ) {
             Column(

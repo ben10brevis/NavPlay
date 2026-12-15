@@ -8,10 +8,15 @@ import kotlin.math.sqrt
 
 internal class JellySpring(
     var value: Double,
-    private val stiffness: Double,
-    private val dampingRatio: Double,
+    private var stiffness: Double,
+    private var dampingRatio: Double,
 ) {
     var velocity = 0.0
+
+    fun updateParams(stiffness: Double, dampingRatio: Double) {
+        this.stiffness = stiffness.coerceAtLeast(10.0)
+        this.dampingRatio = dampingRatio.coerceIn(0.2, 1.5)
+    }
 
     fun isAtRest(target: Double): Boolean = abs(value - target) < 0.0001 && abs(velocity) < 0.0001
 

@@ -711,6 +711,10 @@ private fun MobileSettingsScreen(
                     onAppIconFailureDismissed = onAppIconFailureDismissed,
                     selectedAppLanguage = selectedAppLanguage,
                     onAppLanguageSelected = onAppLanguageSelected,
+                    onLiquidGlassClick = { onPageChange(SettingsPage.LiquidGlass) },
+                )
+                SettingsPage.LiquidGlass -> liquidGlassSettingsContent(
+                    isTablet = false,
                 )
                 SettingsPage.Layout -> layoutSettingsContent(
                     isTablet = false,
@@ -1132,6 +1136,10 @@ private fun TabletSettingsScreen(
                         onAppIconFailureDismissed = onAppIconFailureDismissed,
                         selectedAppLanguage = selectedAppLanguage,
                         onAppLanguageSelected = onAppLanguageSelected,
+                        onLiquidGlassClick = { openInlinePage(SettingsPage.LiquidGlass) },
+                    )
+                    SettingsPage.LiquidGlass -> liquidGlassSettingsContent(
+                        isTablet = true,
                     )
                     SettingsPage.Layout -> layoutSettingsContent(
                         isTablet = true,

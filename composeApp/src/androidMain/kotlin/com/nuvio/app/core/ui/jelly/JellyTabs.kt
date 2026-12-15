@@ -18,8 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -41,25 +41,31 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.FloatingNavigationItem
-import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.gradientMask
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.visualNavIndex
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.abs
 
-private fun jellyTabLabelStyle(compactSize: Boolean, active: Boolean) = TextStyle(
-    fontSize = if (compactSize) 11.sp else 11.5.sp,
-    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+private fun jellyTabLabelStyle(
+    compactSize: Boolean,
+    active: Boolean,
+    itemCount: Int = 4,
+) = TextStyle(
+    fontSize = when {
+        itemCount >= 6 -> if (compactSize) 9.5.sp else 10.sp
+        itemCount == 5 -> if (compactSize) 10.sp else 10.5.sp
+        else -> if (compactSize) 11.sp else 11.5.sp
+    },
+    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
     textAlign = TextAlign.Center,
 )
 
 @Composable
 internal fun jellyTabLabelHeight(items: List<FloatingNavigationItem>, compactSize: Boolean): Dp {
-    val measurer = rememberTextMeasurer(cacheSize = items.size * 2)
-    val normalStyle = jellyTabLabelStyle(compactSize, active = false)
-    val boldStyle = jellyTabLabelStyle(compactSize, active = true)
+    val measurer = rememberTextMeasurer(cacheSize = (items.size * 2).coerceAtLeast(2))
+    val normalStyle = jellyTabLabelStyle(compactSize, active = false, itemCount = items.size)
+    val boldStyle = jellyTabLabelStyle(compactSize, active = true, itemCount = items.size)
     // The pill moves over every tab, so either weight can be drawn at any position.
     val height = items.maxOf { item ->
         maxOf(
@@ -81,15 +87,24 @@ internal fun JellyTabRow(
     compactSize: Boolean,
     modifier: Modifier,
     labelFractionProvider: (() -> Float)? = null,
+    activeAccentColor: Color = MaterialTheme.nuvio.colors.accent,
 ) {
-    val tokens = MaterialTheme.nuvio
-    val palette = MaterialTheme.themePalette
     val isLightMode = MaterialTheme.colorScheme.background.luminance() > 0.5f
-    val inactiveColor = if (isLightMode) Color(0xFF1C1C1E).copy(alpha = 0.78f) else tokens.colors.textMuted
-    val color = if (active) tokens.colors.accent else inactiveColor
-    val labelStyle = jellyTabLabelStyle(compactSize, active)
+    val inactiveColor = if (isLightMode) {
+        Color(0xFF1C1C1E).copy(alpha = 0.84f)
+    } else {
+        Color.White.copy(alpha = 0.92f)
+    }
+    val color = if (active) activeAccentColor else inactiveColor
+    val labelStyle = jellyTabLabelStyle(compactSize, active, items.size)
+    val activeBrush = Brush.linearGradient(
+        listOf(
+            activeAccentColor,
+            activeAccentColor.copy(alpha = 0.88f),
+        ),
+    )
     val iconModifier = Modifier.size(iconSize)
-        .then(if (active) Modifier.gradientMask(palette.accentBrush()) else Modifier)
+        .then(if (active) Modifier.gradientMask(activeBrush) else Modifier)
     val iconTint = if (active) Color.White else color
     val resolveLabelFraction: () -> Float = labelFractionProvider ?: { labelFraction }
     Row(
@@ -112,7 +127,7 @@ internal fun JellyTabRow(
                             .graphicsLayer {
                                 val f = resolveLabelFraction().coerceIn(0f, 1f)
                                 val halfLabelPx = labelHeight.toPx() * 0.5f
-                                val twoDpPx = 2.dp.toPx()
+                                val twoDpPx = 1.5.dp.toPx()
                                 translationY = (halfLabelPx - twoDpPx) * (1f - f) + twoDpPx
                             },
                     ) {
@@ -129,7 +144,7 @@ internal fun JellyTabRow(
                             .graphicsLayer {
                                 val f = resolveLabelFraction().coerceIn(0f, 1f)
                                 alpha = f
-                                translationY = -3.dp.toPx() * (1f - f)
+                                translationY = -2.dp.toPx() * (1f - f)
                                 val s = 0.88f + 0.12f * f
                                 scaleX = s
                                 scaleY = s
@@ -140,10 +155,11 @@ internal fun JellyTabRow(
                             color = color,
                             style = labelStyle,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth()
                                 .wrapContentHeight(Alignment.Top, unbounded = true)
-                                .padding(horizontal = 2.dp),
+                                .padding(horizontal = 1.dp),
                         )
                     }
                 }
@@ -201,11 +217,11 @@ internal fun JellyTabTargets(
                     ) {
                         Box(
                             Modifier
-                                .then(if (compactSize) Modifier.size(24.dp) else Modifier)
+                                .then(if (compactSize) Modifier.size(22.dp) else Modifier)
                                 .graphicsLayer {
                                     val f = resolveLabelFraction().coerceIn(0f, 1f)
                                     val halfLabelPx = labelHeight.toPx() * 0.5f
-                                    val twoDpPx = 2.dp.toPx()
+                                    val twoDpPx = 1.5.dp.toPx()
                                     translationY = (halfLabelPx - twoDpPx) * (1f - f) + twoDpPx
                                 },
                         ) {

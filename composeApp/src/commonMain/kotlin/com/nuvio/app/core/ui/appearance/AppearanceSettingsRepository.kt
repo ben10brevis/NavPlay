@@ -46,6 +46,26 @@ object AppearanceSettingsRepository {
         publishNativeAccent(updated)
     }
 
+    fun updateLiquidGlass(transform: (LiquidGlassSettings) -> LiquidGlassSettings) {
+        update { current ->
+            val updatedGlass = transform(current.liquidGlass).sanitized()
+            current.copy(
+                glassEnabled = updatedGlass.enabled,
+                glassBlurStrength = updatedGlass.backgroundBlur,
+                glassTintOpacity = (1f - updatedGlass.transparency).coerceIn(0.10f, 0.95f),
+                glassBorderIntensity = updatedGlass.edgeGlow,
+                glassCornerRadiusDp = updatedGlass.resolvedGlobalCornerRadiusDp(),
+                navBarHeightDp = updatedGlass.navbarHeightDp,
+                navBarCornerRadiusDp = updatedGlass.resolvedNavbarCornerRadiusDp(updatedGlass.navbarHeightDp.toFloat()).toInt().coerceIn(0, 36),
+                liquidGlass = updatedGlass,
+            )
+        }
+    }
+
+    fun resetLiquidGlassOnly() {
+        updateLiquidGlass { LiquidGlassSettings.Default }
+    }
+
     fun replace(newSettings: AppearanceSettings) {
         ensureLoaded()
         val sanitized = newSettings.sanitized()

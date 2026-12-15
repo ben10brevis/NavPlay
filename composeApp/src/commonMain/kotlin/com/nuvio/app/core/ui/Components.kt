@@ -304,12 +304,17 @@ fun NuvioBackButton(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val pillFill = when {
         containerColor == Color.Transparent -> {
-            if (isDark) Color(0xFF141926).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.84f)
+            if (isDark) Color(0xFF141926).copy(alpha = if (glassStyle.enabled) (glassStyle.tintOpacity + 0.14f).coerceIn(0.18f, 0.78f) else 0.88f)
+            else Color.White.copy(alpha = if (glassStyle.enabled) (glassStyle.tintOpacity + 0.34f).coerceIn(0.45f, 0.90f) else 0.92f)
         }
-        glassStyle.enabled -> glassStyle.backgroundTint.copy(alpha = glassStyle.tintOpacity.coerceAtLeast(0.68f))
+        glassStyle.enabled -> glassStyle.backgroundTint.copy(alpha = (glassStyle.tintOpacity + 0.16f).coerceIn(0.18f, 0.82f))
         else -> containerColor
     }
-    val rimColor = if (isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.85f)
+    val rimColor = if (isDark) {
+        Color.White.copy(alpha = if (glassStyle.enabled) (0.34f * glassStyle.borderIntensity).coerceIn(0.05f, 0.45f) else 0.14f)
+    } else {
+        Color.White.copy(alpha = if (glassStyle.enabled) 0.85f * glassStyle.borderIntensity.coerceAtLeast(0.4f) else 0.4f)
+    }
 
     Box(
         modifier = modifier
@@ -579,10 +584,11 @@ fun NuvioToastHost(
                 .padding(horizontal = tokens.spacing.screenHorizontal),
             contentAlignment = Alignment.TopCenter,
         ) {
+            val glassStyle = LocalGlassStyle.current
             GlassSurface(
                 shape = CircleShape,
                 tintColor = Color(0xFF0E1320),
-                tintAlpha = 0.88f,
+                tintAlpha = if (glassStyle.enabled) (glassStyle.tintOpacity + 0.36f).coerceIn(0.48f, 0.88f) else 0.94f,
                 elevation = 16.dp,
                 contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s18, vertical = NuvioTokens.Space.s10),
             ) {

@@ -65,17 +65,24 @@ fun NuvioModalBottomSheet(
         val tokens = MaterialTheme.nuvio
         val glassStyle = LocalGlassStyle.current
         val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val sheetAlpha = (glassStyle.tintOpacity + 0.44f).coerceIn(0.46f, 0.94f)
         val sheetBg = if (glassStyle.enabled) {
-            if (isDark) Color(0xEB101522) else Color(0xF6FCFDFF)
+            (if (isDark) Color(0xFF0E1320) else Color(0xFFFCFDFF)).copy(alpha = sheetAlpha)
         } else {
             containerColor
         }
+        val rimTopAlpha = if (glassStyle.enabled) {
+            ((if (isDark) 0.38f else 0.88f) * glassStyle.borderIntensity).coerceIn(0.04f, 0.90f)
+        } else {
+            0.12f
+        }
         val rimBrush = Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = if (isDark) 0.28f else 0.90f),
-                Color.White.copy(alpha = if (isDark) 0.06f else 0.24f),
+                Color.White.copy(alpha = rimTopAlpha),
+                Color.White.copy(alpha = rimTopAlpha * 0.25f),
             ),
         )
+        val resolvedSheetShape = RoundedCornerShape(glassStyle.cornerRadius.coerceIn(18.dp, 32.dp))
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             sheetState = sheetState,
@@ -89,9 +96,9 @@ fun NuvioModalBottomSheet(
                 Column(
                     modifier = modifier
                         .padding(horizontal = NuvioTokens.Space.s10, vertical = NuvioTokens.Space.s8)
-                        .clip(SheetShape)
+                        .clip(resolvedSheetShape)
                         .background(sheetBg)
-                        .border(0.85.dp, rimBrush, SheetShape),
+                        .border(0.85.dp, rimBrush, resolvedSheetShape),
                 ) {
                     if (showDragHandle) {
                         NuvioBottomSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))

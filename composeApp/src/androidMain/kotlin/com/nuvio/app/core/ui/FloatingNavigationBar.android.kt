@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
@@ -73,22 +74,24 @@ internal actual fun FloatingNavigationBar(
     glowEnabled: Boolean,
 ) {
     if (items.isEmpty()) return
-    val showGlow = !floatingNavigationGlowSupported || glowEnabled
+    val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
+    val lg = appearance.liquidGlass
+    val useGlass = appearance.glassEnabled && lg.enabled && !appearance.reduceTransparency
+    val showGlow = useGlass && (!floatingNavigationGlowSupported || glowEnabled) && lg.activeLensGlow > 0.01f
     val glowStrength by animateFloatAsState(
-        targetValue = if (showGlow) 1f else 0f,
-        animationSpec = tween(420, easing = NuvioTokens.Motion.standard),
+        targetValue = if (showGlow) lg.activeLensGlow else 0f,
+        animationSpec = tween(320, easing = NuvioTokens.Motion.standard),
         label = "nav_glow_strength",
     )
     val tokens = MaterialTheme.nuvio
-    val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
-    val accentColor = tokens.colors.accent
+    val accentColor = lg.resolvedNavbarAccentColor(tokens.colors.accent)
     val isLightSurface = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val selectedSurface = if (isLightSurface) {
-        Color.Black.copy(alpha = 0.06f)
+        Color.Black.copy(alpha = 0.08f)
     } else {
         accentColor.copy(alpha = NuvioTokens.Opacity.selected)
     }
-    // Single critically-damped fluid spring driving labels, bar size, and Dynamic Island morph together
+
     val expandFractionState: State<Float> = animateFloatAsState(
         targetValue = scrollState?.labelVisibility ?: 1f,
         animationSpec = if (appearance.animationsEnabled) {
@@ -104,29 +107,39 @@ internal actual fun FloatingNavigationBar(
             ((t - 0.16f) / 0.84f).coerceIn(0f, 1f)
         }
     }
-    val iconSize = if (compactSize) 24.dp else 26.dp
+    val iconSize = when {
+        compactSize -> 22.dp
+        items.size >= 5 -> 22.dp
+        else -> 24.dp
+    }
     val labelHeight = jellyTabLabelHeight(items, compactSize)
-    val configuredBaseHeight = appearance.navBarHeightDp.dp
+    val configuredBaseHeight = lg.navbarHeightDp.dp
     val expandedTrackHeight = maxOf(
-        (configuredBaseHeight - 14.dp) + (if (compactSize) 8.dp else 16.dp),
+        configuredBaseHeight,
         iconSize + labelHeight + 16.dp,
     )
     val collapsedTrackHeight = maxOf(
-        configuredBaseHeight - 14.dp,
-        iconSize + 16.dp,
+        configuredBaseHeight - 10.dp,
+        iconSize + 18.dp,
+        48.dp,
     )
-    val navCornerRadiusDp = appearance.navBarCornerRadiusDp.coerceIn(0, 50).dp
+    val navCornerRadiusDp = lg.resolvedNavbarCornerRadiusDp(expandedTrackHeight.value).dp
     val navCornerShape = RoundedCornerShape(navCornerRadiusDp)
     val widthFraction = appearance.navBarWidthFraction.coerceIn(0.72f, 1.0f)
-    val maxBarWidth = 420.dp * widthFraction
-    val expandedHorizontalPadding = 16.dp * widthFraction
-    val collapseShrinkInset = 34.dp * widthFraction
+    val maxBarWidth = (if (items.size >= 5) 460.dp else 420.dp) * widthFraction
+    val expandedHorizontalPadding = (if (items.size >= 5) 12.dp else 16.dp) * widthFraction
+    val collapseShrinkInset = 30.dp * widthFraction
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
     val collapsedHeightPx = with(density) { collapsedTrackHeight.toPx() }
     val collapseShrinkInsetPx = with(density) { collapseShrinkInset.toPx() }
     val maxSplitGapPx = with(density) { 10.dp.toPx() }
     val configuredCornerPx = with(density) { navCornerRadiusDp.toPx() }
+    val capsuleTintAlpha = if (useGlass) {
+        (0.04f + lg.navbarGlassOpacity * 0.56f).coerceIn(0.04f, 0.86f)
+    } else {
+        0.94f
+    }
 
     Box(
         modifier = modifier
@@ -143,7 +156,6 @@ internal actual fun FloatingNavigationBar(
             val detachedItem = items.firstOrNull { it.isSearch } ?: items.last()
             val mainItems = items.filterNot { it === detachedItem }
 
-            // Fixed-size outer container: Haze backdrop & RenderEffect never resize or remount mid-transition
             Box(
                 modifier = Modifier
                     .widthIn(max = maxBarWidth)
@@ -153,15 +165,16 @@ internal actual fun FloatingNavigationBar(
                 GlassBarSurface(
                     hazeState = hazeState,
                     modifier = Modifier.matchParentSize(),
-                    glowStrength = glowStrength,
-                    cornerRadiusDp = expandedTrackHeight / 2,
-                    material = GlassMaterialMode.REGULAR,
+                    glowStrength = if (useGlass) lg.edgeGlow else 0f,
+                    cornerRadiusDp = navCornerRadiusDp,
+                    material = GlassMaterialMode.CLEAR,
+                    tintAlpha = capsuleTintAlpha,
                     morphGeometry = { totalW, totalH, dens ->
                         val t = expandFractionState.value.coerceIn(0f, 1f)
                         val sideInset = collapseShrinkInsetPx * (1f - t)
                         val topInset = (totalH - collapsedHeightPx).coerceAtLeast(0f) * (1f - t)
                         val currentH = (totalH - topInset).coerceAtLeast(1f)
-                        val radius = currentH * 0.5f
+                        val radius = configuredCornerPx.coerceAtMost(currentH * 0.5f)
                         val leftEdge = sideInset
                         val rightEdge = (totalW - sideInset).coerceAtLeast(leftEdge + currentH)
                         val innerW = (rightEdge - leftEdge).coerceAtLeast(currentH)
@@ -208,7 +221,7 @@ internal actual fun FloatingNavigationBar(
                             labelFractionProvider = labelFractionProvider,
                             compactSize = compactSize,
                             iconSize = iconSize,
-                            navCornerShape = RoundedCornerShape(50),
+                            navCornerShape = navCornerShape,
                             hazeState = hazeState,
                             glowStrength = glowStrength,
                             accentColor = accentColor,
@@ -221,7 +234,7 @@ internal actual fun FloatingNavigationBar(
                             labelFractionProvider = { 0f },
                             compactSize = compactSize,
                             iconSize = iconSize,
-                            navCornerShape = RoundedCornerShape(50),
+                            navCornerShape = navCornerShape,
                             hazeState = hazeState,
                             glowStrength = glowStrength,
                             accentColor = accentColor,
@@ -268,10 +281,18 @@ internal actual fun FloatingNavigationBar(
             ) {
                 GlassBarSurface(
                     hazeState = hazeState,
-                    modifier = Modifier.matchParentSize(),
-                    glowStrength = glowStrength,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .shadow(
+                            elevation = if (useGlass) 10.dp else 6.dp,
+                            shape = navCornerShape,
+                            ambientColor = Color.Black.copy(alpha = 0.24f),
+                            spotColor = Color.Black.copy(alpha = 0.24f),
+                        ),
+                    glowStrength = if (useGlass) lg.edgeGlow else 0f,
                     cornerRadiusDp = navCornerRadiusDp,
-                    material = GlassMaterialMode.REGULAR,
+                    material = GlassMaterialMode.CLEAR,
+                    tintAlpha = capsuleTintAlpha,
                     morphGeometry = { totalW, totalH, _ ->
                         val t = expandFractionState.value.coerceIn(0f, 1f)
                         val sideInset = collapseShrinkInsetPx * (1f - t)
@@ -336,10 +357,14 @@ private fun JellyFloatingBarPill(
     navCornerShape: RoundedCornerShape,
     hazeState: HazeState?,
     glowStrength: Float,
-    accentColor: androidx.compose.ui.graphics.Color,
-    selectedSurface: androidx.compose.ui.graphics.Color,
+    accentColor: Color,
+    selectedSurface: Color,
     drawOwnGlass: Boolean = true,
 ) {
+    val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
+    val lg = appearance.liquidGlass
+    val useGlass = appearance.glassEnabled && lg.enabled && !appearance.reduceTransparency
+    val isLightMode = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val layoutDirection = LocalLayoutDirection.current
     val isRtl = layoutDirection == LayoutDirection.Rtl
     val selectedIndex = items.indexOfFirst { it.selected }
@@ -349,6 +374,12 @@ private fun JellyFloatingBarPill(
     val currentIsRtl by rememberUpdatedState(isRtl)
     val density = LocalDensity.current
     val labelHeight = jellyTabLabelHeight(items, compactSize)
+
+    motion.configureMotion(
+        lensAnimationSpeed = lg.lensAnimationSpeed,
+        lensMovementSmoothness = lg.lensMovementSmoothness,
+        animationIntensity = if (appearance.animationsEnabled) lg.animationIntensity else 0f,
+    )
 
     LaunchedEffect(visualSelectedIndex, items.size) {
         motion.select(visualSelectedIndex)
@@ -405,7 +436,9 @@ private fun JellyFloatingBarPill(
                             .clip(navCornerShape)
                             .drawWithContent {
                                 drawContent()
-                                drawJellyGlow(motion.frame, accentColor.copy(alpha = accentColor.alpha * glowStrength))
+                                if (useGlass && glowStrength > 0.01f) {
+                                    drawJellyGlow(motion.frame, accentColor.copy(alpha = accentColor.alpha * glowStrength))
+                                }
                             },
                     ) {
                         if (drawOwnGlass) {
@@ -415,7 +448,15 @@ private fun JellyFloatingBarPill(
                     Box(
                         Modifier.matchParentSize().drawWithContent {
                             if (selectedIndex >= 0) {
-                                clipPath(jellyPillPath(motion.frame, items.size), ClipOp.Difference) {
+                                clipPath(
+                                    jellyPillPath(
+                                        frame = motion.frame,
+                                        count = items.size,
+                                        cornerRatio = lg.navbarCornerRadius,
+                                        verticalOutsetDp = if (useGlass) 1.5f * lg.activeLensIntensity else 0f,
+                                    ),
+                                    ClipOp.Difference,
+                                ) {
                                     this@drawWithContent.drawContent()
                                 }
                             } else {
@@ -433,6 +474,7 @@ private fun JellyFloatingBarPill(
                             compactSize = compactSize,
                             modifier = Modifier.matchParentSize(),
                             labelFractionProvider = labelFractionProvider,
+                            activeAccentColor = accentColor,
                         )
                     }
                     if (selectedIndex >= 0) {
@@ -441,10 +483,18 @@ private fun JellyFloatingBarPill(
                                 .clearAndSetSemantics {}
                                 .drawWithContent {
                                     drawJellyPill(
-                                        motion.frame,
-                                        items.size,
-                                        selectedSurface,
-                                        accentColor.copy(alpha = accentColor.alpha * glowStrength),
+                                        frame = motion.frame,
+                                        count = items.size,
+                                        surfaceColor = selectedSurface,
+                                        glowColor = accentColor.copy(alpha = accentColor.alpha * glowStrength),
+                                        glassEnabled = useGlass,
+                                        isLightMode = isLightMode,
+                                        lensIntensity = lg.activeLensIntensity,
+                                        lensGlow = lg.activeLensGlow,
+                                        edgeGlow = lg.edgeGlow,
+                                        refraction = lg.refraction,
+                                        glassStrength = lg.glassStrength,
+                                        cornerRatio = lg.navbarCornerRadius,
                                     ) { drawContent() }
                                 },
                         ) {
@@ -458,6 +508,7 @@ private fun JellyFloatingBarPill(
                                 compactSize = compactSize,
                                 modifier = Modifier.matchParentSize(),
                                 labelFractionProvider = labelFractionProvider,
+                                activeAccentColor = accentColor,
                             )
                         }
                     }
