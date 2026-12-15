@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -249,6 +250,7 @@ fun GlassChip(
 
     Row(
         modifier = modifier
+            .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.94f, maxTiltDegrees = 1.5f)
             .clip(CircleShape)
             .then(clickMod)
             .background(bgColor, CircleShape)
@@ -481,10 +483,14 @@ fun <T> GlassDropdown(
                 )
             }
         }
+        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val menuBg = if (isDark) Color(0xEA141926) else Color(0xF5FCFDFF)
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = tokens.colors.surfacePopover,
+            shape = RoundedCornerShape(26.dp),
+            containerColor = menuBg,
+            shadowElevation = 18.dp,
         ) {
             options.forEach { (value, label) ->
                 DropdownMenuItem(

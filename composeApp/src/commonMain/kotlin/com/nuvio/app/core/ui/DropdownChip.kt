@@ -1,6 +1,8 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -30,6 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 import kotlinx.coroutines.launch
 
 data class NuvioDropdownOption(
@@ -50,14 +56,26 @@ fun NuvioDropdownChip(
     fillWidth: Boolean = false,
 ) {
     val tokens = MaterialTheme.nuvio
+    val glassStyle = LocalGlassStyle.current
     var isSheetVisible by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
 
     Row(
         modifier = modifier
-            .clip(tokens.shapes.compactCard)
-            .background(tokens.colors.surface)
+            .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.94f, maxTiltDegrees = 1.5f)
+            .clip(CircleShape)
+            .background(
+                if (glassStyle.enabled) glassStyle.backgroundTint.copy(alpha = glassStyle.tintOpacity)
+                else tokens.colors.surface,
+            )
+            .border(
+                BorderStroke(
+                    width = 0.8.dp,
+                    brush = glassStyle.borderGradient,
+                ),
+                shape = CircleShape,
+            )
             .then(
                 if (enabled) {
                     Modifier.clickable { isSheetVisible = true }
@@ -65,7 +83,7 @@ fun NuvioDropdownChip(
                     Modifier
                 },
             )
-            .padding(horizontal = NuvioTokens.Space.s12, vertical = tokens.components.chipVerticalPadding),
+            .padding(horizontal = NuvioTokens.Space.s14, vertical = tokens.components.chipVerticalPadding),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
         verticalAlignment = Alignment.CenterVertically,
     ) {

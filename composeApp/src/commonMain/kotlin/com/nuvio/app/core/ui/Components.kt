@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -15,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Brush
 import com.nuvio.app.core.ui.glass.GlassSurface
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +38,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -170,13 +174,20 @@ fun NuvioScreenHeader(
         return
     }
     val resolvedTopPadding = topPadding ?: if (includeStatusBarPadding) statusBarTop else NuvioTokens.Space.none
+    val headerScrim = Brush.verticalGradient(
+        colors = listOf(
+            tokens.colors.background.copy(alpha = 0.92f),
+            tokens.colors.background.copy(alpha = 0.68f),
+            Color.Transparent,
+        ),
+    )
     Box(
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .matchParentSize()
-                .background(tokens.colors.background)
+                .background(headerScrim)
                 .nuvioConsumePointerEvents(),
         ) {}
         Row(
@@ -192,13 +203,7 @@ fun NuvioScreenHeader(
                 horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
             ) {
                 if (onBack != null) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(Res.string.action_back),
-                            tint = tokens.colors.textPrimary,
-                        )
-                    }
+                    NuvioBackButton(onClick = onBack)
                 }
                 AnimatedContent(
                     targetState = title,
@@ -287,7 +292,7 @@ fun NuvioIconActionButton(
 fun NuvioBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.nuvio.shapes.avatar,
+    shape: Shape = CircleShape,
     containerColor: Color = MaterialTheme.nuvio.colors.surface,
     contentColor: Color = MaterialTheme.nuvio.colors.textPrimary,
     buttonSize: Dp = NuvioTokens.Space.s40,
@@ -295,12 +300,24 @@ fun NuvioBackButton(
     contentDescription: String = stringResource(Res.string.action_back),
 ) {
     if (LocalUseNativeNavigation.current && !LocalNativeNavigationBarHidden.current) return
+    val glassStyle = LocalGlassStyle.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val pillFill = when {
+        containerColor == Color.Transparent -> {
+            if (isDark) Color(0xFF141926).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.84f)
+        }
+        glassStyle.enabled -> glassStyle.backgroundTint.copy(alpha = glassStyle.tintOpacity.coerceAtLeast(0.68f))
+        else -> containerColor
+    }
+    val rimColor = if (isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.85f)
 
     Box(
         modifier = modifier
             .size(buttonSize)
+            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.88f, maxTiltDegrees = 2f)
             .clip(shape)
-            .background(containerColor)
+            .background(pillFill, shape)
+            .border(0.85.dp, rimColor, shape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -322,27 +339,29 @@ fun NuvioPrimaryButton(
 ) {
     val tokens = MaterialTheme.nuvio
     val glassStyle = LocalGlassStyle.current
+    val pillShape = CircleShape
     val gradient = Brush.horizontalGradient(listOf(tokens.colors.accent, tokens.colors.accentStrong))
     Button(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .height(NuvioTokens.Space.s48 + NuvioTokens.Space.s4)
+            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.96f, maxTiltDegrees = 1.5f)
             .then(
                 if (enabled && glassStyle.enabled) {
                     Modifier
-                        .clip(tokens.shapes.button)
-                        .background(gradient, tokens.shapes.button)
+                        .clip(pillShape)
+                        .background(gradient, pillShape)
                         .border(
-                            BorderStroke(0.75.dp, Color.White.copy(alpha = 0.25f)),
-                            shape = tokens.shapes.button,
+                            BorderStroke(0.85.dp, Color.White.copy(alpha = 0.34f)),
+                            shape = pillShape,
                         )
                 } else {
                     Modifier
                 },
             ),
         enabled = enabled,
-        shape = tokens.shapes.button,
+        shape = pillShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (enabled && glassStyle.enabled) Color.Transparent else tokens.colors.accent,
             contentColor = tokens.colors.onAccent,
@@ -370,7 +389,7 @@ fun NuvioInputField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.nuvio.shapes.compactCard,
+    shape: Shape = RoundedCornerShape(22.dp),
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
     trailingContent: (@Composable (() -> Unit))? = null,
 ) {
@@ -514,6 +533,7 @@ fun NuvioToastHost(
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
+    val anim = LocalAnimationTokens.current
     val toast by NuvioToastController.currentToast.collectAsState()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val visibilityState = remember { MutableTransitionState(false) }
@@ -544,29 +564,45 @@ fun NuvioToastHost(
     AnimatedVisibility(
         visibleState = visibilityState,
         modifier = modifier,
-        enter = fadeIn() + slideInVertically { -it },
-        exit = fadeOut() + slideOutVertically { -it },
+        enter = fadeIn(anim.fadeTween(baseMs = 180)) +
+            slideInVertically(anim.iosBouncySpring()) { -it } +
+            scaleIn(anim.iosBouncySpring(), initialScale = 0.86f),
+        exit = fadeOut(anim.fadeTween(baseMs = 150)) +
+            slideOutVertically(anim.iosSnappySpring()) { -it } +
+            scaleOut(anim.iosSnappySpring(), targetScale = 0.90f),
     ) {
         val currentToast = renderedToast ?: return@AnimatedVisibility
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = statusBarTop + tokens.spacing.listGap)
+                .padding(top = statusBarTop + NuvioTokens.Space.s8)
                 .padding(horizontal = tokens.spacing.screenHorizontal),
             contentAlignment = Alignment.TopCenter,
         ) {
             GlassSurface(
-                shape = RoundedCornerShape(NuvioTokens.Radius.xl),
-                tintColor = tokens.colors.surfacePopover,
-                tintAlpha = 0.84f,
-                elevation = tokens.elevation.overlay,
-                contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s16, vertical = NuvioTokens.Space.s12),
+                shape = CircleShape,
+                tintColor = Color(0xFF0E1320),
+                tintAlpha = 0.88f,
+                elevation = 16.dp,
+                contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s18, vertical = NuvioTokens.Space.s10),
             ) {
-                Text(
-                    text = currentToast.message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.colors.textPrimary,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(tokens.colors.accentStrong),
+                    )
+                    Text(
+                        text = currentToast.message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White,
+                    )
+                }
             }
         }
     }

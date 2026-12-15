@@ -4,9 +4,12 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -1373,23 +1376,29 @@ internal fun MainAppContent(
                         if (!animationTokens.isMotionActive) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
-                            val dur = animationTokens.scaleMillis(260)
+                            val fadeDur = animationTokens.scaleMillis(210)
+                            val iosEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
                             val enter = when {
                                 appearance.slideTransitions && appearance.fadeTransitions ->
-                                    fadeIn(tween(dur)) + slideInHorizontally(tween(dur)) { it / 6 }
+                                    fadeIn(tween(fadeDur, easing = iosEase)) +
+                                        slideInHorizontally(animationTokens.iosNavigationSpring()) { it }
                                 appearance.slideTransitions ->
-                                    slideInHorizontally(tween(dur)) { it / 4 }
+                                    slideInHorizontally(animationTokens.iosNavigationSpring()) { it }
                                 appearance.fadeTransitions ->
-                                    fadeIn(tween(dur))
+                                    fadeIn(tween(fadeDur, easing = iosEase)) +
+                                        scaleIn(animationTokens.iosSpring(), initialScale = 0.96f)
                                 else -> EnterTransition.None
                             }
                             val exit = when {
                                 appearance.slideTransitions && appearance.fadeTransitions ->
-                                    fadeOut(tween(dur)) + slideOutHorizontally(tween(dur)) { -it / 8 }
+                                    fadeOut(tween(fadeDur)) +
+                                        slideOutHorizontally(animationTokens.iosNavigationSpring()) { -(it * 0.22f).toInt() } +
+                                        scaleOut(animationTokens.iosNavigationSpring(), targetScale = 0.95f)
                                 appearance.slideTransitions ->
-                                    slideOutHorizontally(tween(dur)) { -it / 4 }
+                                    slideOutHorizontally(animationTokens.iosNavigationSpring()) { -(it * 0.22f).toInt() } +
+                                        scaleOut(animationTokens.iosNavigationSpring(), targetScale = 0.95f)
                                 appearance.fadeTransitions ->
-                                    fadeOut(tween(dur))
+                                    fadeOut(tween(fadeDur))
                                 else -> ExitTransition.None
                             }
                             enter togetherWith exit
@@ -1399,23 +1408,29 @@ internal fun MainAppContent(
                         if (!animationTokens.isMotionActive) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
-                            val dur = animationTokens.scaleMillis(240)
+                            val fadeDur = animationTokens.scaleMillis(200)
+                            val iosEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
                             val enter = when {
                                 appearance.slideTransitions && appearance.fadeTransitions ->
-                                    fadeIn(tween(dur)) + slideInHorizontally(tween(dur)) { -it / 8 }
+                                    fadeIn(tween(fadeDur, easing = iosEase)) +
+                                        slideInHorizontally(animationTokens.iosNavigationSpring()) { -(it * 0.22f).toInt() } +
+                                        scaleIn(animationTokens.iosNavigationSpring(), initialScale = 0.95f)
                                 appearance.slideTransitions ->
-                                    slideInHorizontally(tween(dur)) { -it / 4 }
+                                    slideInHorizontally(animationTokens.iosNavigationSpring()) { -(it * 0.22f).toInt() } +
+                                        scaleIn(animationTokens.iosNavigationSpring(), initialScale = 0.95f)
                                 appearance.fadeTransitions ->
-                                    fadeIn(tween(dur))
+                                    fadeIn(tween(fadeDur, easing = iosEase))
                                 else -> EnterTransition.None
                             }
                             val exit = when {
                                 appearance.slideTransitions && appearance.fadeTransitions ->
-                                    fadeOut(tween(dur)) + slideOutHorizontally(tween(dur)) { it / 6 }
+                                    fadeOut(tween(fadeDur)) +
+                                        slideOutHorizontally(animationTokens.iosNavigationSpring()) { it }
                                 appearance.slideTransitions ->
-                                    slideOutHorizontally(tween(dur)) { it / 4 }
+                                    slideOutHorizontally(animationTokens.iosNavigationSpring()) { it }
                                 appearance.fadeTransitions ->
-                                    fadeOut(tween(dur))
+                                    fadeOut(tween(fadeDur)) +
+                                        scaleOut(animationTokens.iosSpring(), targetScale = 0.96f)
                                 else -> ExitTransition.None
                             }
                             enter togetherWith exit

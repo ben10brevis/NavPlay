@@ -23,15 +23,15 @@ data class AnimationTokens(
     val hapticsEnabled: Boolean = true,
     val standardEasing: Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
     val emphasizeEasing: Easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f),
-    val fastMs: Int = 160,
+    val fastMs: Int = 150,
     val normalMs: Int = 240,
-    val slowMs: Int = 380,
-    val heroParallaxFactor: Float = 0.22f,
-    val staggerStepMs: Int = 45,
-    val shimmerCycleMs: Int = 1250,
-    val pressScale: Float = 0.965f,
-    val squishScaleX: Float = 1.025f,
-    val squishScaleY: Float = 0.96f,
+    val slowMs: Int = 360,
+    val heroParallaxFactor: Float = 0.24f,
+    val staggerStepMs: Int = 40,
+    val shimmerCycleMs: Int = 1150,
+    val pressScale: Float = 0.95f,
+    val squishScaleX: Float = 1.03f,
+    val squishScaleY: Float = 0.95f,
 ) {
     val isMotionActive: Boolean
         get() = enabled && !reducedMotion
@@ -42,13 +42,69 @@ data class AnimationTokens(
         return (baseMs / factor).roundToInt().coerceAtLeast(40)
     }
 
+    /**
+     * Signature iOS 27 fluid spring for sheets, containers, and state morphs.
+     */
+    fun <T> iosSpring(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
+        if (!isMotionActive) {
+            tween(durationMillis = 0)
+        } else {
+            spring(
+                dampingRatio = 0.78f,
+                stiffness = 360f * speedMultiplier.coerceIn(0.5f, 2.0f),
+                visibilityThreshold = visibilityThreshold,
+            )
+        }
+
+    /**
+     * Lively iOS 27 elastic bounce spring for buttons, capsules, switches, and Dynamic Island pills.
+     */
+    fun <T> iosBouncySpring(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
+        if (!isMotionActive) {
+            tween(durationMillis = 0)
+        } else {
+            spring(
+                dampingRatio = 0.60f,
+                stiffness = 420f * speedMultiplier.coerceIn(0.5f, 2.0f),
+                visibilityThreshold = visibilityThreshold,
+            )
+        }
+
+    /**
+     * Crisp iOS 27 snappy spring for press states, micro-indicators, and quick dismissals.
+     */
+    fun <T> iosSnappySpring(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
+        if (!isMotionActive) {
+            tween(durationMillis = 0)
+        } else {
+            spring(
+                dampingRatio = 0.86f,
+                stiffness = 520f * speedMultiplier.coerceIn(0.5f, 2.0f),
+                visibilityThreshold = visibilityThreshold,
+            )
+        }
+
+    /**
+     * Spatial depth navigation push/pop spring matching iOS 27 screen transitions.
+     */
+    fun <T> iosNavigationSpring(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
+        if (!isMotionActive || !slideTransitionsEnabled) {
+            tween(durationMillis = 0)
+        } else {
+            spring(
+                dampingRatio = 0.90f,
+                stiffness = 340f * speedMultiplier.coerceIn(0.5f, 2.0f),
+                visibilityThreshold = visibilityThreshold,
+            )
+        }
+
     fun <T> pressSpring(): FiniteAnimationSpec<T> =
         if (!isMotionActive) {
             tween(durationMillis = 0)
         } else {
             spring(
-                dampingRatio = 0.68f,
-                stiffness = Spring.StiffnessMedium * speedMultiplier.coerceIn(0.5f, 2.0f),
+                dampingRatio = 0.64f,
+                stiffness = 460f * speedMultiplier.coerceIn(0.5f, 2.0f),
             )
         }
 
@@ -57,8 +113,8 @@ data class AnimationTokens(
             tween(durationMillis = 0)
         } else {
             spring(
-                dampingRatio = 0.56f,
-                stiffness = Spring.StiffnessMediumLow * speedMultiplier.coerceIn(0.5f, 2.0f),
+                dampingRatio = 0.54f,
+                stiffness = 360f * speedMultiplier.coerceIn(0.5f, 2.0f),
             )
         }
 
@@ -67,8 +123,8 @@ data class AnimationTokens(
             tween(durationMillis = 0)
         } else {
             spring(
-                dampingRatio = 0.74f,
-                stiffness = Spring.StiffnessMedium * speedMultiplier.coerceIn(0.5f, 2.0f),
+                dampingRatio = 0.70f,
+                stiffness = 380f * speedMultiplier.coerceIn(0.5f, 2.0f),
             )
         }
 

@@ -56,9 +56,9 @@ fun GlassSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = style.backgroundTint.copy(alpha = (style.tintOpacity + 0.16f).coerceAtMost(0.95f)),
+        containerColor = style.backgroundTint.copy(alpha = (style.tintOpacity + 0.24f).coerceAtMost(0.95f)),
         contentColor = tokens.colors.textPrimary,
-        shape = RoundedCornerShape(topStart = style.cornerRadius, topEnd = style.cornerRadius),
+        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
         modifier = modifier,
     ) {
         Column(
@@ -101,10 +101,10 @@ fun GlassDialog(
             modifier = modifier
                 .fillMaxWidth(0.9f)
                 .widthIn(max = 460.dp),
-            style = style.copy(cornerRadius = 26.dp),
+            style = style.copy(cornerRadius = 28.dp),
             hazeState = hazeState,
             useBackdropBlur = hazeState != null,
-            tintAlpha = (style.tintOpacity + 0.22f).coerceAtMost(0.94f),
+            tintAlpha = (style.tintOpacity + 0.24f).coerceAtMost(0.95f),
             contentPadding = PaddingValues(22.dp),
         ) {
             Column(

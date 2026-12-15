@@ -86,10 +86,10 @@ fun GlassTopBar(
             .padding(top = statusTop + 6.dp),
         hazeState = hazeState,
         useBackdropBlur = hazeState != null,
-        shape = RoundedCornerShape(22.dp),
-        tintAlpha = 0.56f,
-        elevation = 8.dp,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        shape = CircleShape,
+        tintAlpha = 0.66f,
+        elevation = 12.dp,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

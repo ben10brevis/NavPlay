@@ -22,10 +22,10 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 
 object LiquidGlassColors {
-    val Background = Color(0xFF05070D)
-    val SurfaceElevated = Color(0xFF0E1424)
-    val SurfaceCard = Color(0xFF131B2E)
-    val SurfaceNav = Color(0xFF0A0F1C)
+    val Background = Color(0xFF070910)
+    val SurfaceElevated = Color(0xFF101522)
+    val SurfaceCard = Color(0xFF161D2E)
+    val SurfaceNav = Color(0xFF0B101D)
     val Accent = Color(0xFF60A5FA)
     val AccentSecondary = Color(0xFFA78BFA)
     val CyanHighlight = Color(0xFF38BDF8)
@@ -34,102 +34,104 @@ object LiquidGlassColors {
 
 object LiquidGlassGradients {
     val AmbientAurora = listOf(
-        LiquidGlassColors.Accent.copy(alpha = 0.16f),
-        LiquidGlassColors.AccentSecondary.copy(alpha = 0.12f),
+        LiquidGlassColors.Accent.copy(alpha = 0.18f),
+        LiquidGlassColors.AccentSecondary.copy(alpha = 0.14f),
         Color.Transparent,
     )
 
     val SpecularRim = Brush.linearGradient(
         listOf(
-            Color.White.copy(alpha = 0.44f),
+            Color.White.copy(alpha = 0.52f),
             LiquidGlassColors.Accent.copy(alpha = 0.36f),
-            LiquidGlassColors.AccentSecondary.copy(alpha = 0.26f),
-            Color.White.copy(alpha = 0.14f),
+            LiquidGlassColors.AccentSecondary.copy(alpha = 0.28f),
+            Color.White.copy(alpha = 0.18f),
         ),
     )
 }
 
 object LiquidGlassDimensions {
-    val CardRadius = 20.dp
-    val PillRadius = 28.dp
-    val SheetRadius = 26.dp
-    val DialogRadius = 24.dp
+    val CardRadius = 24.dp
+    val PillRadius = 32.dp
+    val SheetRadius = 30.dp
+    val DialogRadius = 28.dp
 }
 
 /**
- * Level-1 ambient Liquid Glass backdrop with subtle midnight depth and radial crystal-violet lighting.
+ * Level-1 ambient iOS 27 Liquid Glass backdrop with soft top/bottom atmospheric aura washes.
  */
 @Composable
 fun LiquidGlassBackground(
     modifier: Modifier = Modifier,
 ) {
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val secondaryAccent = MaterialTheme.colorScheme.secondary
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(if (isLight) Color(0xFFF4F7FC) else LiquidGlassColors.Background),
+            .background(if (isLight) Color(0xFFF2F4FB) else LiquidGlassColors.Background),
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             if (isLight) {
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF38BDF8).copy(alpha = 0.14f),
+                            primaryAccent.copy(alpha = 0.16f),
                             Color.Transparent,
                         ),
-                        center = Offset(size.width * 0.18f, size.height * 0.12f),
-                        radius = size.maxDimension * 0.60f,
+                        center = Offset(size.width * 0.20f, size.height * 0.10f),
+                        radius = size.maxDimension * 0.62f,
                     ),
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFFA5B4FC).copy(alpha = 0.16f),
+                            secondaryAccent.copy(alpha = 0.14f),
                             Color.Transparent,
                         ),
                         center = Offset(size.width * 0.86f, size.height * 0.34f),
-                        radius = size.maxDimension * 0.55f,
+                        radius = size.maxDimension * 0.56f,
                     ),
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.65f),
+                            Color(0xFF7DD3FC).copy(alpha = 0.22f),
                             Color.Transparent,
                         ),
-                        center = Offset(size.width * 0.50f, size.height * 0.86f),
-                        radius = size.maxDimension * 0.58f,
+                        center = Offset(size.width * 0.50f, size.height * 0.94f),
+                        radius = size.maxDimension * 0.60f,
                     ),
                 )
             } else {
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            LiquidGlassColors.Accent.copy(alpha = 0.16f),
+                            primaryAccent.copy(alpha = 0.18f),
                             Color.Transparent,
                         ),
-                        center = Offset(size.width * 0.18f, size.height * 0.12f),
-                        radius = size.maxDimension * 0.55f,
+                        center = Offset(size.width * 0.18f, size.height * 0.10f),
+                        radius = size.maxDimension * 0.58f,
                     ),
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            LiquidGlassColors.AccentSecondary.copy(alpha = 0.14f),
+                            secondaryAccent.copy(alpha = 0.15f),
                             Color.Transparent,
                         ),
-                        center = Offset(size.width * 0.86f, size.height * 0.32f),
-                        radius = size.maxDimension * 0.50f,
+                        center = Offset(size.width * 0.86f, size.height * 0.30f),
+                        radius = size.maxDimension * 0.52f,
                     ),
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            LiquidGlassColors.CyanHighlight.copy(alpha = 0.08f),
+                            primaryAccent.copy(alpha = 0.14f),
                             Color.Transparent,
                         ),
-                        center = Offset(size.width * 0.50f, size.height * 0.88f),
-                        radius = size.maxDimension * 0.55f,
+                        center = Offset(size.width * 0.50f, size.height * 0.94f),
+                        radius = size.maxDimension * 0.58f,
                     ),
                 )
             }

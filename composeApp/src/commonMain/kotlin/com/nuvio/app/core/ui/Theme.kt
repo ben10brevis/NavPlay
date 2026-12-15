@@ -439,12 +439,12 @@ fun NuvioTheme(
         val customBgColor = appearance.resolvedCustomBackgroundColor()
         val bg = when {
             customBgColor != null -> customBgColor
-            !isDark -> Color(0xFFF4F6FB)
+            !isDark -> Color(0xFFF2F4FB)
             useAmoled -> Color.Black
-            else -> Color(0xFF0B0E17)
+            else -> Color(0xFF070910)
         }
-        val elevated = if (isDark) Color(0xFF131724) else Color(0xFFFFFFFF)
-        val card = if (isDark) Color(0xFF1A2032) else Color(0xFFE9EEF7)
+        val elevated = if (isDark) Color(0xFF101522) else Color(0xFFFFFFFF)
+        val card = if (isDark) Color(0xFF161D2E) else Color(0xFFEAF0FA)
         ThemeColorPalette(
             secondary = primary,
             secondaryVariant = secondary,
@@ -486,21 +486,21 @@ fun NuvioTheme(
         } else {
             withCustomBg.copy(
                 colors = baseTokens.colors.copy(
-                    background = Color(0xFFF4F6FB),
+                    background = Color(0xFFF2F4FB),
                     surface = Color(0xFFFFFFFF),
                     surfaceElevated = Color(0xFFFFFFFF),
-                    surfaceCard = Color(0xFFE9EEF7),
-                    surfaceSheet = Color(0xFFFFFFFF),
-                    surfaceDialog = Color(0xFFFFFFFF),
-                    surfacePopover = Color(0xFFF1F5F9),
-                    nativeChrome = Color(0xFFF4F6FB),
-                    textPrimary = Color(0xFF0F172A),
+                    surfaceCard = Color(0xFFF9FBFF),
+                    surfaceSheet = Color(0xFFFCFDFE),
+                    surfaceDialog = Color(0xFFFCFDFE),
+                    surfacePopover = Color(0xFFF7F9FD),
+                    nativeChrome = Color(0xFFF2F4FB),
+                    textPrimary = Color(0xFF0B1220),
                     textSecondary = Color(0xFF334155),
                     textMuted = Color(0xFF64748B),
                     textDisabled = Color(0xFF94A3B8),
                     textInverse = Color(0xFFF8FAFC),
-                    borderSubtle = Color(0xFFCBD5E1).copy(alpha = 0.65f),
-                    borderDefault = Color(0xFFCBD5E1),
+                    borderSubtle = Color(0xFFCBD5E1).copy(alpha = 0.55f),
+                    borderDefault = Color(0xFFCBD5E1).copy(alpha = 0.85f),
                     borderStrong = Color(0xFF94A3B8),
                     overlayHover = Color.Black.copy(alpha = 0.05f),
                     overlayPressed = Color.Black.copy(alpha = 0.09f),
@@ -566,12 +566,12 @@ fun NuvioTheme(
                             modifier = androidx.compose.ui.Modifier
                                 .fillMaxSize()
                                 .background(
-                                    androidx.compose.ui.graphics.Brush.radialGradient(
+                                    androidx.compose.ui.graphics.Brush.verticalGradient(
                                         colors = listOf(
-                                            palette.secondary.copy(alpha = if (isDark) 0.12f else 0.08f),
+                                            palette.secondary.copy(alpha = if (isDark) 0.14f else 0.10f),
                                             palette.background,
+                                            palette.secondaryVariant.copy(alpha = if (isDark) 0.11f else 0.08f),
                                         ),
-                                        radius = 1200f,
                                     ),
                                 ),
                         )

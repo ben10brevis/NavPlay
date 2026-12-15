@@ -1,8 +1,11 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,18 +17,24 @@ import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
 import com.nuvio.app.core.ui.glass.GlassCard
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,10 +43,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -49,11 +57,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -89,7 +99,7 @@ private fun SettingsCard(
     val tokens = MaterialTheme.nuvio
     GlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = tokens.shapes.card,
+        shape = RoundedCornerShape(26.dp),
         useBackdropBlur = true,
         contentPadding = PaddingValues(0.dp),
         content = content,
@@ -206,12 +216,11 @@ internal fun TabletPageHeader(
             if (showBack) {
                 NuvioBackButton(
                     onClick = onBack,
-                    modifier = Modifier
-                        .size(36.dp),
-                    shape = tokens.shapes.compactCard,
+                    modifier = Modifier.size(38.dp),
+                    shape = CircleShape,
                     containerColor = tokens.colors.surface,
                     contentColor = tokens.colors.textPrimary,
-                    buttonSize = NuvioTokens.Space.s36,
+                    buttonSize = 38.dp,
                     iconSize = tokens.icons.md,
                 )
             }
@@ -321,6 +330,7 @@ internal fun SettingsNavigationRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .colorOsFluidDragMotion(maxOffsetDp = 2.5f, pressScale = 0.985f, maxTiltDegrees = 0.8f)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = horizontalPadding, vertical = verticalPadding)
             .alpha(if (enabled) NuvioTokens.Opacity.visible else tokens.opacity.medium),
@@ -337,8 +347,9 @@ internal fun SettingsNavigationRow(
             if (icon != null || iconPainter != null) {
                 Surface(
                     modifier = Modifier.size(iconSize),
-                    color = tokens.colors.accent.copy(alpha = tokens.opacity.pressed),
-                    shape = tokens.shapes.compactCard,
+                    color = tokens.colors.accent.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(11.dp),
+                    border = BorderStroke(0.6.dp, tokens.colors.accent.copy(alpha = 0.24f)),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxSize(),
@@ -381,7 +392,73 @@ internal fun SettingsNavigationRow(
                 }
             }
         }
-        trailingContent?.invoke(this)
+        if (trailingContent != null) {
+            trailingContent.invoke(this)
+        } else {
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = tokens.colors.textMuted.copy(alpha = 0.65f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Ios27ToggleSwitch(
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = MaterialTheme.nuvio
+    val anim = LocalAnimationTokens.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) {
+            tokens.colors.accent
+        } else if (isDark) {
+            Color.White.copy(alpha = 0.16f)
+        } else {
+            Color(0xFF0F172A).copy(alpha = 0.14f)
+        },
+        animationSpec = anim.fadeTween(baseMs = 170),
+        label = "iosSwitchTrack",
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 21.dp else 3.dp,
+        animationSpec = anim.iosBouncySpring(),
+        label = "iosSwitchThumb",
+    )
+    Box(
+        modifier = modifier
+            .size(width = 50.dp, height = 30.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.92f, maxTiltDegrees = 1f)
+            .clip(CircleShape)
+            .background(trackColor)
+            .border(
+                width = 0.75.dp,
+                color = if (checked) Color.White.copy(alpha = 0.28f) else tokens.colors.borderSubtle,
+                shape = CircleShape,
+            )
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(width = 26.dp, height = 24.dp)
+                .shadow(elevation = 4.dp, shape = CircleShape, clip = false)
+                .clip(CircleShape)
+                .background(Color.White),
+        )
     }
 }
 
@@ -428,17 +505,11 @@ internal fun SettingsSwitchRow(
                 )
             }
         }
-        Switch(
+        Ios27ToggleSwitch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
             enabled = enabled,
+            onCheckedChange = onCheckedChange,
             modifier = Modifier.padding(start = 4.dp),
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = tokens.colors.onAccent,
-                checkedTrackColor = tokens.colors.accent,
-                uncheckedThumbColor = tokens.colors.textMuted,
-                uncheckedTrackColor = tokens.colors.borderDefault,
-            ),
         )
     }
 }
@@ -574,15 +645,10 @@ internal fun HomescreenCatalogRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Switch(
+                Ios27ToggleSwitch(
                     checked = item.enabled,
+                    enabled = true,
                     onCheckedChange = onEnabledChange,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = tokens.colors.onAccent,
-                        checkedTrackColor = tokens.colors.accent,
-                        uncheckedThumbColor = tokens.colors.textMuted,
-                        uncheckedTrackColor = tokens.colors.borderDefault,
-                    ),
                 )
                 if (item.isPinnedToTop) {
                     IconButton(

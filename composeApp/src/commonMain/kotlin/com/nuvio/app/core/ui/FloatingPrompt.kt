@@ -6,6 +6,8 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -13,6 +15,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,6 +52,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
+import com.nuvio.app.core.ui.glass.GlassSurface
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -113,11 +119,16 @@ fun NuvioFloatingPrompt(
         .asPaddingValues()
         .calculateBottomPadding()
 
+    val anim = LocalAnimationTokens.current
     AnimatedVisibility(
         visibleState = visibilityState,
         modifier = modifier,
-        enter = fadeIn(tween(tokens.motion.slowMillis)) + slideInVertically(tween(tokens.motion.slowMillis)) { it },
-        exit = fadeOut(tween(tokens.motion.sheetEnterMillis)) + slideOutVertically(tween(tokens.motion.sheetEnterMillis)) { it },
+        enter = fadeIn(anim.fadeTween(baseMs = 240)) +
+            slideInVertically(anim.iosSpring()) { it } +
+            scaleIn(anim.iosSpring(), initialScale = 0.94f),
+        exit = fadeOut(anim.fadeTween(baseMs = 200)) +
+            slideOutVertically(anim.iosSnappySpring()) { it } +
+            scaleOut(anim.iosSnappySpring(), targetScale = 0.96f),
     ) {
         Box(
             modifier = Modifier
@@ -165,15 +176,15 @@ fun NuvioFloatingPrompt(
                 },
             contentAlignment = Alignment.BottomCenter,
         ) {
-            Surface(
+            GlassSurface(
                 modifier = Modifier.onSizeChanged { promptHeightPx = it.height },
-                shape = tokens.shapes.card,
-                color = tokens.colors.surfacePopover,
-                tonalElevation = tokens.elevation.playerControls,
-                shadowElevation = tokens.elevation.modal,
+                shape = RoundedCornerShape(26.dp),
+                useBackdropBlur = true,
+                tintAlpha = 0.78f,
+                elevation = 16.dp,
+                contentPadding = PaddingValues(tokens.spacing.cardPaddingCompact),
             ) {
                 Column(
-                    modifier = Modifier.padding(tokens.spacing.cardPaddingCompact),
                     verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
                 ) {
                     Row(
@@ -226,7 +237,9 @@ fun NuvioFloatingPrompt(
                         }
 
                         Box(
-                            modifier = Modifier.size(NuvioTokens.Space.s40 + NuvioTokens.Space.s2),
+                            modifier = Modifier
+                                .size(NuvioTokens.Space.s40 + NuvioTokens.Space.s2)
+                                .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.90f, maxTiltDegrees = 2f),
                             contentAlignment = Alignment.Center,
                         ) {
                             FilledIconButton(

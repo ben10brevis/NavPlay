@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -255,11 +258,18 @@ fun SearchScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
         stickyHeader {
+            val headerScrim = Brush.verticalGradient(
+                listOf(
+                    MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                    MaterialTheme.colorScheme.background.copy(alpha = 0.80f),
+                    Color.Transparent,
+                ),
+            )
             Box(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(MaterialTheme.colorScheme.background)
+                        .background(headerScrim)
                         .nuvioConsumePointerEvents(),
                 )
                 androidx.compose.foundation.layout.Column(
@@ -276,7 +286,7 @@ fun SearchScreen(
                             onValueChange = { query = it },
                             placeholder = stringResource(Res.string.compose_search_placeholder),
                             textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                            shape = RoundedCornerShape(NuvioTokens.Radius.xl),
+                            shape = CircleShape,
                             modifier = Modifier
                                 .focusRequester(focusRequester)
                                 .onFocusChanged { isSearchFocused = it.isFocused },

@@ -1,7 +1,9 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -15,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.BasicAlertDialog
@@ -26,15 +30,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 
 enum class DialogButtonStyle {
     Primary,
@@ -53,15 +65,30 @@ fun DialogSurface(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val glassStyle = LocalGlassStyle.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val dialogBg = if (glassStyle.enabled) {
+        if (isDark) Color(0xEE111624) else Color(0xF7FCFDFF)
+    } else {
+        tokens.colors.surfaceDialog
+    }
+    val rimBrush = Brush.linearGradient(
+        listOf(
+            Color.White.copy(alpha = if (isDark) 0.30f else 0.92f),
+            tokens.colors.accent.copy(alpha = 0.22f),
+            Color.White.copy(alpha = if (isDark) 0.10f else 0.35f),
+        ),
+    )
     BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
         Surface(
             modifier = modifier
                 .fillMaxWidth()
                 .widthIn(max = tokens.components.dialogMaxWidth),
-            shape = tokens.shapes.dialog,
-            color = tokens.colors.surfaceDialog,
+            shape = RoundedCornerShape(28.dp),
+            color = dialogBg,
             contentColor = tokens.colors.textPrimary,
-            border = BorderStroke(tokens.borders.thin, SurfaceEdge),
+            shadowElevation = 20.dp,
+            border = BorderStroke(0.9.dp, rimBrush),
         ) {
             Column(
                 modifier = Modifier.padding(tokens.spacing.dialogPadding),
@@ -140,9 +167,11 @@ fun DialogButton(
     val contentColor = if (style == DialogButtonStyle.Secondary) tokens.colors.textPrimary else tokens.colors.onAccent
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = NuvioTokens.Space.s48),
+        modifier = modifier
+            .heightIn(min = NuvioTokens.Space.s48)
+            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.94f, maxTiltDegrees = 1.5f),
         enabled = enabled && !loading,
-        shape = tokens.shapes.button,
+        shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
@@ -179,17 +208,28 @@ fun DialogOption(
     leading: (@Composable () -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
+    val anim = LocalAnimationTokens.current
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) {
+            tokens.colors.accent.copy(alpha = 0.18f)
+        } else {
+            tokens.colors.textPrimary.copy(alpha = tokens.opacity.subtle)
+        },
+        animationSpec = anim.fadeTween(baseMs = 150),
+        label = "dialogOptionBg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) tokens.colors.accent.copy(alpha = 0.55f) else Color.Transparent,
+        animationSpec = anim.fadeTween(baseMs = 150),
+        label = "dialogOptionBorder",
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(tokens.shapes.compactCard)
-            .background(
-                if (selected) {
-                    tokens.colors.accent.copy(alpha = tokens.opacity.selected)
-                } else {
-                    tokens.colors.textPrimary.copy(alpha = tokens.opacity.subtle)
-                },
-            )
+            .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.97f, maxTiltDegrees = 1f)
+            .clip(RoundedCornerShape(18.dp))
+            .background(bgColor)
+            .border(0.8.dp, borderColor, RoundedCornerShape(18.dp))
             .selectable(selected = selected, enabled = enabled, role = role, onClick = onClick)
             .padding(horizontal = NuvioTokens.Space.s14, vertical = NuvioTokens.Space.s12),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),

@@ -26,13 +26,18 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 
-private val SheetShape = RoundedCornerShape(NuvioTokens.Space.s28)
+private val SheetShape = RoundedCornerShape(30.dp)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,22 +63,35 @@ fun NuvioModalBottomSheet(
         )
     } else {
         val tokens = MaterialTheme.nuvio
+        val glassStyle = LocalGlassStyle.current
+        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val sheetBg = if (glassStyle.enabled) {
+            if (isDark) Color(0xEB101522) else Color(0xF6FCFDFF)
+        } else {
+            containerColor
+        }
+        val rimBrush = Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (isDark) 0.28f else 0.90f),
+                Color.White.copy(alpha = if (isDark) 0.06f else 0.24f),
+            ),
+        )
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             sheetState = sheetState,
             shape = RectangleShape,
             containerColor = Color.Transparent,
             contentColor = contentColor,
-            scrimColor = tokens.colors.overlayScrim,
+            scrimColor = Color.Black.copy(alpha = if (isDark) 0.52f else 0.26f),
             dragHandle = null,
         ) {
             CompositionLocalProvider(LocalBottomInsetsConsumed provides true) {
                 Column(
                     modifier = modifier
-                        .padding(NuvioTokens.Space.s10)
+                        .padding(horizontal = NuvioTokens.Space.s10, vertical = NuvioTokens.Space.s8)
                         .clip(SheetShape)
-                        .background(containerColor)
-                        .border(tokens.borders.thin, SurfaceEdge, SheetShape),
+                        .background(sheetBg)
+                        .border(0.85.dp, rimBrush, SheetShape),
                 ) {
                     if (showDragHandle) {
                         NuvioBottomSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
@@ -110,12 +128,13 @@ fun NuvioBottomSheetActionRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = NuvioTokens.Space.s8)
+            .padding(horizontal = NuvioTokens.Space.s10, vertical = NuvioTokens.Space.s2)
+            .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.97f, maxTiltDegrees = 1f)
             .heightIn(min = NuvioTokens.Space.s56)
-            .clip(tokens.shapes.compactCard)
-            .background(if (selected) tokens.colors.accent.copy(alpha = tokens.opacity.hover) else Color.Transparent)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) tokens.colors.accent.copy(alpha = 0.14f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(NuvioTokens.Space.s8),
+            .padding(horizontal = NuvioTokens.Space.s10, vertical = NuvioTokens.Space.s8),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s14),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -123,7 +142,7 @@ fun NuvioBottomSheetActionRow(
             Box(
                 modifier = Modifier
                     .size(NuvioTokens.Space.s36)
-                    .clip(tokens.shapes.compactCard)
+                    .clip(RoundedCornerShape(11.dp))
                     .background(tokens.colors.accent.copy(alpha = tokens.opacity.selected)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -163,12 +182,12 @@ suspend fun dismissNuvioBottomSheet(
 
 @Composable
 private fun NuvioBottomSheetDragHandle(modifier: Modifier = Modifier) {
-    val tokens = MaterialTheme.nuvio
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Box(
         modifier = modifier
-            .padding(top = NuvioTokens.Space.s10, bottom = NuvioTokens.Space.s4)
-            .size(width = NuvioTokens.Space.s36, height = NuvioTokens.Space.s4)
-            .clip(tokens.shapes.chip)
-            .background(tokens.colors.borderStrong),
+            .padding(top = NuvioTokens.Space.s10, bottom = NuvioTokens.Space.s6)
+            .size(width = NuvioTokens.Space.s40, height = 4.5.dp)
+            .clip(MaterialTheme.nuvio.shapes.chip)
+            .background(if (isDark) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.16f)),
     )
 }

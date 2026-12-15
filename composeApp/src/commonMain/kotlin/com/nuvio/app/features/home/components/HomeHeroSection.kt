@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 import com.nuvio.app.core.ui.nuvio
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
@@ -479,15 +480,16 @@ fun HomeHeroSection(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.96f, maxTiltDegrees = 1.5f)
                                     .clickable(enabled = onItemClick != null) {
                                         onItemClick?.invoke(currentItem)
                                     },
                                 color = MaterialTheme.colorScheme.onBackground,
                                 contentColor = MaterialTheme.colorScheme.background,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = CircleShape,
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -509,16 +511,17 @@ fun HomeHeroSection(
                             Surface(
                                 modifier = Modifier
                                     .size(46.dp)
+                                    .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.90f, maxTiltDegrees = 2f)
                                     .clickable(enabled = onItemClick != null) {
                                         onItemClick?.invoke(currentItem)
                                     },
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f),
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.16f),
                                 contentColor = MaterialTheme.colorScheme.onBackground,
                                 border = BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.onBackground.copy(alpha = 0.22f),
+                                    0.9.dp,
+                                    MaterialTheme.colorScheme.onBackground.copy(alpha = 0.28f),
                                 ),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = CircleShape,
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(

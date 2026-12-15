@@ -57,17 +57,17 @@ fun rememberNavPlayGlassStyle(
     return remember(appearance, isDark, primaryAccent, secondaryAccent) {
         val effectiveGlass = appearance.glassEnabled && !appearance.reduceTransparency
         // Cap backdrop blur to <= 16.dp so mobile GPUs stay cool and smooth at 60-120fps
-        val blur = if (effectiveGlass) (4f + 12f * appearance.glassBlurStrength).dp else 0.dp
-        val baseTint = if (isDark) Color(0xFF0C0F1A) else Color(0xFFFDFEFF)
+        val blur = if (effectiveGlass) (6f + 12f * appearance.glassBlurStrength).dp else 0.dp
+        val baseTint = if (isDark) Color(0xFF0E1320) else Color(0xFFFCFDFF)
         val tintAlpha = when {
             appearance.reduceTransparency -> 0.96f
             !appearance.glassEnabled -> 0.92f
-            isDark -> appearance.glassTintOpacity.coerceIn(0.35f, 0.92f)
-            else -> appearance.glassTintOpacity.coerceIn(0.68f, 0.95f)
+            isDark -> appearance.glassTintOpacity.coerceIn(0.38f, 0.90f)
+            else -> appearance.glassTintOpacity.coerceIn(0.72f, 0.95f)
         }
-        val borderAlphaTop = (if (isDark) 0.26f else 0.24f) * appearance.glassBorderIntensity
-        val borderAlphaBottom = (if (isDark) 0.05f else 0.14f) * appearance.glassBorderIntensity
-        val edgeBase = if (isDark) Color.White else Color(0xFF0F172A)
+        val borderAlphaTop = (if (isDark) 0.34f else 0.72f) * appearance.glassBorderIntensity
+        val borderAlphaBottom = (if (isDark) 0.08f else 0.24f) * appearance.glassBorderIntensity
+        val edgeBase = if (isDark) Color.White else Color(0xFFFFFFFF)
         GlassStyle(
             enabled = effectiveGlass,
             blurRadius = blur,
@@ -76,10 +76,10 @@ fun rememberNavPlayGlassStyle(
             saturation = appearance.glassSaturation,
             borderGradient = Brush.linearGradient(
                 listOf(
-                    edgeBase.copy(alpha = borderAlphaTop.coerceIn(0f, 0.55f)),
-                    primaryAccent.copy(alpha = (0.24f * appearance.glassBorderIntensity).coerceIn(0f, 0.55f)),
-                    secondaryAccent.copy(alpha = (0.16f * appearance.glassBorderIntensity).coerceIn(0f, 0.45f)),
-                    edgeBase.copy(alpha = borderAlphaBottom.coerceIn(0f, 0.35f)),
+                    edgeBase.copy(alpha = borderAlphaTop.coerceIn(0f, 0.75f)),
+                    primaryAccent.copy(alpha = (0.28f * appearance.glassBorderIntensity).coerceIn(0f, 0.55f)),
+                    secondaryAccent.copy(alpha = (0.20f * appearance.glassBorderIntensity).coerceIn(0f, 0.48f)),
+                    if (isDark) edgeBase.copy(alpha = borderAlphaBottom.coerceIn(0f, 0.35f)) else Color(0xFFCBD5E1).copy(alpha = 0.45f),
                 ),
             ),
             borderWidth = if (appearance.glassBorderIntensity > 0.05f && appearance.cardBorderWidthDp > 0.05f) {
@@ -88,10 +88,10 @@ fun rememberNavPlayGlassStyle(
                 0.dp
             },
             innerHighlight = Color.White.copy(
-                alpha = ((if (isDark) 0.07f else 0.22f) * appearance.glassBorderIntensity).coerceIn(0f, 0.28f),
+                alpha = ((if (isDark) 0.11f else 0.36f) * appearance.glassBorderIntensity).coerceIn(0f, 0.38f),
             ),
             specularLighting = appearance.glassBorderIntensity > 0.1f,
-            cornerRadius = appearance.glassCornerRadiusDp.dp,
+            cornerRadius = appearance.glassCornerRadiusDp.coerceAtLeast(20).dp,
             shadowElevation = appearance.cardElevationDp.dp,
             transparency = 1f - tintAlpha,
             subtleNoiseTexture = appearance.subtleNoiseEnabled,
