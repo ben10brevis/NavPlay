@@ -61,7 +61,7 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Resolve version metadata
         id: meta
@@ -90,21 +90,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
       RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
       RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Configure signing keystore & local.properties
         run: |
@@ -134,7 +134,8 @@ jobs:
             -Pnuvio.android.distribution=full \
             -Pnavplay.universalApk=true \
             -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
-            -Pkotlin.daemon.jvmargs=-Xmx3072M \
+            -Dorg.gradle.jvmargs="-Xmx4096M -XX:MaxMetaspaceSize=768M -Dfile.encoding=UTF-8" \
+            -Pkotlin.daemon.jvmargs="-Xmx2560M" \
             --no-daemon --stacktrace
           mkdir -p release-assets
           apk_path="$(find androidApp/build/outputs/apk/full/release -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
@@ -145,7 +146,7 @@ jobs:
           cp "${apk_path}" "release-assets/NavPlay-${{ needs.prepare.outputs.tag }}-universal.apk"
 
       - name: Upload Mobile Full APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mobile-full-apk
           path: release-assets/*.apk
@@ -159,21 +160,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
       RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
       RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Configure signing keystore & local.properties
         run: |
@@ -204,7 +205,8 @@ jobs:
             -Pnavplay.universalApk=true \
             -Pnavplay.lite=true \
             -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
-            -Pkotlin.daemon.jvmargs=-Xmx3072M \
+            -Dorg.gradle.jvmargs="-Xmx4096M -XX:MaxMetaspaceSize=768M -Dfile.encoding=UTF-8" \
+            -Pkotlin.daemon.jvmargs="-Xmx2560M" \
             --no-daemon --stacktrace
           mkdir -p release-assets
           apk_path="$(find androidApp/build/outputs/apk/full/release -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
@@ -215,7 +217,7 @@ jobs:
           cp "${apk_path}" "release-assets/NavPlay-${{ needs.prepare.outputs.tag }}-lite.apk"
 
       - name: Upload Mobile Lite APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mobile-lite-apk
           path: release-assets/*.apk
@@ -229,20 +231,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
       CI_USE_DEBUG_SIGNING: "true"
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-home-cache-cleanup: true
 
@@ -250,7 +252,10 @@ jobs:
         working-directory: navplay-tv
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleFullRelease -Pkotlin.daemon.jvmargs=-Xmx3072M --no-daemon --stacktrace
+          ./gradlew :app:assembleFullRelease \
+            -Dorg.gradle.jvmargs="-Xmx4096M -XX:MaxMetaspaceSize=768M -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" \
+            -Pkotlin.daemon.jvmargs="-Xmx2560M" \
+            --no-daemon --stacktrace
           mkdir -p ../release-tv
           tv_apk="$(find app/build/outputs/apk/full/release -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
           if [[ -z "${tv_apk}" ]]; then
@@ -260,7 +265,7 @@ jobs:
           cp "${tv_apk}" "../release-tv/NavPlayTV-${{ needs.prepare.outputs.tag }}-universal.apk"
 
       - name: Upload TV APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tv-apk
           path: release-tv/*.apk
@@ -274,11 +279,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     env:
-      GRADLE_OPTS: -Dfile.encoding=UTF-8 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768M"
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
       RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Configure local.properties (if secret available)
         shell: pwsh
@@ -291,13 +296,13 @@ jobs:
           }
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Ensure WiX Toolset for Windows packaging
         shell: pwsh
@@ -320,7 +325,8 @@ jobs:
           Remove-Item "composeApp\build\compose\binaries\main\exe\*.exe" -Force -ErrorAction SilentlyContinue
           .\gradlew.bat :composeApp:packageExe `
             "-Pnuvio.app.versionName=${{ needs.prepare.outputs.version }}" `
-            "-Pkotlin.daemon.jvmargs=-Xmx3072M" `
+            "-Dorg.gradle.jvmargs=-Xmx4096M -XX:MaxMetaspaceSize=768M -Dfile.encoding=UTF-8" `
+            "-Pkotlin.daemon.jvmargs=-Xmx2560M" `
             --no-daemon --stacktrace
           New-Item -ItemType Directory -Force -Path release-desktop | Out-Null
           $exe = Get-ChildItem "composeApp\build\compose\binaries\main\exe\*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -330,7 +336,7 @@ jobs:
           Copy-Item $exe.FullName "release-desktop\NavPlay-${{ needs.prepare.outputs.tag }}-windows-x64.exe" -Force
 
       - name: Upload Desktop EXE artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: desktop-exe
           path: release-desktop/*.exe
@@ -342,11 +348,8 @@ jobs:
     needs: [prepare, build-android-full, build-android-lite, build-tv, build-desktop]
     if: |
       always() &&
+      needs.prepare.result == 'success' &&
       (github.event_name == 'push' || inputs.publish_release == true) &&
-      (needs.build-android-full.result == 'success' || needs.build-android-full.result == 'skipped') &&
-      (needs.build-android-lite.result == 'success' || needs.build-android-lite.result == 'skipped') &&
-      (needs.build-tv.result == 'success' || needs.build-tv.result == 'skipped') &&
-      (needs.build-desktop.result == 'success' || needs.build-desktop.result == 'skipped') &&
       (needs.build-android-full.result == 'success' || needs.build-android-lite.result == 'success' || needs.build-tv.result == 'success' || needs.build-desktop.result == 'success')
     runs-on: ubuntu-latest
     permissions:
@@ -358,13 +361,15 @@ jobs:
       PRERELEASE: ${{ contains(needs.prepare.outputs.tag, 'beta') || inputs.prerelease == true }}
       MANUAL_CHANGELOG: ${{ inputs.changelog }}
       RELEASE_BRANCH: ${{ github.ref_name }}
+      RELEASE_SHA: ${{ github.sha }}
       EVENT_NAME: ${{ github.event_name }}
+      FULL_RESULT: ${{ needs.build-android-full.result }}
+      LITE_RESULT: ${{ needs.build-android-lite.result }}
+      TV_RESULT: ${{ needs.build-tv.result }}
+      DESKTOP_RESULT: ${{ needs.build-desktop.result }}
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
       - name: Download built artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: release-bundle
           merge-multiple: true
@@ -378,25 +383,95 @@ jobs:
             exit 1
           fi
 
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" "${assets[@]}" --clobber
-            if [[ -n "${MANUAL_CHANGELOG}" ]]; then
-              printf '%s\n' "${MANUAL_CHANGELOG}" > release_notes.md
-              gh release edit "${TAG}" --notes-file release_notes.md
+          echo "## Release Build Matrix (${TAG})" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- Mobile Full APK: \`${FULL_RESULT}\`" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- Mobile Lite APK: \`${LITE_RESULT}\`" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- TV Universal APK: \`${TV_RESULT}\`" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- Windows Desktop EXE: \`${DESKTOP_RESULT}\`" >> "${GITHUB_STEP_SUMMARY}"
+
+          partial_notice=""
+          if [[ "${FULL_RESULT}" == "failure" || "${LITE_RESULT}" == "failure" || "${TV_RESULT}" == "failure" || "${DESKTOP_RESULT}" == "failure" ]]; then
+            partial_notice=$'\n\n> [!WARNING]\n> Partial build release — failed job(s):'
+            [[ "${FULL_RESULT}" == "failure" ]] && partial_notice+=$'\n> - Android Mobile Full APK'
+            [[ "${LITE_RESULT}" == "failure" ]] && partial_notice+=$'\n> - Android Mobile Lite APK'
+            [[ "${TV_RESULT}" == "failure" ]] && partial_notice+=$'\n> - NavPlay TV Universal APK'
+            [[ "${DESKTOP_RESULT}" == "failure" ]] && partial_notice+=$'\n> - Windows Desktop (.exe)'
+          fi
+
+          release_exists="false"
+          is_draft="false"
+          if gh release view "${TAG}" --repo "${GH_REPO}" >/dev/null 2>&1; then
+            release_exists="true"
+            is_draft="$(gh release view "${TAG}" --repo "${GH_REPO}" --json isDraft -q '.isDraft')"
+          fi
+
+          if [[ "${release_exists}" == "false" ]]; then
+            tag_exists="false"
+            if gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+              tag_exists="true"
             fi
-          else
-            flags=(--title "NavPlay ${TAG}")
-            if [[ "${EVENT_NAME}" == "workflow_dispatch" ]] && ! git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
-              flags+=(--target "${RELEASE_BRANCH}")
-            fi
+
+            create_flags=(--repo "${GH_REPO}" --title "NavPlay ${TAG}" --draft)
             if [[ -n "${MANUAL_CHANGELOG}" ]]; then
-              printf '%s\n' "${MANUAL_CHANGELOG}" > release_notes.md
-              flags+=(--notes-file release_notes.md)
+              printf '%s%s\n' "${MANUAL_CHANGELOG}" "${partial_notice}" > release_notes.md
+              create_flags+=(--notes-file release_notes.md)
             else
-              flags+=(--generate-notes)
+              create_flags+=(--generate-notes)
             fi
             if [[ "${PRERELEASE}" == "true" ]]; then
-              flags+=(--prerelease)
+              create_flags+=(--prerelease)
             fi
-            gh release create "${TAG}" "${assets[@]}" "${flags[@]}"
+
+            if [[ "${EVENT_NAME}" == "workflow_dispatch" && "${tag_exists}" == "false" ]]; then
+              if ! gh release create "${TAG}" "${create_flags[@]}" --target "${RELEASE_BRANCH}"; then
+                echo "Retrying release creation targeting commit ${RELEASE_SHA}..."
+                if ! gh release create "${TAG}" "${create_flags[@]}" --target "${RELEASE_SHA}"; then
+                  echo "Retrying release creation with default target..."
+                  gh release create "${TAG}" "${create_flags[@]}"
+                fi
+              fi
+            else
+              gh release create "${TAG}" "${create_flags[@]}"
+            fi
+            is_draft="true"
+          fi
+
+          for asset in "${assets[@]}"; do
+            echo "Uploading ${asset} to ${TAG}..."
+            uploaded="false"
+            for attempt in 1 2 3; do
+              if gh release upload "${TAG}" "${asset}" --repo "${GH_REPO}" --clobber; then
+                uploaded="true"
+                break
+              fi
+              echo "Upload attempt ${attempt} failed for ${asset}; retrying in 5s..."
+              sleep 5
+            done
+            if [[ "${uploaded}" != "true" ]]; then
+              echo "Failed to upload ${asset} after 3 attempts." >&2
+              exit 1
+            fi
+          done
+
+          if [[ "${release_exists}" == "true" && ( -n "${MANUAL_CHANGELOG}" || -n "${partial_notice}" ) ]]; then
+            if [[ -n "${MANUAL_CHANGELOG}" ]]; then
+              printf '%s%s\n' "${MANUAL_CHANGELOG}" "${partial_notice}" > release_notes.md
+              gh release edit "${TAG}" --repo "${GH_REPO}" --notes-file release_notes.md
+            else
+              current_notes="$(gh release view "${TAG}" --repo "${GH_REPO}" --json body -q '.body' || true)"
+              printf '%s%s\n' "${current_notes}" "${partial_notice}" > release_notes.md
+              gh release edit "${TAG}" --repo "${GH_REPO}" --notes-file release_notes.md
+            fi
+          elif [[ "${release_exists}" == "false" && -z "${MANUAL_CHANGELOG}" && -n "${partial_notice}" ]]; then
+            current_notes="$(gh release view "${TAG}" --repo "${GH_REPO}" --json body -q '.body' || true)"
+            printf '%s%s\n' "${current_notes}" "${partial_notice}" > release_notes.md
+            gh release edit "${TAG}" --repo "${GH_REPO}" --notes-file release_notes.md
+          fi
+
+          if [[ "${is_draft}" == "true" ]]; then
+            edit_flags=(--repo "${GH_REPO}" --draft=false)
+            if [[ "${PRERELEASE}" == "true" ]]; then
+              edit_flags+=(--prerelease)
+            fi
+            gh release edit "${TAG}" "${edit_flags[@]}"
           fi
