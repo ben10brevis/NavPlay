@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.watchprogress.ContinueWatchingSectionStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,14 +25,32 @@ class HomeHeroSectionTest {
     }
 
     @Test
-    fun `mobile hero height stays compact without continue watching`() {
+    fun `mobile hero height uses viewport ratio when below section hint is omitted`() {
         val layout = homeHeroLayout(
             maxWidthDp = 390f,
             viewportHeightDp = 844f,
         )
 
         assertEquals(false, layout.isTablet)
+        assertEquals(675.2f, layout.heroHeight.value, 0.001f)
+    }
+
+    @Test
+    fun `mobile hero height falls back to width ratio when viewport height is unavailable`() {
+        val layout = homeHeroLayout(
+            maxWidthDp = 390f,
+            viewportHeightDp = null,
+        )
+
+        assertEquals(false, layout.isTablet)
         assertEquals(452.4f, layout.heroHeight.value, 0.001f)
+    }
+
+    @Test
+    fun `mobile hero deck card height scales with hero height within bounds`() {
+        assertEquals(220f, mobileHeroDeckCardHeight(360.dp).value, 0.001f)
+        assertEquals(355.04f, mobileHeroDeckCardHeight(634.dp).value, 0.001f)
+        assertEquals(380f, mobileHeroDeckCardHeight(720.dp).value, 0.001f)
     }
 
     @Test

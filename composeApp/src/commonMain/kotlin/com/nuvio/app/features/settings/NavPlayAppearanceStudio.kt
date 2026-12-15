@@ -1,10 +1,14 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,11 +29,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +54,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.appearance.AppearanceSettings
 import com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository
+import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.appearance.NavPlayAccentPreset
 import com.nuvio.app.core.ui.appearance.NavPlayButtonSize
@@ -82,15 +97,19 @@ import com.nuvio.app.core.ui.nuvio
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private enum class AppearanceStudioCategory(val label: String) {
-    THEME("Theme"),
-    GLASS("Glass"),
-    MOTION("Motion"),
-    LAYOUT("Layout & Home"),
-    TEXT("Typography"),
-    PLAYER("Player"),
-    BACKUP("Backup"),
-    ALL("All"),
+private enum class AppearanceStudioCategory(
+    val label: String,
+    val fullTitle: String,
+    val icon: ImageVector,
+) {
+    ALL("All", "All Sections", Icons.Rounded.GridView),
+    THEME("Theme", "Surface & Accent", Icons.Rounded.Palette),
+    GLASS("Glass", "Liquid Glass", Icons.Rounded.AutoAwesome),
+    MOTION("Motion", "Motion & Haptics", Icons.Rounded.Bolt),
+    LAYOUT("Layout", "Layout & Home", Icons.Rounded.Dashboard),
+    TEXT("Type", "Typography", Icons.Rounded.TextFields),
+    PLAYER("Player", "Player HUD", Icons.Rounded.PlayCircle),
+    BACKUP("Backup", "Backup & Reset", Icons.Rounded.Backup),
 }
 
 private object AppearanceStudioFilterState {
@@ -114,21 +133,11 @@ internal fun LazyListScope.navPlayAppearanceStudioSections(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    AppearanceStudioCategory.entries.forEach { category ->
-                        GlassChip(
-                            label = category.label,
-                            selected = AppearanceStudioFilterState.selected == category,
-                            onClick = { AppearanceStudioFilterState.selected = category },
-                        )
-                    }
-                }
+                AppearanceCategoryGrid(
+                    selected = AppearanceStudioFilterState.selected,
+                    isTablet = isTablet,
+                    onSelect = { AppearanceStudioFilterState.selected = it },
+                )
             }
         }
     }
@@ -1429,4 +1438,207 @@ private fun hsvToColor(hue: Float, saturation: Float, value: Float): Color {
         else -> Triple(c, 0f, x)
     }
     return Color(red = rp + m, green = gp + m, blue = bp + m, alpha = 1f)
+}
+
+@Composable
+private fun AppearanceCategoryGrid(
+    selected: AppearanceStudioCategory,
+    isTablet: Boolean,
+    onSelect: (AppearanceStudioCategory) -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    val columns = if (isTablet) 8 else 4
+    val rows = remember(columns) { AppearanceStudioCategory.entries.chunked(columns) }
+    val horizontalPad = if (isTablet) 16.dp else 12.dp
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPad, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(tokens.colors.accentStrong),
+                )
+                Text(
+                    text = selected.fullTitle,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = tokens.colors.textPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (selected != AppearanceStudioCategory.ALL) {
+                Text(
+                    text = "Show All",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = tokens.colors.accentStrong,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(tokens.colors.accent.copy(alpha = 0.16f))
+                        .border(
+                            BorderStroke(0.75.dp, tokens.colors.accentStrong.copy(alpha = 0.45f)),
+                            CircleShape,
+                        )
+                        .clickable { onSelect(AppearanceStudioCategory.ALL) }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            rows.forEach { rowCategories ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    rowCategories.forEach { category ->
+                        AppearanceCategoryTile(
+                            category = category,
+                            selected = selected == category,
+                            onClick = { onSelect(category) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppearanceCategoryTile(
+    category: AppearanceStudioCategory,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = MaterialTheme.nuvio
+    val anim = LocalAnimationTokens.current
+    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val tileShape = RoundedCornerShape(16.dp)
+
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) anim.pressScale else 1f,
+        animationSpec = anim.liquidSquishSpring(),
+        label = "appearanceCatScale",
+    )
+    val iconBadgeColor by animateColorAsState(
+        targetValue = if (selected) {
+            tokens.colors.accentStrong.copy(alpha = 0.26f)
+        } else {
+            Color.White.copy(alpha = 0.06f)
+        },
+        animationSpec = anim.fadeTween(),
+        label = "appearanceCatBadge",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (selected) tokens.colors.accentStrong else tokens.colors.textSecondary,
+        animationSpec = anim.fadeTween(),
+        label = "appearanceCatIcon",
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (selected) tokens.colors.textPrimary else tokens.colors.textSecondary,
+        animationSpec = anim.fadeTween(),
+        label = "appearanceCatLabel",
+    )
+
+    val tileBackground = if (selected) {
+        Brush.verticalGradient(
+            colors = listOf(
+                tokens.colors.accentStrong.copy(alpha = 0.26f),
+                tokens.colors.accent.copy(alpha = 0.14f),
+            ),
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                tokens.colors.surfaceCard.copy(alpha = 0.56f),
+                tokens.colors.surfaceCard.copy(alpha = 0.36f),
+            ),
+        )
+    }
+    val tileBorder = if (selected) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.42f),
+                tokens.colors.accentStrong.copy(alpha = 0.65f),
+            ),
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.12f),
+                Color.White.copy(alpha = 0.04f),
+            ),
+        )
+    }
+
+    Column(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clip(tileShape)
+            .background(tileBackground, tileShape)
+            .border(
+                BorderStroke(width = if (selected) 1.15.dp else 0.75.dp, brush = tileBorder),
+                shape = tileShape,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    if (anim.hapticsEnabled) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onClick()
+                },
+            )
+            .padding(horizontal = 4.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(iconBadgeColor),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = category.icon,
+                contentDescription = category.fullTitle,
+                tint = iconTint,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Text(
+            text = category.label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+            color = labelColor,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

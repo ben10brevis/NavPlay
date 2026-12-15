@@ -100,7 +100,7 @@ private const val HERO_SCROLL_MAX_SCALE = 1.3f
 private const val HERO_SWIPE_THRESHOLD_FRACTION = 0.16f
 private const val HERO_SWIPE_VELOCITY_THRESHOLD = 300f
 private const val HERO_AUTO_SCROLL_INTERVAL_MS = 4_500L
-private const val MOBILE_HERO_VIEWPORT_RATIO = 0.82f
+private const val MOBILE_HERO_VIEWPORT_RATIO = 0.80f
 private const val MOBILE_HERO_MIN_HEIGHT_DP = 360f
 private const val MOBILE_HERO_MAX_HEIGHT_DP = 760f
 
@@ -184,7 +184,7 @@ fun HomeHeroSection(
             baseLayout.copy(
                 heroHeight = maxOf(baseLayout.heroHeight, 440.dp),
                 contentVerticalPadding = 14.dp,
-                bottomFadeHeight = 210.dp,
+                bottomFadeHeight = 230.dp,
             )
         } else {
             baseLayout
@@ -299,8 +299,8 @@ fun HomeHeroSection(
             // 3D Fanned & Continuous Moving Posters Stage (Top-to-Middle mobile hero)
             if (isPortraitStackMobile) {
                 val deckTopPadding = statusBarTopPadding + 52.dp
-                val deckCardHeight = (layout.heroHeight * 0.48f).coerceIn(188.dp, 260.dp)
-                val cardStepPx = heroWidthPx * 0.30f
+                val deckCardHeight = mobileHeroDeckCardHeight(layout.heroHeight)
+                val cardStepPx = heroWidthPx * 0.32f
                 val cardCorner = 20.dp
                 Box(
                     modifier = Modifier
@@ -729,9 +729,12 @@ internal fun homeHeroLayout(
             contentHorizontalPadding = 24.dp,
             contentVerticalPadding = 16.dp,
             bottomFadeHeight = 220.dp,
-            logoWidthFraction = 0.62f,
+            logoWidthFraction = 0.68f,
         )
     }
+
+internal fun mobileHeroDeckCardHeight(heroHeight: Dp): Dp =
+    (heroHeight * 0.56f).coerceIn(220.dp, 380.dp)
 
 private fun mobileHeroHeight(
     maxWidthDp: Float,
@@ -740,11 +743,7 @@ private fun mobileHeroHeight(
 ): Dp {
     val viewportDrivenHeight = viewportHeightDp?.let { (it * MOBILE_HERO_VIEWPORT_RATIO).dp }
     val widthFallbackHeight = (maxWidthDp * 1.16f).dp
-    val baseHeight = if (mobileBelowSectionHeightHintDp == null) {
-        viewportDrivenHeight?.coerceAtMost(widthFallbackHeight) ?: widthFallbackHeight
-    } else {
-        viewportDrivenHeight ?: widthFallbackHeight
-    }
+    val baseHeight = viewportDrivenHeight ?: widthFallbackHeight
 
     val maxAllowedFromViewportDp = if (viewportHeightDp != null && mobileBelowSectionHeightHintDp != null) {
         viewportHeightDp - mobileBelowSectionHeightHintDp

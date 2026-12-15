@@ -31,6 +31,7 @@ class HomeHeroMetaRepositoryTest {
                     status = "Ended",
                     ageRating = "TV-MA",
                     language = "en",
+                    logo = "https://image.tmdb.org/t/p/w500/show-logo.png",
                 ),
             ),
         )
@@ -41,6 +42,7 @@ class HomeHeroMetaRepositoryTest {
         assertEquals("Ended", merged.status)
         assertEquals("TV-MA", merged.ageRating)
         assertEquals("en", merged.language)
+        assertEquals("https://image.tmdb.org/t/p/w500/show-logo.png", merged.logo)
     }
 
     @Test
@@ -65,12 +67,18 @@ class HomeHeroMetaRepositoryTest {
     }
 
     @Test
-    fun `ratings attach without full meta`() {
+    fun `ratings and fallback tmdb logo attach without full meta`() {
         val ratings = listOf(MetaExternalRating(source = "imdb", value = 8.4))
 
-        val merged = preview.withHeroMeta(HomeHeroMeta(ratings = ratings))
+        val merged = preview.withHeroMeta(
+            HomeHeroMeta(
+                ratings = ratings,
+                logo = "https://image.tmdb.org/t/p/w500/fallback-logo.png",
+            ),
+        )
 
         assertEquals(ratings, merged.externalRatings)
+        assertEquals("https://image.tmdb.org/t/p/w500/fallback-logo.png", merged.logo)
         assertEquals("7.1", merged.imdbRating)
         assertEquals("52 min", merged.runtime)
     }

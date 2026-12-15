@@ -12,6 +12,7 @@ import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.mdblist.MdbListMetadataService
 import com.nuvio.app.features.mdblist.MdbListSettings
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
+import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,7 @@ internal data class HomeHeroState(
 internal data class HomeHeroMeta(
     val details: MetaDetails? = null,
     val ratings: List<MetaExternalRating> = emptyList(),
+    val logo: String? = null,
 )
 
 internal object HomeHeroMetaRepository {
@@ -44,13 +46,17 @@ internal object HomeHeroMetaRepository {
     private val _metas = MutableStateFlow<Map<String, HomeHeroMeta>>(emptyMap())
     val metas: StateFlow<Map<String, HomeHeroMeta>> = _metas.asStateFlow()
 
-    suspend fun load(items: List<MetaPreview>, ratingSettings: MdbListSettings?) {
+    suspend fun load(
+        items: List<MetaPreview>,
+        ratingSettings: MdbListSettings?,
+        tmdbLanguage: String = TmdbSettingsRepository.snapshot().language,
+    ) {
         val keys = items.mapTo(mutableSetOf(), MetaPreview::stableKey)
         _metas.update { metas -> metas.filterKeys(keys::contains) }
         val permits = Semaphore(DETAILS_FETCH_CONCURRENCY)
         withContext(dispatcher) {
             items.forEach { item ->
-                launch { loadItem(item, ratingSettings, permits) }
+                launch { loadItem(item, ratingSettings, tmdbLanguage, permits) }
             }
         }
     }
@@ -58,6 +64,7 @@ internal object HomeHeroMetaRepository {
     private suspend fun loadItem(
         item: MetaPreview,
         ratingSettings: MdbListSettings?,
+        tmdbLanguage: String,
         permits: Semaphore,
     ) {
         val key = item.stableKey()
@@ -69,8 +76,22 @@ internal object HomeHeroMetaRepository {
                     .orEmpty()
                 update(key) { meta -> meta.copy(ratings = ratings) }
             }
-            val resolved = details.await() ?: return@coroutineScope
-            update(key) { meta -> meta.copy(details = resolved) }
+            val resolved = details.await()
+            if (resolved != null) {
+                update(key) { meta -> meta.copy(details = resolved) }
+            }
+            if (item.logo.isNullOrBlank() && resolved?.logo.isNullOrBlank()) {
+                val tmdbLogo = permits.withPermit {
+                    fetchTmdbLogo(
+                        item = item,
+                        fallbackImdbId = resolved?.imdbId,
+                        language = tmdbLanguage,
+                    )
+                }
+                if (!tmdbLogo.isNullOrBlank()) {
+                    update(key) { meta -> meta.copy(logo = tmdbLogo) }
+                }
+            }
         }
     }
 
@@ -81,6 +102,23 @@ internal object HomeHeroMetaRepository {
     private suspend fun fetchDetails(item: MetaPreview): MetaDetails? =
         try {
             MetaDetailsRepository.fetch(type = item.type, id = item.id)
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            null
+        }
+
+    private suspend fun fetchTmdbLogo(
+        item: MetaPreview,
+        fallbackImdbId: String?,
+        language: String,
+    ): String? =
+        try {
+            TmdbMetadataService.fetchLocalizedLogo(
+                id = item.id,
+                type = item.type,
+                language = language,
+                fallbackImdbId = fallbackImdbId,
+            )
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
             null
@@ -115,6 +153,9 @@ internal object HomeHeroMetaRepository {
 internal fun MetaPreview.withHeroMeta(meta: HomeHeroMeta): MetaPreview {
     val details = meta.details
     return copy(
+        logo = meta.logo?.takeIf { it.isNotBlank() }
+            ?: details?.logo?.takeIf { it.isNotBlank() }
+            ?: logo,
         genres = details?.genres?.takeIf { it.isNotEmpty() } ?: genres,
         imdbRating = details?.imdbRating?.takeIf { it.isNotBlank() } ?: imdbRating,
         runtime = details?.runtime?.takeIf { it.isNotBlank() } ?: runtime,
@@ -139,7 +180,11 @@ internal fun HomeHeroMetaLoadEffect(items: List<MetaPreview>) {
 
     LaunchedEffect(items, mdbListSettings, tmdbSettings) {
         delay(LOAD_DEBOUNCE_MS)
-        HomeHeroMetaRepository.load(items, mdbListSettings.takeIf { showMdbListRatings })
+        HomeHeroMetaRepository.load(
+            items = items,
+            ratingSettings = mdbListSettings.takeIf { showMdbListRatings },
+            tmdbLanguage = tmdbSettings.language,
+        )
     }
 }
 

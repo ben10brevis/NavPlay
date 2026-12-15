@@ -31,7 +31,6 @@ import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
-import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.ScreenActivityEffect
@@ -40,7 +39,6 @@ import com.nuvio.app.core.ui.appearance.NavPlayContentRegion
 import com.nuvio.app.core.ui.appearance.NavPlayRowDensity
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
-import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.rememberHeroStretchState
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
@@ -122,7 +120,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
-import com.nuvio.app.features.home.components.continueWatchingHeroViewportReserveHeight
 import com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWidth
 import com.nuvio.app.features.home.components.rememberContinueWatchingLayout
 import kotlinx.coroutines.CancellationException
@@ -159,7 +156,6 @@ fun HomeScreen(
         state.addons.enabledAddons().toHomeAddonSignals()
     }
     val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
-    HomeHeroMetaLoadEffect(homeUiState.heroItems)
     val homeSettingsUiState by remember {
         HomeCatalogSettingsRepository.snapshot()
         HomeCatalogSettingsRepository.uiState
@@ -956,6 +952,7 @@ fun HomeScreen(
             (regionalHeroes + homeUiState.heroItems).distinctBy { it.stableKey() }
         }
     }
+    HomeHeroMetaLoadEffect(effectiveHeroItems)
     val enabledHomeItems = remember(homeSettingsUiState.items, appearance.hiddenHomeSections) {
         homeSettingsUiState.items.filter { it.enabled && it.key !in appearance.hiddenHomeSections }
     }
@@ -1018,35 +1015,6 @@ fun HomeScreen(
         val homeSectionPadding = homeSectionHorizontalPaddingForWidth(maxWidth.value)
         val posterCardStyle = rememberPosterCardStyleUiState()
         val continueWatchingLayout = rememberContinueWatchingLayout(maxWidth.value, posterCardStyle)
-        val nativeBottomNavigationOverlayHeight =
-            if (LocalNuvioBottomNavigationOverlayPadding.current > 0.dp) {
-                nuvioSafeBottomPadding()
-            } else {
-                0.dp
-            }
-        val mobileHeroBelowSectionHeightHint = remember(
-            maxWidth.value,
-            continueWatchingPreferences.isVisible,
-            continueWatchingPreferences.style,
-            hasContinueWatchingRows,
-            continueWatchingLayout,
-            posterCardStyle.widthDp,
-            nativeBottomNavigationOverlayHeight,
-        ) {
-            if (
-                maxWidth.value < 600f &&
-                continueWatchingPreferences.isVisible &&
-                hasContinueWatchingRows
-            ) {
-                continueWatchingHeroViewportReserveHeight(
-                    style = continueWatchingPreferences.style,
-                    layout = continueWatchingLayout,
-                    basePosterWidthDp = posterCardStyle.widthDp,
-                ) + nativeBottomNavigationOverlayHeight
-            } else {
-                null
-            }
-        }
 
         val heroStretchState = rememberHeroStretchState(homeListState)
         val heroStretchModifier = if (showHeroSlot) {
@@ -1089,14 +1057,12 @@ fun HomeScreen(
                             isLoading -> HomeSkeletonHero(
                                 modifier = Modifier,
                                 viewportHeight = maxHeight,
-                                mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                             )
 
                             effectiveHeroItems.isNotEmpty() -> HomeHeroSection(
                                 items = homeHeroState.items,
                                 modifier = Modifier,
                                 viewportHeight = maxHeight,
-                                mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                                 listState = homeListState,
                                 stretchPx = { heroStretchState.stretchPx },
                                 showImdbRating = homeHeroState.showImdbRating,
@@ -1107,7 +1073,6 @@ fun HomeScreen(
                             else -> HomeHeroReservedSpace(
                                 modifier = Modifier,
                                 viewportHeight = maxHeight,
-                                mobileBelowSectionHeightHint = mobileHeroBelowSectionHeightHint,
                             )
                         }
                     }
