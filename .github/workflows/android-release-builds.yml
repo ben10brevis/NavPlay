@@ -134,9 +134,9 @@ jobs:
             -Pnuvio.android.distribution=full \
             -Pnavplay.universalApk=true \
             -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
-            -Dorg.gradle.jvmargs="-Xmx4096M -XX:MaxMetaspaceSize=768M -Dfile.encoding=UTF-8" \
-            -Pkotlin.daemon.jvmargs="-Xmx2560M" \
-            --no-daemon --stacktrace
+            -Dorg.gradle.jvmargs="-Xmx5120M -XX:MaxMetaspaceSize=1024M -Dfile.encoding=UTF-8" \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            --max-workers=2 --no-daemon --stacktrace
           mkdir -p release-assets
           apk_path="$(find androidApp/build/outputs/apk/full/release -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
           if [[ -z "${apk_path}" ]]; then
@@ -205,9 +205,9 @@ jobs:
             -Pnavplay.universalApk=true \
             -Pnavplay.lite=true \
             -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
-            -Dorg.gradle.jvmargs="-Xmx4096M -XX:MaxMetaspaceSize=768M -Dfile.encoding=UTF-8" \
-            -Pkotlin.daemon.jvmargs="-Xmx2560M" \
-            --no-daemon --stacktrace
+            -Dorg.gradle.jvmargs="-Xmx5120M -XX:MaxMetaspaceSize=1024M -Dfile.encoding=UTF-8" \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            --max-workers=2 --no-daemon --stacktrace
           mkdir -p release-assets
           apk_path="$(find androidApp/build/outputs/apk/full/release -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
           if [[ -z "${apk_path}" ]]; then
