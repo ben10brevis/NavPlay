@@ -169,11 +169,31 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
     return true
 }
 
+internal fun PlayerScreenRuntime.refreshVideoQualities() {
+    val ctrl = playerController ?: return
+    val options = ctrl.getVideoQualities()
+    val auto = ctrl.isAutoVideoQuality()
+    if (options != videoQualities) {
+        videoQualities = options
+    }
+    isAutoVideoQuality = auto
+    selectedVideoQualityId = if (auto) null else options.firstOrNull { it.isSelected }?.id
+}
+
+internal fun PlayerScreenRuntime.selectVideoQuality(optionId: String?) {
+    val ctrl = playerController ?: return
+    ctrl.selectVideoQuality(optionId)
+    isAutoVideoQuality = optionId == null
+    selectedVideoQualityId = optionId
+    videoQualities = videoQualities.map { it.copy(isSelected = optionId != null && it.id == optionId) }
+}
+
 internal fun PlayerScreenRuntime.refreshTracks() {
     val ctrl = playerController ?: return
     val previousAudioIndex = selectedAudioIndex
     audioTracks = ctrl.getAudioTracks()
     subtitleTracks = ctrl.getSubtitleTracks()
+    refreshVideoQualities()
     val selectedAudio = audioTracks.firstOrNull { it.isSelected }
     if (selectedAudio != null) selectedAudioIndex = selectedAudio.index
     val selectedSub = subtitleTracks.firstOrNull { it.isSelected }

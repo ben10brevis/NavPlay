@@ -43,6 +43,7 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.core.ui.LocalFold
 import com.nuvio.app.features.p2p.P2pStreamingState
 import com.nuvio.app.features.party.PartyRepository
+import com.nuvio.app.features.party.PartyVideoCallOverlay
 import com.nuvio.app.features.p2p.formatP2pMegabytes
 import com.nuvio.app.features.p2p.formatP2pSpeed
 import com.nuvio.app.features.player.skip.internalSkipAction
@@ -352,6 +353,12 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 folded = fold != null,
             )
         }
+        PartyVideoCallOverlay(
+            controlsVisible = controlsVisible,
+            horizontalSafePadding = horizontalSafePadding,
+            visible = !isInPip && fold == null,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
     Box(modifier = panelModifier) {
         RenderParty(
@@ -463,6 +470,10 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                 refreshTracks()
                 showAudioModal = true
             },
+            videoQualities = videoQualities,
+            isAutoVideoQuality = isAutoVideoQuality,
+            selectedVideoQualityId = selectedVideoQualityId,
+            onVideoQualitySelect = { optionId -> selectVideoQuality(optionId) },
             onVideoSettingsClick = if (isIos) {
                 {
                     showVideoSettingsModal = true

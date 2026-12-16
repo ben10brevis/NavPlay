@@ -19,12 +19,15 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,6 +39,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,7 +56,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
@@ -92,6 +98,7 @@ import nuvio.composeapp.generated.resources.party_remove_title
 import nuvio.composeapp.generated.resources.party_seats
 import nuvio.composeapp.generated.resources.party_share_description
 import nuvio.composeapp.generated.resources.party_share_title
+import nuvio.composeapp.generated.resources.party_video_and_mic
 import nuvio.composeapp.generated.resources.party_voice_speaking
 import nuvio.composeapp.generated.resources.party_you
 import org.jetbrains.compose.resources.stringResource
@@ -216,6 +223,7 @@ private fun MembersSection(
 ) {
     val tokens = MaterialTheme.nuvio
     val voiceState by PartyVoice.state.collectAsStateWithLifecycle()
+    val videoState by PartyVideo.state.collectAsStateWithLifecycle()
     val initialIds = remember { party.members.map { it.id }.toSet() }
     Column {
         Row(
@@ -239,11 +247,21 @@ private fun MembersSection(
                     visibleState = appear,
                     enter = fadeIn(tween(240)) + expandVertically(tween(280)),
                 ) {
+                    val isSelf = member.id == party.memberId
+                    val videoFrame = if (isSelf) {
+                        videoState.selfFrame.takeIf { videoState.camEnabled }
+                    } else {
+                        videoState.remoteFrames[member.id]
+                    }
+                    val cameraActive = (isSelf && videoState.camEnabled) ||
+                        (!isSelf && member.id in videoState.remoteCamActiveMemberIds)
                     MemberRow(
                         party = party,
                         member = member,
                         ringColor = ringColor,
                         speaking = member.id in voiceState.speakingMemberIds,
+                        videoFrame = videoFrame,
+                        cameraActive = cameraActive,
                         onRemove = if (party.isHost && member.id != party.memberId) {
                             { onRemove(member) }
                         } else {
@@ -266,6 +284,8 @@ private fun MemberRow(
     member: PartyMember,
     ringColor: Color,
     speaking: Boolean = false,
+    videoFrame: ImageBitmap? = null,
+    cameraActive: Boolean = false,
     onRemove: (() -> Unit)?,
     selfBehindMs: Long?,
 ) {
@@ -274,6 +294,7 @@ private fun MemberRow(
     val behindMs = if (isSelf) selfBehindMs else party.behindMs(member)
     val status = when {
         speaking -> stringResource(Res.string.party_voice_speaking)
+        cameraActive -> stringResource(Res.string.party_video_and_mic)
         behindMs != null -> stringResource(Res.string.party_behind, formatPlaybackTime(behindMs))
         else -> stringResource(party.statusRes(member))
     }
@@ -284,12 +305,34 @@ private fun MemberRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PartyAvatar(
-            member = member,
-            size = 44.dp,
-            presence = party.presenceState(member),
-            ringColor = ringColor,
-        )
+        if (videoFrame != null) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .then(
+                        if (speaking) {
+                            Modifier.border(2.dp, tokens.colors.accentStrong, CircleShape)
+                        } else {
+                            Modifier.border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
+                        },
+                    )
+                    .clip(CircleShape),
+            ) {
+                Image(
+                    bitmap = videoFrame,
+                    contentDescription = member.displayName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        } else {
+            PartyAvatar(
+                member = member,
+                size = 44.dp,
+                presence = party.presenceState(member),
+                ringColor = ringColor,
+            )
+        }
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -334,11 +377,22 @@ private fun MemberRow(
                             tint = tokens.colors.accentStrong,
                             modifier = Modifier.size(13.dp),
                         )
+                    } else if (cameraActive) {
+                        Icon(
+                            imageVector = Icons.Rounded.Videocam,
+                            contentDescription = null,
+                            tint = tokens.colors.accent,
+                            modifier = Modifier.size(13.dp),
+                        )
                     }
                     Text(
                         text = label,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (speaking) tokens.colors.accentStrong else tokens.colors.textMuted,
+                        color = when {
+                            speaking -> tokens.colors.accentStrong
+                            cameraActive -> tokens.colors.accent
+                            else -> tokens.colors.textMuted
+                        },
                         maxLines = 1,
                     )
                 }

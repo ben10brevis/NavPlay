@@ -228,6 +228,8 @@ actual fun PlatformPlayerSurface(
     val pendingInitialKeyRef = remember(mediaPlayer) { AtomicReference<String?>(null) }
     val cachedAudioTracksRef = remember(mediaPlayer) { AtomicReference<List<AudioTrack>>(emptyList()) }
     val cachedSubtitleTracksRef = remember(mediaPlayer) { AtomicReference<List<SubtitleTrack>>(emptyList()) }
+    val cachedVideoQualitiesRef = remember(mediaPlayer) { AtomicReference<List<VideoQualityOption>>(emptyList()) }
+    val autoVideoQualityRef = remember(mediaPlayer) { AtomicBoolean(true) }
     val preferredAudioAppliedRef = remember(mediaPlayer) { AtomicBoolean(false) }
     val frameTransfer = remember(mediaPlayer) { DesktopFrameTransfer() }
 
@@ -421,6 +423,8 @@ actual fun PlatformPlayerSurface(
                     cachedAudioTracksRef.set(emptyList())
                 } else if (type == TrackType.TEXT) {
                     cachedSubtitleTracksRef.set(emptyList())
+                } else if (type == TrackType.VIDEO) {
+                    cachedVideoQualitiesRef.set(emptyList())
                 }
                 emitSnapshot(force = true)
             }
@@ -596,6 +600,46 @@ actual fun PlatformPlayerSurface(
             override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
                 selectSubtitleTrack(trackIndex)
             }
+
+            override fun getVideoQualities(): List<VideoQualityOption> {
+                if (disposed.get()) return emptyList()
+                val selectedId = runCatching { mediaPlayer.video().track() }.getOrDefault(-1)
+                val infoList = runCatching {
+                    mediaPlayer.media().info()?.videoTracks().orEmpty().filter { it.id() >= 0 }
+                }.getOrDefault(emptyList())
+                val auto = autoVideoQualityRef.get()
+                val built = buildVideoQualityOptions(
+                    infoList.map { info ->
+                        RawVideoQualityCandidate(
+                            id = info.id().toString(),
+                            width = info.width(),
+                            height = info.height(),
+                            bitrate = info.bitRate(),
+                            isSelected = !auto && info.id() == selectedId,
+                        )
+                    },
+                )
+                if (built.isNotEmpty()) {
+                    cachedVideoQualitiesRef.set(built)
+                    return built
+                }
+                return cachedVideoQualitiesRef.get().map { it.copy(isSelected = !auto && it.id == selectedId.toString()) }
+            }
+
+            override fun isAutoVideoQuality(): Boolean = autoVideoQualityRef.get()
+
+            override fun selectVideoQuality(optionId: String?) {
+                if (disposed.get()) return
+                if (optionId == null) {
+                    autoVideoQualityRef.set(true)
+                    runCatching { mediaPlayer.video().setTrack(-1) }
+                } else {
+                    val trackId = optionId.toIntOrNull() ?: return
+                    autoVideoQualityRef.set(false)
+                    runCatching { mediaPlayer.video().setTrack(trackId) }
+                }
+                emitSnapshot(force = true)
+            }
         }
         onControllerReady(controller)
 
@@ -616,6 +660,8 @@ actual fun PlatformPlayerSurface(
     LaunchedEffect(sourceUrl, sourceAudioUrl, initialPositionRequestKey) {
         cachedAudioTracksRef.set(emptyList())
         cachedSubtitleTracksRef.set(emptyList())
+        cachedVideoQualitiesRef.set(emptyList())
+        autoVideoQualityRef.set(true)
         preferredAudioAppliedRef.set(false)
         val mrl = resolveDesktopMediaSourceMrl(sourceUrl)
         val options = buildList {

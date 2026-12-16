@@ -1134,6 +1134,17 @@ private fun ExoPlayerSurface(
                     exoPlayer.selectTrackByIndex(C.TRACK_TYPE_AUDIO, index)
                 }
 
+                override fun getVideoQualities(): List<VideoQualityOption> =
+                    exoPlayer.extractVideoQualities(isAuto = isAutoVideoQuality())
+
+                override fun isAutoVideoQuality(): Boolean =
+                    exoPlayer.trackSelectionParameters.overrides.values.none { it.type == C.TRACK_TYPE_VIDEO }
+
+                override fun selectVideoQuality(optionId: String?) {
+                    exoPlayer.selectVideoQualityById(optionId)
+                    dispatchExoPlayerSnapshot()
+                }
+
                 override fun applyAudioLanguagePreferences(languages: List<String>) {
                     exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
                         .buildUpon()
@@ -1935,6 +1946,10 @@ private class NuvioLibmpvView(
     private var latestAudioTracks: List<LibmpvTrack> = emptyList()
     @Volatile
     private var latestSubtitleTracks: List<LibmpvTrack> = emptyList()
+    @Volatile
+    private var latestVideoQualities: List<VideoQualityOption> = emptyList()
+    @Volatile
+    private var autoVideoQualitySelected: Boolean = true
 
     var subtitleCues by mutableStateOf(StyledSubtitleCues())
         private set
@@ -2388,6 +2403,24 @@ private class NuvioLibmpvView(
                 }
             }
 
+            override fun getVideoQualities(): List<VideoQualityOption> {
+                val auto = autoVideoQualitySelected
+                return latestVideoQualities.map { it.copy(isSelected = !auto && it.isSelected) }
+            }
+
+            override fun isAutoVideoQuality(): Boolean = autoVideoQualitySelected
+
+            override fun selectVideoQuality(optionId: String?) {
+                if (optionId == null) {
+                    autoVideoQualitySelected = true
+                    executeMpv { mpv.setPropertyString("vid", "auto") }
+                } else {
+                    val trackId = optionId.toIntOrNull() ?: return
+                    autoVideoQualitySelected = false
+                    executeMpv { mpv.setPropertyInt("vid", trackId) }
+                }
+            }
+
             override fun applyAudioLanguagePreferences(languages: List<String>) {
                 executeMpv {
                     mpv.setPropertyString("alang", languages.joinToString(","))
@@ -2652,6 +2685,7 @@ private class NuvioLibmpvView(
         executeMpv {
             latestAudioTracks = extractLibmpvTracks(context, type = "audio")
             latestSubtitleTracks = extractLibmpvTracks(context, type = "sub")
+            latestVideoQualities = extractLibmpvVideoQualities()
         }
     }
 
@@ -2702,6 +2736,26 @@ private class NuvioLibmpvView(
                     formatBadge = if (isSubtitle) subtitleFormatBadgeForCodec(codec) else null,
                 )
             }
+    }
+
+    private fun extractLibmpvVideoQualities(): List<VideoQualityOption> {
+        val nodes = mpv.getPropertyNode("track-list")?.asArray()?.toList().orEmpty()
+        val candidates = nodes
+            .filter { node -> node.nodeString("type") == "video" }
+            .mapNotNull { node ->
+                val id = node.nodeInt("id") ?: return@mapNotNull null
+                val width = node.nodeInt("demux-w") ?: 0
+                val height = node.nodeInt("demux-h") ?: 0
+                val bitrate = node.nodeInt("demux-bitrate") ?: 0
+                RawVideoQualityCandidate(
+                    id = id.toString(),
+                    width = width,
+                    height = height,
+                    bitrate = bitrate,
+                    isSelected = node.nodeBoolean("selected") ?: false,
+                )
+            }
+        return buildVideoQualityOptions(candidates)
     }
 }
 
@@ -3304,6 +3358,60 @@ private fun Format.subtitleFormatBadge(): SubtitleFormatBadge? {
 private fun ExoPlayer.selectTrackByIndex(trackType: Int, targetIndex: Int): Boolean {
     return selectTrackByPredicate(trackType, "index=$targetIndex") { idx, _ ->
         idx == targetIndex
+    }
+}
+
+private fun ExoPlayer.extractVideoQualities(isAuto: Boolean): List<VideoQualityOption> {
+    val candidates = mutableListOf<RawVideoQualityCandidate>()
+    var videoGroupIdx = 0
+    for (group in currentTracks.groups) {
+        if (group.type != C.TRACK_TYPE_VIDEO) continue
+        for (trackIdx in 0 until group.length) {
+            if (!group.isTrackSupported(trackIdx)) continue
+            val format = group.getTrackFormat(trackIdx)
+            val width = format.width.takeIf { it > 0 } ?: 0
+            val height = format.height.takeIf { it > 0 } ?: 0
+            val bitrate = format.bitrate.takeIf { it > 0 } ?: 0
+            if (width <= 0 && height <= 0 && bitrate <= 0) continue
+            candidates.add(
+                RawVideoQualityCandidate(
+                    id = "$videoGroupIdx:$trackIdx",
+                    width = width,
+                    height = height,
+                    bitrate = bitrate,
+                    isSelected = !isAuto && group.isTrackSelected(trackIdx),
+                ),
+            )
+        }
+        videoGroupIdx++
+    }
+    return buildVideoQualityOptions(candidates)
+}
+
+private fun ExoPlayer.selectVideoQualityById(optionId: String?) {
+    if (optionId == null) {
+        trackSelectionParameters = trackSelectionParameters
+            .buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+            .build()
+        return
+    }
+    val parts = optionId.split(':')
+    val targetGroupIdx = parts.getOrNull(0)?.toIntOrNull() ?: return
+    val targetTrackIdx = parts.getOrNull(1)?.toIntOrNull() ?: return
+    var videoGroupIdx = 0
+    for (group in currentTracks.groups) {
+        if (group.type != C.TRACK_TYPE_VIDEO) continue
+        if (videoGroupIdx == targetGroupIdx) {
+            if (targetTrackIdx in 0 until group.length && group.isTrackSupported(targetTrackIdx)) {
+                trackSelectionParameters = trackSelectionParameters
+                    .buildUpon()
+                    .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, listOf(targetTrackIdx)))
+                    .build()
+            }
+            return
+        }
+        videoGroupIdx++
     }
 }
 

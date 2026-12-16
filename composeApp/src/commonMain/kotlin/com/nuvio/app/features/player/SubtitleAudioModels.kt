@@ -17,6 +17,108 @@ data class AudioTrack(
     val isSelected: Boolean = false,
 )
 
+data class VideoQualityOption(
+    val id: String,
+    val label: String,
+    val width: Int = 0,
+    val height: Int = 0,
+    val bitrate: Int = 0,
+    val isSelected: Boolean = false,
+)
+
+internal data class RawVideoQualityCandidate(
+    val id: String,
+    val width: Int = 0,
+    val height: Int = 0,
+    val bitrate: Int = 0,
+    val isSelected: Boolean = false,
+)
+
+internal fun formatResolutionBucketLabel(width: Int, height: Int): String = when {
+    height >= 2160 || width >= 3840 -> "2160p"
+    height >= 1440 || width >= 2560 -> "1440p"
+    height >= 1080 || width >= 1920 -> "1080p"
+    height >= 720 || width >= 1280 -> "720p"
+    height >= 480 || width >= 854 -> "480p"
+    height >= 360 || width >= 640 -> "360p"
+    height >= 240 || width >= 426 -> "240p"
+    height > 0 -> "${height}p"
+    width > 0 -> "${width}w"
+    else -> "Default"
+}
+
+internal fun formatVideoBitrateLabel(bitrate: Int): String? {
+    if (bitrate <= 0) return null
+    val mbps = bitrate / 1_000_000.0
+    return if (mbps >= 1.0) {
+        val tenths = (mbps * 10.0).roundToInt()
+        "${tenths / 10}.${tenths % 10} Mbps"
+    } else {
+        "${(bitrate / 1_000).coerceAtLeast(1)} kbps"
+    }
+}
+
+/**
+ * Formats and sorts selectable video quality variants.
+ * Returns an empty list when fewer than two distinct variants are exposed so the player
+ * gracefully falls back to showing "Default".
+ */
+internal fun buildVideoQualityOptions(
+    candidates: List<RawVideoQualityCandidate>,
+): List<VideoQualityOption> {
+    if (candidates.size < 2) return emptyList()
+    val sorted = candidates
+        .filter { it.height > 0 || it.width > 0 || it.bitrate > 0 }
+        .sortedWith(
+            compareByDescending<RawVideoQualityCandidate> { it.height }
+                .thenByDescending { it.width }
+                .thenByDescending { it.bitrate },
+        )
+    if (sorted.size < 2) return emptyList()
+
+    val bucketCounts = sorted.groupingBy { formatResolutionBucketLabel(it.width, it.height) }.eachCount()
+    val distinctBucketed = sorted.distinctBy { cand ->
+        val bucket = formatResolutionBucketLabel(cand.width, cand.height)
+        if ((bucketCounts[bucket] ?: 0) > 1 && cand.bitrate > 0) {
+            "$bucket@${cand.bitrate}"
+        } else {
+            bucket
+        }
+    }
+    if (distinctBucketed.size < 2) return emptyList()
+
+    val finalCounts = distinctBucketed.groupingBy { formatResolutionBucketLabel(it.width, it.height) }.eachCount()
+    return distinctBucketed.map { cand ->
+        val base = formatResolutionBucketLabel(cand.width, cand.height)
+        val bitrateSuffix = if ((finalCounts[base] ?: 0) > 1) {
+            formatVideoBitrateLabel(cand.bitrate)?.let { " · $it" }.orEmpty()
+        } else {
+            ""
+        }
+        VideoQualityOption(
+            id = cand.id,
+            label = "$base$bitrateSuffix",
+            width = cand.width,
+            height = cand.height,
+            bitrate = cand.bitrate,
+            isSelected = cand.isSelected,
+        )
+    }
+}
+
+internal fun resolveVideoQualityShortLabel(
+    options: List<VideoQualityOption>,
+    isAuto: Boolean,
+    selectedId: String?,
+    autoLabel: String = "Auto",
+    defaultLabel: String = "Default",
+): String {
+    if (options.size < 2) return defaultLabel
+    if (isAuto || selectedId == null) return autoLabel
+    val matched = options.firstOrNull { it.id == selectedId } ?: return autoLabel
+    return matched.label.substringBefore(" · ")
+}
+
 data class SubtitleTrack(
     val index: Int,
     val id: String,

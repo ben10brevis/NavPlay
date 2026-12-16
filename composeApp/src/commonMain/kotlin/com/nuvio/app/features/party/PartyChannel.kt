@@ -108,11 +108,12 @@ internal class PartyChannel(
             "stream",
             "chat",
             "voice",
+            "video",
             "room_state",
             "join_request",
             "join_rejected",
             "preview_request",
         )
-        val COMPANION_EVENTS = listOf("chat", "voice", "media", "member_left", "ended")
+        val COMPANION_EVENTS = listOf("chat", "voice", "video", "media", "member_left", "ended")
     }
 }

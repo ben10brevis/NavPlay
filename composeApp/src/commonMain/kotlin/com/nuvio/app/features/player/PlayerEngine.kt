@@ -17,6 +17,9 @@ interface PlayerEngineController {
     fun applyAudioLanguagePreferences(languages: List<String>)
     fun selectAudioTrack(index: Int)
     fun selectSubtitleTrack(index: Int)
+    fun getVideoQualities(): List<VideoQualityOption> = emptyList()
+    fun isAutoVideoQuality(): Boolean = true
+    fun selectVideoQuality(optionId: String?) {}
     fun setSubtitleUri(url: String)
     fun clearExternalSubtitle()
     fun clearExternalSubtitleAndSelect(trackIndex: Int)

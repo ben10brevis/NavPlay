@@ -149,6 +149,9 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         selectedSubtitleIndex = -1
         selectedAddonSubtitleId = null
         useCustomSubtitles = false
+        videoQualities = emptyList()
+        isAutoVideoQuality = true
+        selectedVideoQualityId = null
         showSourcesPanel = false
         showEpisodesPanel = false
         showChaptersPanel = false

@@ -2648,4 +2648,9 @@
     </plurals>
     <string name="player_android_libmpv_output_gpu_next_desc">Modern libmpv renderer with higher quality processing.</string>
     <string name="player_android_libmpv_output_gpu_desc">Compatibility renderer for devices that have issues with GPU next.</string>
+    <string name="compose_player_video_quality">Video Quality</string>
+    <string name="compose_player_quality_auto">Auto</string>
+    <string name="compose_player_quality_auto_adaptive">Auto (Adaptive)</string>
+    <string name="compose_player_quality_default">Default</string>
+    <string name="compose_player_quality_unsupported_note">Quality switching isn’t supported by this stream; playing default quality.</string>
 </resources>

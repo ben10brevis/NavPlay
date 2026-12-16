@@ -460,6 +460,7 @@ object PartyRepository {
         session.launch { coordinatorLoop() }
         PartyChat.start(PartyChatRoom(party.id, party.memberId, party.members))
         PartyVoice.start(party.id, party.memberId)
+        PartyVideo.start(party.id, party.memberId)
         persistActiveSession()
         return true
     }
@@ -482,6 +483,7 @@ object PartyRepository {
         if (clearPersisted) clearPersistedSession()
         PartyChat.stop()
         PartyVoice.stop()
+        PartyVideo.stop()
     }
 
     private fun finish(event: PartyEvent) {
@@ -570,6 +572,7 @@ object PartyRepository {
             }
             "chat" -> PartyChat.receive(payload)
             "voice" -> PartyVoice.receive(payload)
+            "video" -> PartyVideo.receive(payload)
             "join_request" -> {
                 if (!sessionRealtimeDirect || !party.isHost) return
                 val joining = payload["member"]?.let { decode(it, PartyMember.serializer()) } ?: return
@@ -653,6 +656,7 @@ object PartyRepository {
             )
         }
         ignoredWaiting.remove(memberId)
+        PartyVideo.removeMember(memberId)
         if (name != null) _events.tryEmit(PartyEvent.MemberLeft(name))
     }
 
@@ -932,6 +936,12 @@ object PartyRepository {
         val activeChannel = channel ?: return
         if (_state.value.party?.id != partyId || !activeChannel.isConnected) return
         runCatching { activeChannel.send("voice", payload) }
+    }
+
+    internal suspend fun sendVideoBroadcast(partyId: String, payload: JsonObject) {
+        val activeChannel = channel ?: return
+        if (_state.value.party?.id != partyId || !activeChannel.isConnected) return
+        runCatching { activeChannel.send("video", payload) }
     }
 
     private fun realtimeRoomId(code: String): String = "$REALTIME_ROOM_PREFIX${normalizePartyCode(code)}"

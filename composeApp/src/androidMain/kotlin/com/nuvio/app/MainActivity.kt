@@ -86,6 +86,11 @@ open class MainActivity : AppCompatActivity() {
     ) { granted ->
         com.nuvio.app.features.party.PartyVoicePlatform.onPermissionResult(granted)
     }
+    private val cameraPermissionLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        com.nuvio.app.features.party.PartyVideoPlatform.onPermissionResult(granted)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (savedInstanceState == null) {
@@ -169,6 +174,9 @@ open class MainActivity : AppCompatActivity() {
         }
         com.nuvio.app.features.party.PartyVoicePlatform.initialize(applicationContext) {
             voicePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+        }
+        com.nuvio.app.features.party.PartyVideoPlatform.initialize(applicationContext) {
+            cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
         }
         DownloadsPlatformDownloader.initialize(applicationContext)
         DownloadsLiveStatusPlatform.initialize(applicationContext)

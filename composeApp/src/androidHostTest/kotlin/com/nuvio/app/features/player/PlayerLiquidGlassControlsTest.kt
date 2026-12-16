@@ -196,4 +196,114 @@ class PlayerLiquidGlassControlsTest {
         compose.onNodeWithContentDescription("Play").performClick()
         assertEquals(false, pausedState.value)
     }
+
+    @Test
+    fun qualityMenu_whenSupported_listsAutoAndResolutionsAndUpdatesSelection() {
+        val isAuto = mutableStateOf(true)
+        val selectedId = mutableStateOf<String?>(null)
+        val qualities = listOf(
+            VideoQualityOption(id = "0:0", label = "2160p", width = 3840, height = 2160, bitrate = 16_000_000),
+            VideoQualityOption(id = "0:1", label = "1080p", width = 1920, height = 1080, bitrate = 6_000_000),
+            VideoQualityOption(id = "0:2", label = "720p", width = 1280, height = 720, bitrate = 2_500_000),
+        )
+
+        compose.setContent {
+            NuvioTheme {
+                Box(Modifier.size(800.dp, 380.dp)) {
+                    PlayerControlsShell(
+                        title = "Orbital Horizon",
+                        streamTitle = "HLS Multi",
+                        providerName = "NavPlay",
+                        seasonNumber = null,
+                        episodeNumber = null,
+                        episodeTitle = null,
+                        playbackSnapshot = PlayerPlaybackSnapshot(
+                            isLoading = false,
+                            isPlaying = true,
+                            positionMs = 15_000L,
+                            durationMs = 300_000L,
+                            videoWidth = 1920,
+                            videoHeight = 1080,
+                        ),
+                        displayedPositionMs = 15_000L,
+                        metrics = PlayerLayoutMetrics.fromWidth(800.dp),
+                        resizeMode = PlayerResizeMode.Fit,
+                        isLocked = false,
+                        onLockToggle = {},
+                        onBack = {},
+                        onTogglePlayback = {},
+                        onSeekBack = {},
+                        onSeekForward = {},
+                        onResizeModeClick = {},
+                        onSpeedClick = {},
+                        onSubtitleClick = {},
+                        onAudioClick = {},
+                        videoQualities = qualities,
+                        isAutoVideoQuality = isAuto.value,
+                        selectedVideoQualityId = selectedId.value,
+                        onVideoQualitySelect = { id ->
+                            isAuto.value = id == null
+                            selectedId.value = id
+                        },
+                        onScrubChange = {},
+                        onScrubFinished = {},
+                        horizontalSafePadding = 0.dp,
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Auto").assertIsDisplayed().performClick()
+        compose.onNodeWithText("2160p").assertIsDisplayed()
+        compose.onNodeWithText("1080p").assertIsDisplayed().performClick()
+
+        assertEquals(false, isAuto.value)
+        assertEquals("0:1", selectedId.value)
+        compose.onNodeWithText("1080p").assertIsDisplayed()
+    }
+
+    @Test
+    fun qualityMenu_whenUnsupported_showsDefaultFallback() {
+        compose.setContent {
+            NuvioTheme {
+                Box(Modifier.size(800.dp, 380.dp)) {
+                    PlayerControlsShell(
+                        title = "Direct MKV",
+                        streamTitle = "Remux",
+                        providerName = "NavPlay",
+                        seasonNumber = null,
+                        episodeNumber = null,
+                        episodeTitle = null,
+                        playbackSnapshot = PlayerPlaybackSnapshot(
+                            isLoading = false,
+                            isPlaying = true,
+                            positionMs = 10_000L,
+                            durationMs = 120_000L,
+                        ),
+                        displayedPositionMs = 10_000L,
+                        metrics = PlayerLayoutMetrics.fromWidth(800.dp),
+                        resizeMode = PlayerResizeMode.Fit,
+                        isLocked = false,
+                        onLockToggle = {},
+                        onBack = {},
+                        onTogglePlayback = {},
+                        onSeekBack = {},
+                        onSeekForward = {},
+                        onResizeModeClick = {},
+                        onSpeedClick = {},
+                        onSubtitleClick = {},
+                        onAudioClick = {},
+                        videoQualities = emptyList(),
+                        onScrubChange = {},
+                        onScrubFinished = {},
+                        horizontalSafePadding = 0.dp,
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Default").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Video Quality").assertIsDisplayed()
+        compose.onNodeWithText("Quality switching isn’t supported by this stream; playing default quality.").assertIsDisplayed()
+    }
 }

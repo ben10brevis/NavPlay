@@ -35,12 +35,14 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
@@ -291,6 +293,10 @@ internal fun PlayerBottomToolbar(
     resizeMode: PlayerResizeMode,
     onSettingsClick: () -> Unit,
     settingsExpanded: Boolean,
+    qualityLabel: String = "Default",
+    qualityExpanded: Boolean = false,
+    qualitySupported: Boolean = false,
+    onQualityClick: (() -> Unit)? = null,
     onPartyClick: (() -> Unit)? = null,
     partyActive: Boolean = false,
     onInteraction: () -> Unit,
@@ -330,6 +336,17 @@ internal fun PlayerBottomToolbar(
                     onZoomClick()
                 },
             )
+            if (onQualityClick != null) {
+                PlayerQualityToolbarPill(
+                    label = qualityLabel,
+                    expanded = qualityExpanded,
+                    supported = qualitySupported,
+                    onClick = {
+                        onInteraction()
+                        onQualityClick()
+                    },
+                )
+            }
             if (onPartyClick != null) {
                 PlayerCapsuleIconHitTarget(
                     description = stringResource(Res.string.party_title),
@@ -351,6 +368,204 @@ internal fun PlayerBottomToolbar(
                     onInteraction()
                     onSettingsClick()
                 },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerQualityToolbarPill(
+    label: String,
+    expanded: Boolean,
+    supported: Boolean,
+    onClick: () -> Unit,
+) {
+    val contentColor = when {
+        expanded -> Color.White
+        supported -> Color.White.copy(alpha = 0.96f)
+        else -> Color.White.copy(alpha = 0.78f)
+    }
+    Row(
+        modifier = Modifier
+            .height(32.dp)
+            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.92f, maxTiltDegrees = 2f)
+            .clip(CircleShape)
+            .background(if (expanded) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f))
+            .border(
+                0.75.dp,
+                Color.White.copy(alpha = if (expanded) 0.34f else 0.14f),
+                CircleShape,
+            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.HighQuality,
+            contentDescription = stringResource(Res.string.compose_player_video_quality),
+            tint = contentColor,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.nuvioTypeScale.labelXs.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = contentColor,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
+internal fun QualityGlassMenu(
+    visible: Boolean,
+    qualities: List<VideoQualityOption>,
+    isAutoQuality: Boolean,
+    selectedQualityId: String?,
+    currentVideoHeight: Int,
+    onSelectQuality: (String?) -> Unit,
+    onDismiss: () -> Unit,
+    onInteraction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val supported = qualities.size >= 2
+    val accentColor = MaterialTheme.colorScheme.primary
+    val autoBaseLabel = stringResource(Res.string.compose_player_quality_auto_adaptive)
+    val autoDisplayLabel = if (currentVideoHeight > 0 && isAutoQuality) {
+        "$autoBaseLabel · ${currentVideoHeight}p"
+    } else {
+        autoBaseLabel
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(180)) + scaleIn(tween(200), initialScale = 0.92f),
+        exit = fadeOut(tween(140)) + scaleOut(tween(160), targetScale = 0.94f),
+        modifier = modifier,
+    ) {
+        LiquidGlassCapsule(
+            shape = RoundedCornerShape(22.dp),
+            dragMotionEnabled = false,
+            contentPadding = PaddingValues(14.dp),
+            modifier = Modifier.widthIn(min = 224.dp, max = 276.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.compose_player_video_quality),
+                        style = MaterialTheme.nuvioTypeScale.labelSm.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White.copy(alpha = 0.90f),
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(Res.string.compose_player_close),
+                        tint = Color.White.copy(alpha = 0.65f),
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                onInteraction()
+                                onDismiss()
+                            },
+                    )
+                }
+
+                if (supported) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        QualityOptionRow(
+                            label = autoDisplayLabel,
+                            selected = isAutoQuality || selectedQualityId == null,
+                            accentColor = accentColor,
+                            onClick = {
+                                onInteraction()
+                                onSelectQuality(null)
+                                onDismiss()
+                            },
+                        )
+                        qualities.forEach { option ->
+                            val selected = !isAutoQuality && option.id == selectedQualityId
+                            QualityOptionRow(
+                                label = option.label,
+                                selected = selected,
+                                accentColor = accentColor,
+                                onClick = {
+                                    onInteraction()
+                                    onSelectQuality(option.id)
+                                    onDismiss()
+                                },
+                            )
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        QualityOptionRow(
+                            label = stringResource(Res.string.compose_player_quality_default),
+                            selected = true,
+                            accentColor = accentColor,
+                            onClick = {
+                                onInteraction()
+                                onDismiss()
+                            },
+                        )
+                        Text(
+                            text = stringResource(Res.string.compose_player_quality_unsupported_note),
+                            style = MaterialTheme.nuvioTypeScale.labelXs.copy(
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                            ),
+                            color = Color.White.copy(alpha = 0.60f),
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QualityOptionRow(
+    label: String,
+    selected: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.nuvioTypeScale.labelSm.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                fontSize = 12.sp,
+            ),
+            color = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(16.dp),
             )
         }
     }

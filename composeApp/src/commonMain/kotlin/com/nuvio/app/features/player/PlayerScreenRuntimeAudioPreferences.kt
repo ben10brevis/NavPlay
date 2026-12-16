@@ -62,5 +62,7 @@ internal fun PlayerScreenRuntime.refreshAudioTracksIfChanged() {
     // The engine caches its track list, so the same instance means nothing changed.
     if (tracks !== audioTracks && tracks != audioTracks) {
         refreshTracks()
+    } else if (controller.getVideoQualities() != videoQualities) {
+        refreshVideoQualities()
     }
 }

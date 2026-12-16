@@ -130,6 +130,10 @@ internal fun PlayerControlsShell(
     onSpeedSelect: ((Float) -> Unit)? = null,
     onSubtitleClick: () -> Unit,
     onAudioClick: () -> Unit,
+    videoQualities: List<VideoQualityOption> = emptyList(),
+    isAutoVideoQuality: Boolean = true,
+    selectedVideoQualityId: String? = null,
+    onVideoQualitySelect: ((String?) -> Unit)? = null,
     onVideoSettingsClick: (() -> Unit)? = null,
     onSourcesClick: (() -> Unit)? = null,
     onEpisodesClick: (() -> Unit)? = null,
@@ -202,6 +206,16 @@ internal fun PlayerControlsShell(
     var timelineHeight by remember { mutableStateOf(0.dp) }
     var showPlaybackSettingsMenu by remember { mutableStateOf(false) }
     var showZoomMenu by remember { mutableStateOf(false) }
+    var showQualityMenu by remember { mutableStateOf(false) }
+    val qualityAutoLabel = stringResource(Res.string.compose_player_quality_auto)
+    val qualityDefaultLabel = stringResource(Res.string.compose_player_quality_default)
+    val qualityButtonLabel = resolveVideoQualityShortLabel(
+        options = videoQualities,
+        isAuto = isAutoVideoQuality,
+        selectedId = selectedVideoQualityId,
+        autoLabel = qualityAutoLabel,
+        defaultLabel = qualityDefaultLabel,
+    )
     val episodeLabel = remember(seasonNumber, episodeNumber, episodeTitle) {
         if (seasonNumber != null && episodeNumber != null) {
             if (episodeTitle.isNullOrBlank()) "S$seasonNumber E$episodeNumber"
@@ -381,6 +395,19 @@ internal fun PlayerControlsShell(
                         .windowInsetsPadding(playerTimelineBottomInsets(metrics))
                         .padding(horizontal = metrics.horizontalPadding),
                 ) {
+                    QualityGlassMenu(
+                        visible = showQualityMenu,
+                        qualities = videoQualities,
+                        isAutoQuality = isAutoVideoQuality,
+                        selectedQualityId = selectedVideoQualityId,
+                        currentVideoHeight = playbackSnapshot.videoHeight,
+                        onSelectQuality = { optionId -> onVideoQualitySelect?.invoke(optionId) },
+                        onDismiss = { showQualityMenu = false },
+                        onInteraction = onInteraction,
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .padding(bottom = 8.dp),
+                    )
                     ZoomGlassMenu(
                         visible = showZoomMenu,
                         resizeMode = resizeMode,
@@ -435,15 +462,18 @@ internal fun PlayerControlsShell(
                                 onSubtitleClick = {
                                     showPlaybackSettingsMenu = false
                                     showZoomMenu = false
+                                    showQualityMenu = false
                                     onSubtitleClick()
                                 },
                                 onAudioClick = {
                                     showPlaybackSettingsMenu = false
                                     showZoomMenu = false
+                                    showQualityMenu = false
                                     onAudioClick()
                                 },
                                 onZoomClick = {
                                     showPlaybackSettingsMenu = false
+                                    showQualityMenu = false
                                     showZoomMenu = !showZoomMenu
                                 },
                                 zoomExpanded = showZoomMenu,
@@ -451,13 +481,23 @@ internal fun PlayerControlsShell(
                                 resizeMode = resizeMode,
                                 onSettingsClick = {
                                     showZoomMenu = false
+                                    showQualityMenu = false
                                     showPlaybackSettingsMenu = !showPlaybackSettingsMenu
                                 },
                                 settingsExpanded = showPlaybackSettingsMenu,
+                                qualityLabel = qualityButtonLabel,
+                                qualityExpanded = showQualityMenu,
+                                qualitySupported = videoQualities.size >= 2,
+                                onQualityClick = {
+                                    showZoomMenu = false
+                                    showPlaybackSettingsMenu = false
+                                    showQualityMenu = !showQualityMenu
+                                },
                                 onPartyClick = onPartyClick?.let { partyClick ->
                                     {
                                         showPlaybackSettingsMenu = false
                                         showZoomMenu = false
+                                        showQualityMenu = false
                                         partyClick()
                                     }
                                 },
@@ -489,15 +529,18 @@ internal fun PlayerControlsShell(
                                 onSubtitleClick = {
                                     showPlaybackSettingsMenu = false
                                     showZoomMenu = false
+                                    showQualityMenu = false
                                     onSubtitleClick()
                                 },
                                 onAudioClick = {
                                     showPlaybackSettingsMenu = false
                                     showZoomMenu = false
+                                    showQualityMenu = false
                                     onAudioClick()
                                 },
                                 onZoomClick = {
                                     showPlaybackSettingsMenu = false
+                                    showQualityMenu = false
                                     showZoomMenu = !showZoomMenu
                                 },
                                 zoomExpanded = showZoomMenu,
@@ -505,13 +548,23 @@ internal fun PlayerControlsShell(
                                 resizeMode = resizeMode,
                                 onSettingsClick = {
                                     showZoomMenu = false
+                                    showQualityMenu = false
                                     showPlaybackSettingsMenu = !showPlaybackSettingsMenu
                                 },
                                 settingsExpanded = showPlaybackSettingsMenu,
+                                qualityLabel = qualityButtonLabel,
+                                qualityExpanded = showQualityMenu,
+                                qualitySupported = videoQualities.size >= 2,
+                                onQualityClick = {
+                                    showZoomMenu = false
+                                    showPlaybackSettingsMenu = false
+                                    showQualityMenu = !showQualityMenu
+                                },
                                 onPartyClick = onPartyClick?.let { partyClick ->
                                     {
                                         showPlaybackSettingsMenu = false
                                         showZoomMenu = false
+                                        showQualityMenu = false
                                         partyClick()
                                     }
                                 },
