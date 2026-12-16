@@ -22,6 +22,7 @@ internal data class JellyFrame(
     val glowY: Float = 0f,
     val glowOpacity: Float = 0f,
     val travelSpeed: Float = 0f,
+    val lensLift: Float = 0f,
 )
 
 @Stable
@@ -31,6 +32,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
     private val press = JellySpring(0.0, 900.0, 0.92)
     private val scaleX = JellySpring(1.0, 260.0, 0.65)
     private val scaleY = JellySpring(1.0, 260.0, 0.72)
+    private val lift = JellySpring(0.0, 320.0, 0.72)
     private val panel = JellySpring(0.0, 300.0, 1.0)
     private val distortionDamping = 18.0 / (2 * sqrt(240.0 * 0.9))
     private val trackY = JellySpring(0.0, 240.0 / 0.9, distortionDamping)
@@ -40,6 +42,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
     private var target = position.value
     private var pressTarget = 0.0
     private var shapeTarget = 1.0
+    private var liftTarget = 0.0
     private var releasePending = false
     private var downX = 0.0
     private var downY = 0.0
@@ -82,6 +85,10 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         val scaleDamping = 0.56 + smoothness * 0.34
         scaleX.updateParams(scaleStiffness, scaleDamping)
         scaleY.updateParams(scaleStiffness, (scaleDamping + 0.06).coerceAtMost(0.98))
+
+        val liftStiffness = 240.0 + speed * 360.0
+        val liftDamping = (0.60 + smoothness * 0.34).coerceIn(0.58, 0.96)
+        lift.updateParams(liftStiffness, liftDamping)
     }
 
     fun resize(width: Float, height: Float, count: Int) {
@@ -100,11 +107,14 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         if (index >= 0) target = nextTarget
         releasePending = true
         pressTarget = 0.0
-        // Fluid iOS 27 optical lens swell when jumping across tabs (peaks during travel, settles back to 1.0)
-        shapeTarget = if (distance > 0.15 && motionIntensity > 0.05) {
-            1.0 + (0.14 * motionIntensity * (distance.coerceAtMost(2.0) / 2.0))
+        // Fluid iOS 27 optical lens swell & lift when jumping across tabs (peaks during travel, settles back cleanly)
+        val travelFraction = (distance.coerceAtMost(2.0) / 2.0)
+        if (distance > 0.15 && motionIntensity > 0.05) {
+            shapeTarget = 1.0 + (0.22 * motionIntensity * travelFraction)
+            liftTarget = (0.88 * motionIntensity * travelFraction).coerceIn(0.0, 1.0)
         } else {
-            1.0
+            shapeTarget = 1.0
+            liftTarget = 0.0
         }
         running = true
     }
@@ -121,7 +131,8 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         dragging = true
         releasePending = false
         pressTarget = 1.0
-        shapeTarget = 1.0 + 0.24 * motionIntensity
+        shapeTarget = 1.0 + 0.28 * motionIntensity
+        liftTarget = 1.0 * motionIntensity
         panel.velocity = 0.0
         running = true
     }
@@ -167,10 +178,12 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
             releasePending = false
             pressTarget = 0.0
             shapeTarget = 1.0
+            liftTarget = 0.0
         }
         press.advance(pressTarget, delta)
         scaleX.advance(shapeTarget, delta)
         scaleY.advance(shapeTarget, delta)
+        lift.advance(liftTarget, delta)
         trackPress.advance(if (dragging) 1.0 + 0.025 * motionIntensity else 1.0, delta)
         glow.advance(if (dragging) 1.0 else 0.0, delta)
         if (!dragging) {
@@ -180,7 +193,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         }
         publish()
         running = dragging || releasePending || !position.isAtRest(target) || !velocity.isAtRest(0.0) ||
-            !press.isAtRest(0.0) || !scaleX.isAtRest(1.0) || !scaleY.isAtRest(1.0) ||
+            !press.isAtRest(0.0) || !scaleX.isAtRest(1.0) || !scaleY.isAtRest(1.0) || !lift.isAtRest(0.0) ||
             !panel.isAtRest(0.0) || !trackY.isAtRest(0.0) || !trackX.isAtRest(1.0) ||
             !trackPress.isAtRest(1.0) || !glow.isAtRest(0.0)
     }
@@ -191,6 +204,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         val speed = (velocity.value / 10.0) * (0.35 + 0.65 * motionIntensity)
         val travelMagnitude = abs(position.velocity).coerceIn(0.0, 12.0) / 12.0
         val travelStretch = travelMagnitude * 0.14 * motionIntensity
+        val activeLift = (lift.value + travelMagnitude * 0.24 * motionIntensity).coerceIn(0.0, 1.25).toFloat()
         frame = JellyFrame(
             position = position.value.toFloat(),
             pillScaleX = (scaleX.value * (1.0 + travelStretch) / (1 - (speed * 0.55).coerceIn(-0.18, 0.18))).toFloat(),
@@ -204,6 +218,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
             glowY = downY.toFloat(),
             glowOpacity = glow.value.toFloat().coerceIn(0f, 1f),
             travelSpeed = (position.velocity / 12.0).toFloat().coerceIn(-1f, 1f),
+            lensLift = activeLift,
         )
     }
 }

@@ -28,6 +28,8 @@ import org.jetbrains.compose.resources.getString
 
 private const val KEY_HAD_ACCOUNT_SESSION = "had_account_session"
 private const val KEY_SIGNED_OUT_NOTICE = "signed_out_notice"
+private const val KEY_CACHED_ACCOUNT_USER_ID = "cached_account_user_id"
+private const val KEY_CACHED_ACCOUNT_EMAIL = "cached_account_email"
 
 object AuthRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -58,6 +60,25 @@ object AuthRepository {
                 email = null,
                 isAnonymous = true,
             )
+        } else {
+            val cachedSessionUser = runCatching { SupabaseProvider.client.auth.currentSessionOrNull()?.user }.getOrNull()
+            if (cachedSessionUser != null && cachedSessionUser.id.isNotBlank()) {
+                saveCachedAccount(cachedSessionUser.id, cachedSessionUser.email)
+                _state.value = AuthState.Authenticated(
+                    userId = cachedSessionUser.id,
+                    email = cachedSessionUser.email,
+                    isAnonymous = false,
+                )
+            } else if (AuthStorage.loadFlag(KEY_HAD_ACCOUNT_SESSION)) {
+                val cachedUserId = AuthStorage.loadString(KEY_CACHED_ACCOUNT_USER_ID)?.trim().orEmpty()
+                if (cachedUserId.isNotEmpty()) {
+                    _state.value = AuthState.Authenticated(
+                        userId = cachedUserId,
+                        email = AuthStorage.loadString(KEY_CACHED_ACCOUNT_EMAIL),
+                        isAnonymous = false,
+                    )
+                }
+            }
         }
 
         sessionStatusJob = scope.launch {
@@ -72,37 +93,64 @@ object AuthRepository {
                     when (status) {
                         is SessionStatus.Authenticated -> {
                             val user = status.session.user
-                            val userId = user?.id.orEmpty()
-                            if (!validateRemoteSession(userId)) return@collect
-                            AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, true)
-                            AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
-                            _state.value = AuthState.Authenticated(
-                                userId = userId,
-                                email = user?.email,
-                                isAnonymous = false,
-                            )
+                            val userId = user?.id.orEmpty().ifBlank {
+                                AuthStorage.loadString(KEY_CACHED_ACCOUNT_USER_ID).orEmpty()
+                            }
+                            val email = user?.email ?: AuthStorage.loadString(KEY_CACHED_ACCOUNT_EMAIL)
+                            if (userId.isNotBlank()) {
+                                AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, true)
+                                AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
+                                saveCachedAccount(userId, email)
+                                _state.value = AuthState.Authenticated(
+                                    userId = userId,
+                                    email = email,
+                                    isAnonymous = false,
+                                )
+                                validateRemoteSession(userId)
+                            }
                         }
                         is SessionStatus.NotAuthenticated -> {
-                            if (AuthStorage.loadFlag(KEY_HAD_ACCOUNT_SESSION)) {
-                                resetAfterLostSession()
+                            if (status.isSignOut) {
+                                if (AuthStorage.loadFlag(KEY_HAD_ACCOUNT_SESSION)) {
+                                    resetAfterLostSession()
+                                } else {
+                                    _state.value = AuthState.Unauthenticated
+                                }
+                            } else if (AuthStorage.loadFlag(KEY_HAD_ACCOUNT_SESSION)) {
+                                // Supabase can briefly emit NotAuthenticated(isSignOut=false) on cold wake
+                                // or while restoring/refreshing a persisted session. Attempt recovery before
+                                // clearing local auth so we never transiently sign out then re-sign in.
+                                handleTransientNotAuthenticated()
                             } else {
                                 _state.value = AuthState.Unauthenticated
                             }
                         }
                         is SessionStatus.Initializing -> {
-                            if (AuthStorage.loadAnonymousUserId() == null) {
+                            if (AuthStorage.loadAnonymousUserId() == null && _state.value !is AuthState.Authenticated) {
                                 _state.value = AuthState.Loading
                             }
                         }
                         is SessionStatus.RefreshFailure -> {
-                            // Do not hang indefinitely in Loading if a stored session fails to refresh at startup.
+                            // Keep cached authenticated state across transient refresh failures (e.g. offline/background wake).
                             val cachedUser = runCatching { SupabaseProvider.client.auth.currentSessionOrNull()?.user }.getOrNull()
                             if (cachedUser != null && cachedUser.id.isNotBlank()) {
+                                saveCachedAccount(cachedUser.id, cachedUser.email)
                                 _state.value = AuthState.Authenticated(
                                     userId = cachedUser.id,
                                     email = cachedUser.email,
                                     isAnonymous = false,
                                 )
+                            } else if (_state.value !is AuthState.Authenticated && AuthStorage.loadFlag(KEY_HAD_ACCOUNT_SESSION)) {
+                                val cachedUserId = AuthStorage.loadString(KEY_CACHED_ACCOUNT_USER_ID)?.trim().orEmpty()
+                                if (cachedUserId.isNotEmpty()) {
+                                    _state.value = AuthState.Authenticated(
+                                        userId = cachedUserId,
+                                        email = AuthStorage.loadString(KEY_CACHED_ACCOUNT_EMAIL),
+                                        isAnonymous = false,
+                                    )
+                                } else if (_state.value is AuthState.Loading) {
+                                    _state.value = AuthState.Unauthenticated
+                                }
                             } else if (_state.value is AuthState.Loading) {
                                 _state.value = AuthState.Unauthenticated
                             }
@@ -111,7 +159,7 @@ object AuthRepository {
                 }
             }.onFailure { e ->
                 if (e is CancellationException) throw e
-                log.e(e) { "Auth session status collection failed; falling back to unauthenticated" }
+                log.e(e) { "Auth session status collection failed; preserving cached state if available" }
                 if (_state.value is AuthState.Loading) {
                     _state.value = AuthState.Unauthenticated
                 }
@@ -119,15 +167,98 @@ object AuthRepository {
         }
     }
 
+    private fun saveCachedAccount(userId: String, email: String?) {
+        if (userId.isBlank()) return
+        AuthStorage.saveString(KEY_CACHED_ACCOUNT_USER_ID, userId)
+        AuthStorage.saveString(KEY_CACHED_ACCOUNT_EMAIL, email)
+    }
+
+    private fun clearCachedAccount() {
+        AuthStorage.saveString(KEY_CACHED_ACCOUNT_USER_ID, null)
+        AuthStorage.saveString(KEY_CACHED_ACCOUNT_EMAIL, null)
+    }
+
+    private suspend fun handleTransientNotAuthenticated() {
+        val recovered = runCatching {
+            refreshMutex.withLock {
+                val auth = SupabaseProvider.client.auth
+                if (auth.currentSessionOrNull() == null) {
+                    runCatching { auth.loadFromStorage() }
+                }
+                val session = auth.currentSessionOrNull()
+                if (session != null) {
+                    val user = session.user
+                    val userId = user?.id.orEmpty().ifBlank {
+                        AuthStorage.loadString(KEY_CACHED_ACCOUNT_USER_ID).orEmpty()
+                    }
+                    val email = user?.email ?: AuthStorage.loadString(KEY_CACHED_ACCOUNT_EMAIL)
+                    if (userId.isNotBlank()) {
+                        saveCachedAccount(userId, email)
+                        _state.value = AuthState.Authenticated(
+                            userId = userId,
+                            email = email,
+                            isAnonymous = false,
+                        )
+                    }
+                    return@withLock true
+                }
+                false
+            }
+        }.getOrElse { e ->
+            if (e is CancellationException) throw e
+            false
+        }
+        if (recovered) return
+
+        if (SupabaseProvider.client.auth.currentSessionOrNull() == null) {
+            resetAfterLostSession()
+        }
+    }
+
+    suspend fun ensureSessionFreshOnForeground() {
+        val current = _state.value as? AuthState.Authenticated ?: return
+        if (current.isAnonymous) return
+        runCatching {
+            refreshMutex.withLock {
+                val auth = SupabaseProvider.client.auth
+                val session = auth.currentSessionOrNull()
+                if (session == null) {
+                    auth.loadFromStorage()
+                }
+                val loaded = auth.currentSessionOrNull() ?: return@withLock
+                val tokenBefore = loaded.accessToken
+                runCatching { auth.retrieveUserForCurrentSession(false) }
+                    .onFailure { e ->
+                        if (e is CancellationException) throw e
+                        if (e.isJwtExpiredError() || e.findCause<RestException>()?.statusCode == 401) {
+                            val tokenAfter = auth.currentSessionOrNull()?.accessToken
+                            if (tokenAfter != null && tokenAfter != tokenBefore) return@onFailure
+                            runCatching { auth.refreshCurrentSession() }.onFailure { refreshErr ->
+                                if (refreshErr is CancellationException) throw refreshErr
+                                if (refreshErr.isInvalidRefreshError() || refreshErr.isDeletedAccountError()) {
+                                    clearLocalSessionAfterRemoteInvalidation()
+                                }
+                            }
+                        }
+                    }
+            }
+        }
+    }
+
     private suspend fun validateRemoteSession(userId: String): Boolean {
         if (userId.isBlank() || validatedRemoteUserId == userId) return true
 
+        val tokenBefore = runCatching { SupabaseProvider.client.auth.currentSessionOrNull()?.accessToken }.getOrNull()
         return runCatching {
             SupabaseProvider.client.auth.retrieveUserForCurrentSession(false)
             validatedRemoteUserId = userId
             true
         }.getOrElse { e ->
-            val invalid = if (e.isJwtExpiredError()) refreshRejected() else e.isInvalidSessionError()
+            val invalid = if (e.isJwtExpiredError() || e.findCause<RestException>()?.statusCode == 401) {
+                refreshRejected(tokenBefore)
+            } else {
+                e.isInvalidSessionError()
+            }
             if (invalid) {
                 log.w(e) { "Stored Supabase session no longer belongs to an active account; clearing local auth" }
                 clearLocalSessionAfterRemoteInvalidation()
@@ -182,6 +313,7 @@ object AuthRepository {
             AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, true)
             AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
             validatedRemoteUserId = user.id
+            saveCachedAccount(user.id, user.email ?: trimmedEmail)
             _state.value = AuthState.Authenticated(
                 userId = user.id,
                 email = user.email ?: trimmedEmail,
@@ -214,6 +346,7 @@ object AuthRepository {
         val user = SupabaseProvider.client.auth.currentSessionOrNull()?.user
         if (user != null) {
             validatedRemoteUserId = user.id
+            saveCachedAccount(user.id, user.email ?: trimmedEmail)
             _state.value = AuthState.Authenticated(
                 userId = user.id,
                 email = user.email ?: trimmedEmail,
@@ -234,6 +367,7 @@ object AuthRepository {
         val anonymousClear = runCatching { AuthStorage.clearAnonymousUserId() }
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
         AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
+        clearCachedAccount()
         validatedRemoteUserId = null
         val remoteSignOut = if (wasAnonymous) {
             Result.success(Unit)
@@ -273,6 +407,7 @@ object AuthRepository {
         _error.value = null
         val anonymousClear = runCatching { AuthStorage.clearAnonymousUserId() }
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
+        clearCachedAccount()
         validatedRemoteUserId = null
         val sessionClear = runCatching { SupabaseProvider.client.auth.clearSession() }
         _state.value = AuthState.Unauthenticated
@@ -293,7 +428,12 @@ object AuthRepository {
     }
 
     suspend fun signOutIfSessionInvalid(error: Throwable, source: String): Boolean {
-        val invalid = if (error.isJwtExpiredError()) refreshRejected() else error.isDeletedAccountError()
+        val tokenBefore = runCatching { SupabaseProvider.client.auth.currentSessionOrNull()?.accessToken }.getOrNull()
+        val invalid = if (error.isJwtExpiredError() || error.findCause<RestException>()?.statusCode == 401) {
+            refreshRejected(tokenBefore)
+        } else {
+            error.isDeletedAccountError()
+        }
         if (!invalid) return false
 
         log.w(error) { "$source failed because the current Supabase account/session is no longer valid; clearing local auth" }
@@ -301,7 +441,11 @@ object AuthRepository {
         return true
     }
 
-    private suspend fun refreshRejected(): Boolean = refreshMutex.withLock {
+    private suspend fun refreshRejected(tokenBefore: String? = null): Boolean = refreshMutex.withLock {
+        val currentToken = runCatching { SupabaseProvider.client.auth.currentSessionOrNull()?.accessToken }.getOrNull()
+        if (tokenBefore != null && currentToken != null && currentToken != tokenBefore) {
+            return@withLock false
+        }
         try {
             SupabaseProvider.client.auth.refreshCurrentSession()
             false
@@ -309,12 +453,13 @@ object AuthRepository {
             throw e
         } catch (e: Throwable) {
             log.w(e) { "Supabase session refresh failed" }
-            e.isInvalidRefreshError()
+            e.isInvalidRefreshError() || e.isDeletedAccountError()
         }
     }
 
     private suspend fun clearLocalSessionAfterRemoteInvalidation() {
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
+        clearCachedAccount()
         runCatching {
             SupabaseProvider.client.auth.clearSession()
         }.onFailure { e ->
@@ -326,6 +471,7 @@ object AuthRepository {
     private suspend fun resetAfterLostSession() {
         val notice = runCatching { getString(Res.string.auth_notice_signed_out) }.getOrNull()
         AuthStorage.clearAnonymousUserId()
+        clearCachedAccount()
         validatedRemoteUserId = null
         val localCleanup = runCatching { LocalAccountDataCleaner.wipe() }
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
@@ -341,6 +487,7 @@ object AuthRepository {
         _error.value = null
         SupabaseProvider.client.functions.invoke("delete-account")
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
+        clearCachedAccount()
         SupabaseProvider.client.auth.signOut()
         validatedRemoteUserId = null
         try {
@@ -399,6 +546,7 @@ object AuthRepository {
             val user = SupabaseProvider.client.auth.currentSessionOrNull()?.user
             if (user != null) {
                 validatedRemoteUserId = user.id
+                saveCachedAccount(user.id, user.email)
                 _state.value = AuthState.Authenticated(
                     userId = user.id,
                     email = user.email,

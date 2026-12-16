@@ -59,8 +59,8 @@ fun NuvioLoadingIndicator(
                         val end = lerp(1f, 100f, LoadingEasing.transform((currentFrame / 50f).coerceIn(0f, 1f)))
                         drawArc(
                             brush = brush,
-                            startAngle = -90f + currentFrame / 60f * 363f + start * 3.6f,
-                            sweepAngle = (end - start) * 3.6f,
+                            startAngle = -90f + currentFrame / 60f * 360f + start * 3.6f,
+                            sweepAngle = (end - start).coerceAtLeast(6f) * 3.6f,
                             useCenter = false,
                             topLeft = topLeft,
                             size = arcSize,

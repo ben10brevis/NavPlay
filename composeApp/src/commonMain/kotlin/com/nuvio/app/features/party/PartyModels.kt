@@ -203,6 +203,7 @@ internal fun partyErrorOf(code: String?): PartyError? = when (code) {
     else -> PartyError.Network
 }
 
+@Serializable
 data class ActiveParty(
     val id: String,
     val code: String,

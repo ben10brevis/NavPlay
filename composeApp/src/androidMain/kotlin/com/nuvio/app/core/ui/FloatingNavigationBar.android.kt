@@ -1,6 +1,7 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -17,15 +18,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -46,11 +52,13 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.glass.GlassBarSurface
 import com.nuvio.app.core.ui.glass.GlassMaterialMode
 import com.nuvio.app.core.ui.glass.GlassMorphGeometry
+import com.nuvio.app.core.ui.glass.activeLiquidLensEffect
 import com.nuvio.app.core.ui.jelly.JellyMotion
 import com.nuvio.app.core.ui.jelly.JellyTabRow
 import com.nuvio.app.core.ui.jelly.JellyTabTargets
 import com.nuvio.app.core.ui.jelly.drawJellyGlow
 import com.nuvio.app.core.ui.jelly.drawJellyPill
+import com.nuvio.app.core.ui.jelly.jellyLensVerticalOutsetDp
 import com.nuvio.app.core.ui.jelly.jellyPillPath
 import com.nuvio.app.core.ui.jelly.jellyTabLabelHeight
 import dev.chrisbanes.haze.HazeState
@@ -155,12 +163,59 @@ internal actual fun FloatingNavigationBar(
         if (appearance.navBarDynamicIslandEnabled && !compactSize && items.size >= 2) {
             val detachedItem = items.firstOrNull { it.isSearch } ?: items.last()
             val mainItems = items.filterNot { it === detachedItem }
+            var searchOrbPressed by remember { mutableStateOf(false) }
+            var searchOrbDragOffsetPx by remember { mutableStateOf(Offset.Zero) }
+            val motionBoost = if (appearance.animationsEnabled) lg.animationIntensity.coerceIn(0f, 1f) else 0f
+            val searchOrbScale by animateFloatAsState(
+                targetValue = if (searchOrbPressed) 1f + 0.22f * motionBoost else 1f,
+                animationSpec = spring(dampingRatio = 0.44f, stiffness = 340f),
+                label = "search_orb_scale",
+            )
+            val animatedSearchOrbDrag by animateOffsetAsState(
+                targetValue = if (searchOrbPressed) searchOrbDragOffsetPx else Offset.Zero,
+                animationSpec = spring(dampingRatio = 0.50f, stiffness = 420f),
+                label = "search_orb_drag",
+            )
+            val searchOrbGlow by animateFloatAsState(
+                targetValue = if (searchOrbPressed) 1f else if (detachedItem.selected) 0.52f else 0f,
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                label = "search_orb_glow",
+            )
 
             Box(
                 modifier = Modifier
                     .widthIn(max = maxBarWidth)
                     .fillMaxWidth()
-                    .height(expandedTrackHeight),
+                    .height(expandedTrackHeight)
+                    .drawBehind {
+                        val t = expandFractionState.value.coerceIn(0f, 1f)
+                        val orbGlowStrength = searchOrbGlow * t
+                        if (useGlass && orbGlowStrength > 0.01f) {
+                            val totalW = size.width
+                            val totalH = size.height
+                            val sideInset = collapseShrinkInsetPx * (1f - t)
+                            val topInset = (totalH - collapsedHeightPx).coerceAtLeast(0f) * (1f - t)
+                            val currentH = (totalH - topInset).coerceAtLeast(1f)
+                            val leftEdge = sideInset
+                            val rightEdge = (totalW - sideInset).coerceAtLeast(leftEdge + currentH)
+                            val orbCenterX = (if (!isRtl) rightEdge - currentH * 0.5f else leftEdge + currentH * 0.5f) + animatedSearchOrbDrag.x
+                            val orbCenterY = topInset + currentH * 0.5f + animatedSearchOrbDrag.y
+                            val bloomRadius = currentH * (1.05f + 0.35f * (searchOrbScale - 1f) / 0.22f)
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = (0.34f * orbGlowStrength).coerceIn(0f, 0.42f)),
+                                        accentColor.copy(alpha = (0.28f * orbGlowStrength).coerceIn(0f, 0.38f)),
+                                        Color.Transparent,
+                                    ),
+                                    center = Offset(orbCenterX, orbCenterY),
+                                    radius = bloomRadius.coerceAtLeast(1f),
+                                ),
+                                center = Offset(orbCenterX, orbCenterY),
+                                radius = bloomRadius.coerceAtLeast(1f),
+                            )
+                        }
+                    },
             ) {
                 GlassBarSurface(
                     hazeState = hazeState,
@@ -185,27 +240,42 @@ internal actual fun FloatingNavigationBar(
                         val overlapSmooth = overlapT * overlapT * (3f - 2f * overlapT)
                         val wave = sin(t * PI).toFloat()
                         val blendK = if (t <= 0.002f || t >= 0.998f) 0f else wave * wave * 16f * dens
+                        val orbBoostPx = (detachedW * (searchOrbScale - 1f) * 0.5f) * t
+                        val orbDragX = animatedSearchOrbDrag.x * t
+                        val orbDragY = animatedSearchOrbDrag.y * t
 
                         if (!isRtl) {
                             val detachedLeft = rightEdge - detachedW
                             val mainRightBase = (detachedLeft - gapPx).coerceAtLeast(leftEdge + currentH)
                             val mainRight = mainRightBase + (rightEdge - mainRightBase) * overlapSmooth
+                            val orbRect = Rect(
+                                left = detachedLeft - orbBoostPx + orbDragX,
+                                top = topInset - orbBoostPx + orbDragY,
+                                right = rightEdge + orbBoostPx + orbDragX,
+                                bottom = totalH + orbBoostPx + orbDragY,
+                            )
                             GlassMorphGeometry(
                                 cornerRadiusPx = radius,
                                 shape1 = Rect(leftEdge, topInset, mainRight, totalH),
-                                shape2 = Rect(detachedLeft, topInset, rightEdge, totalH),
-                                radius2Px = radius,
+                                shape2 = orbRect,
+                                radius2Px = (radius + orbBoostPx).coerceAtMost(orbRect.height * 0.5f),
                                 blendKPx = blendK,
                             )
                         } else {
                             val detachedRight = leftEdge + detachedW
                             val mainLeftBase = (detachedRight + gapPx).coerceAtMost(rightEdge - currentH)
                             val mainLeft = mainLeftBase - (mainLeftBase - leftEdge) * overlapSmooth
+                            val orbRect = Rect(
+                                left = leftEdge - orbBoostPx + orbDragX,
+                                top = topInset - orbBoostPx + orbDragY,
+                                right = detachedRight + orbBoostPx + orbDragX,
+                                bottom = totalH + orbBoostPx + orbDragY,
+                            )
                             GlassMorphGeometry(
                                 cornerRadiusPx = radius,
                                 shape1 = Rect(mainLeft, topInset, rightEdge, totalH),
-                                shape2 = Rect(leftEdge, topInset, detachedRight, totalH),
-                                radius2Px = radius,
+                                shape2 = orbRect,
+                                radius2Px = (radius + orbBoostPx).coerceAtMost(orbRect.height * 0.5f),
                                 blendKPx = blendK,
                             )
                         }
@@ -230,7 +300,36 @@ internal actual fun FloatingNavigationBar(
                         )
                         JellyFloatingBarPill(
                             items = listOf(detachedItem),
-                            modifier = Modifier,
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    scaleX = searchOrbScale
+                                    scaleY = searchOrbScale
+                                    translationX = animatedSearchOrbDrag.x
+                                    translationY = animatedSearchOrbDrag.y
+                                }
+                                .pointerInput(motionBoost, density) {
+                                    val maxDragPx = 14.dp.toPx()
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                        searchOrbPressed = true
+                                        searchOrbDragOffsetPx = Offset.Zero
+                                        try {
+                                            while (true) {
+                                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                                if (!change.pressed || event.changes.count { it.pressed } > 1) break
+                                                val raw = (change.position - down.position) * 0.36f
+                                                searchOrbDragOffsetPx = Offset(
+                                                    x = raw.x.coerceIn(-maxDragPx, maxDragPx),
+                                                    y = raw.y.coerceIn(-maxDragPx, maxDragPx),
+                                                )
+                                            }
+                                        } finally {
+                                            searchOrbPressed = false
+                                            searchOrbDragOffsetPx = Offset.Zero
+                                        }
+                                    }
+                                },
                             labelFractionProvider = { 0f },
                             compactSize = compactSize,
                             iconSize = iconSize,
@@ -445,71 +544,105 @@ private fun JellyFloatingBarPill(
                             GlassBarSurface(hazeState, Modifier.matchParentSize(), glowStrength)
                         }
                     }
-                    Box(
-                        Modifier.matchParentSize().drawWithContent {
-                            if (selectedIndex >= 0) {
-                                clipPath(
-                                    jellyPillPath(
-                                        frame = motion.frame,
-                                        count = items.size,
-                                        cornerRatio = lg.navbarCornerRadius,
-                                        verticalOutsetDp = if (useGlass) 1.5f * lg.activeLensIntensity else 0f,
-                                    ),
-                                    ClipOp.Difference,
-                                ) {
-                                    this@drawWithContent.drawContent()
-                                }
-                            } else {
-                                drawContent()
-                            }
-                        },
-                    ) {
-                        JellyTabRow(
-                            items = items,
-                            labelHeight = labelHeight,
-                            labelFraction = 1f,
-                            motion = motion,
-                            active = false,
-                            iconSize = iconSize,
-                            compactSize = compactSize,
-                            modifier = Modifier.matchParentSize(),
-                            labelFractionProvider = labelFractionProvider,
-                            activeAccentColor = accentColor,
-                        )
+                    val verticalOutsetProvider: () -> Float = {
+                        jellyLensVerticalOutsetDp(motion.frame, useGlass, lg.activeLensIntensity)
                     }
-                    if (selectedIndex >= 0) {
-                        Box(
-                            Modifier.matchParentSize()
-                                .clearAndSetSemantics {}
-                                .drawWithContent {
-                                    drawJellyPill(
-                                        frame = motion.frame,
-                                        count = items.size,
-                                        surfaceColor = selectedSurface,
-                                        glowColor = accentColor.copy(alpha = accentColor.alpha * glowStrength),
-                                        glassEnabled = useGlass,
-                                        isLightMode = isLightMode,
-                                        lensIntensity = lg.activeLensIntensity,
-                                        lensGlow = lg.activeLensGlow,
-                                        edgeGlow = lg.edgeGlow,
-                                        refraction = lg.refraction,
-                                        glassStrength = lg.glassStrength,
-                                        cornerRatio = lg.navbarCornerRadius,
-                                    ) { drawContent() }
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .activeLiquidLensEffect(
+                                enabled = useGlass && selectedIndex >= 0 && items.size > 1,
+                                lensRectProvider = { widthPx, heightPx, d ->
+                                    val count = items.size.coerceAtLeast(1)
+                                    val inset = 4f * d
+                                    val tabW = ((widthPx - 2f * inset) / count).coerceAtLeast(1f)
+                                    val itemH = (heightPx - 2f * inset).coerceAtLeast(1f)
+                                    val f = motion.frame
+                                    val cx = inset + (f.position + 0.5f) * tabW
+                                    val hw = (tabW * f.pillScaleX * 0.5f + 2f * d).coerceAtLeast(1f)
+                                    val hh = (itemH * f.pillScaleY * 0.5f + verticalOutsetProvider() * d).coerceAtLeast(1f)
+                                    val cy = heightPx * 0.5f
+                                    Rect(cx - hw, cy - hh, cx + hw, cy + hh)
                                 },
+                                cornerRadiusPxProvider = { rect, d ->
+                                    val maxR = kotlin.math.min(rect.width, rect.height) * 0.5f
+                                    val minR = kotlin.math.min(10f * d, maxR)
+                                    minR + (maxR - minR) * lg.navbarCornerRadius.coerceIn(0f, 1f)
+                                },
+                                liftAmountProvider = { motion.frame.lensLift },
+                                travelSpeedProvider = { motion.frame.travelSpeed },
+                                refractionStrength = lg.refraction,
+                                specStrength = lg.edgeGlow,
+                                glowColor = accentColor.copy(alpha = accentColor.alpha * glowStrength),
+                                isLightMode = isLightMode,
+                            ),
+                    ) {
+                        Box(
+                            Modifier.matchParentSize().drawWithContent {
+                                if (selectedIndex >= 0) {
+                                    clipPath(
+                                        jellyPillPath(
+                                            frame = motion.frame,
+                                            count = items.size,
+                                            cornerRatio = lg.navbarCornerRadius,
+                                            verticalOutsetDp = verticalOutsetProvider(),
+                                        ),
+                                        ClipOp.Difference,
+                                    ) {
+                                        this@drawWithContent.drawContent()
+                                    }
+                                } else {
+                                    drawContent()
+                                }
+                            },
                         ) {
                             JellyTabRow(
                                 items = items,
                                 labelHeight = labelHeight,
                                 labelFraction = 1f,
                                 motion = motion,
-                                active = true,
+                                active = false,
                                 iconSize = iconSize,
                                 compactSize = compactSize,
                                 modifier = Modifier.matchParentSize(),
                                 labelFractionProvider = labelFractionProvider,
                                 activeAccentColor = accentColor,
                             )
+                        }
+                        if (selectedIndex >= 0) {
+                            Box(
+                                Modifier.matchParentSize()
+                                    .clearAndSetSemantics {}
+                                    .drawWithContent {
+                                        drawJellyPill(
+                                            frame = motion.frame,
+                                            count = items.size,
+                                            surfaceColor = selectedSurface,
+                                            glowColor = accentColor.copy(alpha = accentColor.alpha * glowStrength),
+                                            glassEnabled = useGlass,
+                                            isLightMode = isLightMode,
+                                            lensIntensity = lg.activeLensIntensity,
+                                            lensGlow = lg.activeLensGlow,
+                                            edgeGlow = lg.edgeGlow,
+                                            refraction = lg.refraction,
+                                            glassStrength = lg.glassStrength,
+                                            cornerRatio = lg.navbarCornerRadius,
+                                        ) { drawContent() }
+                                    },
+                            ) {
+                                JellyTabRow(
+                                    items = items,
+                                    labelHeight = labelHeight,
+                                    labelFraction = 1f,
+                                    motion = motion,
+                                    active = true,
+                                    iconSize = iconSize,
+                                    compactSize = compactSize,
+                                    modifier = Modifier.matchParentSize(),
+                                    labelFractionProvider = labelFractionProvider,
+                                    activeAccentColor = accentColor,
+                                )
+                            }
                         }
                     }
                     JellyTabTargets(

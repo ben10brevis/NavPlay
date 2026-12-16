@@ -99,6 +99,7 @@ import com.nuvio.app.core.ui.TrackingListPickerDialog
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import com.nuvio.app.core.ui.rememberHeroStretchState
+import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.nuvio.app.features.details.components.DetailActions
@@ -1141,8 +1142,14 @@ fun MetaDetailsScreen(
                         metaScreenSettingsUiState.items.any { it.key == key && it.enabled }
                     }
 
+                    val detailsHazeState = rememberHazeState()
                     Box(modifier = Modifier.fillMaxSize()) {
-                        Box(Modifier.fillMaxSize().detailsContentReveal(metaScreenSettingsUiState.posterTransitionEnabled)) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .hazeSource(state = detailsHazeState)
+                                .detailsContentReveal(metaScreenSettingsUiState.posterTransitionEnabled),
+                        ) {
                             if (useTabletLayout) {
                                 TabletDetailBackdrop(
                                     meta = meta,
@@ -1364,29 +1371,31 @@ fun MetaDetailsScreen(
                             }
                         }
 
-                        DetailHeaderOverlay(
-                            meta = meta,
-                            isSaved = isSaved,
-                            isHeroCollapsed = isHeroCollapsed,
-                            backgroundColor = dominantBackdropColor.takeIf { dominantColorEnabled },
-                            headerBackground = if (cinematicBackground) {
-                                {
-                                    CinematicHeaderBackdrop(
-                                        image = cinematicBackdrop,
-                                        screenHeight = screenHeight,
-                                        alignment = if (useTabletLayout) {
-                                            TabletArtworkBackdropAlignment
-                                        } else {
-                                            Alignment.Center
-                                        },
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                            onBack = onBackFromDetails,
-                            onToggleSaved = toggleSaved,
-                        )
+                        CompositionLocalProvider(LocalNavPlayHazeState provides detailsHazeState) {
+                            DetailHeaderOverlay(
+                                meta = meta,
+                                isSaved = isSaved,
+                                isHeroCollapsed = isHeroCollapsed,
+                                backgroundColor = dominantBackdropColor.takeIf { dominantColorEnabled },
+                                headerBackground = if (cinematicBackground) {
+                                    {
+                                        CinematicHeaderBackdrop(
+                                            image = cinematicBackdrop,
+                                            screenHeight = screenHeight,
+                                            alignment = if (useTabletLayout) {
+                                                TabletArtworkBackdropAlignment
+                                            } else {
+                                                Alignment.Center
+                                            },
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                onBack = onBackFromDetails,
+                                onToggleSaved = toggleSaved,
+                            )
+                        }
 
                         selectedEpisodeForActions
                             ?.takeIf { selectedEpisodeZoomAnchor == null }

@@ -25,4 +25,12 @@ actual object AuthStorage {
     actual fun saveFlag(key: String, value: Boolean) {
         NSUserDefaults.standardUserDefaults.setBool(value, forKey = key)
     }
+
+    actual fun loadString(key: String): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(key)
+
+    actual fun saveString(key: String, value: String?) {
+        val defaults = NSUserDefaults.standardUserDefaults
+        if (value == null) defaults.removeObjectForKey(key) else defaults.setObject(value, forKey = key)
+    }
 }

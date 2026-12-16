@@ -1,5 +1,15 @@
 package com.nuvio.app.features.search
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
@@ -9,25 +19,35 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.runtime.derivedStateOf
@@ -42,6 +62,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDirection
@@ -54,9 +77,15 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.core.ui.NuvioScreenHeader
+import com.nuvio.app.core.ui.glass.GlassMaterialMode
+import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
+import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.core.ui.ScreenActivityEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.firstEnabledManifestError
 import com.nuvio.app.features.addons.hasPendingEnabledManifests
@@ -251,12 +280,20 @@ fun SearchScreen(
         }
 
         var primeLanguageFilter by rememberSaveable { mutableStateOf("All") }
+        val searchHazeState = rememberHazeState()
+        val density = LocalDensity.current
+        val focusManager = LocalFocusManager.current
+        val keyboardController = LocalSoftwareKeyboardController.current
+        val isImeVisible = WindowInsets.ime.getBottom(density) > 0
 
-        NuvioScreen(
-            horizontalPadding = 0.dp,
-            listState = listState,
-            modifier = Modifier.fillMaxSize(),
-        ) {
+        CompositionLocalProvider(LocalNavPlayHazeState provides searchHazeState) {
+            NuvioScreen(
+                horizontalPadding = 0.dp,
+                listState = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(state = searchHazeState),
+            ) {
         stickyHeader {
             val headerScrim = Brush.verticalGradient(
                 listOf(
@@ -434,6 +471,138 @@ fun SearchScreen(
                                     horizontalPadding = homeSectionPadding,
                                 )
                             }
+                        }
+                    }
+                }
+            }
+            }
+            // iOS 27 keyboard-open floating Liquid Glass Search Pill + detached circular X orb
+            AnimatedVisibility(
+                visible = isImeVisible,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .imePadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                enter = fadeIn(tween(180)) + slideInVertically(
+                    animationSpec = spring(
+                        dampingRatio = 0.78f,
+                        stiffness = 380f,
+                    ),
+                    initialOffsetY = { (it * 0.7f).toInt() },
+                ) + scaleIn(
+                    initialScale = 0.92f,
+                    animationSpec = spring(dampingRatio = 0.76f, stiffness = 380f),
+                ),
+                exit = fadeOut(tween(140)) + slideOutVertically(
+                    animationSpec = tween(160),
+                    targetOffsetY = { (it * 0.7f).toInt() },
+                ) + scaleOut(targetScale = 0.92f),
+            ) {
+                Row(
+                    modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 1.02f),
+                    ) {
+                        TrueLiquidGlassSurface(
+                            modifier = Modifier.matchParentSize(),
+                            shape = CircleShape,
+                            hazeState = searchHazeState,
+                            tintAlpha = 0.44f,
+                            glowStrength = 1.08f,
+                            material = GlassMaterialMode.CLEAR,
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (query.isEmpty()) {
+                                    Text(
+                                        text = stringResource(Res.string.compose_search_placeholder),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                BasicTextField(
+                                    value = query,
+                                    onValueChange = { query = it },
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textDirection = TextDirection.Content,
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            if (query.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { query = "" },
+                                    modifier = Modifier.size(28.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = stringResource(Res.string.compose_search_clear),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .colorOsFluidDragMotion(maxOffsetDp = 8f, pressScale = 1.14f)
+                            .clip(CircleShape)
+                            .clickable {
+                                if (query.isNotEmpty()) {
+                                    query = ""
+                                } else {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                }
+                            },
+                    ) {
+                        TrueLiquidGlassSurface(
+                            modifier = Modifier.matchParentSize(),
+                            shape = CircleShape,
+                            hazeState = searchHazeState,
+                            tintAlpha = 0.44f,
+                            glowStrength = 1.12f,
+                            material = GlassMaterialMode.CLEAR,
+                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(Res.string.compose_search_clear),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(22.dp),
+                            )
                         }
                     }
                 }

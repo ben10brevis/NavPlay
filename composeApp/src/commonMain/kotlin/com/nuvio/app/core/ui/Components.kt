@@ -175,11 +175,9 @@ fun NuvioScreenHeader(
     }
     val resolvedTopPadding = topPadding ?: if (includeStatusBarPadding) statusBarTop else NuvioTokens.Space.none
     val headerScrim = Brush.verticalGradient(
-        colors = listOf(
-            tokens.colors.background.copy(alpha = 0.92f),
-            tokens.colors.background.copy(alpha = 0.68f),
-            Color.Transparent,
-        ),
+        0.0f to tokens.colors.background.copy(alpha = 0.98f),
+        0.78f to tokens.colors.background.copy(alpha = 0.90f),
+        1.0f to Color.Transparent,
     )
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -402,9 +400,20 @@ fun NuvioInputField(
     val glassStyle = LocalGlassStyle.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val containerColor = when {
-        !isDark -> Color.White
-        glassStyle.enabled -> glassStyle.backgroundTint.copy(alpha = (glassStyle.tintOpacity + 0.12f).coerceAtMost(0.92f))
+        !isDark -> Color.White.copy(alpha = if (glassStyle.enabled) 0.76f else 1f)
+        glassStyle.enabled -> glassStyle.backgroundTint.copy(alpha = (glassStyle.tintOpacity * 0.85f).coerceIn(0.42f, 0.78f))
         else -> tokens.colors.surfaceCard
+    }
+    val focusedBorder = if (glassStyle.enabled) {
+        Color.White.copy(alpha = 0.48f)
+    } else {
+        tokens.colors.accentStrong
+    }
+    val unfocusedBorder = when {
+        !isDark && !glassStyle.enabled -> tokens.colors.borderDefault
+        !isDark -> Color(0xFF0F172A).copy(alpha = 0.14f)
+        glassStyle.enabled -> Color.White.copy(alpha = 0.24f)
+        else -> tokens.colors.borderDefault
     }
     OutlinedTextField(
         value = value,
@@ -422,8 +431,8 @@ fun NuvioInputField(
         textStyle = textStyle.copy(color = tokens.colors.textPrimary),
         trailingIcon = trailingContent,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = tokens.colors.accentStrong,
-            unfocusedBorderColor = if (!isDark || !glassStyle.enabled) tokens.colors.borderDefault else Color.White.copy(alpha = 0.18f),
+            focusedBorderColor = focusedBorder,
+            unfocusedBorderColor = unfocusedBorder,
             focusedContainerColor = containerColor,
             unfocusedContainerColor = containerColor,
             cursorColor = tokens.colors.accentStrong,

@@ -151,3 +151,97 @@ half4 main(float2 coord) {
     return half4(half3(col * cov), half(cov));
 }
 """
+
+internal const val ActiveLensShader = """
+uniform shader content;
+uniform float2 resolution;
+uniform float density;
+uniform float4 lensRect;
+uniform float cornerRadius;
+uniform float liftAmount;
+uniform float travelSpeed;
+uniform float refractionStrength;
+uniform float specStrength;
+uniform float4 glowColor;
+uniform float isLightMode;
+
+float sdLensBox(float2 p, float2 b, float r) {
+    float2 q = abs(p) - b + r;
+    return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 coord) {
+    half4 base = content.eval(coord);
+    if (lensRect.z <= 1.0 || lensRect.w <= 1.0) {
+        return base;
+    }
+
+    float r = clamp(cornerRadius, 1.0, min(lensRect.z, lensRect.w));
+    float d = sdLensBox(coord - lensRect.xy, lensRect.zw, r);
+
+    // Subtle elevation halo just outside the lifted active lens
+    if (d > 0.0) {
+        float halo = clamp(1.0 - d / (5.5 * density), 0.0, 1.0) * liftAmount;
+        half3 haloRgb = base.rgb + half3(glowColor.rgb * (0.14 * halo * glowColor.a));
+        return half4(clamp(haloRgb, half3(0.0), half3(1.0)), max(base.a, half(halo * 0.16)));
+    }
+
+    float cov = clamp(0.5 - d / 1.5, 0.0, 1.0);
+    float2 n = float2(
+        sdLensBox(coord + float2(1.0, 0.0) - lensRect.xy, lensRect.zw, r) -
+            sdLensBox(coord - float2(1.0, 0.0) - lensRect.xy, lensRect.zw, r),
+        sdLensBox(coord + float2(0.0, 1.0) - lensRect.xy, lensRect.zw, r) -
+            sdLensBox(coord - float2(0.0, 1.0) - lensRect.xy, lensRect.zw, r)
+    );
+    float nLen = length(n);
+    n = nLen > 0.0001 ? n / nLen : float2(0.0, -1.0);
+
+    float shortSide = min(lensRect.z, lensRect.w) * 2.0;
+    float bevel = clamp(shortSide * (0.28 + 0.16 * liftAmount), 8.0 * density, 26.0 * density);
+    float t = clamp(-d / max(bevel, 1.0), 0.0, 1.0);
+    float slope = (pow(1.0 + 4.0 * t, -2.0) - 0.04) / 0.96;
+
+    // Convex magnification + gravitational rim warp
+    float2 rel = coord - lensRect.xy;
+    float magFactor = 1.0 - (0.065 * liftAmount * (0.35 + 0.65 * t));
+    float2 magCoord = lensRect.xy + rel * magFactor;
+    float refr = min(shortSide * 0.30, bevel * 0.24) * clamp(refractionStrength, 0.0, 1.5) * (0.35 + 0.85 * liftAmount);
+    float2 offset = n * (-slope * refr);
+
+    // iOS 27 RGB chromatic dispersion along the curved glass droplet edge
+    float disp = (0.18 + 0.28 * liftAmount) * clamp(refractionStrength, 0.0, 1.5);
+    float2 lo = float2(1.0, 1.0);
+    float2 hi = max(resolution - float2(1.0, 1.0), lo);
+    float2 cR = clamp(magCoord + offset * (1.0 - disp * slope), lo, hi);
+    float2 cG = clamp(magCoord + offset, lo, hi);
+    float2 cB = clamp(magCoord + offset * (1.0 + disp * slope), lo, hi);
+
+    half4 sR = content.eval(cR);
+    half4 sG = content.eval(cG);
+    half4 sB = content.eval(cB);
+    half3 refracted = half3(sR.r, sG.g, sB.b);
+    half alpha = max(max(sR.a, sG.a), sB.a);
+
+    // Directional optical specular rim (top + bottom crescent + travel-shifted sheen)
+    float2 lightDir = normalize(float2(-0.45 - 0.35 * travelSpeed, -0.85));
+    float facing = dot(n, -lightDir);
+    float lobeF = pow(max(facing, 0.0), 3.6);
+    float lobeB = pow(max(-facing, 0.0), 3.6);
+    float hair = clamp(1.0 - abs(d + 1.0 * density) / (2.0 * density), 0.0, 1.0) * cov;
+    float innerRim = clamp(1.0 - (-d) / (3.8 * density), 0.0, 1.0) * cov;
+    float spec = (hair * 0.85 * (lobeF + lobeB * 0.85) + innerRim * 0.16 * lobeF) *
+        specStrength * (0.45 + 0.55 * liftAmount);
+
+    // Subtle prismatic cyan/warm glint on the outer lens bevel when moving
+    half3 prismTint = mix(half3(0.25, 0.78, 1.0), half3(1.0, 0.62, 0.35), clamp(0.5 + 0.5 * n.x, 0.0, 1.0));
+    half3 rimColor = mix(half3(1.0), prismTint, half(0.32 * liftAmount * refractionStrength));
+
+    // Glass droplet body tint
+    half bodyBoost = half((0.06 + 0.08 * liftAmount) * (1.0 - 0.35 * t));
+    half3 glassBody = mix(refracted, isLightMode > 0.5 ? half3(1.0) : half3(0.88, 0.94, 1.0), bodyBoost);
+    half3 finalRgb = clamp(glassBody + rimColor * half(spec), half3(0.0), half3(1.0));
+    half outA = max(alpha, half(clamp(cov * (0.14 + 0.14 * liftAmount) + spec, 0.0, 1.0)));
+
+    return half4(finalRgb * outA, outA);
+}
+"""

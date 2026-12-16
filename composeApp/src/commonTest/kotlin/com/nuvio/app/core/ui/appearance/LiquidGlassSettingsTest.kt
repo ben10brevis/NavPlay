@@ -10,17 +10,17 @@ class LiquidGlassSettingsTest {
     fun defaultsMatchSpecValues() {
         val lg = LiquidGlassSettings.Default
         assertTrue(lg.enabled)
-        assertEquals(0.70f, lg.glassStrength)
+        assertEquals(0.78f, lg.glassStrength)
         assertEquals(0.80f, lg.transparency)
-        assertEquals(0.60f, lg.refraction)
-        assertEquals(0.65f, lg.edgeGlow)
+        assertEquals(0.72f, lg.refraction)
+        assertEquals(0.74f, lg.edgeGlow)
         assertEquals(0.00f, lg.backgroundBlur)
-        assertEquals(0.65f, lg.cornerRadius)
-        assertEquals(0.70f, lg.animationIntensity)
+        assertEquals(0.68f, lg.cornerRadius)
+        assertEquals(0.82f, lg.animationIntensity)
         assertEquals(0.75f, lg.navbarGlassOpacity)
-        assertEquals(0.75f, lg.activeLensIntensity)
-        assertEquals(0.55f, lg.activeLensGlow)
-        assertEquals(0.65f, lg.lensAnimationSpeed)
+        assertEquals(0.86f, lg.activeLensIntensity)
+        assertEquals(0.72f, lg.activeLensGlow)
+        assertEquals(0.68f, lg.lensAnimationSpeed)
         assertEquals(0.80f, lg.lensMovementSmoothness)
     }
 

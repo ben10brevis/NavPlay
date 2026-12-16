@@ -14,15 +14,19 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
@@ -51,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.nuvio
 
 @Composable
@@ -130,6 +136,7 @@ private fun CodeSlot(
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
+    val useGlass = LocalAppearanceSettings.current.glassEnabled && !LocalAppearanceSettings.current.reduceTransparency
     val lineColor by animateColorAsState(
         targetValue = when {
             active -> tokens.colors.accent
@@ -139,8 +146,32 @@ private fun CodeSlot(
         animationSpec = tween(180),
     )
     val lineHeight by animateDpAsState(if (active) 3.dp else 2.dp, tween(180))
+    val slotShape = RoundedCornerShape(14.dp)
+    val slotBrush = Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = if (active) 0.14f else 0.08f),
+            Color.White.copy(alpha = if (active) 0.06f else 0.02f),
+        ),
+    )
+    val slotBorder = Brush.verticalGradient(
+        colors = listOf(
+            if (active) tokens.colors.accent.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.24f),
+            if (active) tokens.colors.accent.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f),
+        ),
+    )
     Column(
-        modifier = modifier,
+        modifier = modifier
+            .then(
+                if (useGlass) {
+                    Modifier
+                        .clip(slotShape)
+                        .background(slotBrush)
+                        .border(BorderStroke(0.9.dp, slotBorder), slotShape)
+                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                } else {
+                    Modifier
+                },
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(

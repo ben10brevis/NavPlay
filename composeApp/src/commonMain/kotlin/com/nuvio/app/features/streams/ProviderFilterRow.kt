@@ -7,7 +7,9 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
@@ -36,9 +39,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import com.nuvio.app.core.ui.LocalOnBackdrop
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.glass.GlassMaterialMode
+import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
+import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -155,9 +164,15 @@ private fun FilterChip(
         label = "filter_chip_scale",
     )
     val onBackdrop = LocalOnBackdrop.current
+    val appearance = LocalAppearanceSettings.current
+    val useGlass = appearance.glassEnabled && !appearance.reduceTransparency
+    val hazeState = LocalNavPlayHazeState.current
+    val chipShape = CircleShape
     val containerColor by animateColorAsState(
         targetValue = if (isSelected) {
             MaterialTheme.colorScheme.primary
+        } else if (useGlass) {
+            Color(0xFF151B2B).copy(alpha = 0.56f)
         } else if (onBackdrop) {
             Color.White.copy(alpha = 0.16f)
         } else {
@@ -169,7 +184,7 @@ private fun FilterChip(
     val contentColor by animateColorAsState(
         targetValue = if (isSelected) {
             MaterialTheme.colorScheme.onPrimary
-        } else if (onBackdrop) {
+        } else if (onBackdrop || useGlass) {
             Color.White
         } else {
             MaterialTheme.colorScheme.onSurface
@@ -183,18 +198,47 @@ private fun FilterChip(
                 scaleX = scale
                 scaleY = scale
             }
+            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.94f, maxTiltDegrees = 1.5f)
             .height(36.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(chipShape)
             .background(containerColor)
+            .then(
+                if (useGlass) {
+                    Modifier.border(
+                        BorderStroke(
+                            0.85.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (isSelected) 0.45f else 0.30f),
+                                    Color.White.copy(alpha = 0.08f),
+                                ),
+                            ),
+                        ),
+                        shape = chipShape,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
-            )
-            .padding(horizontal = 14.dp),
+            ),
         contentAlignment = Alignment.Center,
     ) {
+        if (useGlass && !isSelected && hazeState != null) {
+            TrueLiquidGlassSurface(
+                modifier = Modifier.matchParentSize(),
+                shape = chipShape,
+                hazeState = hazeState,
+                tintAlpha = 0.42f,
+                glowStrength = 0.85f,
+                material = GlassMaterialMode.CLEAR,
+            )
+        }
         Row(
+            modifier = Modifier.padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {

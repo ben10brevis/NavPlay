@@ -58,11 +58,17 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getString
 import androidx.compose.runtime.CompositionLocalProvider
+import com.nuvio.app.features.downloads.DownloadSubtitles
+import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.party.PartyRepository
+import com.nuvio.app.features.party.PartySync
+import com.nuvio.app.features.party.findPlayableDownloadForPartyMedia
 import com.nuvio.app.features.party.matches
 import com.nuvio.app.features.party.partyMediaKey
+import com.nuvio.app.features.streams.LocalPartyDownloadedStream
 import com.nuvio.app.features.streams.LocalSharedStream
 import com.nuvio.app.features.streams.LocalStreamHighlight
+import com.nuvio.app.features.streams.PartyDownloadedStream
 import com.nuvio.app.features.streams.SharedStream
 
 private data class PendingP2pStreamOpen(
@@ -986,11 +992,73 @@ internal fun StreamDestination(
             ?.takeIf { !isHost && it.mediaKey == contentKey }
             ?.let { SharedStream(label = sharedLabel, stream = it.toStreamItem()) }
     }
+    val downloadsUiState by remember {
+        DownloadsRepository.ensureLoaded()
+        DownloadsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val partyDownloadedLabel = stringResource(Res.string.party_downloaded_label)
+    val partyPlayDownloadedText = stringResource(Res.string.party_play_downloaded)
+    val downloadedProviderFallback = stringResource(Res.string.provider_downloaded)
+    val partyDownloadedStream = remember(party, contentKey, downloadsUiState.items, partyDownloadedLabel, partyPlayDownloadedText) {
+        val media = party?.media?.takeIf { it.key == contentKey } ?: return@remember null
+        val downloadedItem = findPlayableDownloadForPartyMedia(media) ?: return@remember null
+        val localSourceUrl = DownloadsRepository.playableLocalFileUri(downloadedItem) ?: return@remember null
+        PartyDownloadedStream(
+            title = downloadedItem.streamTitle.ifBlank { partyPlayDownloadedText },
+            subtitle = downloadedItem.streamSubtitle,
+            provider = downloadedItem.providerName.ifBlank { downloadedProviderFallback },
+            onClick = {
+                val partyPositionMs = PartyRepository.playback.value
+                    ?.takeIf { it.mediaKey == null || it.mediaKey == media.key }
+                    ?.let { PartySync.expectedPositionMs(it, PartyRepository.nowMs()) }
+                    ?: 0L
+                val playerLaunch = PlayerLaunch(
+                    profileId = launch.profileId,
+                    title = launch.title,
+                    sourceUrl = localSourceUrl,
+                    sourceHeaders = emptyMap(),
+                    sourceResponseHeaders = emptyMap(),
+                    externalSubtitles = DownloadSubtitles.localSubtitles(localSourceUrl),
+                    streamType = null,
+                    logo = launch.logo ?: downloadedItem.logo,
+                    poster = launch.poster ?: downloadedItem.poster,
+                    background = launch.background ?: downloadedItem.background,
+                    seasonNumber = launch.seasonNumber ?: downloadedItem.seasonNumber,
+                    episodeNumber = launch.episodeNumber ?: downloadedItem.episodeNumber,
+                    episodeTitle = launch.episodeTitle ?: downloadedItem.episodeTitle,
+                    episodeThumbnail = launch.episodeThumbnail ?: downloadedItem.episodeThumbnail,
+                    streamTitle = downloadedItem.streamTitle.ifBlank { launch.title },
+                    streamSubtitle = downloadedItem.streamSubtitle,
+                    pauseDescription = pauseDescription,
+                    providerName = downloadedItem.providerName.ifBlank { downloadedProviderFallback },
+                    providerAddonId = downloadedItem.providerAddonId,
+                    contentType = launch.type,
+                    videoId = effectiveVideoId,
+                    parentMetaId = launch.parentMetaId ?: effectiveVideoId,
+                    parentMetaType = launch.parentMetaType ?: launch.type,
+                    initialPositionMs = partyPositionMs,
+                    initialProgressFraction = null,
+                    sourceFilename = downloadedItem.fileName,
+                )
+                if (playerSettings.externalPlayerEnabled) {
+                    streamRouteScope.launch {
+                        openExternalPlayback(playerLaunch)
+                        StreamsRepository.cancelLoading()
+                    }
+                    return@PartyDownloadedStream
+                }
+                val launchId = PlayerLaunchStore.put(playerLaunch)
+                StreamsRepository.cancelLoading()
+                navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
+            },
+        )
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         CompositionLocalProvider(
             LocalStreamHighlight provides streamHighlight,
             LocalSharedStream provides sharedStream,
+            LocalPartyDownloadedStream provides partyDownloadedStream,
         ) {
             StreamsScreen(
                 showLoadingScreen = showLoadingScreen,

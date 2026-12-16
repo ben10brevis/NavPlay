@@ -49,7 +49,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.AppIconResource
 import com.nuvio.app.core.ui.appIconPainter
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.backdropControlColor
+import com.nuvio.app.core.ui.glass.GlassMaterialMode
+import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
+import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_play
 import nuvio.composeapp.generated.resources.details_actions_menu_label
@@ -88,6 +93,9 @@ fun DetailActionButtons(
     val iconButtonSize = buttonHeight
     val playShape = RoundedCornerShape(40.dp)
     val hapticFeedback = LocalHapticFeedback.current
+    val appearance = LocalAppearanceSettings.current
+    val useGlass = appearance.glassEnabled && !appearance.reduceTransparency
+    val hazeState = LocalNavPlayHazeState.current
     var actionsExpanded by remember { mutableStateOf(false) }
     val menuProgress by animateFloatAsState(
         targetValue = if (actionsExpanded) 1f else 0f,
@@ -113,6 +121,7 @@ fun DetailActionButtons(
                 modifier = Modifier
                     .weight(1f)
                     .height(buttonHeight)
+                    .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.96f, maxTiltDegrees = 1.5f)
                     .clip(playShape),
                 shape = playShape,
                 color = if (playEnabled) {
@@ -216,39 +225,53 @@ fun DetailActionButtons(
             }
 
             if (hasSecondaryActions) {
-                Surface(
-                    modifier = Modifier.size(iconButtonSize),
-                    shape = CircleShape,
-                    color = if (actionsExpanded) {
-                        MaterialTheme.colorScheme.onBackground
-                    } else {
-                        backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f))
-                    },
-                    contentColor = if (actionsExpanded) {
-                        MaterialTheme.colorScheme.background
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(iconButtonSize)
-                            .clickable(role = Role.Button) {
-                                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                actionsExpanded = !actionsExpanded
+                Box(
+                    modifier = Modifier
+                        .size(iconButtonSize)
+                        .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.90f, maxTiltDegrees = 2f)
+                        .clip(CircleShape)
+                        .then(
+                            if (actionsExpanded) {
+                                Modifier.background(MaterialTheme.colorScheme.onBackground, CircleShape)
+                            } else if (!useGlass) {
+                                Modifier.background(
+                                    backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f)),
+                                    CircleShape,
+                                )
+                            } else {
+                                Modifier
                             },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreHoriz,
-                            contentDescription = actionsMenuLabel,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .graphicsLayer {
-                                    rotationZ = 90f * menuProgress
-                                },
+                        )
+                        .clickable(role = Role.Button) {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            actionsExpanded = !actionsExpanded
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (useGlass && !actionsExpanded) {
+                        TrueLiquidGlassSurface(
+                            modifier = Modifier.matchParentSize(),
+                            shape = CircleShape,
+                            hazeState = hazeState,
+                            tintAlpha = 0.44f,
+                            glowStrength = 1.0f,
+                            material = GlassMaterialMode.CLEAR,
                         )
                     }
+                    Icon(
+                        imageVector = Icons.Default.MoreHoriz,
+                        contentDescription = actionsMenuLabel,
+                        tint = if (actionsExpanded) {
+                            MaterialTheme.colorScheme.background
+                        } else {
+                            Color.White
+                        },
+                        modifier = Modifier
+                            .size(24.dp)
+                            .graphicsLayer {
+                                rotationZ = 90f * menuProgress
+                            },
+                    )
                 }
             }
         }
@@ -320,40 +343,53 @@ private fun DetailIconAction(
     size: Dp,
     onLongClick: (() -> Unit)? = null,
 ) {
-    Surface(
-        modifier = modifier.graphicsLayer {
-            alpha = progress
-            scaleX = 0.86f + (0.14f * progress)
-            scaleY = 0.86f + (0.14f * progress)
-        },
-        shape = CircleShape,
-        color = if (active) {
-            MaterialTheme.colorScheme.onBackground
-        } else {
-            backdropControlColor(MaterialTheme.colorScheme.surfaceVariant)
-        },
-        contentColor = if (active) {
-            MaterialTheme.colorScheme.background
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        tonalElevation = 6.dp,
+    val appearance = LocalAppearanceSettings.current
+    val useGlass = appearance.glassEnabled && !appearance.reduceTransparency
+    val hazeState = LocalNavPlayHazeState.current
+    Box(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer {
+                alpha = progress
+                scaleX = 0.86f + (0.14f * progress)
+                scaleY = 0.86f + (0.14f * progress)
+            }
+            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.90f, maxTiltDegrees = 2f)
+            .clip(CircleShape)
+            .then(
+                if (active) {
+                    Modifier.background(MaterialTheme.colorScheme.onBackground, CircleShape)
+                } else if (!useGlass) {
+                    Modifier.background(
+                        backdropControlColor(MaterialTheme.colorScheme.surfaceVariant),
+                        CircleShape,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                role = Role.Button,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(size)
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    role = Role.Button,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                modifier = Modifier.size(21.dp),
+        if (useGlass && !active) {
+            TrueLiquidGlassSurface(
+                modifier = Modifier.matchParentSize(),
+                shape = CircleShape,
+                hazeState = hazeState,
+                tintAlpha = 0.44f,
+                glowStrength = 1.0f,
+                material = GlassMaterialMode.CLEAR,
             )
         }
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (active) MaterialTheme.colorScheme.background else Color.White,
+            modifier = Modifier.size(21.dp),
+        )
     }
 }

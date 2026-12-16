@@ -1364,6 +1364,7 @@ private fun NavPlayThemeMode.displayLabel(): String = when (this) {
 }
 
 private fun NavPlayNavBarAppearance.displayLabel(): String = when (this) {
+    NavPlayNavBarAppearance.LIQUID_GLASS -> "Liquid"
     NavPlayNavBarAppearance.FLOATING_GLASS -> "Floating Glass"
     NavPlayNavBarAppearance.COMPACT_PILL -> "Compact Pill"
     NavPlayNavBarAppearance.CLASSIC_DOCK -> "Classic Dock"

@@ -3,6 +3,7 @@ package com.nuvio.app.features.party
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.auth.AuthStorage
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.sync.AppForegroundMonitor
 import com.nuvio.app.core.sync.AppVisibility
@@ -100,13 +101,24 @@ object PartyRepository {
         get() = sessionRealtimeDirect
 
     init {
+        restorePersistedSessionIfSignedIn()
         scope.launch {
             AuthRepository.state.collect { auth ->
-                val signedIn = auth is AuthState.Authenticated && !auth.isAnonymous
-                if (signedIn) {
-                    refreshEnabled()
-                } else if (_state.value.party != null) {
-                    mutex.withLock { stopSession() }
+                when {
+                    auth is AuthState.Authenticated && !auth.isAnonymous -> {
+                        refreshEnabled()
+                        if (_state.value.party == null) {
+                            restorePersistedSession()
+                        }
+                    }
+                    auth is AuthState.Loading -> {
+                        // Never tear down an active watch party during transient auth loading.
+                    }
+                    else -> {
+                        if (_state.value.party != null) {
+                            mutex.withLock { stopSession() }
+                        }
+                    }
                 }
             }
         }
@@ -115,7 +127,10 @@ object PartyRepository {
             AppForegroundMonitor.events()
                 .flowOn(Dispatchers.Main)
                 .filter { it == AppVisibility.Foreground }
-                .collect { refreshEnabled() }
+                .collect {
+                    refreshEnabled()
+                    reconnectActiveSessionOnForeground()
+                }
         }
     }
 
@@ -444,10 +459,11 @@ object PartyRepository {
         session.launch { coordinatorLoop() }
         PartyChat.start(PartyChatRoom(party.id, party.memberId, party.members))
         PartyVoice.start(party.id, party.memberId)
+        persistActiveSession()
         return true
     }
 
-    private suspend fun stopSession() {
+    private suspend fun stopSession(clearPersisted: Boolean = true) {
         sessionJob?.cancel()
         sessionJob = null
         sessionScope = null
@@ -462,6 +478,7 @@ object PartyRepository {
         sessionJoinedWithoutProfile = false
         sessionRealtimeDirect = false
         _state.value = PartyUiState()
+        if (clearPersisted) clearPersistedSession()
         PartyChat.stop()
         PartyVoice.stop()
     }
@@ -815,6 +832,41 @@ object PartyRepository {
         }
     }
 
+    private suspend fun reconnectActiveSessionOnForeground() {
+        mutex.withLock {
+            val party = _state.value.party ?: return@withLock
+            val direct = sessionRealtimeDirect
+            val currentChannel = channel
+            if (currentChannel == null || !currentChannel.isConnected) {
+                val existingScope = sessionScope ?: SupervisorJob(scope.coroutineContext[Job]).let { job ->
+                    sessionJob = job
+                    CoroutineScope(dispatcher + job).also { sessionScope = it }
+                }
+                runCatching { currentChannel?.close() }
+                val reopened = PartyChannel(
+                    partyId = party.id,
+                    memberId = party.memberId,
+                    privateChannel = !direct,
+                )
+                channel = reopened
+                runCatching {
+                    reopened.open(
+                        scope = existingScope,
+                        onMessage = { event, payload -> existingScope.launch { onMessage(event, payload) } },
+                        onPresence = { joins, leaves -> existingScope.launch { onPresence(joins, leaves) } },
+                        onConnected = { connected -> existingScope.launch { onConnection(connected) } },
+                    )
+                }.onFailure { log.w(it) { "Watch party foreground channel reopen failed" } }
+            }
+            if (!direct) {
+                val snapshot = runRemote { PartyApi.heartbeat(party.id, deviceId()) }
+                snapshot?.let(::applySnapshot)
+            } else if (party.isHost && currentChannel?.isConnected == true) {
+                broadcastRoomState()
+            }
+        }
+    }
+
     private fun rejoinOrFinish() {
         val party = _state.value.party ?: return
         if (rejoining) return
@@ -825,8 +877,15 @@ object PartyRepository {
                 mutex.withLock {
                     if (_state.value.party?.id != party.id) return@withLock
                     if (wasDirect) {
-                        stopSession()
-                        _events.tryEmit(PartyEvent.Ended)
+                        val playback = _playback.value
+                        val shared = _sharedStream.value
+                        stopSession(clearPersisted = false)
+                        val connected = startSession(party, playback, realtimeDirect = true)
+                        if (connected) {
+                            _sharedStream.value = shared
+                        } else {
+                            updateParty { it.copy(connected = false) }
+                        }
                         return@withLock
                     }
                     val baseIdentity = identity()
@@ -836,10 +895,14 @@ object PartyRepository {
                         baseIdentity
                     }
                     val snapshot = runRemote { PartyApi.join(party.code, rejoinIdentity) }
-                    val rejoined = snapshot?.takeIf { it.error == null }?.toActiveParty()
+                    if (snapshot == null) {
+                        updateParty { it.copy(connected = false) }
+                        return@withLock
+                    }
+                    val rejoined = snapshot.takeIf { it.error == null }?.toActiveParty()
                     if (rejoined == null) {
                         stopSession()
-                        _events.tryEmit(if (snapshot?.error == "removed") PartyEvent.Removed else PartyEvent.Ended)
+                        _events.tryEmit(if (snapshot.error == "removed") PartyEvent.Removed else PartyEvent.Ended)
                         return@withLock
                     }
                     if (rejoined.memberId == party.memberId) {
@@ -1057,6 +1120,61 @@ object PartyRepository {
 
     private fun updateParty(transform: (ActiveParty) -> ActiveParty) {
         _state.update { state -> state.party?.let { state.copy(party = transform(it)) } ?: state }
+        persistActiveSession()
+    }
+
+    private fun restorePersistedSessionIfSignedIn() {
+        val auth = AuthRepository.state.value
+        if (auth is AuthState.Authenticated && !auth.isAnonymous) {
+            scope.launch { restorePersistedSession() }
+        }
+    }
+
+    private suspend fun restorePersistedSession() {
+        val raw = AuthStorage.loadString(KEY_PERSISTED_PARTY_SESSION)?.trim().orEmpty()
+        if (raw.isEmpty()) return
+        val persisted = runCatching { PartyApi.json.decodeFromString<PersistedPartySession>(raw) }.getOrNull() ?: run {
+            clearPersistedSession()
+            return
+        }
+        mutex.withLock {
+            if (_state.value.party != null) return@withLock
+            val auth = AuthRepository.state.value
+            if (auth !is AuthState.Authenticated || auth.isAnonymous) return@withLock
+            sessionJoinedWithoutProfile = persisted.joinedWithoutProfile
+            startSession(
+                party = persisted.party.copy(connected = false),
+                playback = persisted.playback,
+                realtimeDirect = persisted.realtimeDirect,
+            )
+            persisted.sharedStream?.let { _sharedStream.value = it }
+            if (!persisted.realtimeDirect) {
+                val snapshot = runRemote { PartyApi.heartbeat(persisted.party.id, deviceId()) }
+                snapshot?.let(::applySnapshot)
+            }
+        }
+    }
+
+    private fun persistActiveSession() {
+        val party = _state.value.party
+        if (party == null) {
+            clearPersistedSession()
+            return
+        }
+        val payload = PersistedPartySession(
+            party = party.copy(connected = false, presence = emptyMap()),
+            playback = _playback.value,
+            sharedStream = _sharedStream.value,
+            realtimeDirect = sessionRealtimeDirect,
+            joinedWithoutProfile = sessionJoinedWithoutProfile,
+        )
+        runCatching { PartyApi.json.encodeToString(PersistedPartySession.serializer(), payload) }
+            .getOrNull()
+            ?.let { AuthStorage.saveString(KEY_PERSISTED_PARTY_SESSION, it) }
+    }
+
+    private fun clearPersistedSession() {
+        AuthStorage.saveString(KEY_PERSISTED_PARTY_SESSION, null)
     }
 
     private suspend fun <T> runRemote(block: suspend () -> T): T? =
@@ -1135,7 +1253,17 @@ object PartyRepository {
     private const val REALTIME_MAX_MEMBERS = 8
     private const val REALTIME_CONNECT_TIMEOUT_MS = 8_000L
     private const val REALTIME_REPLY_TIMEOUT_MS = 4_500L
+    private const val KEY_PERSISTED_PARTY_SESSION = "persisted_watch_party_session"
 }
+
+@Serializable
+private data class PersistedPartySession(
+    val party: ActiveParty,
+    val playback: PartyPlayback? = null,
+    val sharedStream: PartyStream? = null,
+    val realtimeDirect: Boolean = false,
+    val joinedWithoutProfile: Boolean = false,
+)
 
 fun normalizePartyCode(input: String): String =
     input.uppercase().filter { it in PARTY_CODE_ALPHABET }

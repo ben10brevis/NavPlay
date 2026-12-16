@@ -49,6 +49,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.glass.GlassMaterialMode
+import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
+import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.ProfileAvatarContent
@@ -109,6 +114,9 @@ private fun NavPlayHomeProfilePill(
     }
 
     val pillShape = RoundedCornerShape(50)
+    val appearance = LocalAppearanceSettings.current
+    val useGlass = appearance.glassEnabled && !appearance.reduceTransparency
+    val hazeState = LocalNavPlayHazeState.current
     val glassBrush = remember(tokens.colors.surfaceElevated, tokens.colors.surface) {
         Brush.verticalGradient(
             colors = listOf(
@@ -120,23 +128,31 @@ private fun NavPlayHomeProfilePill(
     val rimBrush = remember {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.34f),
+                Color.White.copy(alpha = 0.38f),
                 Color.White.copy(alpha = 0.08f),
             ),
         )
     }
     val interactionSource = remember { MutableInteractionSource() }
 
-    Row(
+    Box(
         modifier = modifier
             .graphicsLayer {
                 shadowElevation = 14f
                 shape = pillShape
                 clip = false
             }
+            .colorOsFluidDragMotion(maxOffsetDp = 5f, pressScale = 0.94f, maxTiltDegrees = 2f)
             .clip(pillShape)
-            .background(glassBrush)
-            .border(width = 1.dp, brush = rimBrush, shape = pillShape)
+            .then(
+                if (!useGlass) {
+                    Modifier
+                        .background(glassBrush)
+                        .border(width = 1.dp, brush = rimBrush, shape = pillShape)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -168,43 +184,58 @@ private fun NavPlayHomeProfilePill(
                 } else {
                     "Active profile ${activeProfile.name}"
                 }
-            }
-            .padding(start = if (profiles.size > 1) 8.dp else 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            },
+        contentAlignment = Alignment.Center,
     ) {
-        if (profiles.size > 1) {
-            Icon(
-                imageVector = Icons.Rounded.UnfoldMore,
-                contentDescription = null,
-                tint = tokens.colors.textSecondary.copy(alpha = 0.8f),
-                modifier = Modifier.size(16.dp),
+        if (useGlass) {
+            TrueLiquidGlassSurface(
+                modifier = Modifier.matchParentSize(),
+                shape = pillShape,
+                hazeState = hazeState,
+                tintAlpha = 0.42f,
+                glowStrength = 1.0f,
+                material = GlassMaterialMode.CLEAR,
             )
         }
-
-        Box(
+        Row(
             modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape),
-            contentAlignment = Alignment.Center,
+                .padding(start = if (profiles.size > 1) 8.dp else 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            AnimatedContent(
-                targetState = activeProfile,
-                transitionSpec = {
-                    (slideInVertically(tween(220)) { height -> lastDirection * height } + fadeIn(tween(180)))
-                        .togetherWith(
-                            slideOutVertically(tween(220)) { height -> -lastDirection * height } + fadeOut(tween(160)),
-                        )
-                },
-                label = "HomeHeaderProfileSwipe",
-            ) { targetProfile ->
-                ProfileAvatarContent(
-                    profile = targetProfile,
-                    avatars = avatars,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape),
+            if (profiles.size > 1) {
+                Icon(
+                    imageVector = Icons.Rounded.UnfoldMore,
+                    contentDescription = null,
+                    tint = tokens.colors.textSecondary.copy(alpha = 0.8f),
+                    modifier = Modifier.size(16.dp),
                 )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                AnimatedContent(
+                    targetState = activeProfile,
+                    transitionSpec = {
+                        (slideInVertically(tween(220)) { height -> lastDirection * height } + fadeIn(tween(180)))
+                            .togetherWith(
+                                slideOutVertically(tween(220)) { height -> -lastDirection * height } + fadeOut(tween(160)),
+                            )
+                    },
+                    label = "HomeHeaderProfileSwipe",
+                ) { targetProfile ->
+                    ProfileAvatarContent(
+                        profile = targetProfile,
+                        avatars = avatars,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape),
+                    )
+                }
             }
         }
     }

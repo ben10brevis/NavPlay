@@ -67,18 +67,27 @@ object DownloadsRepository {
         val items = _uiState.value.items
         val normalizedParentMetaId = parentMetaId.trim()
 
-        findPlayableDownloadByVideoId(videoId)?.let { return it }
+        val normalizedVideoId = videoId?.trim().orEmpty()
+        if (normalizedVideoId.isNotBlank()) {
+            val matchingByVideoId = items.firstOrNull { item ->
+                item.videoId == normalizedVideoId &&
+                    item.seasonNumber == seasonNumber &&
+                    item.episodeNumber == episodeNumber &&
+                    item.hasPlayableLocalFile()
+            }
+            if (matchingByVideoId != null) return matchingByVideoId
+        }
 
         return if (seasonNumber != null && episodeNumber != null) {
             items.firstOrNull { item ->
-                item.parentMetaId == normalizedParentMetaId &&
+                item.parentMetaId.trim() == normalizedParentMetaId &&
                     item.seasonNumber == seasonNumber &&
                     item.episodeNumber == episodeNumber &&
                     item.hasPlayableLocalFile()
             }
         } else {
             items.firstOrNull { item ->
-                item.parentMetaId == normalizedParentMetaId &&
+                item.parentMetaId.trim() == normalizedParentMetaId &&
                     item.seasonNumber == null &&
                     item.episodeNumber == null &&
                     item.hasPlayableLocalFile()

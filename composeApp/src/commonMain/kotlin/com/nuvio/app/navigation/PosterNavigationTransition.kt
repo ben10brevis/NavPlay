@@ -80,19 +80,22 @@ private fun PosterNavigationEntry(
                     renderEffect = if (alpha > 0f && radius > 0.1f) BlurEffect(radius, radius, TileMode.Clamp) else null
                 } else if (incoming && size.width > 0f && size.height > 0f) {
                     val end = request.viewportBounds
-                    val bounds = PosterOpenMotion.bounds(request.anchor.boundsInRoot, end, request.elapsedMillis)
-                    transformOrigin = TransformOrigin(0f, 0f)
-                    scaleX = bounds.width / size.width
-                    scaleY = bounds.height / size.height
-                    translationX = bounds.left - end.left
-                    translationY = bounds.top - end.top
-                    val radius = request.anchor.cornerRadius.toPx()
-                    shape = PosterNavigationShape(radius / scaleX, radius / scaleY)
-                    clip = true
+                    if (end.width > 1f && end.height > 1f) {
+                        val bounds = PosterOpenMotion.bounds(request.anchor.boundsInRoot, end, request.elapsedMillis)
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        scaleX = (bounds.width / size.width).coerceAtLeast(0.01f)
+                        scaleY = (bounds.height / size.height).coerceAtLeast(0.01f)
+                        translationX = bounds.left - end.left
+                        translationY = bounds.top - end.top
+                        val radius = request.anchor.cornerRadius.toPx()
+                        shape = PosterNavigationShape(radius / scaleX, radius / scaleY)
+                        clip = true
+                    }
                 }
             }.background(MaterialTheme.colorScheme.background),
         ) {
-            if (openingRequest == null || openingRequest.contentReady || state.active !== openingRequest) {
+            val supersededByAnotherRequest = state.active != null && state.active !== openingRequest
+            if (openingRequest == null || openingRequest.contentReady || supersededByAnotherRequest) {
                 content()
             }
             if (incoming) {

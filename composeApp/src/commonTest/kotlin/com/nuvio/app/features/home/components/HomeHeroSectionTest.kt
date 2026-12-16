@@ -48,9 +48,9 @@ class HomeHeroSectionTest {
 
     @Test
     fun `mobile hero deck card height scales with hero height within bounds`() {
-        assertEquals(220f, mobileHeroDeckCardHeight(360.dp).value, 0.001f)
-        assertEquals(355.04f, mobileHeroDeckCardHeight(634.dp).value, 0.001f)
-        assertEquals(380f, mobileHeroDeckCardHeight(720.dp).value, 0.001f)
+        assertEquals(280f, mobileHeroDeckCardHeight(360.dp).value, 0.001f)
+        assertEquals(431.12f, mobileHeroDeckCardHeight(634.dp).value, 0.001f)
+        assertEquals(460f, mobileHeroDeckCardHeight(720.dp).value, 0.001f)
     }
 
     @Test

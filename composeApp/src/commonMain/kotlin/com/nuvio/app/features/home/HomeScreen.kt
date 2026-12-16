@@ -922,8 +922,16 @@ fun HomeScreen(
     val isResolvingHeroSources = addonManifestsLoading || homeUiState.isLoading
     var firstCatalogReported by remember { mutableStateOf(false) }
 
-    LaunchedEffect(homeUiState.sections.firstOrNull()?.key, onFirstCatalogRendered) {
-        if (firstCatalogReported || homeUiState.sections.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(
+        homeUiState.sections.firstOrNull()?.key,
+        homeUiState.isLoading,
+        addonSignals.manifestsLoading,
+        onFirstCatalogRendered,
+    ) {
+        if (firstCatalogReported) return@LaunchedEffect
+        val ready = homeUiState.sections.isNotEmpty() ||
+            (!homeUiState.isLoading && !addonSignals.manifestsLoading)
+        if (!ready) return@LaunchedEffect
         firstCatalogReported = true
         onFirstCatalogRendered?.invoke()
     }

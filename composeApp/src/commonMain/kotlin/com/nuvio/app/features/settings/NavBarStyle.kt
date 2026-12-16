@@ -1,6 +1,7 @@
 package com.nuvio.app.features.settings
 
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.settings_nav_bar_style_liquid
 import nuvio.composeapp.generated.resources.settings_nav_bar_style_adaptive
 import nuvio.composeapp.generated.resources.settings_nav_bar_style_expanded
 import nuvio.composeapp.generated.resources.settings_nav_bar_style_compact
@@ -11,6 +12,7 @@ enum class NavBarStyle(
     val key: String,
     val labelRes: StringResource,
 ) {
+    LIQUID("liquid", Res.string.settings_nav_bar_style_liquid),
     ADAPTIVE("adaptive", Res.string.settings_nav_bar_style_adaptive),
     EXPANDED("expanded", Res.string.settings_nav_bar_style_expanded),
     COMPACT("compact", Res.string.settings_nav_bar_style_compact),
@@ -19,6 +21,6 @@ enum class NavBarStyle(
 
     companion object {
         fun fromKey(key: String?): NavBarStyle =
-            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: ADAPTIVE
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: LIQUID
     }
 }

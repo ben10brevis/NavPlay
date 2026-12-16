@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +62,7 @@ import com.nuvio.app.core.ui.glass.GlassButtonStyle
 import com.nuvio.app.core.ui.glass.GlassCard
 import com.nuvio.app.core.ui.glass.GlassDialog
 import com.nuvio.app.core.ui.glass.GlassButton
+import com.nuvio.app.core.ui.glass.GlassChip
 import com.nuvio.app.core.ui.glass.LiquidGlassButton
 import com.nuvio.app.core.ui.glass.LiquidGlassSlider
 import com.nuvio.app.core.ui.glass.LiquidGlassToggle
@@ -324,6 +326,46 @@ internal fun LazyListScope.liquidGlassSettingsContent(
                             AppearanceSettingsRepository.updateLiquidGlass { it.copy(navbarCornerRadius = v) }
                         },
                     )
+                }
+
+                SettingsGroupDivider(isTablet = isTablet)
+                val selectedNavBarStyle by ThemeSettingsRepository.navBarStyle.collectAsStateWithLifecycle()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPad, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "Navigation Bar Mode",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.nuvio.colors.textPrimary,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = "Liquid is the iOS 27 default with floating optical lens & detached search orb.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.nuvio.colors.textMuted,
+                    )
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            NavBarStyle.LIQUID to "Liquid (Default)",
+                            NavBarStyle.ADAPTIVE to "Adaptive",
+                            NavBarStyle.EXPANDED to "Expanded",
+                            NavBarStyle.COMPACT to "Compact",
+                            NavBarStyle.CLASSIC to "Classic",
+                        ).forEach { (style, label) ->
+                            GlassChip(
+                                label = label,
+                                selected = selectedNavBarStyle == style,
+                                onClick = { ThemeSettingsRepository.setNavBarStyle(style) },
+                            )
+                        }
+                    }
                 }
 
                 SettingsGroupDivider(isTablet = isTablet)

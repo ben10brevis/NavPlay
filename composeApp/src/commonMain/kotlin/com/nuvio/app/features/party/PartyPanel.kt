@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -46,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.player.PlayerDialogButton
 import com.nuvio.app.features.player.PlayerPanelHeader
 import com.nuvio.app.features.player.PlayerSidePanel
@@ -54,11 +56,13 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.party_behind_title
 import nuvio.composeapp.generated.resources.party_catch_up
+import nuvio.composeapp.generated.resources.party_downloaded_label
 import nuvio.composeapp.generated.resources.party_experimental
 import nuvio.composeapp.generated.resources.party_join_action
 import nuvio.composeapp.generated.resources.party_join_description
 import nuvio.composeapp.generated.resources.party_join_title
 import nuvio.composeapp.generated.resources.party_now_watching
+import nuvio.composeapp.generated.resources.party_play_downloaded
 import nuvio.composeapp.generated.resources.party_share_unavailable
 import nuvio.composeapp.generated.resources.party_sign_in_required
 import nuvio.composeapp.generated.resources.party_start_action
@@ -223,7 +227,7 @@ private fun StartContent(
     onJoin: (String) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    var code by remember { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     Column(
         modifier = Modifier
@@ -381,14 +385,31 @@ private fun PartyContent(
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
+            val downloadsUiState by remember {
+                DownloadsRepository.ensureLoaded()
+                DownloadsRepository.uiState
+            }.collectAsStateWithLifecycle()
+            val downloadedItem = remember(party.media, downloadsUiState.items) {
+                findPlayableDownloadForPartyMedia(party.media)
+            }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = stringResource(Res.string.party_now_watching, party.media.displayTitle()),
                     style = MaterialTheme.typography.bodyLarge,
                     color = tokens.colors.textPrimary,
                 )
+                if (downloadedItem != null) {
+                    Text(
+                        text = stringResource(Res.string.party_downloaded_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = tokens.colors.accent,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
                 DialogButton(
-                    text = stringResource(Res.string.party_watch_with_party),
+                    text = stringResource(
+                        if (downloadedItem != null) Res.string.party_play_downloaded else Res.string.party_watch_with_party,
+                    ),
                     onClick = onWatchWithParty,
                     style = DialogButtonStyle.Primary,
                     modifier = Modifier.fillMaxWidth(),

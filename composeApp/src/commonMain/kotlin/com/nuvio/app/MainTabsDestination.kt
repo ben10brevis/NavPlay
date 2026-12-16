@@ -1,11 +1,22 @@
 package com.nuvio.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
@@ -25,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
@@ -91,8 +103,12 @@ internal fun MainTabsDestination(
         val effectiveNavBarStyle = when {
             appearance.navBarAppearance == NavPlayNavBarAppearance.CLASSIC_DOCK -> NavBarStyle.CLASSIC
             appearance.navBarAppearance == NavPlayNavBarAppearance.COMPACT_PILL || !appearance.showNavBarLabels -> NavBarStyle.COMPACT
+            appearance.navBarAppearance == NavPlayNavBarAppearance.LIQUID_GLASS -> NavBarStyle.LIQUID
             else -> navBarStyleSetting
         }
+        val density = LocalDensity.current
+        val hideBottomNavForSearchIme = selectedTab == AppScreenTab.Search &&
+            WindowInsets.ime.getBottom(density) > 0
         val homeLabel = stringResource(Res.string.compose_nav_home)
         val searchLabel = stringResource(Res.string.compose_nav_search)
         val libraryLabel = stringResource(Res.string.compose_nav_library)
@@ -243,7 +259,13 @@ internal fun MainTabsDestination(
                         modifier = Modifier
                             .fillMaxSize()
                             .then(if (isTabletLayout || effectiveNavBarStyle != NavBarStyle.CLASSIC) Modifier.hazeSource(state = navBarHazeState) else Modifier)
-                            .then(if (effectiveNavBarStyle == NavBarStyle.ADAPTIVE) Modifier.nestedScroll(navBarScrollState.nestedScrollConnection) else Modifier)
+                            .then(
+                                if (effectiveNavBarStyle == NavBarStyle.LIQUID || effectiveNavBarStyle == NavBarStyle.ADAPTIVE) {
+                                    Modifier.nestedScroll(navBarScrollState.nestedScrollConnection)
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .padding(innerPadding),
                     )
                 }
@@ -275,16 +297,31 @@ internal fun MainTabsDestination(
                         }
                     }
                     val navBarTop = appearance.navBarPosition == com.nuvio.app.core.ui.appearance.NavPlayNavBarPosition.TOP
-                    FloatingNavigationBar(
+                    AnimatedVisibility(
+                        visible = navBarTop || !hideBottomNavForSearchIme,
                         modifier = Modifier
                             .align(if (navBarTop) Alignment.TopCenter else Alignment.BottomCenter)
                             .then(if (navBarTop) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier),
-                        scrollState = navBarScrollState,
-                        hazeState = navBarHazeState,
-                        contentPadding = if (navBarTop) PaddingValues(top = 8.dp) else com.nuvio.app.core.ui.floatingNavigationBarPadding(),
-                        items = floatingNavigationItems,
-                        glowEnabled = navBarGlowEnabled,
-                    )
+                        enter = fadeIn(tween(180)) + slideInVertically(
+                            animationSpec = spring(
+                                stiffness = Spring.StiffnessMediumLow,
+                                dampingRatio = 0.82f,
+                            ),
+                            initialOffsetY = { it / 2 },
+                        ) + scaleIn(initialScale = 0.94f),
+                        exit = fadeOut(tween(140)) + slideOutVertically(
+                            animationSpec = tween(160),
+                            targetOffsetY = { it / 2 },
+                        ) + scaleOut(targetScale = 0.94f),
+                    ) {
+                        FloatingNavigationBar(
+                            scrollState = navBarScrollState,
+                            hazeState = navBarHazeState,
+                            contentPadding = if (navBarTop) PaddingValues(top = 8.dp) else com.nuvio.app.core.ui.floatingNavigationBarPadding(),
+                            items = floatingNavigationItems,
+                            glowEnabled = navBarGlowEnabled,
+                        )
+                    }
                 }
             }
         }

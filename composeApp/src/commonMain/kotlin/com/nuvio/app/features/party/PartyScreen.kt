@@ -64,17 +64,22 @@ import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioPlatformExtraTopPadding
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
+import com.nuvio.app.features.downloads.DownloadItem
+import com.nuvio.app.features.downloads.DownloadsRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.party_choose_online_source
 import nuvio.composeapp.generated.resources.party_companion_chatting_as
+import nuvio.composeapp.generated.resources.party_downloaded_label
 import nuvio.composeapp.generated.resources.party_host_hint
 import nuvio.composeapp.generated.resources.party_hosted_by
 import nuvio.composeapp.generated.resources.party_join_action
 import nuvio.composeapp.generated.resources.party_join_description
 import nuvio.composeapp.generated.resources.party_join_title
 import nuvio.composeapp.generated.resources.party_joined_title
+import nuvio.composeapp.generated.resources.party_play_downloaded
 import nuvio.composeapp.generated.resources.party_seats
 import nuvio.composeapp.generated.resources.party_tab_chat
 import nuvio.composeapp.generated.resources.party_title
@@ -92,6 +97,8 @@ fun PartyScreen(
     initialCode: String,
     onBack: () -> Unit,
     onWatch: (PartyMedia) -> Unit,
+    onWatchDownloaded: ((PartyMedia, DownloadItem) -> Unit)? = null,
+    onWatchOnline: ((PartyMedia) -> Unit)? = null,
 ) {
     val state by PartyRepository.state.collectAsStateWithLifecycle()
     val companion by PartyCompanion.state.collectAsStateWithLifecycle()
@@ -123,6 +130,8 @@ fun PartyScreen(
                 onOpenCompanion = { showCompanion = true },
                 onBack = onBack,
                 onWatch = onWatch,
+                onWatchDownloaded = onWatchDownloaded,
+                onWatchOnline = onWatchOnline,
             )
         }
     }
@@ -135,17 +144,24 @@ private fun PartyHome(
     onOpenCompanion: () -> Unit,
     onBack: () -> Unit,
     onWatch: (PartyMedia) -> Unit,
+    onWatchDownloaded: ((PartyMedia, DownloadItem) -> Unit)? = null,
+    onWatchOnline: ((PartyMedia) -> Unit)? = null,
 ) {
     val state by PartyRepository.state.collectAsStateWithLifecycle()
     val party = state.party
     var joined by remember { mutableStateOf<ActiveParty?>(null) }
-    var pendingCode by remember {
+    var pendingCode by rememberSaveable(initialCode) {
         mutableStateOf(initialCode.takeIf { isValidPartyCode(it) && normalizePartyCode(it) != party?.code }.orEmpty())
     }
-    var joining by remember { mutableStateOf(party == null || pendingCode.isNotEmpty()) }
+    LaunchedEffect(party?.code) {
+        if (party != null && (pendingCode.isEmpty() || normalizePartyCode(pendingCode) == party.code)) {
+            pendingCode = ""
+        }
+    }
+    val joiningDifferentParty = pendingCode.isNotEmpty() && normalizePartyCode(pendingCode) != party?.code
     val mode = when {
         joined != null -> PartyScreenMode.Joined
-        party != null && !joining -> PartyScreenMode.Party
+        party != null && !joiningDifferentParty -> PartyScreenMode.Party
         else -> PartyScreenMode.Join
     }
     LaunchedEffect(joined) {
@@ -161,7 +177,12 @@ private fun PartyHome(
         modifier = Modifier.fillMaxSize(),
     ) { inParty ->
         if (inParty) {
-            PartyRoom(onBack = onBack, onWatch = onWatch)
+            PartyRoom(
+                onBack = onBack,
+                onWatch = onWatch,
+                onWatchDownloaded = onWatchDownloaded,
+                onWatchOnline = onWatchOnline,
+            )
             return@AnimatedContent
         }
         NuvioScreen(modifier = Modifier.fillMaxSize()) {
@@ -192,7 +213,6 @@ private fun PartyHome(
                                 onOpenCompanion = onOpenCompanion,
                                 onJoined = { newParty ->
                                     pendingCode = ""
-                                    joining = false
                                     joined = newParty
                                 },
                             )
@@ -210,6 +230,8 @@ private fun PartyHome(
 private fun PartyRoom(
     onBack: () -> Unit,
     onWatch: (PartyMedia) -> Unit,
+    onWatchDownloaded: ((PartyMedia, DownloadItem) -> Unit)? = null,
+    onWatchOnline: ((PartyMedia) -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     val state by PartyRepository.state.collectAsStateWithLifecycle()
@@ -250,7 +272,12 @@ private fun PartyRoom(
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = nuvioSafeBottomPadding(tokens.spacing.screenBottom)),
                 ) {
-                    PartyContent(party, onWatch)
+                    PartyContent(
+                        party = party,
+                        onWatch = onWatch,
+                        onWatchDownloaded = onWatchDownloaded,
+                        onWatchOnline = onWatchOnline,
+                    )
                 }
             }
         }
@@ -374,9 +401,7 @@ private fun JoinContent(
             }
             lookUp(target)
         } else {
-            delay(650)
-            runCatching { focusRequester.requestFocus() }
-            delay(550)
+            delay(280)
             runCatching { focusRequester.requestFocus() }
         }
     }
@@ -669,8 +694,17 @@ private fun JoinedContent(party: ActiveParty) {
 private fun PartyContent(
     party: ActiveParty,
     onWatch: (PartyMedia) -> Unit,
+    onWatchDownloaded: ((PartyMedia, DownloadItem) -> Unit)? = null,
+    onWatchOnline: ((PartyMedia) -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
+    val downloadsUiState by remember {
+        DownloadsRepository.ensureLoaded()
+        DownloadsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val downloadedItem = remember(party.media, downloadsUiState.items) {
+        findPlayableDownloadForPartyMedia(party.media)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -693,14 +727,44 @@ private fun PartyContent(
             HostOnlyNote()
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            DialogButton(
-                text = stringResource(Res.string.party_watch_with_party),
-                onClick = { onWatch(party.media) },
-                style = DialogButtonStyle.Primary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-            )
+            if (downloadedItem != null) {
+                Text(
+                    text = stringResource(Res.string.party_downloaded_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = tokens.colors.accent,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                DialogButton(
+                    text = stringResource(Res.string.party_play_downloaded),
+                    onClick = {
+                        if (onWatchDownloaded != null) {
+                            onWatchDownloaded(party.media, downloadedItem)
+                        } else {
+                            onWatch(party.media)
+                        }
+                    },
+                    style = DialogButtonStyle.Primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                )
+                DialogButton(
+                    text = stringResource(Res.string.party_choose_online_source),
+                    onClick = { (onWatchOnline ?: onWatch)(party.media) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                )
+            } else {
+                DialogButton(
+                    text = stringResource(Res.string.party_watch_with_party),
+                    onClick = { onWatch(party.media) },
+                    style = DialogButtonStyle.Primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                )
+            }
             PartyActions(
                 party = party,
                 onLeave = PartyRepository::leave,

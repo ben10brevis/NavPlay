@@ -51,6 +51,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.zIndex
+import com.nuvio.app.core.ui.DialogButton
+import com.nuvio.app.core.ui.DialogButtonStyle
+import com.nuvio.app.core.ui.DialogButtons
+import com.nuvio.app.core.ui.DialogSurface
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -146,6 +150,8 @@ import com.nuvio.app.features.party.PartyMedia
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.party.PartyScreen
 import com.nuvio.app.features.party.PartySync
+import com.nuvio.app.features.party.displayTitle
+import com.nuvio.app.features.party.findPlayableDownloadForPartyMedia
 import com.nuvio.app.features.player.ExternalPlayerIntentResult
 import com.nuvio.app.features.player.externalPlaybackSession
 import com.nuvio.app.features.player.infusePlaybackCallbacks
@@ -361,6 +367,7 @@ internal fun MainAppContent(
     val playbackAvailability = rememberPlaybackAvailability()
     val playbackUnavailableMessage = stringResource(Res.string.playback_unavailable_message)
     val downloadedProviderLabel = stringResource(Res.string.provider_downloaded)
+    var pendingPartyDownloadChoice by remember { mutableStateOf<Pair<PartyMedia, DownloadItem>?>(null) }
     val externalPlayerNotConfiguredText = stringResource(Res.string.external_player_not_configured)
     val externalPlayerUnavailableText = stringResource(Res.string.external_player_unavailable)
     val externalPlayerFailedText = stringResource(Res.string.external_player_failed)
@@ -552,7 +559,7 @@ internal fun MainAppContent(
         if (!ownsAppRuntime) return@LaunchedEffect
         runCatching { NetworkStatusRepository.ensureStarted() }
         runCatching { EpisodeReleaseNotificationsRepository.refreshAsync() }
-        kotlinx.coroutines.delay(if (isDesktopPlatform) 1_500L else 5_000L)
+        kotlinx.coroutines.delay(if (isDesktopPlatform) 1_000L else 1_200L)
         initialHomeReady = true
     }
 
@@ -679,6 +686,7 @@ internal fun MainAppContent(
             AppForegroundMonitor.events().collect { visibility ->
                 when (visibility) {
                     AppVisibility.Foreground -> {
+                        AuthRepository.ensureSessionFreshOnForeground()
                         UsenetRepository.onAppForegrounded()
                         NetworkStatusRepository.requestForegroundRefresh()
                         DeviceSessionRegistration.registerIfAuthenticated()
@@ -901,6 +909,7 @@ internal fun MainAppContent(
                 parentMetaType = item.parentMetaType,
                 initialPositionMs = resumeEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L,
                 initialProgressFraction = resumeEntry?.progressFraction?.takeIf { it > 0f },
+                sourceFilename = item.fileName,
             )
             if (playerSettingsUiState.externalPlayerEnabled) {
                 coroutineScope.launch { openExternalPlayback(playerLaunch) }
@@ -1066,7 +1075,7 @@ internal fun MainAppContent(
             )
         }
 
-        fun openPartyMedia(media: PartyMedia) {
+        fun openPartyMediaOnline(media: PartyMedia) {
             if (navController.currentRoute is PlayerRoute) navController.popBackStack()
             val resumePositionMs = PartyRepository.playback.value
                 ?.takeIf { it.mediaKey == null || it.mediaKey == media.key }
@@ -1090,6 +1099,61 @@ internal fun MainAppContent(
                 manualSelection = true,
                 startFromBeginning = resumePositionMs == null,
             )
+        }
+
+        fun openPartyDownloadedItem(media: PartyMedia, item: DownloadItem) {
+            val sourceUrl = DownloadsRepository.playableLocalFileUri(item)
+            if (sourceUrl.isNullOrBlank()) {
+                openPartyMediaOnline(media)
+                return
+            }
+            if (navController.currentRoute is PlayerRoute) navController.popBackStack()
+            val partyPositionMs = PartyRepository.playback.value
+                ?.takeIf { it.mediaKey == null || it.mediaKey == media.key }
+                ?.let { PartySync.expectedPositionMs(it, PartyRepository.nowMs()) }
+                ?: 0L
+            val playerLaunch = PlayerLaunch(
+                profileId = activePlaybackProfileId,
+                title = media.title.ifBlank { item.title },
+                sourceUrl = sourceUrl,
+                sourceHeaders = emptyMap(),
+                sourceResponseHeaders = emptyMap(),
+                externalSubtitles = DownloadSubtitles.localSubtitles(sourceUrl),
+                streamType = null,
+                logo = media.logo ?: item.logo,
+                poster = media.poster ?: item.poster,
+                background = media.background ?: item.background,
+                seasonNumber = media.season ?: item.seasonNumber,
+                episodeNumber = media.episode ?: item.episodeNumber,
+                episodeTitle = media.episodeTitle ?: item.episodeTitle,
+                episodeThumbnail = item.episodeThumbnail,
+                streamTitle = item.streamTitle.ifBlank { item.title },
+                streamSubtitle = item.streamSubtitle,
+                providerName = item.providerName.ifBlank { downloadedProviderLabel },
+                providerAddonId = item.providerAddonId,
+                contentType = media.type.ifBlank { item.contentType },
+                videoId = media.videoId ?: item.videoId,
+                parentMetaId = media.metaId,
+                parentMetaType = media.metaType,
+                initialPositionMs = partyPositionMs,
+                initialProgressFraction = null,
+                sourceFilename = item.fileName,
+            )
+            if (playerSettingsUiState.externalPlayerEnabled) {
+                coroutineScope.launch { openExternalPlayback(playerLaunch) }
+                return
+            }
+            val launchId = PlayerLaunchStore.put(playerLaunch)
+            navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
+        }
+
+        fun openPartyMedia(media: PartyMedia) {
+            val downloadedItem = findPlayableDownloadForPartyMedia(media)
+            if (downloadedItem != null) {
+                pendingPartyDownloadChoice = media to downloadedItem
+                return
+            }
+            openPartyMediaOnline(media)
         }
 
         val onPlay: ContentPlayAction =
@@ -1814,6 +1878,8 @@ internal fun MainAppContent(
                             initialCode = route.code,
                             onBack = onBack,
                             onWatch = ::openPartyMedia,
+                            onWatchDownloaded = ::openPartyDownloadedItem,
+                            onWatchOnline = ::openPartyMediaOnline,
                         )
                     }
                 }
@@ -2239,6 +2305,49 @@ internal fun MainAppContent(
                     showExitConfirmation = false
                 },
             )
+
+            val partyChoice = pendingPartyDownloadChoice
+            val activePartyState by PartyRepository.state.collectAsStateWithLifecycle()
+            LaunchedEffect(activePartyState.party?.media?.key, partyChoice?.first?.key) {
+                val targetKey = partyChoice?.first?.key ?: return@LaunchedEffect
+                if (activePartyState.party?.media?.key != targetKey) {
+                    pendingPartyDownloadChoice = null
+                }
+            }
+            if (partyChoice != null) {
+                val (partyMedia, downloadedItem) = partyChoice
+                val sourceSummary = downloadedItem.streamTitle
+                    .ifBlank { downloadedItem.providerName }
+                    .trim()
+                val promptMessage = if (sourceSummary.isNotBlank()) {
+                    stringResource(Res.string.party_download_prompt_message, partyMedia.displayTitle(), sourceSummary)
+                } else {
+                    stringResource(Res.string.party_download_prompt_message_plain, partyMedia.displayTitle())
+                }
+                DialogSurface(
+                    onDismissRequest = { pendingPartyDownloadChoice = null },
+                    title = stringResource(Res.string.party_download_prompt_title),
+                    message = promptMessage,
+                ) {
+                    DialogButtons {
+                        DialogButton(
+                            text = stringResource(Res.string.party_choose_online_source),
+                            onClick = {
+                                pendingPartyDownloadChoice = null
+                                openPartyMediaOnline(partyMedia)
+                            },
+                        )
+                        DialogButton(
+                            text = stringResource(Res.string.party_play_downloaded),
+                            style = DialogButtonStyle.Primary,
+                            onClick = {
+                                pendingPartyDownloadChoice = null
+                                openPartyDownloadedItem(partyMedia, downloadedItem)
+                            },
+                        )
+                    }
+                }
+            }
 
             if (profileSwitchLoading) {
                 LaunchedEffect(Unit) {

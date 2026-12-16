@@ -68,9 +68,18 @@ import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.backdropControlColor
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.featherArtwork
+import com.nuvio.app.core.ui.glass.GlassMaterialMode
+import com.nuvio.app.core.ui.glass.GlassSurface
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
+import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -340,8 +349,12 @@ fun StreamsScreen(
 
     if (showLoadingScreen) return
 
+    val streamsHazeState = rememberHazeState()
+    val useGlass = LocalAppearanceSettings.current.glassEnabled && !LocalAppearanceSettings.current.reduceTransparency
+
     CompositionLocalProvider(
         LocalStreamDownloadAction provides { stream -> downloadChooserTarget = stream },
+        LocalNavPlayHazeState provides streamsHazeState,
     ) {
     BoxWithConstraints(
         modifier = modifier
@@ -350,50 +363,56 @@ fun StreamsScreen(
     ) {
         val isTabletLayout = maxWidth >= 768.dp
 
-        if (isTabletLayout) {
-            TabletStreamsLayout(
-                isEpisode = isEpisode,
-                title = title,
-                logo = logo,
-                poster = poster,
-                background = background,
-                episodeThumbnail = episodeThumbnail,
-                seasonNumber = seasonNumber,
-                episodeNumber = episodeNumber,
-                episodeTitle = episodeTitle,
-                uiState = uiState,
-                debridEnabled = debridSettings.canResolvePlayableLinks,
-                appendInstantServiceToDefaultName = debridSettings.canResolvePlayableLinks && !debridSettings.hasCustomStreamFormatting,
-                resumePositionMs = effectiveResumePositionMs,
-                resumeProgressFraction = effectiveResumeProgressFraction,
-                onStreamSelected = { stream, positionMs, progressFraction ->
-                    onStreamSelected(stream, positionMs, progressFraction)
-                },
-                onStreamLongPress = { stream -> streamActionsTarget = stream },
-                onRefresh = reloadStreams,
-            )
-        } else {
-            MobileStreamsLayout(
-                isEpisode = isEpisode,
-                backgroundMode = streamDisplaySettings.backgroundMode,
-                title = title,
-                logo = logo,
-                heroArtwork = heroArtwork,
-                seasonNumber = seasonNumber,
-                episodeNumber = episodeNumber,
-                episodeTitle = episodeTitle,
-                blurEpisodeThumbnail = blurEpisodeThumbnail,
-                uiState = uiState,
-                debridEnabled = debridSettings.canResolvePlayableLinks,
-                appendInstantServiceToDefaultName = debridSettings.canResolvePlayableLinks && !debridSettings.hasCustomStreamFormatting,
-                resumePositionMs = effectiveResumePositionMs,
-                resumeProgressFraction = effectiveResumeProgressFraction,
-                onStreamSelected = { stream, positionMs, progressFraction ->
-                    onStreamSelected(stream, positionMs, progressFraction)
-                },
-                onStreamLongPress = { stream -> streamActionsTarget = stream },
-                onRefresh = reloadStreams,
-            )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(state = streamsHazeState),
+        ) {
+            if (isTabletLayout) {
+                TabletStreamsLayout(
+                    isEpisode = isEpisode,
+                    title = title,
+                    logo = logo,
+                    poster = poster,
+                    background = background,
+                    episodeThumbnail = episodeThumbnail,
+                    seasonNumber = seasonNumber,
+                    episodeNumber = episodeNumber,
+                    episodeTitle = episodeTitle,
+                    uiState = uiState,
+                    debridEnabled = debridSettings.canResolvePlayableLinks,
+                    appendInstantServiceToDefaultName = debridSettings.canResolvePlayableLinks && !debridSettings.hasCustomStreamFormatting,
+                    resumePositionMs = effectiveResumePositionMs,
+                    resumeProgressFraction = effectiveResumeProgressFraction,
+                    onStreamSelected = { stream, positionMs, progressFraction ->
+                        onStreamSelected(stream, positionMs, progressFraction)
+                    },
+                    onStreamLongPress = { stream -> streamActionsTarget = stream },
+                    onRefresh = reloadStreams,
+                )
+            } else {
+                MobileStreamsLayout(
+                    isEpisode = isEpisode,
+                    backgroundMode = streamDisplaySettings.backgroundMode,
+                    title = title,
+                    logo = logo,
+                    heroArtwork = heroArtwork,
+                    seasonNumber = seasonNumber,
+                    episodeNumber = episodeNumber,
+                    episodeTitle = episodeTitle,
+                    blurEpisodeThumbnail = blurEpisodeThumbnail,
+                    uiState = uiState,
+                    debridEnabled = debridSettings.canResolvePlayableLinks,
+                    appendInstantServiceToDefaultName = debridSettings.canResolvePlayableLinks && !debridSettings.hasCustomStreamFormatting,
+                    resumePositionMs = effectiveResumePositionMs,
+                    resumeProgressFraction = effectiveResumeProgressFraction,
+                    onStreamSelected = { stream, positionMs, progressFraction ->
+                        onStreamSelected(stream, positionMs, progressFraction)
+                    },
+                    onStreamLongPress = { stream -> streamActionsTarget = stream },
+                    onRefresh = reloadStreams,
+                )
+            }
         }
 
         Row(
@@ -404,13 +423,28 @@ fun StreamsScreen(
                 .padding(start = 12.dp, top = if (useNativeNavigation) 52.dp else 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            NuvioBackButton(
-                onClick = onBack,
+            Box(
                 modifier = Modifier
-                    .size(40.dp),
-                containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.45f),
-                contentColor = MaterialTheme.colorScheme.onBackground,
-            )
+                    .size(40.dp)
+                    .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.90f, maxTiltDegrees = 2f),
+            ) {
+                if (useGlass) {
+                    TrueLiquidGlassSurface(
+                        modifier = Modifier.matchParentSize(),
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        hazeState = streamsHazeState,
+                        tintAlpha = 0.44f,
+                        glowStrength = 1.0f,
+                        material = GlassMaterialMode.CLEAR,
+                    )
+                }
+                NuvioBackButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(40.dp),
+                    containerColor = if (useGlass) Color.Transparent else MaterialTheme.colorScheme.background.copy(alpha = 0.45f),
+                    contentColor = MaterialTheme.colorScheme.onBackground,
+                )
+            }
         }
 
 
@@ -595,11 +629,16 @@ internal fun ResumeBanner(
         else -> null
     } ?: return
 
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(backdropControlColor(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+    val glassStyle = LocalGlassStyle.current
+    GlassSurface(
+        modifier = modifier,
+        style = glassStyle,
+        hazeState = null,
+        shape = RoundedCornerShape(18.dp),
+        tintColor = backdropControlColor(MaterialTheme.colorScheme.surface),
+        tintAlpha = if (glassStyle.enabled) 0.56f else 0.72f,
+        useBackdropBlur = false,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Text(
             text = resumeText,
@@ -780,6 +819,8 @@ internal fun StreamList(
     val checkingMoreAddonsText = stringResource(Res.string.streams_checking_more_addons)
     val formatStreamSize = rememberStreamSizeLabelFormat()
     val sharedStream = LocalSharedStream.current
+    val partyDownloadedStream = LocalPartyDownloadedStream.current
+    val partyDownloadedLabel = stringResource(Res.string.party_downloaded_label)
     val streamBadgeSettings by remember {
         StreamBadgeSettingsRepository.ensureLoaded()
         StreamBadgeSettingsRepository.uiState
@@ -837,6 +878,33 @@ internal fun StreamList(
                         onClick = { onStreamSelected(shared.stream, resumePositionMs, resumeProgressFraction) },
                         outlined = true,
                         onDownloadClick = LocalStreamDownloadAction.current?.let { action -> { action(shared.stream) } },
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+            }
+        }
+        partyDownloadedStream?.let { downloaded ->
+            item(key = "party_downloaded_stream") {
+                Column {
+                    StreamSectionHeader(
+                        addonName = partyDownloadedLabel,
+                        isLoading = false,
+                        fetchingText = fetchingText,
+                    )
+                    StreamCard(
+                        stream = StreamItem(
+                            name = downloaded.title,
+                            description = downloaded.subtitle,
+                            addonName = downloaded.provider,
+                            addonId = "downloaded",
+                        ),
+                        enabled = true,
+                        appendInstantServiceToDefaultName = false,
+                        showFileSizeBadges = false,
+                        showAddonLogo = false,
+                        badgePlacement = streamBadgeSettings.badgePlacement,
+                        onClick = downloaded.onClick,
+                        outlined = true,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                 }

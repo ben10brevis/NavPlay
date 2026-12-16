@@ -38,7 +38,7 @@ object ThemeSettingsRepository {
     private val _selectedAppLanguage = MutableStateFlow(AppLanguage.DEVICE)
     val selectedAppLanguage: StateFlow<AppLanguage> = _selectedAppLanguage.asStateFlow()
 
-    private val _navBarStyle = MutableStateFlow(NavBarStyle.ADAPTIVE)
+    private val _navBarStyle = MutableStateFlow(NavBarStyle.LIQUID)
     val navBarStyle: StateFlow<NavBarStyle> = _navBarStyle.asStateFlow()
 
     private val _navBarGlowEnabled = MutableStateFlow(true)
@@ -69,7 +69,7 @@ object ThemeSettingsRepository {
         NativeTabBridge.publishLiquidGlassEnabled(false)
         _selectedAppLanguage.value = AppLanguage.DEVICE
         _navBarGlowEnabled.value = true
-        _navBarStyle.value = NavBarStyle.ADAPTIVE
+        _navBarStyle.value = NavBarStyle.LIQUID
     }
 
     fun applyProfileTheme(profileId: Int) {
@@ -170,10 +170,14 @@ object ThemeSettingsRepository {
         val mappedAppearance = when (style) {
             NavBarStyle.CLASSIC -> com.nuvio.app.core.ui.appearance.NavPlayNavBarAppearance.CLASSIC_DOCK
             NavBarStyle.COMPACT -> com.nuvio.app.core.ui.appearance.NavPlayNavBarAppearance.COMPACT_PILL
+            NavBarStyle.LIQUID -> com.nuvio.app.core.ui.appearance.NavPlayNavBarAppearance.LIQUID_GLASS
             NavBarStyle.ADAPTIVE, NavBarStyle.EXPANDED -> com.nuvio.app.core.ui.appearance.NavPlayNavBarAppearance.FLOATING_GLASS
         }
         com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository.update { current ->
-            current.copy(navBarAppearance = mappedAppearance)
+            current.copy(
+                navBarAppearance = mappedAppearance,
+                navBarDynamicIslandEnabled = if (style == NavBarStyle.LIQUID) true else current.navBarDynamicIslandEnabled,
+            )
         }
     }
 

@@ -183,7 +183,7 @@ fun HomeHeroSection(
         )
         val layout = if (!baseLayout.isTablet) {
             baseLayout.copy(
-                heroHeight = maxOf(baseLayout.heroHeight, 440.dp),
+                heroHeight = maxOf(baseLayout.heroHeight, 500.dp),
                 contentVerticalPadding = 14.dp,
                 bottomFadeHeight = 230.dp,
             )
@@ -299,9 +299,9 @@ fun HomeHeroSection(
 
             // 3D Fanned & Continuous Moving Posters Stage (Top-to-Middle mobile hero)
             if (isPortraitStackMobile) {
-                val deckTopPadding = statusBarTopPadding + 52.dp
+                val deckTopPadding = statusBarTopPadding + 42.dp
                 val deckCardHeight = mobileHeroDeckCardHeight(layout.heroHeight)
-                val cardStepPx = heroWidthPx * 0.32f
+                val cardStepPx = heroWidthPx * 0.36f
                 val cardCorner = 20.dp
                 Box(
                     modifier = Modifier
@@ -334,6 +334,7 @@ fun HomeHeroSection(
                                     shape = RoundedCornerShape(cardCorner)
                                     clip = true
                                 }
+                                .background(Color(0xFF0E131F))
                                 .border(
                                     width = if (dist < 0.5f) 1.2.dp else 0.75.dp,
                                     brush = Brush.verticalGradient(
@@ -737,7 +738,7 @@ internal fun homeHeroLayout(
     }
 
 internal fun mobileHeroDeckCardHeight(heroHeight: Dp): Dp =
-    (heroHeight * 0.56f).coerceIn(220.dp, 380.dp)
+    (heroHeight * 0.68f).coerceIn(280.dp, 460.dp)
 
 private fun mobileHeroHeight(
     maxWidthDp: Float,

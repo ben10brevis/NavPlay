@@ -48,7 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.SkeletonBlock
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.usenet.isLabelBadge
 
@@ -60,6 +62,15 @@ internal data class SharedStream(
 )
 
 internal val LocalSharedStream = staticCompositionLocalOf<SharedStream?> { null }
+
+internal data class PartyDownloadedStream(
+    val title: String,
+    val subtitle: String?,
+    val provider: String,
+    val onClick: () -> Unit,
+)
+
+internal val LocalPartyDownloadedStream = staticCompositionLocalOf<PartyDownloadedStream?> { null }
 
 @Composable
 internal fun StreamCard(
@@ -79,33 +90,61 @@ internal fun StreamCard(
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val glassStyle = LocalGlassStyle.current
+    val appearance = LocalAppearanceSettings.current
+    val useGlass = appearance.glassEnabled && glassStyle.enabled && !appearance.reduceTransparency
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val cardShape = RoundedCornerShape(16.dp)
+    val cardShape = RoundedCornerShape(18.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
         (showFileSizeBadges && stream.behaviorHints.videoSize != null)
-    val cardContainerColor = when {
+    val cardContainerBrush = when {
         !isDark -> if (isCurrent) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+            Brush.verticalGradient(
+                listOf(
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                ),
+            )
         } else {
-            Color(0xFFF8FAFC).copy(alpha = 0.94f)
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.94f),
+                    Color(0xFFF1F5F9).copy(alpha = 0.86f),
+                ),
+            )
         }
-        isCurrent -> Color(0xFF131829).copy(alpha = 0.90f)
-        glassStyle.enabled -> Color(0xFF0C101B).copy(alpha = glassStyle.tintOpacity.coerceIn(0.62f, 0.88f))
-        else -> Color(0xFF121624).copy(alpha = 0.90f)
+        isCurrent -> Brush.verticalGradient(
+            listOf(
+                Color(0xFF1A233A).copy(alpha = 0.84f),
+                Color(0xFF0E1424).copy(alpha = 0.78f),
+            ),
+        )
+        useGlass -> Brush.verticalGradient(
+            listOf(
+                Color(0xFF141A2A).copy(alpha = (glassStyle.tintOpacity * 0.82f).coerceIn(0.42f, 0.76f)),
+                Color(0xFF0A0E18).copy(alpha = (glassStyle.tintOpacity * 0.92f).coerceIn(0.50f, 0.84f)),
+            ),
+        )
+        else -> Brush.verticalGradient(
+            listOf(
+                Color(0xFF121624).copy(alpha = 0.90f),
+                Color(0xFF121624).copy(alpha = 0.90f),
+            ),
+        )
     }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
+            .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.985f, maxTiltDegrees = 1.2f)
             .clip(cardShape)
-            .background(cardContainerColor)
+            .background(cardContainerBrush)
             .then(
                 when {
                     isCurrent || outlined -> Modifier.border(
                         width = 1.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
                         shape = cardShape,
                     )
                     !isDark -> Modifier.border(
@@ -113,9 +152,14 @@ internal fun StreamCard(
                         color = Color(0xFF0F172A).copy(alpha = 0.12f),
                         shape = cardShape,
                     )
-                    glassStyle.enabled -> Modifier.border(
-                        width = 0.75.dp,
-                        brush = glassStyle.borderGradient,
+                    useGlass -> Modifier.border(
+                        width = 0.85.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = (0.28f * appearance.glassBorderIntensity).coerceIn(0.08f, 0.42f)),
+                                Color.White.copy(alpha = (0.06f * appearance.glassBorderIntensity).coerceIn(0.02f, 0.14f)),
+                            ),
+                        ),
                         shape = cardShape,
                     )
                     else -> Modifier

@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -105,16 +106,17 @@ internal fun AppGate(
         return
     }
 
-    LaunchedEffect(Unit) {
-        if (!ownsAppRuntime) return@LaunchedEffect
-        AuthRepository.initialize()
+    if (ownsAppRuntime) {
+        remember {
+            AuthRepository.initialize()
+            ProfileRepository.loadCachedProfiles()
+        }
     }
 
     LaunchedEffect(Unit) {
         if (!ownsAppRuntime) return@LaunchedEffect
         NetworkStatusRepository.ensureStarted()
         MemberAccessRepository.ensureStarted()
-        ProfileRepository.loadCachedProfiles()
         AvatarRepository.fetchAvatars()
     }
 
@@ -150,7 +152,28 @@ internal fun AppGate(
         )
     }
 
-    var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
+    val initialCachedProfile = remember(ownsAppRuntime) {
+        val initialAuth = AuthRepository.state.value
+        val pState = ProfileRepository.state.value
+        val profiles = pState.profiles
+        if (initialAuth is AuthState.Authenticated && profiles.isNotEmpty()) {
+            val remembered = if (pState.rememberLastProfileEnabled && pState.hasEverSelectedProfile) {
+                profiles.find { it.profileIndex == ProfileRepository.activeProfileId }?.takeUnless { it.pinEnabled }
+            } else {
+                null
+            }
+            remembered ?: profiles.singleOrNull()?.takeUnless { it.pinEnabled }
+        } else {
+            null
+        }
+    }
+    var gateScreen by rememberSaveable {
+        val startInMain = initialCachedProfile != null
+        if (initialCachedProfile != null && ProfileRepository.state.value.activeProfile?.profileIndex != initialCachedProfile.profileIndex) {
+            ProfileRepository.selectProfile(initialCachedProfile.profileIndex)
+        }
+        mutableStateOf(if (startInMain) AppGateScreen.Main.name else AppGateScreen.Loading.name)
+    }
     var editingProfile by remember { mutableStateOf<NuvioProfile?>(null) }
     var autoSkipProfileSelection by rememberSaveable { mutableStateOf(false) }
     var profileSelectionLoading by rememberSaveable { mutableStateOf(false) }
@@ -181,6 +204,9 @@ internal fun AppGate(
     LaunchedEffect(gateScreen, onAppReady) {
         if (gateScreen != AppGateScreen.Main.name) {
             reportAppReady(false)
+            if (gateScreen == AppGateScreen.Auth.name || gateScreen == AppGateScreen.Loading.name) {
+                renderedContentReady = false
+            }
         }
     }
 
@@ -527,9 +553,6 @@ internal fun AppGate(
                 }
                 AppGateScreen.Main.name -> {
                     if (renderMainContent) {
-                        DisposableEffect(Unit) {
-                            onDispose { renderedContentReady = false }
-                        }
                         MainAppContent(
                             initialTab = initialTab,
                             initialRoute = initialRoute,
@@ -569,9 +592,9 @@ internal fun AppGate(
             enter = if (skipProfileSelectionEnterAnimation) {
                 EnterTransition.None
             } else {
-                fadeIn(tween(400))
+                fadeIn(tween(320))
             },
-            exit = fadeOut(tween(400)),
+            exit = fadeOut(tween(340)) + scaleOut(tween(340), targetScale = 1.03f),
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(NuvioTokens.Z.dialog),

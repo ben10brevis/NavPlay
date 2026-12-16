@@ -47,6 +47,12 @@ import androidx.compose.ui.unit.lerp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.ArtworkBackdrop
 import com.nuvio.app.core.ui.NuvioBackButton
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.glass.GlassMaterialMode
+import com.nuvio.app.core.ui.glass.GlassSurface
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
+import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
 import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.features.details.MetaDetails
@@ -74,8 +80,13 @@ fun DetailFloatingHeader(
     }
     val headerTopPadding = (safeAreaTop - 6.dp).coerceAtLeast(safeAreaTop * 0.8f)
     val interactive = progress > 0.05f
+    val appearance = LocalAppearanceSettings.current
+    val useGlass = appearance.glassEnabled && !appearance.reduceTransparency
+    val hazeState = LocalNavPlayHazeState.current
     val surfaceColor = backgroundColor ?: if (isIos) {
         MaterialTheme.colorScheme.surface.copy(alpha = 1.0f)
+    } else if (useGlass) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
     } else {
         MaterialTheme.colorScheme.background
     }
@@ -99,10 +110,22 @@ fun DetailFloatingHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .clipToBounds()
-                .then(if (background == null) Modifier.background(surfaceColor) else Modifier),
+                .then(if (background == null && !useGlass) Modifier.background(surfaceColor) else Modifier),
         ) {
             if (background != null) {
                 Box(modifier = Modifier.matchParentSize()) { background() }
+            } else if (useGlass) {
+                GlassSurface(
+                    modifier = Modifier.matchParentSize(),
+                    style = LocalGlassStyle.current,
+                    hazeState = hazeState,
+                    shape = RectangleShape,
+                    tintColor = MaterialTheme.colorScheme.background,
+                    tintAlpha = 0.82f,
+                    elevation = 0.dp,
+                    useBackdropBlur = hazeState != null,
+                    content = {},
+                )
             }
             Row(
                 modifier = Modifier
@@ -114,14 +137,26 @@ fun DetailFloatingHeader(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (interactive && !useNativeNavigation) {
-                    NuvioBackButton(
-                        onClick = onBack,
-                        modifier = Modifier.size(40.dp),
-                        containerColor = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onBackground,
-                        buttonSize = 40.dp,
-                        iconSize = 24.dp,
-                    )
+                    Box(modifier = Modifier.size(40.dp)) {
+                        if (useGlass) {
+                            TrueLiquidGlassSurface(
+                                modifier = Modifier.matchParentSize(),
+                                shape = CircleShape,
+                                hazeState = hazeState,
+                                tintAlpha = 0.44f,
+                                glowStrength = 1.0f,
+                                material = GlassMaterialMode.CLEAR,
+                            )
+                        }
+                        NuvioBackButton(
+                            onClick = onBack,
+                            modifier = Modifier.size(40.dp),
+                            containerColor = Color.Transparent,
+                            contentColor = MaterialTheme.colorScheme.onBackground,
+                            buttonSize = 40.dp,
+                            iconSize = 24.dp,
+                        )
+                    }
                 } else {
                     // Native iOS navigation owns the back button, but retaining
                     // this slot keeps the Compose logo centered as the floating
@@ -165,13 +200,13 @@ fun DetailFloatingHeader(
                 )
             }
 
-            if (isIos) {
+            if (isIos || useGlass) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(0.5.dp)
-                        .background(Color.White.copy(alpha = 0.15f)),
+                        .background(Color.White.copy(alpha = 0.16f)),
                 )
             }
         }
@@ -200,6 +235,9 @@ private fun DetailFloatingHeaderAction(
     onClick: () -> Unit,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val appearance = LocalAppearanceSettings.current
+    val useGlass = appearance.glassEnabled && !appearance.reduceTransparency
+    val hazeState = LocalNavPlayHazeState.current
     val pillFill = if (isDark) Color(0xFF141926).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.84f)
     val rimColor = if (isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.85f)
     Box(
@@ -207,11 +245,28 @@ private fun DetailFloatingHeaderAction(
             .size(40.dp)
             .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.88f, maxTiltDegrees = 2f)
             .clip(CircleShape)
-            .background(pillFill, CircleShape)
-            .border(0.85.dp, rimColor, CircleShape)
+            .then(
+                if (!useGlass) {
+                    Modifier
+                        .background(pillFill, CircleShape)
+                        .border(0.85.dp, rimColor, CircleShape)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
+        if (useGlass) {
+            TrueLiquidGlassSurface(
+                modifier = Modifier.matchParentSize(),
+                shape = CircleShape,
+                hazeState = hazeState,
+                tintAlpha = 0.44f,
+                glowStrength = 1.0f,
+                material = GlassMaterialMode.CLEAR,
+            )
+        }
         Icon(
             imageVector = if (isSaved) Icons.Default.Check else Icons.Default.Add,
             contentDescription = if (isSaved) {

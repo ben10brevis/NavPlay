@@ -59,7 +59,7 @@ internal fun NavigationBarPreview(style: NavBarStyle, isTablet: Boolean, glowEna
             Column(
                 Modifier.matchParentSize()
                     .hazeSource(hazeState)
-                    .then(if (!isTablet && style == NavBarStyle.ADAPTIVE) Modifier.nestedScroll(barScrollState.nestedScrollConnection) else Modifier)
+                    .then(if (!isTablet && (style == NavBarStyle.LIQUID || style == NavBarStyle.ADAPTIVE)) Modifier.nestedScroll(barScrollState.nestedScrollConnection) else Modifier)
                     .verticalScroll(rememberScrollState())
                     .background(tokens.colors.surfaceCard)
                     .padding(12.dp),
@@ -110,7 +110,7 @@ internal fun NavigationBarPreview(style: NavBarStyle, isTablet: Boolean, glowEna
         }
         Text(
             text = stringResource(
-                if (!isTablet && style == NavBarStyle.ADAPTIVE) Res.string.settings_nav_bar_preview_hint
+                if (!isTablet && (style == NavBarStyle.LIQUID || style == NavBarStyle.ADAPTIVE)) Res.string.settings_nav_bar_preview_hint
                 else Res.string.settings_nav_bar_preview_tap_hint,
             ),
             style = MaterialTheme.typography.bodySmall,

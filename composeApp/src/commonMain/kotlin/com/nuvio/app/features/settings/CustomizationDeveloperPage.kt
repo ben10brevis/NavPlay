@@ -158,12 +158,13 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
             SettingsGroup(isTablet = isTablet) {
                 DevChipRow(
                     title = "Navigation Bar Style",
-                    description = "Switch between Floating Glass, Compact Pill, or Classic Docked bar.",
+                    description = "Switch between Liquid (iOS 27 default), Floating Glass, Compact Pill, or Classic Docked bar.",
                     isTablet = isTablet,
                 ) {
                     NavPlayNavBarAppearance.entries.forEach { style ->
                         GlassChip(
                             label = when (style) {
+                                NavPlayNavBarAppearance.LIQUID_GLASS -> "Liquid"
                                 NavPlayNavBarAppearance.FLOATING_GLASS -> "Floating Glass"
                                 NavPlayNavBarAppearance.COMPACT_PILL -> "Compact Pill"
                                 NavPlayNavBarAppearance.CLASSIC_DOCK -> "Classic Dock"
@@ -174,6 +175,7 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                                     NavPlayNavBarAppearance.CLASSIC_DOCK -> NavBarStyle.CLASSIC
                                     NavPlayNavBarAppearance.COMPACT_PILL -> NavBarStyle.COMPACT
                                     NavPlayNavBarAppearance.FLOATING_GLASS -> NavBarStyle.ADAPTIVE
+                                    NavPlayNavBarAppearance.LIQUID_GLASS -> NavBarStyle.LIQUID
                                 }
                                 ThemeSettingsRepository.setNavBarStyle(mapped)
                             },
@@ -187,6 +189,7 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                     isTablet = isTablet,
                 ) {
                     listOf(
+                        NavBarStyle.LIQUID to "Liquid",
                         NavBarStyle.ADAPTIVE to "Adaptive",
                         NavBarStyle.EXPANDED to "Always Expanded",
                         NavBarStyle.COMPACT to "Always Compact",
@@ -808,7 +811,7 @@ internal fun LazyListScope.customizationDeveloperSettingsContent(
                     variant = GlassButtonStyle.FROSTED,
                     onClick = {
                         AppearanceSettingsRepository.resetToDefault()
-                        ThemeSettingsRepository.setNavBarStyle(NavBarStyle.ADAPTIVE)
+                        ThemeSettingsRepository.setNavBarStyle(NavBarStyle.LIQUID)
                         ThemeSettingsRepository.setNavBarGlowEnabled(true)
                         ThemeSettingsRepository.setAmoled(true)
                     },

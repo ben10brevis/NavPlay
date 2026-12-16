@@ -148,44 +148,53 @@ fun GlassLoadingIndicator(
 ) {
     val tokens = MaterialTheme.nuvio
     val anim = LocalAnimationTokens.current
-    val rotation = if (anim.isMotionActive) {
-        val transition = rememberInfiniteTransition(label = "navplaySpinner")
-        val angle by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = (900 / anim.speedMultiplier).toInt().coerceAtLeast(350),
-                    easing = LinearEasing,
-                ),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "navplaySpinnerAngle",
-        )
-        angle
+    val transition = if (anim.isMotionActive) {
+        rememberInfiniteTransition(label = "navplaySpinner")
     } else {
-        45f
+        null
     }
+    val rotation = transition?.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = (860 / anim.speedMultiplier).toInt().coerceAtLeast(350),
+                easing = LinearEasing,
+            ),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "navplaySpinnerAngle",
+    )?.value ?: 45f
+    val pulse = transition?.animateFloat(
+        initialValue = 0.72f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = (1100 / anim.speedMultiplier).toInt().coerceAtLeast(450),
+            ),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "navplaySpinnerPulse",
+    )?.value ?: 0.85f
 
     val brush = Brush.sweepGradient(
-        colors = listOf(
-            Color.Transparent,
-            tokens.colors.accent.copy(alpha = 0.55f),
-            tokens.colors.accentStrong,
-            Color.White.copy(alpha = 0.9f),
-        ),
+        0.00f to Color.Transparent,
+        0.22f to tokens.colors.accent.copy(alpha = 0.25f * pulse),
+        0.65f to tokens.colors.accentStrong.copy(alpha = 0.85f),
+        0.95f to Color.White.copy(alpha = 0.96f),
+        1.00f to Color.Transparent,
     )
 
     Canvas(modifier = modifier.size(size)) {
         val strokePx = strokeWidth.toPx()
         drawCircle(
-            color = Color.White.copy(alpha = 0.12f),
+            color = Color.White.copy(alpha = 0.14f * pulse),
             style = Stroke(width = strokePx),
         )
         rotate(degrees = rotation) {
             drawArc(
                 brush = brush,
-                startAngle = 0f,
+                startAngle = 15f,
                 sweepAngle = 290f,
                 useCenter = false,
                 style = Stroke(width = strokePx, cap = StrokeCap.Round),

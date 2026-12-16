@@ -91,4 +91,10 @@
     <string name="party_voice_speaker_on">Voice audio on</string>
     <string name="party_voice_speaker_off">Voice audio muted</string>
     <string name="party_voice_speaking">Speaking</string>
+    <string name="party_download_prompt_title">Downloaded copy available</string>
+    <string name="party_download_prompt_message">You already have "%1$s" downloaded (%2$s). Would you like to play your downloaded copy with the party or choose an online source?</string>
+    <string name="party_download_prompt_message_plain">You already have "%1$s" downloaded on this device. Would you like to play your downloaded copy with the party or choose an online source?</string>
+    <string name="party_play_downloaded">Play downloaded</string>
+    <string name="party_choose_online_source">Choose online source</string>
+    <string name="party_downloaded_label">Downloaded on this device</string>
 </resources>

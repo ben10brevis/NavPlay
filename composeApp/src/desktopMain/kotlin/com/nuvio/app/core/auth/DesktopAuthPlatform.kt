@@ -32,6 +32,13 @@ internal actual object AuthStorage {
     actual fun saveFlag(key: String, value: Boolean) {
         DesktopStorageSupport.putBoolean(AUTH_STORE, key, value)
     }
+
+    actual fun loadString(key: String): String? =
+        DesktopStorageSupport.getString(AUTH_STORE, key)
+
+    actual fun saveString(key: String, value: String?) {
+        DesktopStorageSupport.putString(AUTH_STORE, key, value)
+    }
 }
 
 internal actual fun createPlatformAuthSessionManager(): SessionManager? = object : SessionManager {

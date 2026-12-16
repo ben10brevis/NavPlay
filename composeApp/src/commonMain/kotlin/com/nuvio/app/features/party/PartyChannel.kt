@@ -2,6 +2,7 @@ package com.nuvio.app.features.party
 
 import com.nuvio.app.core.network.SupabaseProvider
 import io.github.jan.supabase.realtime.Presence
+import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.broadcastFlow
 import io.github.jan.supabase.realtime.channel
@@ -58,6 +59,10 @@ internal class PartyChannel(
             created.status.collect { status -> onConnected(status == RealtimeChannel.Status.SUBSCRIBED) }
         }
         yield()
+        val realtime = SupabaseProvider.client.realtime
+        if (realtime.status.value != Realtime.Status.CONNECTED) {
+            runCatching { realtime.connect() }
+        }
         created.subscribe(blockUntilSubscribed = false)
     }
 

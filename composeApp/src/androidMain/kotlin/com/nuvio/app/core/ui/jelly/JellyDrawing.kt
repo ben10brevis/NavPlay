@@ -36,6 +36,16 @@ internal fun DrawScope.drawJellyGlow(
     )
 }
 
+internal fun jellyLensVerticalOutsetDp(
+    frame: JellyFrame,
+    glassEnabled: Boolean,
+    lensIntensity: Float,
+): Float {
+    if (!glassEnabled) return 0f
+    val clamped = lensIntensity.coerceIn(0f, 1f)
+    return (1.6f * clamped) + (frame.lensLift * 3.4f * clamped) + (abs(frame.travelSpeed) * 1.6f)
+}
+
 internal fun DrawScope.jellyPillRect(
     frame: JellyFrame,
     count: Int,
@@ -95,11 +105,7 @@ internal fun DrawScope.drawJellyPill(
     cornerRatio: Float = 1f,
     content: () -> Unit,
 ) {
-    val verticalOutset = if (glassEnabled) {
-        (1.5f * lensIntensity.coerceIn(0f, 1f)) + (abs(frame.travelSpeed) * 1.4f)
-    } else {
-        0f
-    }
+    val verticalOutset = jellyLensVerticalOutsetDp(frame, glassEnabled, lensIntensity)
     val lensRect = jellyPillRect(frame, count, verticalOutset)
     val lensPath = jellyPillPath(frame, count, cornerRatio, verticalOutset)
     val maxR = min(lensRect.width, lensRect.height) * 0.5f
@@ -206,18 +212,23 @@ internal fun DrawScope.drawJellyPill(
         content()
     }
 
-    // 3. Directional iOS 27 optical specular glass rim around the moving lens
-    val rimAlpha = ((0.50f * edgeGlow + 0.32f * lensGlow) * (0.4f + 0.6f * lensIntensity)).coerceIn(0f, 0.92f)
+    // 3. Directional iOS 27 optical specular glass rim + chromatic edge dispersion around moving lens
+    val motionGlow = (frame.lensLift * 0.65f + abs(frame.travelSpeed) * 0.55f).coerceIn(0f, 1f)
+    val rimAlpha = ((0.50f * edgeGlow + 0.32f * lensGlow + 0.16f * motionGlow) * (0.4f + 0.6f * lensIntensity)).coerceIn(0f, 0.94f)
     if (rimAlpha > 0.02f) {
-        val strokePx = (1.0f + 0.45f * refraction).dp.toPx()
+        val strokePx = (1.0f + 0.5f * refraction + 0.35f * motionGlow).dp.toPx()
         val halfStroke = strokePx * 0.5f
         val highlightOffset = lensRect.width * 0.18f * frame.travelSpeed
+        val cyanFringe = Color(0xFF4BE2FF).copy(alpha = (rimAlpha * (0.28f + 0.38f * motionGlow) * refraction).coerceIn(0f, 0.56f))
+        val warmFringe = Color(0xFFFFB86B).copy(alpha = (rimAlpha * (0.18f + 0.28f * motionGlow) * refraction).coerceIn(0f, 0.42f))
         val rimBrush = Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = (rimAlpha * 0.96f).coerceAtMost(0.95f)),
-                Color.White.copy(alpha = (rimAlpha * 0.16f).coerceAtMost(0.30f)),
-                glowColor.copy(alpha = (rimAlpha * 0.32f * lensGlow).coerceAtMost(0.45f)),
-                Color.White.copy(alpha = (rimAlpha * 0.68f).coerceAtMost(0.80f)),
+                Color.White.copy(alpha = (rimAlpha * 0.98f).coerceAtMost(0.96f)),
+                cyanFringe,
+                Color.White.copy(alpha = (rimAlpha * 0.16f).coerceAtMost(0.32f)),
+                glowColor.copy(alpha = (rimAlpha * 0.36f * lensGlow).coerceAtMost(0.48f)),
+                warmFringe,
+                Color.White.copy(alpha = (rimAlpha * 0.72f).coerceAtMost(0.84f)),
             ),
             start = Offset(lensRect.left + highlightOffset, lensRect.top),
             end = Offset(lensRect.right + highlightOffset, lensRect.bottom),

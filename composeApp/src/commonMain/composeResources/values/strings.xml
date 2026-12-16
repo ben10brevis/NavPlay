@@ -711,6 +711,7 @@
     <string name="settings_nav_bar_summary">%1$s · %2$s</string>
     <string name="settings_nav_bar_preview_hint">Tap the bar to try it. Scroll the preview to try adaptive sizing.</string>
     <string name="settings_nav_bar_preview_tap_hint">Tap the bar to try it.</string>
+    <string name="settings_nav_bar_style_liquid">Liquid</string>
     <string name="settings_nav_bar_style_adaptive">Adaptive</string>
     <string name="settings_nav_bar_style_expanded">Always Expanded</string>
     <string name="settings_nav_bar_style_compact">Always Compact</string>

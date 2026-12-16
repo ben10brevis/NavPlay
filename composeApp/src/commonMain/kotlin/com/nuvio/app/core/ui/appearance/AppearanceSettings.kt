@@ -117,6 +117,7 @@ enum class NavPlayHomeLayout {
 
 @Serializable
 enum class NavPlayNavBarAppearance {
+    LIQUID_GLASS,
     FLOATING_GLASS,
     COMPACT_PILL,
     CLASSIC_DOCK,
@@ -236,7 +237,7 @@ data class AppearanceSettings(
     val homeLayoutMode: NavPlayHomeLayout = NavPlayHomeLayout.HORIZONTAL_ROWS,
     val showRatings: Boolean = true,
     val showTitles: Boolean = true,
-    val navBarAppearance: NavPlayNavBarAppearance = NavPlayNavBarAppearance.FLOATING_GLASS,
+    val navBarAppearance: NavPlayNavBarAppearance = NavPlayNavBarAppearance.LIQUID_GLASS,
     val showNavBarLabels: Boolean = true,
     val navBarShowSearchTab: Boolean = true,
     val navBarShowDownloadsTab: Boolean = true,
@@ -246,7 +247,7 @@ data class AppearanceSettings(
     val navBarCornerRadiusDp: Int = 32,
     val navBarWidthFraction: Float = 1.0f,
     val navBarPosition: NavPlayNavBarPosition = NavPlayNavBarPosition.BOTTOM,
-    val navBarDynamicIslandEnabled: Boolean = false,
+    val navBarDynamicIslandEnabled: Boolean = true,
     val posterDepthEffectEnabled: Boolean = false,
     val posterDepthStrength: Float = 0.6f,
     val homePosterTransitionsEnabled: Boolean = true,

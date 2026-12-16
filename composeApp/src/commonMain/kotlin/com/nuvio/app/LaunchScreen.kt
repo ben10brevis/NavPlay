@@ -2,11 +2,13 @@ package com.nuvio.app
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -27,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
@@ -89,6 +92,20 @@ private fun LoadingContent() {
     val tokens = MaterialTheme.nuvio
     val anim = LocalAnimationTokens.current
     val indicatorState = remember { MutableTransitionState(false).apply { targetState = true } }
+    val logoScale = remember { Animatable(if (anim.isMotionActive) 0.90f else 1f) }
+    val logoAlpha = remember { Animatable(if (anim.isMotionActive) 0f else 1f) }
+    LaunchedEffect(anim.isMotionActive) {
+        if (!anim.isMotionActive) {
+            logoScale.snapTo(1f)
+            logoAlpha.snapTo(1f)
+            return@LaunchedEffect
+        }
+        logoAlpha.animateTo(1f, anim.fadeTween(baseMs = 220))
+    }
+    LaunchedEffect(anim.isMotionActive) {
+        if (!anim.isMotionActive) return@LaunchedEffect
+        logoScale.animateTo(1f, anim.iosBouncySpring())
+    }
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
@@ -96,6 +113,11 @@ private fun LoadingContent() {
         Box(
             modifier = Modifier
                 .size(280.dp)
+                .graphicsLayer {
+                    scaleX = logoScale.value
+                    scaleY = logoScale.value
+                    alpha = logoAlpha.value
+                }
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
@@ -107,7 +129,14 @@ private fun LoadingContent() {
                     shape = CircleShape,
                 ),
         )
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer {
+                scaleX = logoScale.value
+                scaleY = logoScale.value
+                alpha = logoAlpha.value
+            },
+        ) {
             AppBrandWordmark(
                 contentDescription = stringResource(Res.string.app_brand_name),
                 modifier = Modifier.height(48.dp),
@@ -117,10 +146,10 @@ private fun LoadingContent() {
                 visibleState = indicatorState,
                 enter = fadeIn(
                     tween(
-                        durationMillis = anim.scaleMillis(NuvioTokens.Motion.sheetEnterMillis),
-                        delayMillis = anim.scaleMillis(NuvioTokens.Motion.cinematicMillis),
+                        durationMillis = anim.scaleMillis(220),
+                        delayMillis = anim.scaleMillis(90),
                     ),
-                ),
+                ) + scaleIn(anim.iosSpring(), initialScale = 0.84f),
             ) {
                 GlassLoadingIndicator()
             }

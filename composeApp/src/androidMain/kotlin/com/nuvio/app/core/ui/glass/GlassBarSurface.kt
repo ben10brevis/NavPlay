@@ -214,7 +214,7 @@ internal fun GlassBarSurface(
             }
         }
         Box(
-            modifier
+            modifier = modifier
                 .then(
                     if (hazeState != null && useGlass && blurRadiusDp > 0.dp && morphGeometry == null && shape1Rect == null) {
                         Modifier.barBackdrop(hazeState, isDark, blurRadiusDp)
@@ -224,6 +224,96 @@ internal fun GlassBarSurface(
                 )
                 .then(fallbackDrawModifier),
         )
+    }
+}
+
+private data class CachedActiveLensKey(
+    val widthPx: Int,
+    val heightPx: Int,
+    val density: Float,
+    val lensCenterX: Float,
+    val lensCenterY: Float,
+    val lensHalfW: Float,
+    val lensHalfH: Float,
+    val cornerRadiusPx: Float,
+    val liftAmount: Float,
+    val travelSpeed: Float,
+    val refractionStrength: Float,
+    val specStrength: Float,
+    val glowArgb: Int,
+    val isLightMode: Boolean,
+)
+
+private class ActiveLensEffectCache(val shader: RuntimeShader) {
+    var lastKey: CachedActiveLensKey? = null
+    var lastEffect: ComposeRenderEffect? = null
+}
+
+@Composable
+internal fun Modifier.activeLiquidLensEffect(
+    enabled: Boolean,
+    lensRectProvider: (widthPx: Float, heightPx: Float, density: Float) -> Rect,
+    cornerRadiusPxProvider: (Rect, Float) -> Float,
+    liftAmountProvider: () -> Float,
+    travelSpeedProvider: () -> Float,
+    refractionStrength: Float,
+    specStrength: Float,
+    glowColor: Color,
+    isLightMode: Boolean,
+): Modifier {
+    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return this
+    val effectCache = remember { ActiveLensEffectCache(RuntimeShader(ActiveLensShader)) }
+    val density = LocalDensity.current.density
+    val glowArgb = android.graphics.Color.argb(
+        (glowColor.alpha * 255f).roundToInt().coerceIn(0, 255),
+        (glowColor.red * 255f).roundToInt().coerceIn(0, 255),
+        (glowColor.green * 255f).roundToInt().coerceIn(0, 255),
+        (glowColor.blue * 255f).roundToInt().coerceIn(0, 255),
+    )
+
+    return graphicsLayer {
+        val w = size.width
+        val h = size.height
+        if (w <= 1f || h <= 1f) {
+            renderEffect = null
+            return@graphicsLayer
+        }
+        val rect = lensRectProvider(w, h, density)
+        val radius = cornerRadiusPxProvider(rect, density)
+        val lift = liftAmountProvider().coerceIn(0f, 1f)
+        val speed = travelSpeedProvider().coerceIn(-1f, 1f)
+        val key = CachedActiveLensKey(
+            widthPx = w.roundToInt(),
+            heightPx = h.roundToInt(),
+            density = density,
+            lensCenterX = (rect.center.x * 2f).roundToInt() / 2f,
+            lensCenterY = (rect.center.y * 2f).roundToInt() / 2f,
+            lensHalfW = (rect.width * 0.5f * 2f).roundToInt() / 2f,
+            lensHalfH = (rect.height * 0.5f * 2f).roundToInt() / 2f,
+            cornerRadiusPx = (radius * 2f).roundToInt() / 2f,
+            liftAmount = (lift * 40f).roundToInt() / 40f,
+            travelSpeed = (speed * 20f).roundToInt() / 20f,
+            refractionStrength = refractionStrength,
+            specStrength = specStrength,
+            glowArgb = glowArgb,
+            isLightMode = isLightMode,
+        )
+        if (key != effectCache.lastKey || effectCache.lastEffect == null) {
+            val shader = effectCache.shader
+            shader.setFloatUniform("resolution", w, h)
+            shader.setFloatUniform("density", density)
+            shader.setFloatUniform("lensRect", key.lensCenterX, key.lensCenterY, key.lensHalfW, key.lensHalfH)
+            shader.setFloatUniform("cornerRadius", key.cornerRadiusPx)
+            shader.setFloatUniform("liftAmount", key.liftAmount)
+            shader.setFloatUniform("travelSpeed", key.travelSpeed)
+            shader.setFloatUniform("refractionStrength", refractionStrength)
+            shader.setFloatUniform("specStrength", specStrength)
+            shader.setFloatUniform("glowColor", glowColor.red, glowColor.green, glowColor.blue, glowColor.alpha)
+            shader.setFloatUniform("isLightMode", if (isLightMode) 1f else 0f)
+            effectCache.lastKey = key
+            effectCache.lastEffect = RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
+        }
+        renderEffect = effectCache.lastEffect
     }
 }
 

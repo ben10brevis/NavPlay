@@ -1,9 +1,12 @@
 package com.nuvio.app.features.party
 
+import com.nuvio.app.features.downloads.DownloadItem
+import com.nuvio.app.features.downloads.DownloadStatus
 import com.nuvio.app.features.streams.StreamBadge
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PartyStreamTest {
@@ -67,5 +70,94 @@ class PartyStreamTest {
     fun sharedStreamSurvivesTheWire() {
         val encoded = PartyApi.json.encodeToString(PartyStream.serializer(), stream)
         assertEquals(stream, PartyApi.json.decodeFromString(PartyStream.serializer(), encoded))
+    }
+
+    @Test
+    fun matchesDownloadedTitleOnlyWhenCompletedForExactTitleAndEpisode() {
+        val movieDownload = DownloadItem(
+            id = "dl_movie",
+            contentType = "movie",
+            parentMetaId = "tt1375666",
+            parentMetaType = "movie",
+            videoId = "tt1375666",
+            title = "Inception",
+            streamTitle = "Inception.1080p.mkv",
+            providerName = "Torrentio",
+            sourceUrl = "https://cdn.example.com/inception.mkv",
+            localFileUri = "file:///downloads/inception.mkv",
+            fileName = "inception.mkv",
+            status = DownloadStatus.Completed,
+            createdAtEpochMs = 1L,
+            updatedAtEpochMs = 1L,
+        )
+        val episode1Download = DownloadItem(
+            id = "dl_s1e1",
+            contentType = "series",
+            parentMetaId = "tt0944947",
+            parentMetaType = "series",
+            videoId = "tt0944947:1:1",
+            title = "Game of Thrones",
+            seasonNumber = 1,
+            episodeNumber = 1,
+            episodeTitle = "Winter Is Coming",
+            streamTitle = "GoT.S01E01.mkv",
+            providerName = "Torrentio",
+            sourceUrl = "https://cdn.example.com/s01e01.mkv",
+            localFileUri = "file:///downloads/s01e01.mkv",
+            fileName = "s01e01.mkv",
+            status = DownloadStatus.Completed,
+            createdAtEpochMs = 2L,
+            updatedAtEpochMs = 2L,
+        )
+        val incompleteOtherMovie = movieDownload.copy(
+            id = "dl_other",
+            parentMetaId = "tt9999999",
+            videoId = "tt9999999",
+            title = "Other Movie",
+            status = DownloadStatus.Downloading,
+            localFileUri = null,
+        )
+        val items = listOf(movieDownload, episode1Download, incompleteOtherMovie)
+
+        assertEquals(
+            movieDownload,
+            matchPlayableDownloadForPartyMedia(
+                items,
+                PartyMedia(type = "movie", metaId = "tt1375666", metaType = "movie", videoId = "tt1375666"),
+            ),
+        )
+        assertEquals(
+            episode1Download,
+            matchPlayableDownloadForPartyMedia(
+                items,
+                PartyMedia(
+                    type = "series",
+                    metaId = "tt0944947",
+                    metaType = "series",
+                    videoId = "other-addon:1:1",
+                    season = 1,
+                    episode = 1,
+                ),
+            ),
+        )
+        assertNull(
+            matchPlayableDownloadForPartyMedia(
+                items,
+                PartyMedia(
+                    type = "series",
+                    metaId = "tt0944947",
+                    metaType = "series",
+                    videoId = "tt0944947:1:2",
+                    season = 1,
+                    episode = 2,
+                ),
+            ),
+        )
+        assertNull(
+            matchPlayableDownloadForPartyMedia(
+                items,
+                PartyMedia(type = "movie", metaId = "tt9999999", metaType = "movie", videoId = "tt9999999"),
+            ),
+        )
     }
 }
