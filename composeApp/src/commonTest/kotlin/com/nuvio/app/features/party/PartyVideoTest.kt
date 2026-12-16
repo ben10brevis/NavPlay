@@ -1,5 +1,7 @@
 package com.nuvio.app.features.party
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntSize
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.test.Test
@@ -68,5 +70,87 @@ class PartyVideoTest {
         assertFalse(initial.showSelfOnScreen)
         assertTrue(initial.cinemaAutoFade)
         assertFalse(initial.camEnabled)
+    }
+
+    @Test
+    fun overlayOffsetMovesAcrossEntireScreenBounds() {
+        val stage = IntSize(1920, 1080)
+        val tileW = 168f
+        val tileH = 216f
+
+        assertEquals(Offset(0f, 0f), clampPartyVideoOffset(Offset(-40f, -25f), stage, tileW, tileH))
+        assertEquals(
+            Offset(1920f - tileW, 1080f - tileH),
+            clampPartyVideoOffset(Offset(2000f, 1200f), stage, tileW, tileH),
+        )
+        assertEquals(Offset(15f, 800f), clampPartyVideoOffset(Offset(15f, 800f), stage, tileW, tileH))
+    }
+
+    @Test
+    fun overlayScaleClampsToMinAndStageBounds() {
+        val smallStage = IntSize(600, 300)
+        val baseW = 84f
+        val baseH = 108f
+
+        assertEquals(
+            PARTY_VIDEO_MIN_SCALE,
+            clampPartyVideoScale(0.2f, smallStage, baseW, baseH),
+            0.0001f,
+        )
+        // Height-limited: 300 * 0.92 / 108 = 2.5555...
+        val maxOnSmallStage = clampPartyVideoScale(5.0f, smallStage, baseW, baseH)
+        assertTrue(maxOnSmallStage in 2.55f..2.56f)
+
+        val largeStage = IntSize(2400, 1440)
+        assertEquals(
+            PARTY_VIDEO_MAX_SCALE,
+            clampPartyVideoScale(5.0f, largeStage, baseW, baseH),
+            0.0001f,
+        )
+    }
+
+    @Test
+    fun pinchOutAndPinchInResizeAroundCenterAndStayInScreenBounds() {
+        val stage = IntSize(1600, 900)
+        val baseW = 100f
+        val baseH = 120f
+
+        val (expandedScale, expandedOffset) = applyPartyVideoPinch(
+            currentOffset = Offset(750f, 390f),
+            currentScale = 1f,
+            zoom = 1.5f,
+            pan = Offset.Zero,
+            stageSize = stage,
+            baseWidthPx = baseW,
+            baseHeightPx = baseH,
+        )
+        assertEquals(1.5f, expandedScale, 0.0001f)
+        // Center stays fixed: (750 + 50 == 800, 390 + 60 == 450) -> new top-left (725, 360)
+        assertEquals(Offset(725f, 360f), expandedOffset)
+
+        val (shrunkScale, shrunkOffset) = applyPartyVideoPinch(
+            currentOffset = expandedOffset,
+            currentScale = expandedScale,
+            zoom = 0.5f,
+            pan = Offset.Zero,
+            stageSize = stage,
+            baseWidthPx = baseW,
+            baseHeightPx = baseH,
+        )
+        assertEquals(0.75f, shrunkScale, 0.0001f)
+        assertEquals(Offset(800f - (baseW * 0.75f) / 2f, 450f - (baseH * 0.75f) / 2f), shrunkOffset)
+
+        // Expanding when flush against the bottom-right corner keeps the tile inside the screen
+        val (cornerScale, cornerOffset) = applyPartyVideoPinch(
+            currentOffset = Offset(1500f, 780f),
+            currentScale = 1f,
+            zoom = 2f,
+            pan = Offset.Zero,
+            stageSize = stage,
+            baseWidthPx = baseW,
+            baseHeightPx = baseH,
+        )
+        assertEquals(2f, cornerScale, 0.0001f)
+        assertEquals(Offset(1600f - 200f, 900f - 240f), cornerOffset)
     }
 }

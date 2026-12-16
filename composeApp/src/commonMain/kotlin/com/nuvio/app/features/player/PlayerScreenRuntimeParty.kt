@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedContent
@@ -22,6 +23,8 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -557,6 +560,11 @@ internal fun BoxScope.RenderParty(
                 emptyList()
             }
             val noticeText = notice?.text()
+            val pillTopPadding by animateDpAsState(
+                targetValue = metrics.verticalPadding / 4 + if (controlsVisible) 54.dp else 8.dp,
+                animationSpec = tween(200),
+                label = "partyStatusPillTop",
+            )
             PartyStatusPill(
                 visible = (controlsVisible || waitingNames.isNotEmpty() || !party.connected || noticeText != null || (partyBehind && !shouldPlay) || voiceState.micEnabled || voiceState.speakingMemberIds.isNotEmpty()) &&
                     !playerControlsLocked && !showPartyPanel,
@@ -575,9 +583,12 @@ internal fun BoxScope.RenderParty(
                 },
                 onClick = { openPartyPanel() },
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
-                    .padding(top = metrics.verticalPadding / 4 + 8.dp),
+                    .align(Alignment.TopStart)
+                    .windowInsetsPadding(
+                        WindowInsets.safeContent.only(WindowInsetsSides.Top)
+                            .union(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)),
+                    )
+                    .padding(start = 6.dp, end = 10.dp, top = pillTopPadding),
             )
         }
         PartyPanel(

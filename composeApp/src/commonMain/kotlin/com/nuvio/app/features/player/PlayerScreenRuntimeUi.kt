@@ -44,6 +44,8 @@ import com.nuvio.app.core.ui.LocalFold
 import com.nuvio.app.features.p2p.P2pStreamingState
 import com.nuvio.app.features.party.PartyRepository
 import com.nuvio.app.features.party.PartyVideoCallOverlay
+import com.nuvio.app.features.party.partyVideoStagePinchGestures
+import com.nuvio.app.features.party.rememberPartyVideoCallOverlayController
 import com.nuvio.app.features.p2p.formatP2pMegabytes
 import com.nuvio.app.features.p2p.formatP2pSpeed
 import com.nuvio.app.features.player.skip.internalSkipAction
@@ -161,6 +163,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val panelModifier = if (fold != null) Modifier.fillMaxSize().padding(top = fold.bottom) else Modifier.fillMaxSize()
     val playbackGesturesEnabled = initialLoadCompleted && errorMessage == null
     val playerHazeState = remember { HazeState(initialBlurEnabled = false) }
+    val partyVideoOverlayController = rememberPartyVideoCallOverlayController()
     val keyFocusRequester = remember { FocusRequester() }
     LaunchedEffect(keyFocusRequester) {
         keyFocusRequester.requestFocus()
@@ -188,6 +191,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             }
             .focusRequester(keyFocusRequester)
             .focusable()
+            .partyVideoStagePinchGestures(partyVideoOverlayController)
             .playerSurfaceTapGestures(
                 layoutSize = layoutSize,
                 playbackGesturesEnabled = playbackGesturesEnabled,
@@ -357,6 +361,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             controlsVisible = controlsVisible,
             horizontalSafePadding = horizontalSafePadding,
             visible = !isInPip && fold == null,
+            overlayController = partyVideoOverlayController,
             modifier = Modifier.fillMaxSize(),
         )
     }
