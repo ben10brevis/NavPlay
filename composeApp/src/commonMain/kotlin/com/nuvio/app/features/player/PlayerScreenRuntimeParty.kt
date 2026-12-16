@@ -225,7 +225,11 @@ internal fun PlayerScreenRuntime.startParty() {
         mediaKey = partyKey,
     )
     scope.launch {
-        val error = PartyRepository.create(currentPartyMedia(), initialPlayback) ?: return@launch
+        val error = PartyRepository.create(
+            media = currentPartyMedia(),
+            initialPlayback = initialPlayback,
+            initialStream = currentPartyStream(),
+        ) ?: return@launch
         NuvioToastController.show(getString(error.messageRes))
     }
 }
@@ -591,7 +595,11 @@ internal fun BoxScope.RenderParty(
             onStart = { startParty() },
             onJoin = { code -> joinParty(code) },
             onSwitchParty = {
-                PartyRepository.publishMedia(currentPartyMedia(), positionMs = playbackSnapshot.positionMs)
+                PartyRepository.publishMedia(
+                    media = currentPartyMedia(),
+                    positionMs = playbackSnapshot.positionMs,
+                    stream = currentPartyStream(),
+                )
             },
             onWatchWithParty = {
                 party?.media?.let { media ->

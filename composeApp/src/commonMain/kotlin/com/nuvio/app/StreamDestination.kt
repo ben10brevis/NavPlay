@@ -102,6 +102,8 @@ internal fun StreamDestination(
     val pauseDescription = launch.pauseDescription
     val streamRouteScope = rememberCoroutineScope()
     var autoPlayNavigationStarted by remember(route.launchId) { mutableStateOf(false) }
+    var partySourceFallbackManual by rememberSaveable(route.launchId) { mutableStateOf(false) }
+    var partySourceMatchHandled by rememberSaveable(route.launchId) { mutableStateOf(false) }
     var resolvingDebridStream by rememberSaveable(route.launchId) { mutableStateOf(false) }
     var resolvingYouTubeStream by rememberSaveable(route.launchId) { mutableStateOf(false) }
     var preparingServerStream by remember(route.launchId) { mutableStateOf(false) }
@@ -280,6 +282,7 @@ internal fun StreamDestination(
         forceExternal: Boolean,
         forceInternal: Boolean,
         isAutoPlay: Boolean,
+        replaceStreamRoute: Boolean = isAutoPlay,
     ) {
         if (stream.p2pInfoHash == null) {
             if (isAutoPlay) StreamsRepository.skipAutoPlayStream(stream)
@@ -304,17 +307,20 @@ internal fun StreamDestination(
             stream = stream,
             resolvedResumePositionMs = resolvedResumePositionMs,
             resolvedResumeProgressFraction = resolvedResumeProgressFraction,
-            replaceStreamRoute = isAutoPlay,
+            replaceStreamRoute = replaceStreamRoute,
         )
     }
 
+    val effectiveManualSelection = launch.manualSelection || launch.preferPartySourceMatch
+    val waitingForPartySourceMatch = launch.preferPartySourceMatch && !partySourceFallbackManual && !partySourceMatchHandled
+
     var reuseHandled by rememberSaveable(launch.videoId, effectiveVideoId) { mutableStateOf(false) }
     var reuseNavigated by remember { mutableStateOf(false) }
-    LaunchedEffect(effectiveVideoId, hasResolvedVideoId, playerSettings.streamReuseLastLinkEnabled, launch.manualSelection) {
+    LaunchedEffect(effectiveVideoId, hasResolvedVideoId, playerSettings.streamReuseLastLinkEnabled, effectiveManualSelection) {
         if (!hasResolvedVideoId) return@LaunchedEffect
         if (reuseHandled) return@LaunchedEffect
         reuseHandled = true
-        if (launch.manualSelection) return@LaunchedEffect
+        if (effectiveManualSelection) return@LaunchedEffect
         if (!playerSettings.streamReuseLastLinkEnabled) return@LaunchedEffect
         val cacheKey = StreamLinkCacheRepository.contentKey(
             type = launch.type,
@@ -505,17 +511,17 @@ internal fun StreamDestination(
         videoId = effectiveVideoId,
         season = launch.seasonNumber,
         episode = launch.episodeNumber,
-        manualSelection = launch.manualSelection,
+        manualSelection = effectiveManualSelection,
     )
-    val showLoadingScreen = autoPlayNavigationStarted || resolvingDebridStream || resolvingYouTubeStream || preparingServerStream || streamsUiState.shouldShowAutoPlayLoading(
+    val showLoadingScreen = autoPlayNavigationStarted || resolvingDebridStream || resolvingYouTubeStream || preparingServerStream || waitingForPartySourceMatch || streamsUiState.shouldShowAutoPlayLoading(
         expectedRequestToken = expectedStreamsRequestToken,
         settings = playerSettings,
-        manualSelection = launch.manualSelection,
+        manualSelection = effectiveManualSelection,
     )
-    val useLandscapeLoading = autoPlayNavigationStarted || streamsUiState.shouldUseLandscapeAutoPlayLoading(
+    val useLandscapeLoading = autoPlayNavigationStarted || waitingForPartySourceMatch || streamsUiState.shouldUseLandscapeAutoPlayLoading(
         expectedRequestToken = expectedStreamsRequestToken,
         settings = playerSettings,
-        manualSelection = launch.manualSelection,
+        manualSelection = effectiveManualSelection,
     )
     SideEffect { onLandscapeLoadingChanged(useLandscapeLoading) }
 
@@ -549,10 +555,10 @@ internal fun StreamDestination(
         expectedStreamsRequestToken,
         reuseHandled,
         reuseNavigated,
-        launch.manualSelection,
+        effectiveManualSelection,
     ) {
         if (!reuseHandled) return@LaunchedEffect
-        if (launch.manualSelection) return@LaunchedEffect
+        if (effectiveManualSelection) return@LaunchedEffect
         if (reuseNavigated) return@LaunchedEffect
         if (autoPlayHandled) return@LaunchedEffect
         if (streamsUiState.requestToken != expectedStreamsRequestToken) return@LaunchedEffect
@@ -744,6 +750,7 @@ internal fun StreamDestination(
         forceExternal: Boolean,
         forceInternal: Boolean,
         saveForReuse: Boolean = true,
+        replaceStreamRoute: Boolean = false,
     ) {
         if (stream.needsUsenetPreparation) {
             if (preparingServerStream) return
@@ -784,6 +791,7 @@ internal fun StreamDestination(
                     forceInternal = forceInternal,
                     // An engine link ends with its session, so it is never kept for reuse.
                     saveForReuse = false,
+                    replaceStreamRoute = replaceStreamRoute,
                 )
             }
             return
@@ -807,6 +815,7 @@ internal fun StreamDestination(
                     resolvedResumeProgressFraction = resolvedResumeProgressFraction.takeIf { serverResumeMs == null },
                     forceExternal = false,
                     forceInternal = true,
+                    replaceStreamRoute = replaceStreamRoute,
                 )
             }
             return
@@ -828,6 +837,7 @@ internal fun StreamDestination(
                         resolvedResumeProgressFraction = resolvedResumeProgressFraction,
                         forceExternal = forceExternal,
                         forceInternal = forceInternal,
+                        replaceStreamRoute = replaceStreamRoute,
                     )
                     else -> {
                         resolved.toastMessage()?.let { NuvioToastController.show(it) }
@@ -854,6 +864,7 @@ internal fun StreamDestination(
                 forceExternal = forceExternal,
                 forceInternal = forceInternal,
                 isAutoPlay = false,
+                replaceStreamRoute = replaceStreamRoute,
             )
             return
         }
@@ -875,6 +886,7 @@ internal fun StreamDestination(
                     forceInternal = forceInternal,
                     // The resolved URL expires after a few hours, so it isn't kept for reuse.
                     saveForReuse = false,
+                    replaceStreamRoute = replaceStreamRoute,
                 )
             }
             return
@@ -958,11 +970,18 @@ internal fun StreamDestination(
             return
         }
 
+        if (replaceStreamRoute) {
+            autoPlayNavigationStarted = true
+        }
         val launchId = PlayerLaunchStore.put(playerLaunch)
         StreamsRepository.cancelLoading()
         navController.navigate(
             PlayerRoute(launchId = launchId, title = playerLaunch.title)
-        )
+        ) {
+            if (replaceStreamRoute) {
+                popUpTo<StreamRoute> { inclusive = true }
+            }
+        }
     }
 
     LaunchedEffect(reuseNavigated) {
@@ -991,6 +1010,51 @@ internal fun StreamDestination(
         partyStream
             ?.takeIf { !isHost && it.mediaKey == contentKey }
             ?.let { SharedStream(label = sharedLabel, stream = it.toStreamItem()) }
+    }
+    LaunchedEffect(
+        launch.preferPartySourceMatch,
+        partySource,
+        sharedStream,
+        streamsUiState.groups,
+        streamsUiState.isAnyLoading,
+        streamsUiState.requestToken,
+        expectedStreamsRequestToken,
+        hasResolvedVideoId,
+        partySourceMatchHandled,
+        autoPlayHandled,
+        reuseNavigated,
+    ) {
+        if (!launch.preferPartySourceMatch) return@LaunchedEffect
+        if (partySourceMatchHandled || autoPlayHandled || reuseNavigated) return@LaunchedEffect
+        if (!hasResolvedVideoId) return@LaunchedEffect
+        if (streamsUiState.requestToken != expectedStreamsRequestToken) return@LaunchedEffect
+
+        val matched = sharedStream?.stream
+            ?: partySource?.let { source ->
+                streamsUiState.groups
+                    .asSequence()
+                    .flatMap { it.streams.asSequence() }
+                    .firstOrNull { source.matches(it) }
+            }
+        if (matched != null) {
+            partySourceMatchHandled = true
+            autoPlayHandled = true
+            StreamsRepository.consumeAutoPlay()
+            openSelectedStream(
+                stream = matched,
+                resolvedResumePositionMs = launch.resumePositionMs,
+                resolvedResumeProgressFraction = launch.resumeProgressFraction,
+                forceExternal = false,
+                forceInternal = false,
+                saveForReuse = matched != sharedStream?.stream,
+                replaceStreamRoute = true,
+            )
+            return@LaunchedEffect
+        }
+        if (!streamsUiState.isAnyLoading) {
+            partySourceMatchHandled = true
+            partySourceFallbackManual = true
+        }
     }
     val downloadsUiState by remember {
         DownloadsRepository.ensureLoaded()
@@ -1076,7 +1140,7 @@ internal fun StreamDestination(
                 episodeThumbnail = launch.episodeThumbnail,
                 resumePositionMs = launch.resumePositionMs,
                 resumeProgressFraction = launch.resumeProgressFraction,
-                manualSelection = launch.manualSelection,
+                manualSelection = effectiveManualSelection,
                 startFromBeginning = launch.startFromBeginning,
                 onStreamSelected = { stream, resolvedResumePositionMs, resolvedResumeProgressFraction ->
                     openSelectedStream(

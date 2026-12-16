@@ -58,6 +58,8 @@ data class PlayerLaunch(
     val sourceFromLinkCache: Boolean = false,
     /** The source was picked by auto source selection (or reused from the link cache). */
     val sourceAutoSelected: Boolean = false,
+    /** The source was launched directly from a Watch Party host's shared stream link. */
+    val sourceFromPartyShared: Boolean = false,
 )
 
 object PlayerLaunchStore {

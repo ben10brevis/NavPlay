@@ -209,10 +209,16 @@ class PartySyncTest {
 
     @Test
     fun codesAreNormalizedAndFormatted() {
-        assertEquals("ABC234", normalizePartyCode(" abc-234 "))
-        assertTrue(isValidPartyCode("abc 234"))
-        assertFalse(isValidPartyCode("ABC10"))
-        assertEquals("ABC 234", formatPartyCode("abc234"))
+        assertEquals("234", normalizePartyCode(" abc-234 "))
+        assertTrue(isValidPartyCode("12 3"))
+        assertFalse(isValidPartyCode("12"))
+        assertFalse(isValidPartyCode("ABC"))
+        assertEquals("234", formatPartyCode("234"))
+    }
+
+    @Test
+    fun activePartySharesStreamByDefault() {
+        assertTrue(party(memberId = "a", hostMemberId = "a", online = emptyList()).sharing)
     }
 
     @Test
@@ -299,7 +305,7 @@ class PartySyncTest {
 
     private fun party(memberId: String, hostMemberId: String, online: List<String>) = ActiveParty(
         id = "p",
-        code = "ABC234",
+        code = "234",
         memberId = memberId,
         hostMemberId = hostMemberId,
         members = listOf("a", "b", "c").map { PartyMember(id = it, displayName = it.uppercase()) },

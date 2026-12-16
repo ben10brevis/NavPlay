@@ -215,7 +215,7 @@ data class ActiveParty(
     val maxMembers: Int,
     val connected: Boolean,
     val hostOnly: Boolean = false,
-    val sharing: Boolean = false,
+    val sharing: Boolean = true,
 ) {
     val isHost: Boolean
         get() = memberId == hostMemberId

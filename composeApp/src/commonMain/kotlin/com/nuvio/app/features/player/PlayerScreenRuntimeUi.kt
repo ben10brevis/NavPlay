@@ -281,6 +281,12 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     },
                     onError = { message ->
                         if (!active.value || playbackKey != activePlaybackKey) return@PlatformPlayerSurface
+                        if (args.sourceFromPartyShared && !initialLoadCompleted && message != null) {
+                            args.onFallbackToPartySources?.let { fallback ->
+                                fallback()
+                                return@PlatformPlayerSurface
+                            }
+                        }
                         if (message != null && tryRefreshExpiredLinkAfterError(message)) {
                             return@PlatformPlayerSurface
                         }

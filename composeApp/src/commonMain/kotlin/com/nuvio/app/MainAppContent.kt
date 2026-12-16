@@ -152,7 +152,12 @@ import com.nuvio.app.features.party.PartyScreen
 import com.nuvio.app.features.party.PartySync
 import com.nuvio.app.features.party.displayTitle
 import com.nuvio.app.features.party.findPlayableDownloadForPartyMedia
+import com.nuvio.app.features.party.isShareableStreamUrl
 import com.nuvio.app.features.player.ExternalPlayerIntentResult
+import com.nuvio.app.features.player.SubtitleRequestExtras
+import com.nuvio.app.features.player.resolveContentLanguage
+import com.nuvio.app.features.player.sanitizePlaybackHeaders
+import com.nuvio.app.features.player.sanitizePlaybackResponseHeaders
 import com.nuvio.app.features.player.externalPlaybackSession
 import com.nuvio.app.features.player.infusePlaybackCallbacks
 import com.nuvio.app.features.player.recordExternalPlaybackProgress
@@ -994,6 +999,7 @@ internal fun MainAppContent(
             resumeProgressFraction: Float?,
             manualSelection: Boolean,
             startFromBeginning: Boolean,
+            preferPartySourceMatch: Boolean = false,
         ) {
             val targetResumePositionMs = if (startFromBeginning) 0L else (resumePositionMs ?: 0L)
             val targetResumeProgressFraction = if (startFromBeginning) null else resumeProgressFraction
@@ -1067,6 +1073,7 @@ internal fun MainAppContent(
                     resumePositionMs = if (startFromBeginning) 0L else resumePositionMs,
                     resumeProgressFraction = targetResumeProgressFraction,
                     manualSelection = manualSelection,
+                    preferPartySourceMatch = preferPartySourceMatch,
                     startFromBeginning = startFromBeginning,
                 ),
             )
@@ -1075,11 +1082,69 @@ internal fun MainAppContent(
             )
         }
 
-        fun openPartyMediaOnline(media: PartyMedia) {
+        fun openPartyMediaOnline(media: PartyMedia, skipSharedStream: Boolean = false) {
             if (navController.currentRoute is PlayerRoute) navController.popBackStack()
             val resumePositionMs = PartyRepository.playback.value
                 ?.takeIf { it.mediaKey == null || it.mediaKey == media.key }
                 ?.let { PartySync.expectedPositionMs(it, PartyRepository.nowMs()) }
+            val sharedStream = if (skipSharedStream) {
+                null
+            } else {
+                PartyRepository.sharedStream.value
+                    ?.takeIf { it.mediaKey == media.key && isShareableStreamUrl(it.url) }
+            }
+            val directStream = sharedStream?.toStreamItem()
+            val directUrl = directStream?.playableDirectUrl
+            if (directStream != null && directUrl != null) {
+                val effectiveVideoId = media.videoId ?: media.metaId
+                val meta = MetaDetailsRepository.peek(
+                    type = media.metaType.ifBlank { media.type },
+                    id = media.metaId.ifBlank { effectiveVideoId },
+                )
+                val contentLanguage = resolveContentLanguage(
+                    language = meta?.language?.takeIf { it.isNotBlank() },
+                    country = meta?.country,
+                )
+                val playerLaunch = PlayerLaunch(
+                    profileId = activePlaybackProfileId,
+                    title = media.title,
+                    sourceUrl = directUrl,
+                    sourceHeaders = sanitizePlaybackHeaders(directStream.behaviorHints.proxyHeaders?.request),
+                    sourceResponseHeaders = sanitizePlaybackResponseHeaders(directStream.behaviorHints.proxyHeaders?.response),
+                    externalSubtitles = directStream.externalSubtitles,
+                    streamType = directStream.streamType,
+                    logo = media.logo,
+                    poster = media.poster,
+                    background = media.background,
+                    seasonNumber = media.season,
+                    episodeNumber = media.episode,
+                    episodeTitle = media.episodeTitle,
+                    streamTitle = directStream.streamLabel,
+                    streamSubtitle = directStream.streamSubtitle,
+                    bingeGroup = directStream.behaviorHints.bingeGroup,
+                    providerName = directStream.addonName,
+                    providerAddonId = directStream.addonId,
+                    contentType = media.type,
+                    videoId = effectiveVideoId,
+                    parentMetaId = media.metaId,
+                    parentMetaType = media.metaType,
+                    initialPositionMs = resumePositionMs ?: 0L,
+                    initialProgressFraction = null,
+                    subtitleExtras = SubtitleRequestExtras.from(directStream.behaviorHints, directUrl),
+                    contentLanguage = contentLanguage,
+                    sourceFilename = directStream.behaviorHints.filename,
+                    stream = directStream,
+                    sourceAutoSelected = true,
+                    sourceFromPartyShared = true,
+                )
+                if (directStream.behaviorHints.clearKeys == null && playerSettingsUiState.externalPlayerEnabled) {
+                    coroutineScope.launch { openExternalPlayback(playerLaunch) }
+                    return
+                }
+                val launchId = PlayerLaunchStore.put(playerLaunch)
+                navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
+                return
+            }
             launchPlaybackWithDownloadPreference(
                 type = media.type,
                 videoId = media.videoId ?: media.metaId,
@@ -1096,7 +1161,8 @@ internal fun MainAppContent(
                 pauseDescription = null,
                 resumePositionMs = resumePositionMs,
                 resumeProgressFraction = null,
-                manualSelection = true,
+                manualSelection = media.source == null,
+                preferPartySourceMatch = media.source != null,
                 startFromBeginning = resumePositionMs == null,
             )
         }
@@ -1804,6 +1870,10 @@ internal fun MainAppContent(
                         launchExternalPlayer = launchExternalPlayer,
                         openExternalStreamUrl = ::openExternalStreamUrl,
                         onOpenPartyMedia = ::openPartyMedia,
+                        onFallbackToPartySources = { media ->
+                            NuvioToastController.show("Shared stream unavailable — checking your sources")
+                            openPartyMediaOnline(media, skipSharedStream = true)
+                        },
                     )
                 }
                 entry<CatalogRoute> { route ->

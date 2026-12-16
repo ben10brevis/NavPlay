@@ -82,9 +82,8 @@ internal fun CodeField(
         textStyle = TextStyle(color = Color.Transparent),
         cursorBrush = SolidColor(Color.Transparent),
         keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Characters,
             autoCorrectEnabled = false,
-            keyboardType = KeyboardType.Ascii,
+            keyboardType = KeyboardType.Number,
             imeAction = ImeAction.Done,
         ),
         keyboardActions = KeyboardActions(onDone = { onDone() }),

@@ -49,6 +49,8 @@ fun PlayerScreen(
     stream: com.nuvio.app.features.streams.StreamItem? = null,
     sourceFromLinkCache: Boolean = false,
     sourceAutoSelected: Boolean = false,
+    sourceFromPartyShared: Boolean = false,
+    onFallbackToPartySources: (() -> Unit)? = null,
 ) {
     PlayerScreenContent(
         PlayerScreenArgs(
@@ -95,6 +97,8 @@ fun PlayerScreen(
             stream = stream,
             sourceFromLinkCache = sourceFromLinkCache,
             sourceAutoSelected = sourceAutoSelected,
+            sourceFromPartyShared = sourceFromPartyShared,
+            onFallbackToPartySources = onFallbackToPartySources,
         )
     )
 }

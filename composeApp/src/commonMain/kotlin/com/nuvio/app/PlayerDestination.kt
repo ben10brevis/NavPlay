@@ -28,6 +28,7 @@ internal fun PlayerDestination(
     launchExternalPlayer: (ExternalPlayerIntentResult.Success) -> Boolean,
     openExternalStreamUrl: (String) -> Boolean,
     onOpenPartyMedia: (PartyMedia) -> Unit,
+    onFallbackToPartySources: (PartyMedia) -> Unit = {},
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
     val launch = remember(route.launchId) { PlayerLaunchStore.get(route.launchId) }
@@ -80,6 +81,14 @@ internal fun PlayerDestination(
         stream = launch.stream,
         sourceFromLinkCache = launch.sourceFromLinkCache,
         sourceAutoSelected = launch.sourceAutoSelected,
+        sourceFromPartyShared = launch.sourceFromPartyShared,
+        onFallbackToPartySources = if (launch.sourceFromPartyShared) {
+            {
+                com.nuvio.app.features.party.PartyRepository.state.value.party?.media?.let(onFallbackToPartySources)
+            }
+        } else {
+            null
+        },
         onBack = onBack,
         onOpenInExternalPlayer = { request ->
             val playerLaunch = PlayerLaunch(
