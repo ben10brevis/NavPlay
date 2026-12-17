@@ -1,8 +1,12 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.search.SearchHistoryRepository
@@ -14,10 +18,13 @@ import nuvio.composeapp.generated.resources.settings_content_discovery_addons_de
 import nuvio.composeapp.generated.resources.settings_content_discovery_addons_description_appstore
 import nuvio.composeapp.generated.resources.settings_content_discovery_media_servers_description
 import nuvio.composeapp.generated.resources.settings_content_discovery_plugins_description
+import nuvio.composeapp.generated.resources.settings_content_discovery_section_navcode
 import nuvio.composeapp.generated.resources.settings_content_discovery_section_sources
 import nuvio.composeapp.generated.resources.settings_content_discovery_section_search
 import nuvio.composeapp.generated.resources.settings_content_discovery_recent_searches
 import nuvio.composeapp.generated.resources.settings_content_discovery_recent_searches_description
+import nuvio.composeapp.generated.resources.settings_navcode_description
+import nuvio.composeapp.generated.resources.settings_navcode_title
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.contentDiscoveryContent(
@@ -82,6 +89,31 @@ internal fun LazyListScope.contentDiscoveryContent(
                     )
                 }
             }
+        }
+    }
+
+    item {
+        var showNavCodeSheet by remember { mutableStateOf(false) }
+
+        SettingsSection(
+            title = stringResource(Res.string.settings_content_discovery_section_navcode),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_navcode_title),
+                    description = stringResource(Res.string.settings_navcode_description),
+                    icon = Icons.Rounded.Key,
+                    isTablet = isTablet,
+                    onClick = { showNavCodeSheet = true },
+                )
+            }
+        }
+
+        if (showNavCodeSheet) {
+            NavCodeSheet(
+                onDismiss = { showNavCodeSheet = false },
+            )
         }
     }
 }

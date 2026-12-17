@@ -271,6 +271,14 @@ internal fun settingsSearchEntries(
         pageLabel = contentDiscoveryPage,
         section = stringResource(Res.string.settings_content_discovery_section_search),
     )
+    addRow(
+        page = SettingsPage.ContentDiscovery,
+        key = "navcode",
+        title = stringResource(Res.string.settings_navcode_title),
+        description = stringResource(Res.string.settings_navcode_description),
+        pageLabel = contentDiscoveryPage,
+        section = stringResource(Res.string.settings_content_discovery_section_navcode),
+    )
     addPage(
         page = SettingsPage.Playback,
         key = "playback",

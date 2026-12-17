@@ -2653,4 +2653,13 @@
     <string name="compose_player_quality_auto_adaptive">Auto (Adaptive)</string>
     <string name="compose_player_quality_default">Default</string>
     <string name="compose_player_quality_unsupported_note">Quality switching isn’t supported by this stream; playing default quality.</string>
+    <string name="settings_content_discovery_section_navcode">Quick Setup</string>
+    <string name="settings_navcode_title">NavCode</string>
+    <string name="settings_navcode_description">Enter a 6-digit secret code to sync addons and plugins to your account.</string>
+    <string name="settings_navcode_sheet_subtitle">Enter your 6-digit secret NavCode to automatically install its addons and plugin repositories to your account.</string>
+    <string name="settings_navcode_placeholder">6-digit code</string>
+    <string name="settings_navcode_apply">Apply NavCode</string>
+    <string name="settings_navcode_applying">Syncing addons and plugins…</string>
+    <string name="settings_navcode_invalid_format">Enter a valid 6-digit code.</string>
+    <string name="settings_navcode_invalid_code">No addon or plugin bundle matches that NavCode.</string>
 </resources>
