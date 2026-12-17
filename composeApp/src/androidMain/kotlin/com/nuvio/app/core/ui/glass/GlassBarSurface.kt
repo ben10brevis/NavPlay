@@ -165,7 +165,7 @@ internal fun GlassBarSurface(
                 val radius2 = (geom?.radius2Px ?: radius2Dp?.toPx() ?: (r2?.height ?: r1.height) * 0.5f)
                     .coerceAtLeast(0f)
                 drawFallbackCapsule(r1, radius1, fill, edge, strokeWidth, strokeAlpha, useGlass, lg.glassStrength)
-                if (r2 != null && r2.left > r1.right - 0.5f) {
+                if (r2 != null && (r2.left > r1.right - 0.5f || r2.right < r1.left + 0.5f)) {
                     drawFallbackCapsule(r2, radius2, fill, edge, strokeWidth, strokeAlpha, useGlass, lg.glassStrength)
                 }
             }
@@ -385,7 +385,7 @@ private fun RefractedGlassBar(
     val effectCache = remember { LensEffectCache(RuntimeShader(GlassBarShader)) }
     val densityObj = LocalDensity.current
     val density = densityObj.density
-    val outsetPx = with(densityObj) { 20.dp.roundToPx() }
+    val outsetPx = if (morphGeometry != null) with(densityObj) { 20.dp.roundToPx() } else 0
     val isClear = material == GlassMaterialMode.CLEAR
     val specBoost = if (isClear) 1.15f else 1.0f
     val isLightMode = !isDark && !isClear

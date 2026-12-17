@@ -88,6 +88,8 @@ object TraktLibraryRepository {
     }
 
     fun onProfileChanged() {
+        refreshJob?.cancel()
+        refreshJob = null
         hasLoaded = false
         lastRefreshAtMs = 0L
         lastListTabsRefreshAtMs = 0L
@@ -96,6 +98,8 @@ object TraktLibraryRepository {
     }
 
     fun clearLocalState() {
+        refreshJob?.cancel()
+        refreshJob = null
         hasLoaded = false
         lastRefreshAtMs = 0L
         lastListTabsRefreshAtMs = 0L

@@ -107,7 +107,9 @@ fun PersonDetailScreen(
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val resolvedAvatarTransitionKey = avatarTransitionKey ?: castAvatarSharedTransitionKey(personId)
 
-    LaunchedEffect(personId) {
+    var retryTrigger by remember(personId) { mutableStateOf(0) }
+
+    LaunchedEffect(personId, retryTrigger) {
         uiState = PersonDetailUiState.Loading
         val detail = TmdbMetadataService.fetchPersonDetail(
             personId = personId,
@@ -142,7 +144,7 @@ fun PersonDetailScreen(
                 message = state.message,
                 onRetry = {
                     uiState = PersonDetailUiState.Loading
-                    // Retry will be triggered by the LaunchedEffect above if we reset
+                    retryTrigger += 1
                 },
             )
             is PersonDetailUiState.Success -> PersonDetailContent(

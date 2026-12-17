@@ -423,8 +423,10 @@ object AuthRepository {
         initialized = false
         validatedRemoteUserId = null
         _state.value = AuthState.Loading
-        scope.launch { SupabaseProvider.reset() }
-        initialize()
+        scope.launch {
+            SupabaseProvider.reset()
+            initialize()
+        }
     }
 
     suspend fun signOutIfSessionInvalid(error: Throwable, source: String): Boolean {

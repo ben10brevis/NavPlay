@@ -17,12 +17,14 @@ import com.nuvio.app.features.collection.findCollectionCatalog
 import com.nuvio.app.features.servers.ServerCatalog
 import com.nuvio.app.features.trakt.TraktPublicListSourceResolver
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -110,7 +112,7 @@ object HomeRepository {
                     async {
                         request to runCatching {
                             request.toSection(forceRefresh = force)
-                        }
+                        }.onFailure { if (it is CancellationException) throw it }
                     }
                 }.awaitAll()
 
@@ -369,9 +371,11 @@ object HomeRepository {
                             addons = addons,
                             forceRefresh = forceRefresh,
                         )
-                    }.getOrDefault(emptyList())
+                    }.onFailure { if (it is CancellationException) throw it }
+                        .getOrDefault(emptyList())
                 }
             }.awaitAll()
+            ensureActive()
             val random = Random((nextRequestKey.hashCode()).absoluteValue + 7)
             cachedCollectionHeroItems = roundRobinCollectionHeroItems(sourceResults)
                 .distinctBy { item -> item.stableKey() }

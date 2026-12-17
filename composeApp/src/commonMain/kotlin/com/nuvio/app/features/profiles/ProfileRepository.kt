@@ -28,6 +28,7 @@ import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.search.SearchHistoryRepository
 import com.nuvio.app.features.search.SearchRepository
 import com.nuvio.app.features.servers.ServerRepository
+import kotlinx.coroutines.CancellationException
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
@@ -306,6 +307,7 @@ object ProfileRepository {
                     name = name,
                     avatarColorHex = avatarColorHex,
                     usesPrimaryAddons = usesPrimaryAddons,
+                    usesPrimaryPlugins = profile.usesPrimaryPlugins,
                     avatarId = avatarId,
                     avatarUrl = avatarUrl,
                     profileBackgroundId = profileBackgroundId,
@@ -330,19 +332,27 @@ object ProfileRepository {
     }
 
     suspend fun deleteProfile(profileIndex: Int) {
+        val wasActive = _state.value.activeProfile?.profileIndex == profileIndex
         val removeLocally = {
             val remaining = _state.value.profiles.filter { it.profileIndex != profileIndex }
             ProfilePinCacheStorage.removePayload(profileIndex)
             ServerRepository.removeProfile(profileIndex)
             UsenetRepository.removeProfile(profileIndex)
+            val nextActive = if (wasActive) remaining.firstOrNull() else _state.value.activeProfile
             _state.value = _state.value.copy(
                 profiles = remaining,
-                activeProfile = if (_state.value.activeProfile?.profileIndex == profileIndex) remaining.firstOrNull() else _state.value.activeProfile,
+                activeProfile = nextActive,
             )
-            if (_state.value.activeProfile != null) {
-                activeProfileIndex = _state.value.activeProfile!!.profileIndex
+            if (nextActive != null) {
+                if (wasActive) {
+                    selectProfile(nextActive.profileIndex)
+                } else {
+                    activeProfileIndex = nextActive.profileIndex
+                    persist()
+                }
+            } else {
+                persist()
             }
-            persist()
         }
         if (AuthRepository.state.value.isAnonymous) {
             removeLocally()
@@ -357,6 +367,11 @@ object ProfileRepository {
             ServerRepository.removeProfile(profileIndex)
             UsenetRepository.removeProfile(profileIndex)
             pullProfiles()
+            if (wasActive) {
+                _state.value.activeProfile?.let { selectProfile(it.profileIndex) }
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             if (AuthRepository.signOutIfSessionInvalid(e, "Profile delete")) return
             log.w(e) { "Remote profile delete unavailable; deleting profile $profileIndex locally" }

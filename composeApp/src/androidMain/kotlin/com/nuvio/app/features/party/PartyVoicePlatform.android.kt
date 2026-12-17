@@ -24,9 +24,12 @@ internal actual object PartyVoicePlatform {
     private var permissionRequester: (() -> Unit)? = null
     private var pendingCallback: ((Boolean) -> Unit)? = null
 
+    private val lock = Any()
+
     @Volatile
     private var capturing = false
     private var captureThread: Thread? = null
+    private var activeRecord: AudioRecord? = null
 
     @Volatile
     private var playing = false
@@ -110,46 +113,62 @@ internal actual object PartyVoicePlatform {
             runCatching { AutomaticGainControl.create(sessionId)?.apply { enabled = true } }.getOrNull()
         } else null
 
-        capturing = true
-        captureThread = thread(name = "navplay-party-mic", isDaemon = true) {
-            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
-            try {
-                record.startRecording()
-                val frame = ShortArray(PartyVoiceCodec.FRAME_SAMPLES)
-                while (capturing) {
-                    var offset = 0
-                    while (capturing && offset < frame.size) {
-                        val read = record.read(frame, offset, frame.size - offset)
-                        if (read > 0) {
-                            offset += read
-                        } else if (read < 0) {
-                            break
-                        }
-                    }
-                    if (capturing && offset == frame.size) {
-                        onFrame(frame.copyOf())
-                    }
-                }
-            } catch (error: Throwable) {
-                log.w(error) { "Voice capture loop stopped" }
-            } finally {
-                runCatching { record.stop() }
+        synchronized(lock) {
+            if (capturing) {
+                runCatching { record.release() }
                 runCatching { aec?.release() }
                 runCatching { ns?.release() }
                 runCatching { agc?.release() }
-                runCatching { record.release() }
+                return true
+            }
+            capturing = true
+            activeRecord = record
+            captureThread = thread(name = "navplay-party-mic", isDaemon = true) {
+                runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
+                try {
+                    record.startRecording()
+                    val frame = ShortArray(PartyVoiceCodec.FRAME_SAMPLES)
+                    while (capturing) {
+                        var offset = 0
+                        while (capturing && offset < frame.size) {
+                            val read = record.read(frame, offset, frame.size - offset)
+                            if (read > 0) {
+                                offset += read
+                            } else if (read < 0) {
+                                break
+                            }
+                        }
+                        if (capturing && offset == frame.size) {
+                            onFrame(frame.copyOf())
+                        }
+                    }
+                } catch (error: Throwable) {
+                    log.w(error) { "Voice capture loop stopped" }
+                } finally {
+                    runCatching { record.stop() }
+                    runCatching { aec?.release() }
+                    runCatching { ns?.release() }
+                    runCatching { agc?.release() }
+                    runCatching { record.release() }
+                    synchronized(lock) {
+                        if (activeRecord === record) {
+                            activeRecord = null
+                        }
+                    }
+                }
             }
         }
         return true
     }
 
     actual fun stopCapture() {
-        capturing = false
-        val t = captureThread
-        captureThread = null
-        if (t != null && t !== Thread.currentThread()) {
-            runCatching { t.join(250) }
+        val recordToStop: AudioRecord?
+        synchronized(lock) {
+            capturing = false
+            captureThread = null
+            recordToStop = activeRecord
         }
+        runCatching { recordToStop?.stop() }
     }
 
     actual fun startPlayback(nextMixedFrame: () -> ShortArray?): Boolean {
@@ -193,50 +212,56 @@ internal actual object PartyVoicePlatform {
             return false
         }
 
-        playing = true
-        playbackThread = thread(name = "navplay-party-voice-out", isDaemon = true) {
-            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
-            var trackStarted = false
-            var idleTicks = 0
-            try {
-                while (playing) {
-                    val frame = nextMixedFrame()
-                    if (frame != null) {
-                        if (!trackStarted) {
-                            track.play()
-                            trackStarted = true
-                        }
-                        idleTicks = 0
-                        track.write(frame, 0, frame.size, AudioTrack.WRITE_BLOCKING)
-                    } else {
-                        idleTicks += 1
-                        if (trackStarted && idleTicks >= 15) {
-                            runCatching { track.pause() }
-                            runCatching { track.flush() }
-                            trackStarted = false
-                        }
-                        Thread.sleep(16)
-                    }
-                }
-            } catch (_: InterruptedException) {
-            } catch (error: Throwable) {
-                log.w(error) { "Voice playback loop stopped" }
-            } finally {
-                runCatching { track.pause() }
-                runCatching { track.flush() }
+        synchronized(lock) {
+            if (playing) {
                 runCatching { track.release() }
+                return true
+            }
+            playing = true
+            playbackThread = thread(name = "navplay-party-voice-out", isDaemon = true) {
+                runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
+                var trackStarted = false
+                var idleTicks = 0
+                try {
+                    while (playing) {
+                        val frame = nextMixedFrame()
+                        if (frame != null) {
+                            if (!trackStarted) {
+                                track.play()
+                                trackStarted = true
+                            }
+                            idleTicks = 0
+                            track.write(frame, 0, frame.size, AudioTrack.WRITE_BLOCKING)
+                        } else {
+                            idleTicks += 1
+                            if (trackStarted && idleTicks >= 15) {
+                                runCatching { track.pause() }
+                                runCatching { track.flush() }
+                                trackStarted = false
+                            }
+                            Thread.sleep(16)
+                        }
+                    }
+                } catch (_: InterruptedException) {
+                } catch (error: Throwable) {
+                    log.w(error) { "Voice playback loop stopped" }
+                } finally {
+                    runCatching { track.pause() }
+                    runCatching { track.flush() }
+                    runCatching { track.release() }
+                }
             }
         }
         return true
     }
 
     actual fun stopPlayback() {
-        playing = false
-        val t = playbackThread
-        playbackThread = null
-        if (t != null && t !== Thread.currentThread()) {
-            t.interrupt()
-            runCatching { t.join(250) }
+        val t: Thread?
+        synchronized(lock) {
+            playing = false
+            t = playbackThread
+            playbackThread = null
         }
+        t?.interrupt()
     }
 }

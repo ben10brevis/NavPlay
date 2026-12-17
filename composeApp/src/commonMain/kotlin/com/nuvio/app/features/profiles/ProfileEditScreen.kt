@@ -570,30 +570,32 @@ fun PinSetupDialog(
     var currentPin by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
 
-    when (step) {
-        "current" -> PinEntryDialog(
-            profileName = stringResource(Res.string.profile_enter_current_pin),
-            onVerify = { pin -> ProfileRepository.verifyPin(profileIndex, pin) },
-            onVerified = { pin ->
-                currentPin = pin
-                step = "new"
-            },
-            onDismiss = onDismiss,
-        )
+    androidx.compose.runtime.key(step) {
+        when (step) {
+            "current" -> PinEntryDialog(
+                profileName = stringResource(Res.string.profile_enter_current_pin),
+                onVerify = { pin -> ProfileRepository.verifyPin(profileIndex, pin) },
+                onVerified = { pin ->
+                    currentPin = pin
+                    step = "new"
+                },
+                onDismiss = onDismiss,
+            )
 
-        "new" -> PinEntryDialog(
-            profileName = stringResource(Res.string.profile_enter_new_pin),
-            onVerify = { pin ->
-                ProfileRepository.setPin(
-                    profileIndex = profileIndex,
-                    pin = pin,
-                    currentPin = currentPin.ifEmpty { null },
-                )
-            },
-            onVerified = {
-                onDone()
-            },
-            onDismiss = onDismiss,
-        )
+            "new" -> PinEntryDialog(
+                profileName = stringResource(Res.string.profile_enter_new_pin),
+                onVerify = { pin ->
+                    ProfileRepository.setPin(
+                        profileIndex = profileIndex,
+                        pin = pin,
+                        currentPin = currentPin.ifEmpty { null },
+                    )
+                },
+                onVerified = {
+                    onDone()
+                },
+                onDismiss = onDismiss,
+            )
+        }
     }
 }

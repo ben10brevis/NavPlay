@@ -22,7 +22,6 @@ internal actual fun TrueLiquidGlassSurface(
     material: GlassMaterialMode,
 ) {
     val appearance = LocalAppearanceSettings.current
-    val effectiveGlow = glowStrength * appearance.glassBorderIntensity
     val liveBlurEnabled = if (material == GlassMaterialMode.CLEAR) {
         appearance.playerControlsLiveBlurEnabled
     } else {
@@ -30,10 +29,10 @@ internal actual fun TrueLiquidGlassSurface(
     }
     val useShader = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         appearance.glassEnabled &&
+        appearance.liquidGlass.enabled &&
         !appearance.reduceTransparency &&
         liveBlurEnabled &&
-        hazeState?.blurEnabled == true &&
-        effectiveGlow > 0f
+        hazeState?.blurEnabled == true
 
     if (useShader) {
         Box(modifier = modifier.clip(shape)) {
@@ -56,6 +55,7 @@ internal actual fun TrueLiquidGlassSurface(
                     tintAlpha = tintAlpha,
                     borderWidth = 0.85.dp,
                     hazeState = hazeState,
+                    forceLiveBlur = liveBlurEnabled,
                 ),
         )
     }

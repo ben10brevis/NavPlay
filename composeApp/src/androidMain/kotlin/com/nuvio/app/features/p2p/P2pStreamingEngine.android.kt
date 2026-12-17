@@ -15,6 +15,7 @@ import com.nuvio.engine.NuvioStream
 import com.nuvio.engine.NuvioTorrentProfile
 import com.nuvio.engine.NuvioUploadMode
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -163,7 +164,7 @@ actual object P2pStreamingEngine {
     @Volatile
     private var engine: NuvioEngine? = null
     private var engineConfigurationKey: EngineConfigurationKey? = null
-    private val knownTorrentIds = mutableSetOf<String>()
+    private val knownTorrentIds = ConcurrentHashMap.newKeySet<String>()
     private var diagnosticRequestSequence = 0L
 
     fun initialize(context: Context) {
@@ -387,7 +388,13 @@ actual object P2pStreamingEngine {
         val previousCleanup = cleanupJob
         cleanupJob = scope.launch {
             previousCleanup?.join()
-            cleanupDetachedStream(detached, shutdownEngine)
+            if (shutdownEngine) {
+                startMutex.withLock {
+                    cleanupDetachedStream(detached, shutdownEngine = true)
+                }
+            } else {
+                cleanupDetachedStream(detached, shutdownEngine = false)
+            }
             Log.i(
                 DIAGNOSTIC_TAG,
                 "cleanup complete shutdownEngine=$shutdownEngine stream=${diagnosticId(detached.streamId)} " +
@@ -597,6 +604,8 @@ actual object P2pStreamingEngine {
                             streamGeneration += 1
                             statsJob?.cancel()
                             statsJob = null
+                            currentTorrentId = null
+                            currentStreamId = null
                             _state.value = terminalError
                         }
                     }

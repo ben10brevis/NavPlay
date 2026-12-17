@@ -378,7 +378,12 @@ object TraktEpisodeMappingService {
         // Dedup: if another coroutine is already fetching this show, await its result.
         val existingDeferred = cacheMutex.withLock { addonEpisodesInFlight[cacheKey] }
         if (existingDeferred != null) {
-            return try { existingDeferred.await() } catch (_: Exception) { emptyList() }
+            return try {
+                existingDeferred.await()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                emptyList()
+            }
         }
 
         // Register ourselves as the in-flight fetcher.
@@ -395,7 +400,12 @@ object TraktEpisodeMappingService {
         }
         if (!weOwn) {
             val other = cacheMutex.withLock { addonEpisodesInFlight[cacheKey] }
-            return try { other?.await() ?: emptyList() } catch (_: Exception) { emptyList() }
+            return try {
+                other?.await() ?: emptyList()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                emptyList()
+            }
         }
 
         return try {
@@ -404,11 +414,17 @@ object TraktEpisodeMappingService {
             deferred.complete(addonEpisodes)
             addonEpisodes
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
+            if (e is CancellationException) {
+                deferred.cancel(e)
+                throw e
+            }
             deferred.completeExceptionally(e)
             emptyList()
         } finally {
-            cacheMutex.withLock { addonEpisodesInFlight.remove(cacheKey) }
+            if (!deferred.isCompleted) deferred.complete(emptyList())
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                cacheMutex.withLock { addonEpisodesInFlight.remove(cacheKey) }
+            }
             getAddonTimeMs += startTime.elapsedNow().inWholeMilliseconds
         }
     }
@@ -455,7 +471,12 @@ object TraktEpisodeMappingService {
 
         val existingDeferred = cacheMutex.withLock { traktEpisodesInFlight[showLookupId] }
         if (existingDeferred != null) {
-            return try { existingDeferred.await() } catch (_: Exception) { emptyList() }
+            return try {
+                existingDeferred.await()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                emptyList()
+            }
         }
 
         val deferred = CompletableDeferred<List<EpisodeMappingEntry>>()
@@ -470,37 +491,49 @@ object TraktEpisodeMappingService {
         }
         if (!weOwn) {
             val other = cacheMutex.withLock { traktEpisodesInFlight[showLookupId] }
-            return try { other?.await() ?: emptyList() } catch (_: Exception) { emptyList() }
+            return try {
+                other?.await() ?: emptyList()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                emptyList()
+            }
         }
 
         getTraktMisses++
         val startTime = TimeSource.Monotonic.markNow()
-        val headers = TraktAuthRepository.authorizedHeaders() ?: run {
-            cleanupTraktFlight(showLookupId)
-            return emptyList()
-        }
+        return try {
+            val headers = TraktAuthRepository.authorizedHeaders() ?: run {
+                deferred.complete(emptyList())
+                return emptyList()
+            }
 
-        // Trakt API: GET /shows/{id}/seasons?extended=episodes
-        val url = "$BASE_URL/shows/$showLookupId/seasons?extended=episodes"
-        val payload = runCatching {
-            httpGetTextWithHeaders(url = url, headers = headers)
-        }.onFailure { e ->
-            if (e is CancellationException) throw e
-            log.w { "getTraktEpisodes: seasons request failed id=$showLookupId: ${e.message}" }
-        }.getOrNull() ?: run {
+            // Trakt API: GET /shows/{id}/seasons?extended=episodes
+            val url = "$BASE_URL/shows/$showLookupId/seasons?extended=episodes"
+            val payload = try {
+                httpGetTextWithHeaders(url = url, headers = headers)
+            } catch (e: Exception) {
+                if (e is CancellationException) {
+                    deferred.cancel(e)
+                    throw e
+                }
+                log.w { "getTraktEpisodes: seasons request failed id=$showLookupId: ${e.message}" }
+                deferred.complete(emptyList())
+                return emptyList()
+            }
+
+            val traktEpisodes = parseTraktSeasonsPayload(payload)
+            cacheMutex.withLock {
+                traktEpisodesCache[showLookupId] = traktEpisodes
+            }
+            deferred.complete(traktEpisodes)
+            traktEpisodes
+        } finally {
+            if (!deferred.isCompleted) deferred.complete(emptyList())
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                cleanupTraktFlight(showLookupId)
+            }
             getTraktTimeMs += startTime.elapsedNow().inWholeMilliseconds
-            cleanupTraktFlight(showLookupId)
-            return emptyList()
         }
-
-        val traktEpisodes = parseTraktSeasonsPayload(payload)
-        cacheMutex.withLock {
-            traktEpisodesCache[showLookupId] = traktEpisodes
-        }
-        deferred.complete(traktEpisodes)
-        cleanupTraktFlight(showLookupId)
-        getTraktTimeMs += startTime.elapsedNow().inWholeMilliseconds
-        return traktEpisodes
     }
 
     private suspend fun cleanupTraktFlight(showLookupId: String) {

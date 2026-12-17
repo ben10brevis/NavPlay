@@ -44,18 +44,18 @@ internal enum class StreamLanguageMatchRank {
 
 internal object StreamSearchAndLanguageMatcher {
     private val multiAudioRegex = Regex(
-        """\b(multi[\s._-]?audio|multi[\s._-]?lang|multi|dual[\s._-]?audio|dual)\b""",
+        """(?:^|[^a-z0-9])(multi[\s._-]?audio|multi[\s._-]?lang|multi|dual[\s._-]?audio|dual)(?:$|[^a-z0-9])""",
         RegexOption.IGNORE_CASE,
     )
 
     private val languagePatterns: Map<String, Regex> = mapOf(
-        "telugu" to Regex("""\b(telugu|tel|te)\b""", RegexOption.IGNORE_CASE),
-        "hindi" to Regex("""\b(hindi|hin|hi)\b""", RegexOption.IGNORE_CASE),
-        "tamil" to Regex("""\b(tamil|tam|ta)\b""", RegexOption.IGNORE_CASE),
-        "malayalam" to Regex("""\b(malayalam|mal|ml)\b""", RegexOption.IGNORE_CASE),
-        "kannada" to Regex("""\b(kannada|kan|kn)\b""", RegexOption.IGNORE_CASE),
-        "english" to Regex("""\b(english|eng|en)\b""", RegexOption.IGNORE_CASE),
-        "bengali" to Regex("""\b(bengali|bangla|ben|bn)\b""", RegexOption.IGNORE_CASE),
+        "telugu" to Regex("""(?:^|[^a-z0-9])(telugu|tel|te)(?:$|[^a-z0-9])""", RegexOption.IGNORE_CASE),
+        "hindi" to Regex("""(?:^|[^a-z0-9])(hindi|hin|hi)(?:$|[^a-z0-9])""", RegexOption.IGNORE_CASE),
+        "tamil" to Regex("""(?:^|[^a-z0-9])(tamil|tam|ta)(?:$|[^a-z0-9])""", RegexOption.IGNORE_CASE),
+        "malayalam" to Regex("""(?:^|[^a-z0-9])(malayalam|mal|ml)(?:$|[^a-z0-9])""", RegexOption.IGNORE_CASE),
+        "kannada" to Regex("""(?:^|[^a-z0-9])(kannada|kan|kn)(?:$|[^a-z0-9])""", RegexOption.IGNORE_CASE),
+        "english" to Regex("""(?:^|[^a-z0-9])(english|eng|en)(?:$|[^a-z0-9])""", RegexOption.IGNORE_CASE),
+        "bengali" to Regex("""(?:^|[^a-z0-9])(bengali|bangla|ben|bn)(?:$|[^a-z0-9])""", RegexOption.IGNORE_CASE),
     )
 
     fun searchableText(stream: StreamItem): String = buildString {
@@ -97,7 +97,8 @@ internal object StreamSearchAndLanguageMatcher {
             }
         }
 
-        val regex = languagePatterns[lang] ?: Regex("""\b${Regex.escape(lang)}\b""", RegexOption.IGNORE_CASE)
+        val regex = languagePatterns[lang]
+            ?: Regex("""(?:^|[^a-z0-9])${Regex.escape(lang)}(?:$|[^a-z0-9])""", RegexOption.IGNORE_CASE)
         if (regex.containsMatchIn(haystack)) {
             return StreamLanguageMatchRank.EXACT_LANGUAGE
         }

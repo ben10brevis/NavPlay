@@ -479,10 +479,17 @@ object StreamsRepository {
                                     if (group.addonId != completion.addonId) {
                                         group
                                     } else {
-                                        val mergedStreams = if (completion.streams.isEmpty()) {
+                                        val presentedIncoming = if (completion.streams.isEmpty()) {
+                                            emptyList()
+                                        } else {
+                                            presentStreamGroup(
+                                                group.copy(streams = completion.streams),
+                                            ).streams
+                                        }
+                                        val mergedStreams = if (presentedIncoming.isEmpty()) {
                                             group.streams
                                         } else {
-                                            (group.streams + completion.streams).sortedForGroupedDisplay()
+                                            (group.streams + presentedIncoming).sortedForGroupedDisplay()
                                         }
                                         val stillLoading = remaining > 0
                                         val finalError = if (mergedStreams.isEmpty() && !stillLoading) {
@@ -516,7 +523,7 @@ object StreamsRepository {
             // A search dropped before it finished leaves its remaining sources without a result.
             _uiState.update { it.withoutPendingGroups() }
 
-            launch {
+            val prepareDebrid: suspend () -> Unit = {
                 DirectDebridStreamPreparer.prepare(
                     streams = _uiState.value.groups
                         .filter { it.addonId in installedAddonIds }
@@ -541,7 +548,12 @@ object StreamsRepository {
             }
 
             if (isDirectAutoPlayFlow && !autoSelectTriggered) {
-                settleAutoPlay(evaluateAutoPlay())
+                prepareDebrid()
+                if (!autoSelectTriggered) {
+                    settleAutoPlay(evaluateAutoPlay())
+                }
+            } else {
+                launch { prepareDebrid() }
             }
             timeoutJob?.cancel()
         }

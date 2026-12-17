@@ -91,7 +91,9 @@ private fun AccountSettingsBody(
     var isDeletingAccount by remember { mutableStateOf(false) }
     var deleteErrorMessage by remember { mutableStateOf<String?>(null) }
     val deleteAccountFallbackMessage = stringResource(Res.string.auth_account_deletion_failed)
-    val canDeleteAccount = AppFeaturePolicy.accountDeletionEnabled && authState is AuthState.Authenticated
+    val canDeleteAccount = AppFeaturePolicy.accountDeletionEnabled &&
+        authState is AuthState.Authenticated &&
+        (authState as? AuthState.Authenticated)?.isAnonymous != true
     val needsAccountSetup = authState !is AuthState.Authenticated || (authState as? AuthState.Authenticated)?.isAnonymous == true
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -536,7 +538,10 @@ private fun AccountSignInSignUpCard(
                             ),
                         )
                         if (saved) {
-                            AuthRepository.reinitialize()
+                            scope.launch {
+                                AuthRepository.prepareForServerSwitch()
+                                AuthRepository.reinitialize()
+                            }
                             localError = null
                             serverMessage = "Supabase server saved! You can now Sign In or Sign Up."
                             com.nuvio.app.core.ui.NuvioToastController.show("Supabase server connected")

@@ -104,7 +104,7 @@ object SimklAuthRepository : TrackingAuthProvider {
             pendingAuthorizationStartedAtEpochMs = SimklPlatformClock.nowEpochMs(),
         )
         persistMetadata()
-        publish(error = null)
+        publish(isLoading = false, error = null)
         return authorizationUrl(material)
     }
 
@@ -140,7 +140,7 @@ object SimklAuthRepository : TrackingAuthProvider {
         ensureLoaded()
         clearPendingAuthorization()
         persistMetadata()
-        publish(error = null)
+        publish(isLoading = false, error = null)
     }
 
     override fun handleAuthCallback(url: String): Boolean {
@@ -168,7 +168,7 @@ object SimklAuthRepository : TrackingAuthProvider {
         storedState = SimklStoredAuthState()
         persistMetadata()
         SimklSyncRepository.clearLocalState()
-        publish(error = null)
+        publish(isLoading = false, error = null)
     }
 
     internal fun authorizedAccessToken(): String? {
@@ -302,7 +302,7 @@ object SimklAuthRepository : TrackingAuthProvider {
             settingsActivityWatermark = activityWatermark ?: storedState.settingsActivityWatermark,
         )
         persistMetadata()
-        publish(error = null)
+        publish(isLoading = false, error = null)
         return true
     }
 
@@ -335,7 +335,7 @@ object SimklAuthRepository : TrackingAuthProvider {
             clearPendingAuthorization()
             persistMetadata()
         }
-        publish(error = null)
+        publish(isLoading = false, error = null)
     }
 
     private fun invalidateCredentials(error: SimklAuthError) {

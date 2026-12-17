@@ -39,7 +39,7 @@ internal actual object DownloadsLiveStatusPlatform {
     private const val downloadingAccentColor = 0xFF3B82F6.toInt()
 
     private var appContext: Context? = null
-    private val lastRenderStateById = mutableMapOf<String, RenderState>()
+    private val lastRenderStateById = ConcurrentHashMap<String, RenderState>()
     private val posterScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val posterMemoryCache = ConcurrentHashMap<String, Bitmap>()
     private val posterInFlight = ConcurrentHashMap.newKeySet<String>()
@@ -473,7 +473,17 @@ internal actual object DownloadsLiveStatusPlatform {
                                 file.writeBytes(bytes)
                                 decodeSampledBitmap(file)?.let { bmp ->
                                     posterMemoryCache[url] = bmp
-                                    notifyTransfer(item)
+                                    val latest = DownloadsPlatformDownloader.managedTransfers()
+                                        .firstOrNull { it.item.id == item.id }
+                                        ?.item
+                                        ?: DownloadsRepository.uiState.value.items.firstOrNull { it.id == item.id }
+                                    if (latest != null &&
+                                        (latest.status == DownloadStatus.Downloading ||
+                                            latest.status == DownloadStatus.Paused ||
+                                            latest.status == DownloadStatus.Failed)
+                                    ) {
+                                        notifyTransfer(latest)
+                                    }
                                 }
                             }
                         }

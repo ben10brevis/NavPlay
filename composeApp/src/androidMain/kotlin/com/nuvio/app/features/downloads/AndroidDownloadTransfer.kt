@@ -153,6 +153,7 @@ internal suspend fun transferAndroidDownload(
                     ParallelAttemptResult.UnsupportedFallback -> {
                         // Server explicitly stopped honoring Range/If-Range; reset clean restart from 0
                         metaFile.delete()
+                        partial.delete()
                         skipParallelSplit = true
                     }
                 }
@@ -230,6 +231,7 @@ internal suspend fun transferAndroidDownload(
                         )
                         if (multiResult == ParallelAttemptResult.Completed) return@async partial
                         metaFile.delete()
+                        partial.delete()
                         skipParallelSplit = true
                         return@use
                     }

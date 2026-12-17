@@ -55,9 +55,10 @@ internal object PlayerPictureInPictureManager {
 
     fun clearSession(activity: Activity) {
         sessionState = SessionState()
+        lastAppliedSessionState = null
         wasInPictureInPictureMode = false
         clearPendingPictureInPictureExitCheck()
-        applyPictureInPictureParams(activity)
+        applyPictureInPictureParams(activity, requireStarted = false)
     }
 
     fun registerPausePlaybackCallback(callback: (() -> Unit)?) {
@@ -109,8 +110,8 @@ internal object PlayerPictureInPictureManager {
         }
     }
 
-    private fun applyPictureInPictureParams(activity: Activity) {
-        if (!activity.canUsePictureInPicture()) return
+    private fun applyPictureInPictureParams(activity: Activity, requireStarted: Boolean = true) {
+        if (!activity.canUsePictureInPicture(requireStarted = requireStarted)) return
         if (sessionState == lastAppliedSessionState) return
         if (runCatching { activity.setPictureInPictureParams(buildParams(activity)) }.isSuccess) {
             lastAppliedSessionState = sessionState
@@ -177,11 +178,11 @@ internal object PlayerPictureInPictureManager {
         pendingPictureInPictureExitCheck = null
     }
 
-    private fun Activity.canUsePictureInPicture(): Boolean {
+    private fun Activity.canUsePictureInPicture(requireStarted: Boolean = true): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         if (isFinishing || isDestroyed) return false
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false
-        if (this is ComponentActivity && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return false
+        if (requireStarted && this is ComponentActivity && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return false
         return true
     }
 

@@ -259,10 +259,11 @@ internal fun formatP2pMegabytes(bytes: Long): String =
     "${(bytes / 1_048_576.0).formatOneDecimal()} MB"
 
 private fun Double.formatOneDecimal(): String {
-    val rounded = kotlin.math.round(this * 10.0) / 10.0
-    val whole = rounded.toLong()
-    val fraction = ((rounded - whole) * 10.0).toInt()
-    return "$whole.$fraction"
+    if (!isFinite()) return "0.0"
+    val tenths = kotlin.math.round(this * 10.0).toLong()
+    val sign = if (tenths < 0L) "-" else ""
+    val absTenths = kotlin.math.abs(tenths)
+    return "$sign${absTenths / 10L}.${absTenths % 10L}"
 }
 
 private fun Double.formatNoDecimal(): String =

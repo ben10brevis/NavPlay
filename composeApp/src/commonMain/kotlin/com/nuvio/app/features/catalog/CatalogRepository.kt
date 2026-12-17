@@ -194,6 +194,7 @@ object CatalogRepository {
                     )
                 },
                 onFailure = { error ->
+                    if (error is CancellationException) throw error
                     if (activeRequest != request) return@fold
 
                     _uiState.value = current.copy(

@@ -35,6 +35,10 @@ import kotlinx.coroutines.withContext
 import okhttp3.ConnectionPool
 
 internal class AndroidDownloadScheduler(val context: Context) {
+    init {
+        DownloadSettingsStorage.initialize(context.applicationContext)
+    }
+
     val store = AndroidDownloadStore(File(context.filesDir, "download-transfers"))
     val directory: File get() = resolveAndroidDownloadsDirectory(context)
     private val locks = ConcurrentHashMap<String, Mutex>()

@@ -155,7 +155,9 @@ fun Modifier.colorOsFluidDragMotion(
         label = "colorOsDy",
     )
 
-    val maxPx = maxOffsetDp * 2.5f * (0.3f + 0.7f * animFactor)
+    val maxPx = with(androidx.compose.ui.platform.LocalDensity.current) {
+        maxOffsetDp.dp.toPx()
+    } * (0.3f + 0.7f * animFactor)
     this
         .pointerInput(quality, maxPx) {
             awaitPointerEventScope {

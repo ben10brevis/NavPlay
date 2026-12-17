@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -266,6 +267,8 @@ internal fun LiquidGlassSlider(
         label = "liquidGlassThumbGlow",
     )
 
+    val latestOnValueChange = rememberUpdatedState(onValueChange)
+    val latestOnValueChangeFinished = rememberUpdatedState(onValueChangeFinished)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
             modifier = modifier
@@ -287,8 +290,8 @@ internal fun LiquidGlassSlider(
                             .pointerInput(enabled) {
                                 detectTapGestures { offset ->
                                     val target = (offset.x / widthPx).coerceIn(0f, 1f)
-                                    onValueChange(target)
-                                    onValueChangeFinished?.invoke(target)
+                                    latestOnValueChange.value(target)
+                                    latestOnValueChangeFinished.value?.invoke(target)
                                 }
                             }
                             .pointerInput(enabled) {
@@ -297,23 +300,23 @@ internal fun LiquidGlassSlider(
                                         isDragging = true
                                         val target = (offset.x / widthPx).coerceIn(0f, 1f)
                                         dragFraction = target
-                                        onValueChange(target)
+                                        latestOnValueChange.value(target)
                                     },
                                     onHorizontalDrag = { change, _ ->
                                         change.consume()
                                         val target = (change.position.x / widthPx).coerceIn(0f, 1f)
                                         dragFraction = target
-                                        onValueChange(target)
+                                        latestOnValueChange.value(target)
                                     },
                                     onDragEnd = {
                                         val finalFraction = dragFraction
                                         isDragging = false
-                                        onValueChangeFinished?.invoke(finalFraction)
+                                        latestOnValueChangeFinished.value?.invoke(finalFraction)
                                     },
                                     onDragCancel = {
                                         val finalFraction = dragFraction
                                         isDragging = false
-                                        onValueChangeFinished?.invoke(finalFraction)
+                                        latestOnValueChangeFinished.value?.invoke(finalFraction)
                                     },
                                 )
                             }

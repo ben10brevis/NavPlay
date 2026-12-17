@@ -424,6 +424,12 @@ private fun ExoPlayerSurface(
         )
     }
 
+    DisposableEffect(dataSourceFactory) {
+        onDispose {
+            VodCache.evictCachedSession()
+        }
+    }
+
     fun ExoPlayer.setPlaybackMediaItem(videoMediaItem: MediaItem, startPositionMs: Long? = null) {
         if (!sourceAudioUrl.isNullOrBlank()) {
             // Keep libass parsing for addon ASS subtitles, like sources the player builds itself.
@@ -635,8 +641,20 @@ private fun ExoPlayerSurface(
         )
     }
 
+    val vodCachePlayheadBytes = remember { java.util.concurrent.atomic.AtomicLong(0L) }
+
     fun dispatchExoPlayerSnapshot() {
         val snapshot = exoPlayer.snapshot()
+        val duration = exoPlayer.duration
+        val position = exoPlayer.currentPosition
+        val bitrate = exoPlayer.videoFormat?.bitrate ?: 0
+        vodCachePlayheadBytes.set(
+            if (duration > 0L && position > 0L && bitrate > 0) {
+                position * bitrate.toLong() / 8_000L
+            } else {
+                0L
+            },
+        )
         latestOnSnapshot.value(snapshot)
         nowPlayingController.syncPlayback(snapshot)
     }
@@ -1011,7 +1029,6 @@ private fun ExoPlayerSurface(
             if (VodCache.playheadBytesProvider != null) {
                 VodCache.playheadBytesProvider = null
             }
-            VodCache.evictCachedSession()
         }
     }
 
@@ -1019,16 +1036,8 @@ private fun ExoPlayerSurface(
         if (!playerSettings.vodCacheEnabled) {
             return@DisposableEffect onDispose { }
         }
-        val provider = {
-            val duration = exoPlayer.duration
-            val position = exoPlayer.currentPosition
-            val bitrate = exoPlayer.videoFormat?.bitrate ?: 0
-            if (duration > 0L && position > 0L && bitrate > 0) {
-                position * bitrate.toLong() / 8_000L
-            } else {
-                0L
-            }
-        }
+        vodCachePlayheadBytes.set(0L)
+        val provider = { vodCachePlayheadBytes.get() }
         VodCache.playheadBytesProvider = provider
         onDispose {
             if (VodCache.playheadBytesProvider === provider) {
@@ -1684,8 +1693,10 @@ private fun LibmpvPlayerSurface(
         view.mpv.addObserver(observer)
         view.mpv.addLogObserver(logObserver)
         onDispose {
-            view.mpv.removeObserver(observer)
-            view.mpv.removeLogObserver(logObserver)
+            if (!view.isReleased()) {
+                runCatching { view.mpv.removeObserver(observer) }
+                runCatching { view.mpv.removeLogObserver(logObserver) }
+            }
         }
     }
 
@@ -1796,9 +1807,9 @@ private fun LibmpvPlayerSurface(
             var idleActive = false
             var cacheProgressing = false
             if (enabled && !waitingForSurface) {
-                idleActive = view.isIdleActiveNow()
+                idleActive = view.isIdleActiveAsync()
                 if (!idleActive) {
-                    val cacheSec = view.demuxerCacheDurationSecNow()
+                    val cacheSec = view.demuxerCacheDurationSecAsync()
                     cacheProgressing = MpvStartupWatchdogPolicy.cacheIsProgressing(lastCacheSec, cacheSec)
                     if (cacheSec > lastCacheSec) {
                         lastCacheSec = cacheSec
@@ -2149,11 +2160,23 @@ private class NuvioLibmpvView(
 
     fun isFileLoaded(): Boolean = fileLoaded
 
+    fun isReleased(): Boolean = released.get()
+
     fun isIdleActiveNow(): Boolean =
         if (released.get()) false else runCatching { mpv.getPropertyBoolean("idle-active") }.getOrNull() == true
 
     fun demuxerCacheDurationSecNow(): Double =
         if (released.get()) 0.0 else runCatching { mpv.getPropertyDouble("demuxer-cache-duration") ?: 0.0 }.getOrDefault(0.0)
+
+    suspend fun isIdleActiveAsync(): Boolean =
+        if (released.get()) false else withContext(mpvDispatcher) {
+            if (released.get()) false else runCatching { mpv.getPropertyBoolean("idle-active") }.getOrNull() == true
+        }
+
+    suspend fun demuxerCacheDurationSecAsync(): Double =
+        if (released.get()) 0.0 else withContext(mpvDispatcher) {
+            if (released.get()) 0.0 else runCatching { mpv.getPropertyDouble("demuxer-cache-duration") ?: 0.0 }.getOrDefault(0.0)
+        }
 
     fun abortStartupLoad() {
         executeMpv { mpv.command("stop") }

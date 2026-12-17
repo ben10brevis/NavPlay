@@ -264,9 +264,9 @@ object AvatarRepository {
 
     private fun publishCatalog() {
         _avatars.value = availableAvatarCatalog(
-            standardCatalog = emptyList(),
-            memberCatalog = emptyList(),
-            hasMemberAccess = false,
+            standardCatalog = standardCatalog,
+            memberCatalog = memberCatalog,
+            hasMemberAccess = hasMemberAccess,
         )
     }
 }

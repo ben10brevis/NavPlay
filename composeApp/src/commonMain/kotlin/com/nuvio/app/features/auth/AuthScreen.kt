@@ -299,7 +299,7 @@ fun AuthScreen(
                         password = password,
                         passwordVisible = passwordVisible,
                         isLoading = isLoading,
-                        authError = authError,
+                        authError = validationError ?: authError ?: authNotice,
                         deviceLinkAuthState = deviceLinkAuthState,
                         deviceLinkEnabled = serverConnectionState.activeServer.capabilities.tvLogin,
                         formPaneWidth = if (compactLargeScreen) 460.dp else formPaneWidth,
@@ -309,11 +309,15 @@ fun AuthScreen(
                         scale = largeScale,
                         onEmailChange = {
                             email = it
+                            validationError = null
                             AuthRepository.clearError()
+                            AuthRepository.clearNotice()
                         },
                         onPasswordChange = {
                             password = it
+                            validationError = null
                             AuthRepository.clearError()
+                            AuthRepository.clearNotice()
                         },
                         onPasswordVisibilityToggle = { passwordVisible = !passwordVisible },
                         onSubmit = ::submitAuth,
@@ -407,7 +411,10 @@ fun AuthScreen(
                 server = server,
                 isSwitching = serverConnectionState.isSwitching,
                 switchFailure = serverConnectionState.switchFailure,
-                onConfirm = ServerConnectionController::connectDiscovered,
+                onConfirm = {
+                    showServerSheet = false
+                    ServerConnectionController.connectDiscovered()
+                },
                 onDismiss = {
                     showServerSheet = false
                     ServerConnectionController.resetDiscovery()
@@ -600,7 +607,8 @@ private fun AuthLargeLayout(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = formHorizontalPadding),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = formHorizontalPadding, vertical = 16.dp),
             ) {
                 AuthHeading(
                     isSignUp = isSignUp,

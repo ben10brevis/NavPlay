@@ -455,28 +455,26 @@ internal fun PlayerScreenRuntime.scheduleProgressSyncAfterSeek() {
             media = media,
             progressPercent = progressPercent.toDouble(),
         )
-        scope.launch {
-            if (isShortPlaceholderDuration(playbackSnapshot.durationMs)) return@launch
+        if (isShortPlaceholderDuration(playbackSnapshot.durationMs)) return@launch
+        TrackingScrobbleCoordinator.scrobbleSeek(
+            profileId = profileId,
+            action = TrackingScrobbleAction.STOP,
+            event = stopEvent,
+        )
+        if (!shouldRestartScrobbleAfterSeek || !shouldPlay || playbackSnapshot.isEnded ||
+            isShortPlaceholderDuration(playbackSnapshot.durationMs)
+        ) return@launch
+        if (playbackSnapshot.isPlaying) {
+            pendingSeekScrobbleRestart = false
             TrackingScrobbleCoordinator.scrobbleSeek(
                 profileId = profileId,
-                action = TrackingScrobbleAction.STOP,
-                event = stopEvent,
+                action = TrackingScrobbleAction.START,
+                event = stopEvent.copy(
+                    progressPercent = currentPlaybackProgressPercent().toDouble(),
+                ),
             )
-            if (!shouldRestartScrobbleAfterSeek || !shouldPlay || playbackSnapshot.isEnded ||
-                isShortPlaceholderDuration(playbackSnapshot.durationMs)
-            ) return@launch
-            if (playbackSnapshot.isPlaying) {
-                pendingSeekScrobbleRestart = false
-                TrackingScrobbleCoordinator.scrobbleSeek(
-                    profileId = profileId,
-                    action = TrackingScrobbleAction.START,
-                    event = stopEvent.copy(
-                        progressPercent = currentPlaybackProgressPercent().toDouble(),
-                    ),
-                )
-            } else {
-                pendingSeekScrobbleRestart = true
-            }
+        } else {
+            pendingSeekScrobbleRestart = true
         }
     }
 }

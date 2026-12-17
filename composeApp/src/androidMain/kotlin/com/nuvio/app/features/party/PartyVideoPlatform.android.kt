@@ -316,16 +316,16 @@ internal actual object PartyVideoPlatform {
             val out = ByteArrayOutputStream()
             finalBmp.compress(Bitmap.CompressFormat.JPEG, OUTPUT_JPEG_QUALITY, out)
             val jpegBytes = out.toByteArray()
-            val preview = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size)?.asImageBitmap()
-                ?: return null
+            val preview = finalBmp.asImageBitmap()
             jpegBytes to preview
         } finally {
-            rawBmp.recycle()
-            if (orientedBmp != null && orientedBmp !== rawBmp && orientedBmp !== scaledBmp) {
-                orientedBmp.recycle()
+            if (rawBmp !== orientedBmp && rawBmp !== scaledBmp) {
+                rawBmp.recycle()
             }
-            if (scaledBmp != null && scaledBmp !== rawBmp) {
-                scaledBmp.recycle()
+            if (orientedBmp != null && orientedBmp !== rawBmp && orientedBmp !== scaledBmp) {
+                if (scaledBmp != null) {
+                    orientedBmp.recycle()
+                }
             }
         }
     }

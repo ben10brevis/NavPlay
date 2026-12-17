@@ -54,9 +54,6 @@ float lensSDF(float2 p, float2 viewSize) {
 half4 main(float2 coord) {
     float2 p = coord - float2(outset, outset);
     float2 viewSize = max(resolution - float2(outset * 2.0, outset * 2.0), float2(1.0));
-    if (p.x < 0.0 || p.y < 0.0 || p.x > viewSize.x || p.y > viewSize.y) {
-        return half4(0.0);
-    }
 
     float d = lensSDF(p, viewSize);
 
@@ -90,8 +87,8 @@ half4 main(float2 coord) {
 
     // Fast 3-channel chromatic dispersion along normal
     float dispersion = 0.14 * clamp(refractionStrength, 0.0, 1.5);
-    float2 lo = float2(outset + 1.0, outset + 1.0);
-    float2 hi = max(float2(outset, outset) + viewSize - float2(1.0, 1.0), lo);
+    float2 lo = float2(1.0, 1.0);
+    float2 hi = max(resolution - float2(1.0, 1.0), lo);
     float2 cR = clamp(coord + offset * (1.0 - dispersion * slope), lo, hi);
     float2 cG = clamp(coord + offset, lo, hi);
     float2 cB = clamp(coord + offset * (1.0 + dispersion * slope), lo, hi);
@@ -179,11 +176,14 @@ half4 main(float2 coord) {
     float r = clamp(cornerRadius, 1.0, min(lensRect.z, lensRect.w));
     float d = sdLensBox(coord - lensRect.xy, lensRect.zw, r);
 
-    // Subtle elevation halo just outside the lifted active lens
+    // Subtle elevation halo just outside the lifted active lens (premultiplied SrcOver)
     if (d > 0.0) {
         float halo = clamp(1.0 - d / (5.5 * density), 0.0, 1.0) * liftAmount;
-        half3 haloRgb = base.rgb + half3(glowColor.rgb * (0.14 * halo * glowColor.a));
-        return half4(clamp(haloRgb, half3(0.0), half3(1.0)), max(base.a, half(halo * 0.16)));
+        half haloA = half(halo * 0.16 * glowColor.a);
+        half3 haloPremul = half3(glowColor.rgb) * haloA;
+        half3 outRgb = haloPremul + base.rgb * (half(1.0) - haloA);
+        half outAlpha = haloA + base.a * (half(1.0) - haloA);
+        return half4(clamp(outRgb, half3(0.0), half3(outAlpha)), clamp(outAlpha, half(0.0), half(1.0)));
     }
 
     float cov = clamp(0.5 - d / 1.5, 0.0, 1.0);
@@ -219,7 +219,11 @@ half4 main(float2 coord) {
     half4 sR = content.eval(cR);
     half4 sG = content.eval(cG);
     half4 sB = content.eval(cB);
-    half3 refracted = half3(sR.r, sG.g, sB.b);
+    half3 refracted = half3(
+        sR.a > half(0.001) ? clamp(sR.r / sR.a, half(0.0), half(1.0)) : half(0.0),
+        sG.a > half(0.001) ? clamp(sG.g / sG.a, half(0.0), half(1.0)) : half(0.0),
+        sB.a > half(0.001) ? clamp(sB.b / sB.a, half(0.0), half(1.0)) : half(0.0)
+    );
     half alpha = max(max(sR.a, sG.a), sB.a);
 
     // Directional optical specular rim (top + bottom crescent + travel-shifted sheen)

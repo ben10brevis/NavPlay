@@ -88,6 +88,7 @@ actual fun HeroTrailerPlayerSurface(
             }
     }
     var hasRenderedFirstFrame by remember(exoPlayer) { mutableStateOf(false) }
+    var hasErrored by remember(exoPlayer) { mutableStateOf(false) }
     var letterboxZoom by remember(exoPlayer) { mutableFloatStateOf(1f) }
     val letterboxZoomState = animateFloatAsState(
         targetValue = letterboxZoom,
@@ -97,8 +98,10 @@ actual fun HeroTrailerPlayerSurface(
 
     DisposableEffect(exoPlayer, lifecycleOwner) {
         fun detachVideoSurface() {
-            playerContainer?.detachPlayer(exoPlayer)
-            playerContainer?.alpha = 0f
+            val container = playerContainer ?: return
+            if (container.detachPlayer(exoPlayer)) {
+                container.alpha = 0f
+            }
         }
 
         val listener = object : Player.Listener {
@@ -132,6 +135,7 @@ actual fun HeroTrailerPlayerSurface(
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                hasErrored = true
                 detachVideoSurface()
                 latestOnError.value()
             }
@@ -139,7 +143,7 @@ actual fun HeroTrailerPlayerSurface(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> {
-                    if (latestPlayWhenReady.value && exoPlayer.playbackState != Player.STATE_ENDED) {
+                    if (!hasErrored && latestPlayWhenReady.value && exoPlayer.playbackState != Player.STATE_ENDED) {
                         playerContainer?.attachPlayer(exoPlayer)
                         playerContainer?.alpha = 1f
                         exoPlayer.play()
@@ -160,12 +164,11 @@ actual fun HeroTrailerPlayerSurface(
             detachVideoSurface()
             exoPlayer.stop()
             exoPlayer.release()
-            playerContainer = null
         }
     }
 
-    LaunchedEffect(exoPlayer, playWhenReady) {
-        if (exoPlayer.playbackState == Player.STATE_ENDED) {
+    LaunchedEffect(exoPlayer, playWhenReady, hasErrored) {
+        if (hasErrored || exoPlayer.playbackState == Player.STATE_ENDED) {
             return@LaunchedEffect
         }
         exoPlayer.playWhenReady = playWhenReady
@@ -204,10 +207,10 @@ actual fun HeroTrailerPlayerSurface(
 
     AndroidView(
         modifier = modifier
-            .clipToBounds()
             .graphicsLayer {
                 scaleX = letterboxZoomState.value
                 scaleY = letterboxZoomState.value
+                clip = true
             },
         factory = { viewContext ->
             HeroTrailerTextureContainer(viewContext).apply {
@@ -218,8 +221,15 @@ actual fun HeroTrailerPlayerSurface(
         },
         update = { container ->
             playerContainer = container
-            if (playWhenReady) {
+            if (playWhenReady && !hasErrored) {
                 container.attachPlayer(exoPlayer)
+                container.alpha = 1f
+            }
+        },
+        onRelease = { container ->
+            container.detachPlayer(exoPlayer)
+            if (playerContainer === container) {
+                playerContainer = null
             }
         },
     )
@@ -252,11 +262,13 @@ private class HeroTrailerTextureContainer(
         player.setVideoTextureView(textureView)
     }
 
-    fun detachPlayer(player: ExoPlayer) {
+    fun detachPlayer(player: ExoPlayer): Boolean {
         if (attachedPlayer === player) {
             player.clearVideoTextureView(textureView)
             attachedPlayer = null
+            return true
         }
+        return false
     }
 
     fun setVideoSize(videoSize: VideoSize) {

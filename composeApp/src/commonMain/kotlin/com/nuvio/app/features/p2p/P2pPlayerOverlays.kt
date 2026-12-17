@@ -117,9 +117,10 @@ fun P2pLoadingStatus(
                         shape = RoundedCornerShape(2.dp),
                     ),
             ) {
+                val safeProgress = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
                 Box(
                     modifier = Modifier
-                        .width(200.dp * progress.coerceIn(0f, 1f))
+                        .width(200.dp * safeProgress)
                         .height(3.dp)
                         .background(
                             color = Color.White.copy(alpha = 0.85f),

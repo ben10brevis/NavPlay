@@ -380,14 +380,7 @@ internal actual fun FloatingNavigationBar(
             ) {
                 GlassBarSurface(
                     hazeState = hazeState,
-                    modifier = Modifier
-                        .matchParentSize()
-                        .shadow(
-                            elevation = if (useGlass) 10.dp else 6.dp,
-                            shape = navCornerShape,
-                            ambientColor = Color.Black.copy(alpha = 0.24f),
-                            spotColor = Color.Black.copy(alpha = 0.24f),
-                        ),
+                    modifier = Modifier.matchParentSize(),
                     glowStrength = if (useGlass) lg.edgeGlow else 0f,
                     cornerRadiusDp = navCornerRadiusDp,
                     material = GlassMaterialMode.CLEAR,
