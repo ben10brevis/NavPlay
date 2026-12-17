@@ -14,10 +14,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -28,6 +31,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -266,6 +271,26 @@ internal object NavCodeRegistry {
             lower.contains(localizedAlreadyInstalled.lowercase())
     }
 
+    fun formatExport(addonUrls: List<String>, pluginUrls: List<String>): String = buildString {
+        appendLine("addons:")
+        addonUrls.map(String::trim).filter(String::isNotBlank).distinct().forEach { appendLine(it) }
+        if (pluginUrls.isNotEmpty()) {
+            appendLine()
+            appendLine("plugins:")
+            pluginUrls.map(String::trim).filter(String::isNotBlank).distinct().forEach { appendLine(it) }
+        }
+    }.trim()
+
+    fun exportInstalledSources(): String {
+        val addonUrls = AddonRepository.uiState.value.addons.map { it.manifestUrl }
+        val pluginUrls = if (AppFeaturePolicy.pluginsEnabled) {
+            PluginRepository.uiState.value.repositories.map { it.manifestUrl }
+        } else {
+            emptyList()
+        }
+        return formatExport(addonUrls, pluginUrls)
+    }
+
     internal fun codeDigest(code: String): String {
         var hash = 0x811c9dc5u
         val salted = "$SECRET_KEY:$code"
@@ -308,6 +333,8 @@ internal fun NavCodeSheet(
     val tokens = MaterialTheme.nuvio
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
     var codeInput by remember { mutableStateOf("") }
     var isApplying by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -445,6 +472,33 @@ internal fun NavCodeSheet(
                     text = stringResource(Res.string.settings_navcode_apply),
                     fontWeight = FontWeight.SemiBold,
                 )
+            }
+
+            OutlinedButton(
+                onClick = {
+                    val exported = NavCodeRegistry.exportInstalledSources()
+                    clipboard.setText(AnnotatedString(exported))
+                    val addonCount = AddonRepository.uiState.value.addons.size
+                    val pluginCount = if (AppFeaturePolicy.pluginsEnabled) {
+                        PluginRepository.uiState.value.repositories.size
+                    } else {
+                        0
+                    }
+                    val msg = "Copied $addonCount addon(s) & $pluginCount plugin(s) to clipboard"
+                    isError = false
+                    statusMessage = msg
+                    NuvioToastController.show(msg)
+                },
+                enabled = !isApplying,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ContentCopy,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text("Copy My Addons & Plugins")
             }
 
             Spacer(modifier = Modifier.height(8.dp))
