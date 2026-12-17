@@ -34,10 +34,22 @@ class NavCodeTest {
 
     @Test
     fun secretPresetBundleDecodesWithoutDuplicates() {
-        val bundle = assertNotNull(NavCodeRegistry.resolveBundle("123456"))
-        assertEquals(26, bundle.addonManifestUrls.size)
-        assertEquals(26, bundle.addonManifestUrls.distinct().size)
-        assertEquals(12, bundle.pluginRepositoryUrls.size)
-        assertEquals(12, bundle.pluginRepositoryUrls.distinct().size)
+        val b123 = assertNotNull(NavCodeRegistry.resolveBundle("123456"))
+        assertEquals(26, b123.addonManifestUrls.size)
+        assertEquals(26, b123.addonManifestUrls.distinct().size)
+        assertEquals(12, b123.pluginRepositoryUrls.size)
+        assertEquals(12, b123.pluginRepositoryUrls.distinct().size)
+
+        val b777 = assertNotNull(NavCodeRegistry.resolveBundle("777777"))
+        assertEquals(18, b777.addonManifestUrls.size)
+        assertEquals(18, b777.addonManifestUrls.distinct().size)
+        assertEquals(13, b777.pluginRepositoryUrls.size)
+        assertEquals(13, b777.pluginRepositoryUrls.distinct().size)
+
+        val b000 = assertNotNull(NavCodeRegistry.resolveBundle("000000"))
+        assertEquals(39, b000.addonManifestUrls.size)
+        assertEquals(39, b000.addonManifestUrls.distinct().size)
+        assertEquals(20, b000.pluginRepositoryUrls.size)
+        assertEquals(20, b000.pluginRepositoryUrls.distinct().size)
     }
 }
