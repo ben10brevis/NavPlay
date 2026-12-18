@@ -1,6 +1,7 @@
 package com.nuvio.app.features.streams
 
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.features.player.AudioLanguageOption
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.usenet.UsenetRepository
 
@@ -52,6 +53,8 @@ object StreamAutoPlaySelector {
         bingeGroupOnly: Boolean = false,
         debridEnabled: Boolean = true,
         activeResolverProviderId: String? = null,
+        preferredLanguage: String = AudioLanguageOption.DEVICE,
+        preferredQuality: StreamAutoPlayQuality = StreamAutoPlayQuality.AUTO,
     ): StreamItem? =
         evaluateAutoPlayStream(
             streams = streams,
@@ -66,6 +69,8 @@ object StreamAutoPlaySelector {
             bingeGroupOnly = bingeGroupOnly,
             debridEnabled = debridEnabled,
             activeResolverProviderId = activeResolverProviderId,
+            preferredLanguage = preferredLanguage,
+            preferredQuality = preferredQuality,
         ).stream
 
     fun evaluateAutoPlayStream(
@@ -81,6 +86,8 @@ object StreamAutoPlaySelector {
         bingeGroupOnly: Boolean = false,
         debridEnabled: Boolean = true,
         activeResolverProviderId: String? = null,
+        preferredLanguage: String = AudioLanguageOption.DEVICE,
+        preferredQuality: StreamAutoPlayQuality = StreamAutoPlayQuality.AUTO,
     ): StreamAutoPlayEvaluation {
         if (streams.isEmpty()) return StreamAutoPlayEvaluation()
 
@@ -182,10 +189,14 @@ object StreamAutoPlaySelector {
         }
         if (matchingStreams.isEmpty() && preferredStream == null) return StreamAutoPlayEvaluation()
 
+        val rankedMatches = rankStreamsByLanguageAndQuality(
+            streams = matchingStreams.filter { it.isAutoPlayable(debridEnabled, activeResolverProviderId) },
+            preferredLanguage = preferredLanguage,
+            preferredQuality = preferredQuality,
+        )
         val readyStreams = buildList {
             preferredStream?.let(::add)
-            matchingStreams
-                .filter { it.isAutoPlayable(debridEnabled, activeResolverProviderId) }
+            rankedMatches
                 .filterNot { it == preferredStream }
                 .forEach(::add)
         }
@@ -244,6 +255,108 @@ object StreamAutoPlaySelector {
         val active = activeResolverProviderId?.trim().orEmpty()
         return active.isBlank() || this == null || equals(active, ignoreCase = true)
     }
+
+    private fun rankStreamsByLanguageAndQuality(
+        streams: List<StreamItem>,
+        preferredLanguage: String,
+        preferredQuality: StreamAutoPlayQuality,
+    ): List<StreamItem> {
+        if (streams.size <= 1) return streams
+        val normalizedLang = preferredLanguage.trim().lowercase()
+        val shouldScoreLanguage = normalizedLang.isNotBlank() &&
+            normalizedLang != AudioLanguageOption.DEVICE &&
+            normalizedLang != AudioLanguageOption.DEFAULT &&
+            normalizedLang != AudioLanguageOption.ORIGINAL
+        val shouldScoreQuality = preferredQuality != StreamAutoPlayQuality.AUTO
+
+        if (!shouldScoreLanguage && !shouldScoreQuality) return streams
+
+        return streams
+            .mapIndexed { index, stream ->
+                val text = stream.searchableMetadataText()
+                val langScore = if (shouldScoreLanguage) languageMatchScore(text, normalizedLang) else 0
+                val qualScore = qualityMatchScore(text, preferredQuality)
+                IndexedValue(index, Triple(stream, langScore, qualScore))
+            }
+            .sortedWith(
+                compareByDescending<IndexedValue<Triple<StreamItem, Int, Int>>> { it.value.second }
+                    .thenByDescending { it.value.third }
+                    .thenBy { it.index },
+            )
+            .map { it.value.first }
+    }
+
+    private fun StreamItem.searchableMetadataText(): String = buildString {
+        append(addonName).append(' ')
+        append(name.orEmpty()).append(' ')
+        append(title.orEmpty()).append(' ')
+        append(streamLabel).append(' ')
+        append(description.orEmpty()).append(' ')
+        append(behaviorHints.filename.orEmpty()).append(' ')
+        badges.forEach { append(it.toString()).append(' ') }
+    }.lowercase()
+
+    private fun languageMatchScore(text: String, langCode: String): Int {
+        val baseCode = langCode.substringBefore('-')
+        val tokens = LANGUAGE_MATCH_TOKENS[langCode]
+            ?: LANGUAGE_MATCH_TOKENS[baseCode]
+            ?: listOf(baseCode)
+        val exactMatch = tokens.any { token ->
+            Regex("\\b${Regex.escape(token)}\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)
+        }
+        if (exactMatch) return 2
+        if (text.contains("dual audio") || text.contains("dual-audio") || text.contains("multi")) {
+            return 1
+        }
+        return 0
+    }
+
+    private fun qualityMatchScore(text: String, preferredQuality: StreamAutoPlayQuality): Int {
+        val detected = when {
+            text.contains("2160p") || Regex("\\b(4k|uhd)\\b").containsMatchIn(text) -> 4
+            text.contains("1080p") || Regex("\\bfhd\\b").containsMatchIn(text) -> 3
+            text.contains("720p") || Regex("\\bhd\\b").containsMatchIn(text) -> 2
+            text.contains("480p") || Regex("\\bsd\\b").containsMatchIn(text) -> 1
+            else -> 0
+        }
+        return when (preferredQuality) {
+            StreamAutoPlayQuality.AUTO -> detected * 10
+            StreamAutoPlayQuality.UHD_4K -> when (detected) { 4 -> 40; 3 -> 30; 2 -> 20; 1 -> 10; else -> 5 }
+            StreamAutoPlayQuality.FHD_1080P -> when (detected) { 3 -> 40; 2 -> 25; 4 -> 20; 1 -> 15; else -> 5 }
+            StreamAutoPlayQuality.HD_720P -> when (detected) { 2 -> 40; 3 -> 25; 1 -> 20; 4 -> 10; else -> 5 }
+            StreamAutoPlayQuality.SD_480P -> when (detected) { 1 -> 40; 2 -> 25; 3 -> 15; 4 -> 5; else -> 5 }
+        }
+    }
+
+    private val LANGUAGE_MATCH_TOKENS: Map<String, List<String>> = mapOf(
+        "en" to listOf("en", "eng", "english"),
+        "hi" to listOf("hi", "hin", "hindi"),
+        "ta" to listOf("ta", "tam", "tamil"),
+        "te" to listOf("te", "tel", "telugu"),
+        "ml" to listOf("ml", "mal", "malayalam"),
+        "kn" to listOf("kn", "kan", "kannada"),
+        "bn" to listOf("bn", "ben", "bengali"),
+        "mr" to listOf("mr", "mar", "marathi"),
+        "pa" to listOf("pa", "pan", "punjabi"),
+        "gu" to listOf("gu", "guj", "gujarati"),
+        "es" to listOf("es", "spa", "spanish", "latino", "castellano"),
+        "fr" to listOf("fr", "fra", "fre", "french", "vff", "vf"),
+        "de" to listOf("de", "deu", "ger", "german"),
+        "it" to listOf("it", "ita", "italian"),
+        "pt" to listOf("pt", "por", "portuguese"),
+        "ru" to listOf("ru", "rus", "russian"),
+        "ja" to listOf("ja", "jpn", "japanese"),
+        "ko" to listOf("ko", "kor", "korean"),
+        "zh" to listOf("zh", "chi", "zho", "chinese", "mandarin"),
+        "ar" to listOf("ar", "ara", "arabic"),
+        "tr" to listOf("tr", "tur", "turkish"),
+        "th" to listOf("th", "tha", "thai"),
+        "vi" to listOf("vi", "vie", "vietnamese"),
+        "id" to listOf("id", "ind", "indonesian"),
+        "nl" to listOf("nl", "nld", "dut", "dutch"),
+        "pl" to listOf("pl", "pol", "polish"),
+        "uk" to listOf("uk", "ukr", "ukrainian"),
+    )
 }
 
 data class StreamAutoPlayEvaluation(

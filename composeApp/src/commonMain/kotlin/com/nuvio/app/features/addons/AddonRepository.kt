@@ -153,6 +153,14 @@ object AddonRepository {
                 }
             }
 
+            if (rows.isEmpty() && _uiState.value.addons.isNotEmpty()) {
+                log.i { "pullFromServer() — remote empty; preserving and pushing ${_uiState.value.addons.size} local addons" }
+                persist()
+                pushToServer()
+                initialized = true
+                return@runCatching
+            }
+
             val urls = ensureDefaultCatalogAddon(
                 urls = rowsByUrl.keys.toList(),
                 profileId = currentProfileId,

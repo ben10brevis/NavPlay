@@ -449,6 +449,8 @@ internal actual object PlayerSettingsStorage {
     actual fun saveTargetBufferSizeMb(value: Int) = putInt("target_buf_mb", value)
     actual fun loadStreamAutoPlayMode(): String? = str("autoplay_mode")
     actual fun saveStreamAutoPlayMode(mode: String) = putStr("autoplay_mode", mode)
+    actual fun loadStreamAutoPlayPreferredQuality(): String? = str("autoplay_quality")
+    actual fun saveStreamAutoPlayPreferredQuality(quality: String) = putStr("autoplay_quality", quality)
     actual fun loadStreamAutoPlaySource(): String? = str("autoplay_source")
     actual fun saveStreamAutoPlaySource(source: String) = putStr("autoplay_source", source)
     actual fun loadStreamAutoPlaySelectedAddons(): Set<String>? = setVal("autoplay_addons")

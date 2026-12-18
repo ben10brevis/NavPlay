@@ -86,6 +86,7 @@ actual object PlayerSettingsStorage {
     private const val backBufferDurationMsKey = "back_buffer_duration_ms"
     private const val targetBufferSizeMbKey = "target_buffer_size_mb"
     private const val streamAutoPlayModeKey = "stream_auto_play_mode"
+    private const val streamAutoPlayPreferredQualityKey = "stream_auto_play_preferred_quality"
     private const val streamAutoPlaySourceKey = "stream_auto_play_source"
     private const val streamAutoPlaySelectedAddonsKey = "stream_auto_play_selected_addons"
     private const val streamAutoPlaySelectedPluginsKey = "stream_auto_play_selected_plugins"
@@ -182,6 +183,7 @@ actual object PlayerSettingsStorage {
         mapDV7ToHevcKey,
         tunnelingEnabledKey,
         streamAutoPlayModeKey,
+        streamAutoPlayPreferredQualityKey,
         streamAutoPlaySourceKey,
         streamAutoPlaySelectedAddonsKey,
         streamAutoPlaySelectedPluginsKey,
@@ -1148,6 +1150,16 @@ actual object PlayerSettingsStorage {
             ?.apply()
     }
 
+    actual fun loadStreamAutoPlayPreferredQuality(): String? =
+        preferences?.getString(ProfileScopedKey.of(streamAutoPlayPreferredQualityKey), null)
+
+    actual fun saveStreamAutoPlayPreferredQuality(quality: String) {
+        preferences
+            ?.edit()
+            ?.putString(ProfileScopedKey.of(streamAutoPlayPreferredQualityKey), quality)
+            ?.apply()
+    }
+
     actual fun loadStreamAutoPlaySource(): String? =
         preferences?.getString(ProfileScopedKey.of(streamAutoPlaySourceKey), null)
 
@@ -1710,6 +1722,7 @@ actual object PlayerSettingsStorage {
         loadMapDV7ToHevc()?.let { put(mapDV7ToHevcKey, encodeSyncBoolean(it)) }
         loadTunnelingEnabled()?.let { put(tunnelingEnabledKey, encodeSyncBoolean(it)) }
         loadStreamAutoPlayMode()?.let { put(streamAutoPlayModeKey, encodeSyncString(it)) }
+        loadStreamAutoPlayPreferredQuality()?.let { put(streamAutoPlayPreferredQualityKey, encodeSyncString(it)) }
         loadStreamAutoPlaySource()?.let { put(streamAutoPlaySourceKey, encodeSyncString(it)) }
         loadStreamAutoPlaySelectedAddons()?.let { put(streamAutoPlaySelectedAddonsKey, encodeSyncStringSet(it)) }
         loadStreamAutoPlaySelectedPlugins()?.let { put(streamAutoPlaySelectedPluginsKey, encodeSyncStringSet(it)) }
@@ -1810,6 +1823,7 @@ actual object PlayerSettingsStorage {
         payload.decodeSyncBoolean(mapDV7ToHevcKey)?.let(::saveMapDV7ToHevc)
         payload.decodeSyncBoolean(tunnelingEnabledKey)?.let(::saveTunnelingEnabled)
         payload.decodeSyncString(streamAutoPlayModeKey)?.let(::saveStreamAutoPlayMode)
+        payload.decodeSyncString(streamAutoPlayPreferredQualityKey)?.let(::saveStreamAutoPlayPreferredQuality)
         payload.decodeSyncString(streamAutoPlaySourceKey)?.let(::saveStreamAutoPlaySource)
         payload.decodeSyncStringSet(streamAutoPlaySelectedAddonsKey)?.let(::saveStreamAutoPlaySelectedAddons)
         payload.decodeSyncStringSet(streamAutoPlaySelectedPluginsKey)?.let(::saveStreamAutoPlaySelectedPlugins)

@@ -6,7 +6,7 @@ import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.storage.LocalAccountDataCleaner
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.exception.AuthRestException
-import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.functions.functions
@@ -30,6 +30,7 @@ private const val KEY_HAD_ACCOUNT_SESSION = "had_account_session"
 private const val KEY_SIGNED_OUT_NOTICE = "signed_out_notice"
 private const val KEY_CACHED_ACCOUNT_USER_ID = "cached_account_user_id"
 private const val KEY_CACHED_ACCOUNT_EMAIL = "cached_account_email"
+private const val KEY_FIRST_RUN_COMPLETED = "first_run_completed"
 
 object AuthRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -43,6 +44,9 @@ object AuthRepository {
 
     private val _notice = MutableStateFlow<String?>(null)
     val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    private val _isFirstRunCompleted = MutableStateFlow(AuthStorage.loadFlag(KEY_FIRST_RUN_COMPLETED))
+    val isFirstRunCompleted: StateFlow<Boolean> = _isFirstRunCompleted.asStateFlow()
 
     private var initialized = false
     private var sessionStatusJob: Job? = null
@@ -292,70 +296,19 @@ object AuthRepository {
             !url.contains("127.0.0.1")
     }
 
-    suspend fun signUpWithEmail(email: String, password: String): Result<Unit> = runCatching {
+    suspend fun getGoogleSignInUrl(): Result<String> = runCatching {
         _error.value = null
         _notice.value = null
         if (!isCloudAuthConfigured()) {
             error("Supabase server is not configured yet. Enter your Supabase URL & Anon Key in Account Server Setup, or use Continue Without Account.")
         }
-        val trimmedEmail = email.trim()
-        SupabaseProvider.client.auth.signUpWith(
-            provider = Email,
+        SupabaseProvider.client.auth.getOAuthUrl(
+            provider = Google,
             redirectUrl = AUTH_CALLBACK_URL,
-        ) {
-            this.email = trimmedEmail
-            this.password = password
-        }
-        val session = SupabaseProvider.client.auth.currentSessionOrNull()
-        val user = session?.user
-        if (session != null && user != null) {
-            AuthStorage.clearAnonymousUserId()
-            AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, true)
-            AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
-            validatedRemoteUserId = user.id
-            saveCachedAccount(user.id, user.email ?: trimmedEmail)
-            _state.value = AuthState.Authenticated(
-                userId = user.id,
-                email = user.email ?: trimmedEmail,
-                isAnonymous = false,
-            )
-        } else {
-            _notice.value = "Account created! Check your email to verify, then sign in."
-        }
-        Unit
+        )
     }.onFailure { e ->
-        log.e(e) { "Email sign-up failed" }
-        _error.value = e.safeAuthErrorDescription()
-            ?: getString(Res.string.auth_sign_up_failed)
-    }
-
-    suspend fun signInWithEmail(email: String, password: String): Result<Unit> = runCatching {
-        _error.value = null
-        _notice.value = null
-        if (!isCloudAuthConfigured()) {
-            error("Supabase server is not configured yet. Enter your Supabase URL & Anon Key in Account Server Setup, or use Continue Without Account.")
-        }
-        val trimmedEmail = email.trim()
-        SupabaseProvider.client.auth.signInWith(Email) {
-            this.email = trimmedEmail
-            this.password = password
-        }
-        AuthStorage.clearAnonymousUserId()
-        AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, true)
-        AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
-        val user = SupabaseProvider.client.auth.currentSessionOrNull()?.user
-        if (user != null) {
-            validatedRemoteUserId = user.id
-            saveCachedAccount(user.id, user.email ?: trimmedEmail)
-            _state.value = AuthState.Authenticated(
-                userId = user.id,
-                email = user.email ?: trimmedEmail,
-                isAnonymous = false,
-            )
-        }
-        Unit
-    }.onFailure { e ->
-        log.e(e) { "Email sign-in failed" }
+        if (e is CancellationException) throw e
+        log.e(e) { "Failed to build Google OAuth URL" }
         _error.value = e.safeAuthErrorDescription()
             ?: getString(Res.string.auth_sign_in_failed)
     }
@@ -510,6 +463,11 @@ object AuthRepository {
         _notice.value = null
     }
 
+    fun markFirstRunCompleted() {
+        AuthStorage.saveFlag(KEY_FIRST_RUN_COMPLETED, true)
+        _isFirstRunCompleted.value = true
+    }
+
     suspend fun handleAuthDeepLink(url: String): Boolean {
         val normalized = url.trim()
         if (!normalized.contains("auth/callback", ignoreCase = true) &&
@@ -556,11 +514,11 @@ object AuthRepository {
                 )
             }
             _error.value = null
-            _notice.value = "Email verified and signed in!"
+            _notice.value = "Signed in with Google!"
             true
         }.getOrElse { e ->
-            log.e(e) { "Failed to complete email verification deep link" }
-            _error.value = e.safeAuthErrorDescription() ?: "Email verification failed."
+            log.e(e) { "Failed to complete Google sign-in deep link" }
+            _error.value = e.safeAuthErrorDescription() ?: "Google sign-in failed."
             true
         }
     }

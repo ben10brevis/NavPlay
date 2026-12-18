@@ -34,6 +34,7 @@ import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_NAME
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.isIos
+import com.nuvio.app.features.player.AudioLanguageOption
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.SOURCE_FALLBACK_MAX_SOURCES_RANGE
 import com.nuvio.app.features.player.SOURCE_STARTUP_TIMEOUT_SECONDS_RANGE
@@ -42,6 +43,7 @@ import com.nuvio.app.features.player.STREAM_AUTO_PLAY_TIMEOUT_VALUES
 import com.nuvio.app.features.plugins.PluginsUiState
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.streams.StreamAutoPlayMode
+import com.nuvio.app.features.streams.StreamAutoPlayQuality
 import com.nuvio.app.features.streams.StreamAutoPlaySource
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -59,6 +61,8 @@ internal fun PlaybackStreamSettings(
     var showAutoPlayAddonSelectionDialog by remember { mutableStateOf(false) }
     var showAutoPlayPluginSelectionDialog by remember { mutableStateOf(false) }
     var showAutoPlayRegexDialog by remember { mutableStateOf(false) }
+    var showPreferredQualityDialog by remember { mutableStateOf(false) }
+    var showPreferredLanguageDialog by remember { mutableStateOf(false) }
     val pluginsEnabled = AppFeaturePolicy.pluginsEnabled
     val addonUiState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val pluginUiState = if (pluginsEnabled) {
@@ -115,6 +119,20 @@ internal fun PlaybackStreamSettings(
                     )
                 }
                 if (settings.streamAutoPlayMode != StreamAutoPlayMode.MANUAL) {
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = "Preferred Stream Quality",
+                        description = settings.streamAutoPlayPreferredQuality.label,
+                        isTablet = isTablet,
+                        onClick = { showPreferredQualityDialog = true },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsNavigationRow(
+                        title = "Default Stream Language",
+                        description = streamLanguageLabel(settings.preferredAudioLanguage),
+                        isTablet = isTablet,
+                        onClick = { showPreferredLanguageDialog = true },
+                    )
                     // Excludes the engine switch on error (Android only): both react to the same failure.
                     // Only the switch that is off is locked, so both stay reachable if both ended up on.
                     val blockedByEngineSwitch = !isIos && settings.autoSwitchPlaybackEngineOnError &&
@@ -281,6 +299,28 @@ internal fun PlaybackStreamSettings(
         )
     }
 
+    if (showPreferredQualityDialog) {
+        StreamQualityDialog(
+            selectedQuality = settings.streamAutoPlayPreferredQuality,
+            onQualitySelected = { quality ->
+                PlayerSettingsRepository.setStreamAutoPlayPreferredQuality(quality)
+                showPreferredQualityDialog = false
+            },
+            onDismiss = { showPreferredQualityDialog = false },
+        )
+    }
+
+    if (showPreferredLanguageDialog) {
+        StreamLanguageDialog(
+            selectedLanguage = settings.preferredAudioLanguage,
+            onLanguageSelected = { code ->
+                PlayerSettingsRepository.setPreferredAudioLanguage(code)
+                showPreferredLanguageDialog = false
+            },
+            onDismiss = { showPreferredLanguageDialog = false },
+        )
+    }
+
     if (showAutoPlaySourceDialog) {
         StreamAutoPlaySourceDialog(
             pluginsEnabled = pluginsEnabled,
@@ -395,6 +435,96 @@ private fun ReuseCacheDurationDialog(
             }
         }
 
+        DialogButtons {
+            DialogButton(
+                text = stringResource(Res.string.action_done),
+                onClick = onDismiss,
+            )
+        }
+    }
+}
+
+private val StreamLanguagePresets: List<Pair<String, String>> = listOf(
+    AudioLanguageOption.DEVICE to "Device Default",
+    AudioLanguageOption.ORIGINAL to "Original",
+    "en" to "English",
+    "hi" to "Hindi",
+    "ta" to "Tamil",
+    "te" to "Telugu",
+    "ml" to "Malayalam",
+    "kn" to "Kannada",
+    "es" to "Spanish",
+    "fr" to "French",
+    "de" to "German",
+    "ja" to "Japanese",
+    "ko" to "Korean",
+    "it" to "Italian",
+    "pt" to "Portuguese",
+    "ar" to "Arabic",
+    "zh" to "Chinese",
+)
+
+private fun streamLanguageLabel(code: String): String {
+    val normalized = code.trim().lowercase()
+    return StreamLanguagePresets.firstOrNull { it.first.equals(normalized, ignoreCase = true) }?.second
+        ?: code.uppercase()
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun StreamQualityDialog(
+    selectedQuality: StreamAutoPlayQuality,
+    onQualitySelected: (StreamAutoPlayQuality) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = "Preferred Stream Quality",
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StreamAutoPlayQuality.entries.forEach { quality ->
+                DialogOption(
+                    text = quality.label,
+                    selected = quality == selectedQuality,
+                    onClick = { onQualitySelected(quality) },
+                )
+            }
+        }
+        DialogButtons {
+            DialogButton(
+                text = stringResource(Res.string.action_done),
+                onClick = onDismiss,
+            )
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun StreamLanguageDialog(
+    selectedLanguage: String,
+    onLanguageSelected: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = "Default Stream Language",
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StreamLanguagePresets.forEach { (code, label) ->
+                DialogOption(
+                    text = label,
+                    selected = selectedLanguage.equals(code, ignoreCase = true),
+                    onClick = { onLanguageSelected(code) },
+                )
+            }
+        }
         DialogButtons {
             DialogButton(
                 text = stringResource(Res.string.action_done),

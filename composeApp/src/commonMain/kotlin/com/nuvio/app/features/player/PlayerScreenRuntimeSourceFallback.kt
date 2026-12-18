@@ -223,7 +223,7 @@ internal fun nextSourceFallbackCandidate(
                 stream.p2pInfoHash.equals(failedInfoHash, ignoreCase = true))
     }
     if (untried.isEmpty()) return null
-    val autoPicked = StreamAutoPlaySelector.evaluateAutoPlayStream(
+    val autoCandidates = StreamAutoPlaySelector.evaluateAutoPlayStream(
         streams = untried,
         mode = settings.streamAutoPlayMode,
         regexPattern = settings.streamAutoPlayRegex,
@@ -233,17 +233,22 @@ internal fun nextSourceFallbackCandidate(
         selectedPlugins = settings.streamAutoPlaySelectedPlugins,
         debridEnabled = debridEnabled,
         activeResolverProviderId = activeResolverProviderId,
-    ).readyStreams.firstOrNull()
+        preferredLanguage = settings.preferredAudioLanguage,
+        preferredQuality = settings.streamAutoPlayPreferredQuality,
+    ).readyStreams
+    val autoPicked = autoCandidates.firstOrNull { candidate ->
+        failedAddonId == null || candidate.addonId != failedAddonId
+    } ?: autoCandidates.firstOrNull()
     if (autoPicked != null) return autoPicked
 
-    // Fallback for manually chosen sources: prefer same addon/quality/language, then any direct/playable stream.
+    // Fallback for manually chosen sources: prefer a different server/addon with matching quality, then any direct/playable stream.
     val failedLabel = failedStream?.streamLabel?.lowercase().orEmpty()
     val qualityTokens = listOf("2160p", "4k", "1080p", "720p", "480p").filter { it in failedLabel }
     return untried
         .filter { !it.playableDirectUrl.isNullOrBlank() || it.needsUsenetPreparation || !it.infoHash.isNullOrBlank() }
         .maxByOrNull { candidate ->
             var score = 0
-            if (candidate.addonId == failedAddonId) score += 4
+            if (failedAddonId != null && candidate.addonId != failedAddonId) score += 4
             if (!candidate.playableDirectUrl.isNullOrBlank()) score += 3
             val candLabel = candidate.streamLabel.lowercase()
             if (qualityTokens.any { it in candLabel }) score += 2

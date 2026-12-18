@@ -121,6 +121,7 @@ internal fun AppGate(
     }
 
     val authState by AuthRepository.state.collectAsStateWithLifecycle()
+    val isFirstRunCompleted by AuthRepository.isFirstRunCompleted.collectAsStateWithLifecycle()
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val profileAvatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
     val networkStatusUiState by remember {
@@ -354,7 +355,7 @@ internal fun AppGate(
         }
     }
 
-    LaunchedEffect(authState, networkStatusUiState.condition, profileState.profiles) {
+    LaunchedEffect(authState, networkStatusUiState.condition, profileState.profiles, isFirstRunCompleted) {
         val cachedProfiles = profileState.profiles
         val hasCachedProfileAccess =
             cachedProfiles.isNotEmpty() &&
@@ -394,6 +395,12 @@ internal fun AppGate(
             is AuthState.Authenticated -> {
                 val authenticatedState = authState as AuthState.Authenticated
                 ProfileRepository.ensureLoaded(authenticatedState.userId)
+                if (!isFirstRunCompleted && gateScreen == AppGateScreen.Auth.name) {
+                    return@LaunchedEffect
+                }
+                if (!isFirstRunCompleted && ProfileRepository.state.value.profiles.isNotEmpty()) {
+                    AuthRepository.markFirstRunCompleted()
+                }
                 if (gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name) {
                     if (authenticatedState.isAnonymous && ProfileRepository.state.value.profiles.isEmpty()) {
                         autoSkipProfileSelection = true

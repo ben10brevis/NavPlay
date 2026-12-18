@@ -152,8 +152,15 @@ actual object PluginRepository {
                     ?: throw error
             }
 
-            val urls = dedupeManifestUrls(rows.map { it.url })
             val existingState = _uiState.value
+            if (rows.isEmpty() && existingState.repositories.isNotEmpty()) {
+                persist()
+                pushToServer()
+                initialized = true
+                return@runCatching
+            }
+
+            val urls = dedupeManifestUrls(rows.map { it.url })
             val existingReposByUrl = existingState.repositories.associateBy { it.manifestUrl }
             val nowEpochMs = currentEpochMillis()
             val nextRepos = urls.map { url ->

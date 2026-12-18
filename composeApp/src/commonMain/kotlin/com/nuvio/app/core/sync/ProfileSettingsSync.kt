@@ -130,7 +130,8 @@ object ProfileSettingsSync {
                 }.getOrNull() ?: restoreSettingsJsonFromAuthMetadata(profileId)
 
                 if (remoteJson == null) {
-                    log.i { "pull(profileId=$profileId) — no remote settings blob found" }
+                    log.i { "pull(profileId=$profileId) — no remote settings blob found; pushing local settings" }
+                    pushToRemoteLocked(profileId, localBlob)
                     return@withLock false
                 }
 

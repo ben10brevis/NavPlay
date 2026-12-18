@@ -300,6 +300,8 @@ object StreamsRepository {
                     bingeGroupOnly = bingeGroupOnly,
                     debridEnabled = debridSettings.canResolvePlayableLinks,
                     activeResolverProviderId = debridSettings.activeResolverProviderId,
+                    preferredLanguage = playerSettings.preferredAudioLanguage,
+                    preferredQuality = playerSettings.streamAutoPlayPreferredQuality,
                 )
 
             fun settleAutoPlay(evaluation: StreamAutoPlayEvaluation) {

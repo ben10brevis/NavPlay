@@ -7,14 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,11 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -136,15 +127,9 @@ private fun AccountSettingsBody(
         }
 
         if (needsAccountSetup) {
-            AccountSignInSignUpCard(
+            AccountGoogleSignInCard(
                 authError = authError,
                 authNotice = authNotice,
-                onSignIn = { email, password ->
-                    AuthRepository.signInWithEmail(email, password)
-                },
-                onSignUp = { email, password ->
-                    AuthRepository.signUpWithEmail(email, password)
-                },
             )
         } else {
             val signedInUserId = (authState as? AuthState.Authenticated)?.userId.orEmpty()
@@ -293,18 +278,12 @@ private fun AccountInfoRow(
 }
 
 @Composable
-private fun AccountSignInSignUpCard(
+private fun AccountGoogleSignInCard(
     authError: String?,
     authNotice: String?,
-    onSignIn: suspend (String, String) -> Result<Unit>,
-    onSignUp: suspend (String, String) -> Result<Unit>,
 ) {
     val scope = rememberCoroutineScope()
-    var isSignUp by rememberSaveable { mutableStateOf(false) }
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var confirmPassword by rememberSaveable { mutableStateOf("") }
-    var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
     var isSubmitting by remember { mutableStateOf(false) }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
     val activeServer by com.nuvio.app.core.network.ServerConfigurationRepository.active.collectAsStateWithLifecycle()
@@ -314,33 +293,20 @@ private fun AccountSignInSignUpCard(
     var supabaseAnonKey by rememberSaveable { mutableStateOf(activeServer.publishableKey) }
     var serverMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
-    fun submit() {
+    fun signInWithGoogle() {
         if (isSubmitting) return
-        val trimmedEmail = email.trim()
-        if (trimmedEmail.isEmpty() || !trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
-            localError = "Please enter a valid email address."
-            return
-        }
-        if (password.length < 6) {
-            localError = "Password must be at least 6 characters."
-            return
-        }
-        if (isSignUp && password != confirmPassword) {
-            localError = "Passwords do not match."
-            return
-        }
         localError = null
         AuthRepository.clearError()
         AuthRepository.clearNotice()
         isSubmitting = true
         scope.launch {
-            val result = if (isSignUp) onSignUp(trimmedEmail, password)
-            else onSignIn(trimmedEmail, password)
-            if (result.isSuccess) {
-                com.nuvio.app.core.ui.NuvioToastController.show(
-                    if (isSignUp) "Account setup complete!" else "Signed in successfully!",
-                )
-            }
+            AuthRepository.getGoogleSignInUrl()
+                .onSuccess { url ->
+                    runCatching { uriHandler.openUri(url) }
+                        .onFailure { err ->
+                            localError = err.message ?: "Unable to open Google sign-in."
+                        }
+                }
             isSubmitting = false
         }
     }
@@ -348,98 +314,16 @@ private fun AccountSignInSignUpCard(
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                text = if (isSignUp) "Create NavPlay Account" else "Sign In to Sync",
+                text = "Sign In with Google",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "Link an email account to sync your profiles, addons, and watch progress across devices.",
+                text = "Link your Google account to save and sync your addons, plugins, settings, profiles, and watch progress across devices.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassChip(
-                    label = "Sign In",
-                    selected = !isSignUp,
-                    onClick = {
-                        isSignUp = false
-                        localError = null
-                        AuthRepository.clearError()
-                        AuthRepository.clearNotice()
-                    },
-                )
-                GlassChip(
-                    label = "Sign Up",
-                    selected = isSignUp,
-                    onClick = {
-                        isSignUp = true
-                        localError = null
-                        AuthRepository.clearError()
-                        AuthRepository.clearNotice()
-                    },
-                )
-            }
-
-            OutlinedTextField(
-                value = email,
-                onValueChange = {
-                    email = it
-                    localError = null
-                    AuthRepository.clearError()
-                },
-                label = { Text("Email") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Next,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            OutlinedTextField(
-                value = password,
-                onValueChange = {
-                    password = it
-                    localError = null
-                    AuthRepository.clearError()
-                },
-                label = { Text("Password (6+ chars)") },
-                singleLine = true,
-                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Icon(
-                            imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                        )
-                    }
-                },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = if (isSignUp) ImeAction.Next else ImeAction.Done,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            if (isSignUp) {
-                OutlinedTextField(
-                    value = confirmPassword,
-                    onValueChange = {
-                        confirmPassword = it
-                        localError = null
-                    },
-                    label = { Text("Confirm Password") },
-                    singleLine = true,
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
 
             val displayError = localError ?: authError
             if (displayError != null) {
@@ -457,16 +341,12 @@ private fun AccountSignInSignUpCard(
             }
 
             GlassButton(
-                onClick = ::submit,
+                onClick = ::signInWithGoogle,
                 enabled = !isSubmitting,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = when {
-                        isSubmitting -> "Please wait..."
-                        isSignUp -> "Create Account"
-                        else -> "Sign In"
-                    },
+                    text = if (isSubmitting) "Opening Google..." else "Continue with Google",
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -485,7 +365,7 @@ private fun AccountSignInSignUpCard(
                     text = if (cloudConfigured) {
                         "Connected Supabase: ${activeServer.backendUrl}"
                     } else {
-                        "Supabase URL & Anon Key are required for cloud Sign In / Sign Up."
+                        "Supabase URL & Anon Key are required for Google Sign-In."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -530,7 +410,7 @@ private fun AccountSignInSignUpCard(
                                 backendUrl = url,
                                 publishableKey = key,
                                 capabilities = com.nuvio.app.core.network.ServerCapabilities(
-                                    emailPasswordAuth = true,
+                                    emailPasswordAuth = false,
                                     tvLogin = true,
                                     watchParty = true,
                                 ),
@@ -543,7 +423,7 @@ private fun AccountSignInSignUpCard(
                                 AuthRepository.reinitialize()
                             }
                             localError = null
-                            serverMessage = "Supabase server saved! You can now Sign In or Sign Up."
+                            serverMessage = "Supabase server saved! You can now sign in with Google."
                             com.nuvio.app.core.ui.NuvioToastController.show("Supabase server connected")
                         } else {
                             localError = "Could not save server configuration."
