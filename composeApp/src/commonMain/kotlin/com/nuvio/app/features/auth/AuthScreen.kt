@@ -190,7 +190,7 @@ fun AuthScreen(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .background(Color(0xFF05050A)),
+                .background(Color(0xFF040914)),
         ) {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxSize(),
@@ -648,8 +648,8 @@ internal fun AuthPrimaryButton(
 ) {
     GlassSurface(
         shape = CircleShape,
-        tintColor = Color(0xFF10131B),
-        tintAlpha = if (enabled) 0.56f else 0.34f,
+        tintColor = Color(0xFF0C2240),
+        tintAlpha = if (enabled) 0.62f else 0.34f,
         useBackdropBlur = true,
         modifier = Modifier
             .fillMaxWidth()
@@ -723,8 +723,8 @@ internal fun AuthSecondaryButton(
 ) {
     GlassSurface(
         shape = CircleShape,
-        tintColor = Color(0xFF0B0D14),
-        tintAlpha = if (enabled) 0.44f else 0.26f,
+        tintColor = Color(0xFF071224),
+        tintAlpha = if (enabled) 0.46f else 0.26f,
         useBackdropBlur = true,
         modifier = Modifier
             .fillMaxWidth()
@@ -787,28 +787,35 @@ private fun Modifier.authGradientBackground(largeScreen: Boolean): Modifier = dr
             1f to Color.Black,
         )
     }
-    val silverGlowOrb = Brush.radialGradient(
+    val baseSapphire = Brush.verticalGradient(
+        listOf(
+            Color(0xFF060E1F),
+            Color(0xFF040812),
+            Color(0xFF020409),
+        ),
+    )
+    val iceBlueOrb = Brush.radialGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.11f),
-            Color.White.copy(alpha = 0.04f),
+            Color(0xFF38BDF8).copy(alpha = 0.24f),
+            Color(0xFF0EA5E9).copy(alpha = 0.10f),
             Color.Transparent,
         ),
-        center = Offset(size.width * 0.22f, size.height * 0.16f),
+        center = Offset(size.width * 0.20f, size.height * 0.15f),
         radius = size.maxDimension * 0.62f,
     )
-    val bottomMistOrb = Brush.radialGradient(
+    val deepCobaltOrb = Brush.radialGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.07f),
-            Color.White.copy(alpha = 0.02f),
+            Color(0xFF2563EB).copy(alpha = 0.20f),
+            Color(0xFF1E3A8A).copy(alpha = 0.09f),
             Color.Transparent,
         ),
-        center = Offset(size.width * 0.82f, size.height * 0.84f),
-        radius = size.maxDimension * 0.56f,
+        center = Offset(size.width * 0.85f, size.height * 0.82f),
+        radius = size.maxDimension * 0.58f,
     )
     onDrawBehind {
-        drawRect(Color.Black)
-        drawRect(brush = silverGlowOrb)
-        drawRect(brush = bottomMistOrb)
+        drawRect(brush = baseSapphire)
+        drawRect(brush = iceBlueOrb)
+        drawRect(brush = deepCobaltOrb)
     }
 }
 

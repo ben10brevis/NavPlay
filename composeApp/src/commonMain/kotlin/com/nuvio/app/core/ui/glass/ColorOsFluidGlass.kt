@@ -121,87 +121,9 @@ fun Modifier.colorOsFluidDragMotion(
     maxOffsetDp: Float = 8f,
     pressScale: Float = 0.94f,
     maxTiltDegrees: Float = 4f,
-): Modifier = composed {
-    val appearance = LocalAppearanceSettings.current
-    val quality = appearance.dragMotionQuality
-    val animFactor = appearance.liquidGlass.animationIntensity.coerceIn(0f, 1f)
-    if (!appearance.animationsEnabled || quality == NavPlayDragMotionQuality.OFF || animFactor <= 0.02f) {
-        return@composed this
-    }
-
-    var isPressed by remember { mutableStateOf(false) }
-    var targetDx by remember { mutableFloatStateOf(0f) }
-    var targetDy by remember { mutableFloatStateOf(0f) }
-
-    val springSpec = spring<Float>(
-        dampingRatio = if (quality == NavPlayDragMotionQuality.COLOROS_FLUID) 0.52f else Spring.DampingRatioNoBouncy,
-        stiffness = if (quality == NavPlayDragMotionQuality.COLOROS_FLUID) 360f else 520f,
-    )
-
-    val resolvedPressScale = 1f - ((1f - pressScale) * (0.35f + 0.65f * animFactor))
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) resolvedPressScale else 1f,
-        animationSpec = springSpec,
-        label = "colorOsScale",
-    )
-    val dx by animateFloatAsState(
-        targetValue = if (quality == NavPlayDragMotionQuality.COLOROS_FLUID) targetDx else 0f,
-        animationSpec = springSpec,
-        label = "colorOsDx",
-    )
-    val dy by animateFloatAsState(
-        targetValue = if (quality == NavPlayDragMotionQuality.COLOROS_FLUID) targetDy else 0f,
-        animationSpec = springSpec,
-        label = "colorOsDy",
-    )
-
-    val maxPx = with(androidx.compose.ui.platform.LocalDensity.current) {
-        maxOffsetDp.dp.toPx()
-    } * (0.3f + 0.7f * animFactor)
-    this
-        .pointerInput(quality, maxPx) {
-            awaitPointerEventScope {
-                var downPos: Offset? = null
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    val change = event.changes.firstOrNull()
-                    if (change == null) {
-                        isPressed = false
-                        targetDx = 0f
-                        targetDy = 0f
-                        downPos = null
-                        continue
-                    }
-                    if (change.pressed) {
-                        if (!isPressed) {
-                            isPressed = true
-                            downPos = change.position
-                        }
-                        val origin = downPos ?: change.position
-                        val delta = change.position - origin
-                        targetDx = (delta.x * 0.28f).coerceIn(-maxPx, maxPx)
-                        targetDy = (delta.y * 0.28f).coerceIn(-maxPx, maxPx)
-                    } else {
-                        isPressed = false
-                        targetDx = 0f
-                        targetDy = 0f
-                        downPos = null
-                    }
-                }
-            }
-        }
-        .graphicsLayer {
-            val stretch = if (quality == NavPlayDragMotionQuality.COLOROS_FLUID && maxPx > 0f) {
-                (kotlin.math.abs(dx) - kotlin.math.abs(dy)) / maxPx * 0.045f
-            } else {
-                0f
-            }
-            scaleX = (scale + stretch).coerceIn(0.86f, 1.08f)
-            scaleY = (scale - stretch * 0.65f).coerceIn(0.86f, 1.08f)
-            translationX = dx
-            translationY = dy
-            if (quality == NavPlayDragMotionQuality.COLOROS_FLUID && maxPx > 0f) {
-                rotationZ = (dx / maxPx) * maxTiltDegrees
-            }
-        }
-}
+): Modifier = liquidGlassInteractive(
+    maxOffsetDp = maxOffsetDp,
+    pressScale = pressScale,
+    maxTiltDegrees = maxTiltDegrees,
+    reflectionEnabled = true,
+)

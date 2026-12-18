@@ -97,6 +97,7 @@ fun GlassButton(
     )
 
     val clickMod = Modifier
+        .liquidGlassInteractive(maxOffsetDp = 6f, pressScale = 0.94f, maxTiltDegrees = 2.5f)
         .graphicsLayer {
             this.scaleX = scaleX
             this.scaleY = scaleY
@@ -117,20 +118,22 @@ fun GlassButton(
 
     when (variant) {
         GlassButtonStyle.ACCENT_GRADIENT -> {
-            val brush = Brush.horizontalGradient(listOf(tokens.colors.accent, tokens.colors.accentStrong))
-            Row(
-                modifier = modifier
-                    .then(clickMod)
-                    .background(brush, shape)
-                    .border(
-                        BorderStroke(0.75.dp, Color.White.copy(alpha = 0.28f)),
-                        shape = shape,
-                    )
-                    .padding(contentPadding),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                content = content,
-            )
+            GlassSurface(
+                modifier = modifier.then(clickMod),
+                hazeState = hazeState,
+                useBackdropBlur = hazeState != null,
+                tintColor = tokens.colors.accent,
+                tintAlpha = if (style.enabled) 0.44f else 0.88f,
+                shape = shape,
+                elevation = 8.dp,
+                contentPadding = contentPadding,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    content = content,
+                )
+            }
         }
         GlassButtonStyle.FROSTED, GlassButtonStyle.SUBTLE -> {
             val resolvedTintAlpha = if (style.enabled) {
@@ -189,6 +192,7 @@ fun GlassIconButton(
     GlassSurface(
         modifier = modifier
             .size(size)
+            .liquidGlassInteractive(maxOffsetDp = 5f, pressScale = 0.90f, maxTiltDegrees = 2.5f)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale

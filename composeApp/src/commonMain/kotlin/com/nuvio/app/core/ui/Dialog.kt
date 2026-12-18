@@ -5,7 +5,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,6 +49,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
+import com.nuvio.app.core.ui.glass.GlassSurface
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
 import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
 
@@ -169,40 +174,48 @@ fun DialogButton(
     loading: Boolean = false,
 ) {
     val tokens = MaterialTheme.nuvio
+    val glassStyle = LocalGlassStyle.current
     val containerColor = when (style) {
         DialogButtonStyle.Primary -> tokens.colors.accent
-        DialogButtonStyle.Secondary -> tokens.colors.textPrimary.copy(alpha = tokens.opacity.hover)
+        DialogButtonStyle.Secondary -> glassStyle.backgroundTint
         DialogButtonStyle.Destructive -> tokens.colors.danger
     }
-    val contentColor = if (style == DialogButtonStyle.Secondary) tokens.colors.textPrimary else tokens.colors.onAccent
-    Button(
-        onClick = onClick,
+    val tintAlpha = when (style) {
+        DialogButtonStyle.Primary -> if (enabled) 0.52f else 0.24f
+        DialogButtonStyle.Secondary -> if (enabled) 0.42f else 0.20f
+        DialogButtonStyle.Destructive -> if (enabled) 0.52f else 0.24f
+    }
+    val contentColor = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled
+    GlassSurface(
         modifier = modifier
             .heightIn(min = NuvioTokens.Space.s48)
-            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.94f, maxTiltDegrees = 1.5f),
-        enabled = enabled && !loading,
+            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.94f, maxTiltDegrees = 1.5f)
+            .clickable(enabled = enabled && !loading, onClick = onClick),
         shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = containerColor,
-            contentColor = contentColor,
-            disabledContainerColor = containerColor.copy(alpha = containerColor.alpha * tokens.opacity.disabled),
-            disabledContentColor = contentColor.copy(alpha = tokens.opacity.disabled),
-        ),
+        tintColor = containerColor,
+        tintAlpha = tintAlpha,
+        useBackdropBlur = false,
         contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s16),
     ) {
-        if (loading) {
-            NuvioLoadingIndicator(
-                modifier = Modifier.size(tokens.icons.sm),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (loading) {
+                NuvioLoadingIndicator(
+                    modifier = Modifier.size(tokens.icons.sm),
+                    color = contentColor,
+                )
+                Spacer(modifier = Modifier.width(NuvioTokens.Space.s8))
+            }
+            Text(
+                text = text,
                 color = contentColor,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.width(NuvioTokens.Space.s8))
         }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

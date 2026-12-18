@@ -1,15 +1,16 @@
 package com.nuvio.app.core.ui
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import com.nuvio.app.core.ui.glass.GlassSurface
+import com.nuvio.app.core.ui.glass.LocalGlassStyle
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 
 @Composable
 fun Chip(
@@ -20,29 +21,27 @@ fun Chip(
     enabled: Boolean = true,
 ) {
     val tokens = MaterialTheme.nuvio
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        shape = RoundedCornerShape(NuvioTokens.Radius.md),
-        color = if (selected) tokens.colors.overlaySelected else Color.Transparent,
-        contentColor = when {
-            !enabled -> tokens.colors.textDisabled
-            selected -> tokens.colors.textPrimary
-            else -> tokens.colors.textMuted
+    val style = LocalGlassStyle.current
+    GlassSurface(
+        modifier = modifier
+            .liquidGlassInteractive(maxOffsetDp = 4f, pressScale = 0.94f, maxTiltDegrees = 2f)
+            .clickable(enabled = enabled, onClick = onClick),
+        shape = CircleShape,
+        tintColor = if (selected) tokens.colors.accent else style.backgroundTint,
+        tintAlpha = when {
+            !enabled -> 0.16f
+            selected -> 0.36f
+            else -> style.tintOpacity
         },
-        border = BorderStroke(
-            width = tokens.borders.thin,
-            color = when {
-                selected -> tokens.colors.borderSelected
-                enabled -> tokens.colors.borderStrong
-                else -> tokens.colors.borderDefault
-            },
-        ),
+        useBackdropBlur = false,
     ) {
         Text(
             text = label,
+            color = when {
+                !enabled -> tokens.colors.textDisabled
+                selected -> tokens.colors.textPrimary
+                else -> tokens.colors.textMuted
+            },
             modifier = Modifier.padding(
                 horizontal = NuvioTokens.Space.s12,
                 vertical = tokens.components.chipVerticalPadding,

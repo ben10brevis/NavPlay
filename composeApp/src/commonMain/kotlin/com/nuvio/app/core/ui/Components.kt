@@ -269,20 +269,25 @@ fun NuvioIconActionButton(
     tint: Color = MaterialTheme.nuvio.colors.textPrimary,
     onClick: () -> Unit = {},
 ) {
-    val tokens = MaterialTheme.nuvio
-    IconButton(
+    GlassSurface(
         modifier = modifier
-            .background(
-                color = tokens.colors.background.copy(alpha = 0.001f),
-                shape = tokens.shapes.avatar,
-            ),
-        onClick = onClick,
+            .size(NuvioTokens.Space.s40)
+            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.90f, maxTiltDegrees = 2f)
+            .clickable(onClick = onClick),
+        shape = CircleShape,
+        useBackdropBlur = false,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(NuvioTokens.Icon.md),
+            )
+        }
     }
 }
 
@@ -343,45 +348,33 @@ fun NuvioPrimaryButton(
     val tokens = MaterialTheme.nuvio
     val glassStyle = LocalGlassStyle.current
     val pillShape = CircleShape
-    val gradient = Brush.horizontalGradient(listOf(tokens.colors.accent, tokens.colors.accentStrong))
-    Button(
-        onClick = onClick,
+    GlassSurface(
         modifier = modifier
             .fillMaxWidth()
             .height(NuvioTokens.Space.s48 + NuvioTokens.Space.s4)
-            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.96f, maxTiltDegrees = 1.5f)
-            .then(
-                if (enabled && glassStyle.enabled) {
-                    Modifier
-                        .clip(pillShape)
-                        .background(gradient, pillShape)
-                        .border(
-                            BorderStroke(0.85.dp, Color.White.copy(alpha = 0.34f)),
-                            shape = pillShape,
-                        )
-                } else {
-                    Modifier
-                },
-            ),
-        enabled = enabled,
+            .colorOsFluidDragMotion(maxOffsetDp = 5f, pressScale = 0.95f, maxTiltDegrees = 2f)
+            .clickable(enabled = enabled, onClick = onClick),
         shape = pillShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (enabled && glassStyle.enabled) Color.Transparent else tokens.colors.accent,
-            contentColor = tokens.colors.onAccent,
-            disabledContainerColor = tokens.colors.accent.copy(alpha = tokens.opacity.disabled),
-            disabledContentColor = tokens.colors.onAccent.copy(alpha = tokens.opacity.disabled),
-        ),
+        tintColor = tokens.colors.accent,
+        tintAlpha = if (!enabled) 0.20f else if (glassStyle.enabled) 0.42f else 0.88f,
+        useBackdropBlur = glassStyle.enabled,
     ) {
-        AnimatedContent(
-            targetState = text,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "buttonText",
-        ) { animatedText ->
-            Text(
-                text = animatedText,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(
+                targetState = text,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "buttonText",
+            ) { animatedText ->
+                Text(
+                    text = animatedText,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

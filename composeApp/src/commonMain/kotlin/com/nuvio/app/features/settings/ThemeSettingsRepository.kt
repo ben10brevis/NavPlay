@@ -73,17 +73,17 @@ object ThemeSettingsRepository {
     }
 
     fun applyProfileTheme(profileId: Int) {
-        _selectedThemePreference.value = AppTheme.WHITE
-        _selectedTheme.value = AppTheme.WHITE
+        _selectedThemePreference.value = AppTheme.OCEAN
+        _selectedTheme.value = AppTheme.OCEAN
         com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository.update { current ->
-            current.copy(accentPreset = com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.MONOCHROME)
+            current.copy(accentPreset = com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.ICY_BLUE)
         }
     }
 
     private fun loadFromDisk() {
         hasLoaded = true
         applyProfileTheme(ProfileRepository.activeProfileId)
-        _amoledEnabled.value = ThemeSettingsStorage.loadAmoledEnabled() ?: true
+        _amoledEnabled.value = ThemeSettingsStorage.loadAmoledEnabled() ?: false
         val liquidGlassEnabled = ThemeSettingsStorage.loadLiquidGlassNativeTabBarEnabled() ?: true
         _liquidGlassNativeTabBarEnabled.value = liquidGlassEnabled
         NativeTabBridge.publishLiquidGlassEnabled(liquidGlassEnabled)
@@ -96,12 +96,12 @@ object ThemeSettingsRepository {
 
     fun setTheme(theme: AppTheme) {
         ensureLoaded()
-        _selectedThemePreference.value = AppTheme.WHITE
-        ThemeSettingsStorage.saveSelectedTheme(AppTheme.WHITE.name)
+        _selectedThemePreference.value = AppTheme.OCEAN
+        ThemeSettingsStorage.saveSelectedTheme(AppTheme.OCEAN.name)
         com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository.update { current ->
-            current.copy(accentPreset = com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.MONOCHROME)
+            current.copy(accentPreset = com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.ICY_BLUE)
         }
-        _selectedTheme.value = AppTheme.WHITE
+        _selectedTheme.value = AppTheme.OCEAN
     }
 
     fun setCustomTheme(colors: CustomThemeColors) {

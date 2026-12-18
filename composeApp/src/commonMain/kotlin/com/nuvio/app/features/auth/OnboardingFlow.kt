@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,6 +76,8 @@ import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.glass.GlassCard
 import com.nuvio.app.core.ui.glass.GlassChip
 import com.nuvio.app.core.ui.glass.GlassSurface
+import com.nuvio.app.core.ui.glass.LiquidGlassSegmentedControl
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.player.AudioLanguageOption
 import com.nuvio.app.features.player.PlayerSettingsRepository
@@ -535,11 +538,11 @@ private fun OnboardingWelcomeStep(
                 )
             }
 
-            // Optical Liquid Glass Google Sign-In Pill
+            // Optical Sapphire Liquid Glass Google Sign-In Pill
             GlassSurface(
                 shape = CircleShape,
-                tintColor = Color(0xFF121620),
-                tintAlpha = 0.58f,
+                tintColor = Color(0xFF0E2544),
+                tintAlpha = 0.64f,
                 useBackdropBlur = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -600,8 +603,8 @@ private fun OnboardingWelcomeStep(
 
             GlassSurface(
                 shape = CircleShape,
-                tintColor = Color(0xFF0B0D14),
-                tintAlpha = 0.44f,
+                tintColor = Color(0xFF071224),
+                tintAlpha = 0.46f,
                 useBackdropBlur = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -814,7 +817,7 @@ private fun OnboardingLookAndFeelStep(
                     ),
                 )
                 Text(
-                    text = "White Transparent Liquid Glass is enabled. Customize AMOLED black and navigation style.",
+                    text = "Deep Sapphire Liquid Glass is active. Customize AMOLED black and navigation style.",
                     style = MaterialTheme.typography.bodyMedium.copy(
                         color = AuthTextSecondary,
                     ),
@@ -840,17 +843,14 @@ private fun OnboardingLookAndFeelStep(
                             fontWeight = FontWeight.SemiBold,
                         ),
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OnboardingNavBarStyles.forEach { style ->
-                            GlassChip(
-                                label = stringResource(style.labelRes),
-                                selected = navBarStyle == style,
-                                onClick = { onSelectNavBarStyle(style) },
-                            )
-                        }
+                    val labels = OnboardingNavBarStyles.map { stringResource(it.labelRes) }
+                    val selectedIdx = OnboardingNavBarStyles.indexOf(navBarStyle).coerceAtLeast(0)
+                    Box(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        LiquidGlassSegmentedControl(
+                            options = labels,
+                            selectedIndex = selectedIdx,
+                            onSelect = { idx -> onSelectNavBarStyle(OnboardingNavBarStyles[idx]) },
+                        )
                     }
                 }
             }
@@ -1042,7 +1042,7 @@ private fun OnboardingPlaybackReadyStep(
                             color = AuthTextSecondary,
                         )
                         Text(
-                            text = "White Liquid Glass${if (amoledEnabled) " • AMOLED" else ""} • $selectedLangLabel • ${preferredQuality.label}",
+                            text = "Sapphire Liquid Glass${if (amoledEnabled) " • AMOLED" else ""} • $selectedLangLabel • ${preferredQuality.label}",
                             style = MaterialTheme.typography.bodySmall,
                             color = AuthTextSecondary,
                         )

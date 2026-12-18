@@ -68,34 +68,35 @@ fun rememberNavPlayGlassStyle(
         } else {
             0.dp
         }
-        val baseTint = if (isDark) Color(0xFF090B10) else Color(0xFFF6F9FF)
+        val baseTint = if (isDark) Color(0xFF071122) else Color(0xFFF6F9FF)
         val transparency = if (effectiveGlass) lg.transparency.coerceIn(0f, 1f) else 0f
-        // Deep crystal-clear smoked optical glass with crisp white specular rim (no paled-white washout)
+        // Deep sapphire-blue optical liquid glass with ice-blue & white specular rim
         val tintAlpha = when {
             appearance.reduceTransparency -> 0.92f
             !effectiveGlass -> if (isDark) 0.78f else 0.96f
-            isDark -> (0.34f + (1f - transparency) * 0.44f).coerceIn(0.32f, 0.76f)
+            isDark -> (0.32f + (1f - transparency) * 0.42f).coerceIn(0.30f, 0.74f)
             else -> (0.16f + (1f - transparency) * 0.72f).coerceIn(0.16f, 0.90f)
         }
         val strength = lg.glassStrength.coerceIn(0f, 1f)
         val edgeGlow = lg.edgeGlow.coerceIn(0f, 1f)
         val refraction = lg.refraction.coerceIn(0f, 1f)
-        val borderAlphaTop = ((if (isDark) 0.65f else 0.82f) * edgeGlow * (0.50f + 0.50f * strength)).coerceIn(0f, 0.88f)
-        val borderAlphaMid = (0.16f * edgeGlow + 0.16f * refraction * edgeGlow).coerceIn(0f, 0.42f)
-        val borderAlphaBottom = ((if (isDark) 0.44f else 0.52f) * edgeGlow).coerceIn(0f, 0.65f)
+        val borderAlphaTop = ((if (isDark) 0.62f else 0.82f) * edgeGlow * (0.50f + 0.50f * strength)).coerceIn(0f, 0.88f)
+        val borderAlphaMid = (0.24f * edgeGlow + 0.18f * refraction * edgeGlow).coerceIn(0f, 0.48f)
+        val borderAlphaBottom = ((if (isDark) 0.38f else 0.52f) * edgeGlow).coerceIn(0f, 0.65f)
         val edgeBase = Color.White
+        val iceBlueRim = Color(0xFF38BDF8)
         val darkBottomEdge = if (isDark) edgeBase.copy(alpha = borderAlphaBottom) else Color(0xFF94A3B8).copy(alpha = borderAlphaBottom)
         GlassStyle(
             enabled = effectiveGlass,
             blurRadius = blur,
             backgroundTint = baseTint,
             tintOpacity = tintAlpha,
-            saturation = appearance.glassSaturation.coerceAtLeast(1.45f),
+            saturation = appearance.glassSaturation.coerceAtLeast(1.50f),
             borderGradient = Brush.linearGradient(
                 listOf(
                     edgeBase.copy(alpha = borderAlphaTop),
-                    edgeBase.copy(alpha = borderAlphaMid),
-                    edgeBase.copy(alpha = (borderAlphaMid * 0.65f).coerceIn(0f, 0.28f)),
+                    iceBlueRim.copy(alpha = borderAlphaMid),
+                    primaryAccent.copy(alpha = (borderAlphaMid * 0.75f).coerceIn(0f, 0.36f)),
                     darkBottomEdge,
                 ),
             ),
