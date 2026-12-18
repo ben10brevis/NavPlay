@@ -30,6 +30,7 @@ import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,7 +58,11 @@ import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.DeviceLinkAuthRepository
 import com.nuvio.app.core.auth.DeviceLinkAuthState
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.ui.glass.GlassSurface
+import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
 import com.nuvio.app.features.settings.AppBrandWordmark
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.PI
@@ -177,34 +182,43 @@ fun AuthScreen(
         onDispose(DeviceLinkAuthRepository::cancel)
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            val screenWidth = maxWidth
-            val largeScreen = screenWidth >= 900.dp
-            val compactLargeScreen = screenWidth < 1100.dp
+    val hazeState = remember { HazeState() }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .authGradientBackground(largeScreen = largeScreen),
+    CompositionLocalProvider(LocalNavPlayHazeState provides hazeState) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color(0xFF05050A)),
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize(),
             ) {
-                if (!isFirstRunCompleted) {
-                    OnboardingFlow(
-                        deviceLinkAuthState = deviceLinkAuthState,
-                        deviceLinkEnabled = serverConnectionState.activeServer.capabilities.tvLogin,
-                        authError = localError ?: authError,
-                        authNotice = authNotice,
-                        onStartDeviceLink = ::startDeviceLink,
-                        onCancelDeviceLink = DeviceLinkAuthRepository::cancel,
-                        onComplete = {},
-                    )
-                } else if (largeScreen) {
+                val screenWidth = maxWidth
+                val largeScreen = screenWidth >= 900.dp
+                val compactLargeScreen = screenWidth < 1100.dp
+
+                // Atmospheric ambient canvas marked as hazeSource so all Liquid Glass cards/buttons refract it.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .hazeSource(state = hazeState)
+                        .authGradientBackground(largeScreen = largeScreen),
+                )
+
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    if (!isFirstRunCompleted) {
+                        OnboardingFlow(
+                            deviceLinkAuthState = deviceLinkAuthState,
+                            deviceLinkEnabled = serverConnectionState.activeServer.capabilities.tvLogin,
+                            authError = localError ?: authError,
+                            authNotice = authNotice,
+                            onStartDeviceLink = ::startDeviceLink,
+                            onCancelDeviceLink = DeviceLinkAuthRepository::cancel,
+                            onComplete = {},
+                        )
+                    } else if (largeScreen) {
                     val largeScale = largeAuthScale(screenWidth)
                     val formPaneWidth = (screenWidth * 0.30f).coerceIn(460.dp * largeScale, 720.dp * largeScale)
                     val brandHorizontalPadding = (screenWidth * 0.055f).coerceIn(56.dp * largeScale, 128.dp * largeScale)
@@ -264,6 +278,7 @@ fun AuthScreen(
                     .align(Alignment.TopStart)
                     .padding(start = 8.dp, top = statusBarTop + 4.dp),
             )
+        }
         }
     }
 
@@ -773,13 +788,28 @@ private fun Modifier.authGradientBackground(largeScreen: Boolean): Modifier = dr
             1f to Color.Black,
         )
     }
-    val brush = Brush.linearGradient(
-        colorStops = colorStops,
-        start = start,
-        end = end,
+    val silverGlowOrb = Brush.radialGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.11f),
+            Color.White.copy(alpha = 0.04f),
+            Color.Transparent,
+        ),
+        center = Offset(size.width * 0.22f, size.height * 0.16f),
+        radius = size.maxDimension * 0.62f,
+    )
+    val bottomMistOrb = Brush.radialGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.07f),
+            Color.White.copy(alpha = 0.02f),
+            Color.Transparent,
+        ),
+        center = Offset(size.width * 0.82f, size.height * 0.84f),
+        radius = size.maxDimension * 0.56f,
     )
     onDrawBehind {
-        drawRect(brush = brush)
+        drawRect(Color.Black)
+        drawRect(brush = silverGlowOrb)
+        drawRect(brush = bottomMistOrb)
     }
 }
 

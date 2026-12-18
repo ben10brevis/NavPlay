@@ -68,22 +68,22 @@ fun rememberNavPlayGlassStyle(
         } else {
             0.dp
         }
-        val baseTint = if (isDark) Color(0xFF0A0D16) else Color(0xFFF6F9FF)
+        val baseTint = if (isDark) Color(0xFFFFFFFF) else Color(0xFFF6F9FF)
         val transparency = if (effectiveGlass) lg.transparency.coerceIn(0f, 1f) else 0f
-        // 80% transparency => ~0.22 tint opacity on dark glass (clear optical look)
+        // White transparent optical liquid glass (iOS 27 style)
         val tintAlpha = when {
-            appearance.reduceTransparency -> 0.96f
-            !effectiveGlass -> if (isDark) 0.92f else 0.96f
-            isDark -> (0.06f + (1f - transparency) * 0.80f).coerceIn(0.06f, 0.90f)
+            appearance.reduceTransparency -> 0.92f
+            !effectiveGlass -> if (isDark) 0.14f else 0.96f
+            isDark -> (0.06f + (1f - transparency) * 0.28f).coerceIn(0.06f, 0.26f)
             else -> (0.16f + (1f - transparency) * 0.76f).coerceIn(0.16f, 0.94f)
         }
         val strength = lg.glassStrength.coerceIn(0f, 1f)
         val edgeGlow = lg.edgeGlow.coerceIn(0f, 1f)
         val refraction = lg.refraction.coerceIn(0f, 1f)
-        val borderAlphaTop = ((if (isDark) 0.48f else 0.78f) * edgeGlow * (0.45f + 0.55f * strength)).coerceIn(0f, 0.85f)
-        val borderAlphaMid = (0.10f * edgeGlow + 0.14f * refraction * edgeGlow).coerceIn(0f, 0.42f)
-        val borderAlphaBottom = ((if (isDark) 0.24f else 0.45f) * edgeGlow).coerceIn(0f, 0.55f)
-        val edgeBase = if (isDark) Color.White else Color(0xFFFFFFFF)
+        val borderAlphaTop = ((if (isDark) 0.52f else 0.78f) * edgeGlow * (0.45f + 0.55f * strength)).coerceIn(0f, 0.85f)
+        val borderAlphaMid = (0.14f * edgeGlow + 0.14f * refraction * edgeGlow).coerceIn(0f, 0.42f)
+        val borderAlphaBottom = ((if (isDark) 0.28f else 0.45f) * edgeGlow).coerceIn(0f, 0.55f)
+        val edgeBase = Color.White
         val darkBottomEdge = if (isDark) edgeBase.copy(alpha = borderAlphaBottom) else Color(0xFF94A3B8).copy(alpha = borderAlphaBottom)
         GlassStyle(
             enabled = effectiveGlass,
@@ -94,8 +94,8 @@ fun rememberNavPlayGlassStyle(
             borderGradient = Brush.linearGradient(
                 listOf(
                     edgeBase.copy(alpha = borderAlphaTop),
-                    primaryAccent.copy(alpha = (borderAlphaMid * 0.7f).coerceIn(0f, 0.35f)),
-                    edgeBase.copy(alpha = (borderAlphaMid * 0.55f).coerceIn(0f, 0.25f)),
+                    edgeBase.copy(alpha = borderAlphaMid),
+                    edgeBase.copy(alpha = (borderAlphaMid * 0.65f).coerceIn(0f, 0.30f)),
                     darkBottomEdge,
                 ),
             ),

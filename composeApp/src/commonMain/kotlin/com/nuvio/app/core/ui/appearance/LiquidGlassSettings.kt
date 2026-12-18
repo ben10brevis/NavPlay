@@ -13,11 +13,11 @@ import kotlinx.serialization.Serializable
 data class LiquidGlassSettings(
     val enabled: Boolean = true,
     // Global Glass Adjustments
-    val glassStrength: Float = 0.78f,
-    val transparency: Float = 0.80f,
-    val refraction: Float = 0.72f,
-    val edgeGlow: Float = 0.74f,
-    val backgroundBlur: Float = 0.00f,
+    val glassStrength: Float = 0.80f,
+    val transparency: Float = 0.78f,
+    val refraction: Float = 0.74f,
+    val edgeGlow: Float = 0.78f,
+    val backgroundBlur: Float = 0.55f,
     val cornerRadius: Float = 0.68f,
     val animationIntensity: Float = 0.82f,
     // Navbar-specific Customization

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -36,12 +37,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,29 +55,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.auth.DeviceLinkAuthRepository
 import com.nuvio.app.core.auth.DeviceLinkAuthState
 import com.nuvio.app.core.sync.ProfileSettingsSync
-import com.nuvio.app.core.ui.AppTheme
+import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.PlatformBackHandler
-import com.nuvio.app.core.ui.labelRes
+import com.nuvio.app.core.ui.glass.GlassCard
+import com.nuvio.app.core.ui.glass.GlassChip
+import com.nuvio.app.core.ui.glass.GlassSurface
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.player.AudioLanguageOption
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.profiles.AvatarCatalogItem
+import com.nuvio.app.features.profiles.AvatarPicker
+import com.nuvio.app.features.profiles.AvatarRepository
+import com.nuvio.app.features.profiles.NavPlayAvatarBadge
+import com.nuvio.app.features.profiles.NavPlayDefaultAvatars
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.profiles.avatarImageUrl
 import com.nuvio.app.features.settings.AppBrandWordmark
 import com.nuvio.app.features.settings.NavBarStyle
 import com.nuvio.app.features.settings.ThemeSettingsRepository
-import com.nuvio.app.features.streams.StreamAutoPlayMode
-import com.nuvio.app.features.streams.StreamAutoPlayQuality
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_auth_continue_without_account
@@ -95,16 +104,6 @@ private val OnboardingAvatarColors = listOf(
     "#059669",
     "#D97706",
     "#DB2777",
-)
-
-private val OnboardingThemes = listOf(
-    AppTheme.WHITE,
-    AppTheme.GOLD,
-    AppTheme.OCEAN,
-    AppTheme.VIOLET,
-    AppTheme.CRIMSON,
-    AppTheme.EMERALD,
-    AppTheme.ARCTIC_BLUE,
 )
 
 private val OnboardingNavBarStyles = listOf(
@@ -142,7 +141,8 @@ internal fun OnboardingFlow(
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     val authState by AuthRepository.state.collectAsStateWithLifecycle()
-    val selectedTheme by ThemeSettingsRepository.selectedTheme.collectAsStateWithLifecycle()
+    val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
+    val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
     val amoledEnabled by ThemeSettingsRepository.amoledEnabled.collectAsStateWithLifecycle()
     val navBarStyle by ThemeSettingsRepository.navBarStyle.collectAsStateWithLifecycle()
     val playerSettings by PlayerSettingsRepository.uiState.collectAsStateWithLifecycle()
@@ -155,24 +155,50 @@ internal fun OnboardingFlow(
 
     var profileName by rememberSaveable { mutableStateOf("Primary") }
     var profileColorHex by rememberSaveable { mutableStateOf(OnboardingAvatarColors.first()) }
+    var selectedAvatarId by rememberSaveable {
+        mutableStateOf<String?>(NavPlayDefaultAvatars.defaultPresetForProfileIndex(1).id)
+    }
     var hasAutoAdvancedOnSignIn by rememberSaveable { mutableStateOf(false) }
+    var hasSyncedProfileFromAccount by rememberSaveable { mutableStateOf(false) }
 
     val signedInEmail = (authState as? AuthState.Authenticated)
         ?.takeUnless { it.isAnonymous }
         ?.email
 
-    // Automatically advance from Step 1 to Step 2 when Google or TV Link sign-in succeeds
-    LaunchedEffect(authState) {
+    val selectedAvatarItem = remember(selectedAvatarId, avatars) {
+        selectedAvatarId?.let { id -> avatars.firstOrNull { it.id == id } }
+    }
+
+    LaunchedEffect(Unit) {
+        AvatarRepository.fetchAvatars()
+    }
+
+    // Automatically advance from Step 1 to Step 2 when Google or TV Link sign-in succeeds,
+    // and sync any existing profile picture & name from the account.
+    LaunchedEffect(authState, profileState.profiles) {
         val authed = authState as? AuthState.Authenticated
-        if (authed != null && !authed.isAnonymous && currentPage == 0 && !hasAutoAdvancedOnSignIn) {
-            hasAutoAdvancedOnSignIn = true
-            isSigningInWithGoogle = false
-            val emailPrefix = authed.email?.substringBefore("@")?.trim()
-            if (!emailPrefix.isNullOrBlank() && profileName == "Primary") {
-                profileName = emailPrefix
+        if (authed != null && !authed.isAnonymous) {
+            ProfileRepository.ensureLoaded(authed.userId)
+            val existingPrimary = profileState.profiles.firstOrNull { it.profileIndex == 1 }
+                ?: profileState.profiles.firstOrNull()
+            if (existingPrimary != null && !hasSyncedProfileFromAccount) {
+                hasSyncedProfileFromAccount = true
+                if (existingPrimary.name.isNotBlank()) {
+                    profileName = existingPrimary.name
+                }
+                existingPrimary.avatarId?.let { selectedAvatarId = it }
+                profileColorHex = existingPrimary.avatarColorHex
             }
-            previousPage = currentPage
-            currentPage = 1
+            if (currentPage == 0 && !hasAutoAdvancedOnSignIn) {
+                hasAutoAdvancedOnSignIn = true
+                isSigningInWithGoogle = false
+                val emailPrefix = authed.email?.substringBefore("@")?.trim()
+                if (!emailPrefix.isNullOrBlank() && profileName == "Primary") {
+                    profileName = emailPrefix
+                }
+                previousPage = currentPage
+                currentPage = 1
+            }
         }
     }
 
@@ -195,10 +221,26 @@ internal fun OnboardingFlow(
             val currentAuth = AuthRepository.state.value as? AuthState.Authenticated
             if (currentAuth != null) {
                 ProfileRepository.ensureLoaded(currentAuth.userId)
-                if (ProfileRepository.state.value.profiles.isEmpty()) {
+                val resolvedName = profileName.trim().ifBlank { "Primary" }
+                val resolvedColor = selectedAvatarItem?.bgColor ?: profileColorHex
+                val existingPrimary = ProfileRepository.state.value.profiles.firstOrNull { it.profileIndex == 1 }
+                    ?: ProfileRepository.state.value.profiles.firstOrNull()
+                if (existingPrimary == null) {
                     ProfileRepository.createProfile(
-                        name = profileName.trim().ifBlank { "Primary" },
-                        avatarColorHex = profileColorHex,
+                        name = resolvedName,
+                        avatarColorHex = resolvedColor,
+                        avatarId = selectedAvatarId,
+                    )
+                } else if (existingPrimary.name != resolvedName || existingPrimary.avatarId != selectedAvatarId) {
+                    ProfileRepository.updateProfile(
+                        profileIndex = existingPrimary.profileIndex,
+                        name = resolvedName,
+                        avatarColorHex = resolvedColor,
+                        avatarId = selectedAvatarId,
+                        avatarUrl = existingPrimary.avatarUrl,
+                        profileBackgroundId = existingPrimary.profileBackgroundId,
+                        profileBackgroundUrl = existingPrimary.profileBackgroundUrl,
+                        usesPrimaryAddons = existingPrimary.usesPrimaryAddons,
                     )
                 }
                 if (!currentAuth.isAnonymous) {
@@ -222,53 +264,59 @@ internal fun OnboardingFlow(
         animationSpec = tween(durationMillis = 320),
         label = "onboardingProgress",
     )
+    val accentColor = MaterialTheme.nuvio.colors.accent
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(top = statusBarTop + 16.dp, bottom = navBarBottom + 16.dp)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 520.dp)
+                .widthIn(max = 540.dp)
                 .fillMaxSize(),
         ) {
-            // Top Progress Bar
+            // Liquid Glass Progress Track
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
+                    .height(5.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.14f)),
+                    .background(Color.White.copy(alpha = 0.12f)),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progressFraction)
-                        .height(4.dp)
+                        .height(5.dp)
                         .clip(CircleShape)
-                        .background(AuthTextPrimary),
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(accentColor, AuthTextPrimary),
+                            ),
+                        ),
                 )
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Top Row: Back & Step Indicator & Skip
+            // Liquid Glass Top Bar: Back, Step Pill, Skip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (currentPage > 0) {
-                    Surface(
-                        onClick = { navigateTo(currentPage - 1) },
+                    GlassSurface(
                         shape = CircleShape,
-                        color = AuthFieldBackground,
-                        border = BorderStroke(1.dp, AuthFieldBorder),
+                        useBackdropBlur = true,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clickable { navigateTo(currentPage - 1) },
                     ) {
                         Box(
-                            modifier = Modifier.size(38.dp),
+                            modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -280,35 +328,35 @@ internal fun OnboardingFlow(
                         }
                     }
                 } else {
-                    Text(
-                        text = "Step 1 of $ONBOARDING_TOTAL_STEPS",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = AuthTextSecondary,
-                    )
+                    Spacer(modifier = Modifier.width(40.dp))
                 }
 
-                if (currentPage > 0) {
+                GlassSurface(
+                    shape = CircleShape,
+                    useBackdropBlur = true,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                ) {
                     Text(
                         text = "Step ${currentPage + 1} of $ONBOARDING_TOTAL_STEPS",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = AuthTextSecondary,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = AuthTextPrimary,
+                            fontWeight = FontWeight.Medium,
+                        ),
                     )
                 }
 
-                Surface(
-                    onClick = ::finishOnboarding,
-                    enabled = !isFinishing,
+                GlassSurface(
                     shape = CircleShape,
-                    color = AuthFieldBackground,
-                    border = BorderStroke(1.dp, AuthFieldBorder),
+                    useBackdropBlur = true,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
+                    modifier = Modifier.clickable(enabled = !isFinishing) { finishOnboarding() },
                 ) {
                     Text(
                         text = "Skip",
                         style = MaterialTheme.typography.labelLarge.copy(
                             color = AuthTextPrimary,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                         ),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
             }
@@ -368,15 +416,18 @@ internal fun OnboardingFlow(
                     1 -> OnboardingProfileStep(
                         profileName = profileName,
                         onProfileNameChange = { profileName = it },
+                        avatars = avatars,
+                        selectedAvatarItem = selectedAvatarItem,
                         selectedColorHex = profileColorHex,
-                        onSelectColorHex = { profileColorHex = it },
+                        onAvatarSelected = { avatar ->
+                            selectedAvatarId = avatar.id
+                            avatar.bgColor?.let { profileColorHex = it }
+                        },
                         signedInEmail = signedInEmail,
                         onContinue = { navigateTo(2) },
                     )
 
                     2 -> OnboardingLookAndFeelStep(
-                        selectedTheme = selectedTheme,
-                        onSelectTheme = { ThemeSettingsRepository.setTheme(it) },
                         amoledEnabled = amoledEnabled,
                         onToggleAmoled = { ThemeSettingsRepository.setAmoled(it) },
                         navBarStyle = navBarStyle,
@@ -387,16 +438,18 @@ internal fun OnboardingFlow(
                     else -> OnboardingPlaybackReadyStep(
                         signedInEmail = signedInEmail,
                         profileName = profileName.trim().ifBlank { "Primary" },
-                        selectedThemeName = stringResource(selectedTheme.labelRes),
+                        selectedAvatarItem = selectedAvatarItem,
+                        selectedColorHex = profileColorHex,
                         amoledEnabled = amoledEnabled,
                         preferredLanguage = playerSettings.preferredAudioLanguage,
                         onSelectLanguage = { PlayerSettingsRepository.setPreferredAudioLanguage(it) },
                         preferredQuality = playerSettings.streamAutoPlayPreferredQuality,
                         onSelectQuality = { PlayerSettingsRepository.setStreamAutoPlayPreferredQuality(it) },
-                        autoPlayEnabled = playerSettings.streamAutoPlayMode != StreamAutoPlayMode.MANUAL,
+                        autoPlayEnabled = playerSettings.streamAutoPlayMode != com.nuvio.app.features.streams.StreamAutoPlayMode.MANUAL,
                         onToggleAutoPlay = { enabled ->
                             PlayerSettingsRepository.setStreamAutoPlayMode(
-                                if (enabled) StreamAutoPlayMode.FIRST_STREAM else StreamAutoPlayMode.MANUAL,
+                                if (enabled) com.nuvio.app.features.streams.StreamAutoPlayMode.FIRST_STREAM
+                                else com.nuvio.app.features.streams.StreamAutoPlayMode.MANUAL,
                             )
                         },
                         fallbackOnFailure = playerSettings.streamAutoPlayFallbackOnFailure,
@@ -434,36 +487,44 @@ private fun OnboardingWelcomeStep(
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Column {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             AppBrandWordmark(
                 contentDescription = null,
-                modifier = Modifier.height(42.dp),
+                modifier = Modifier.height(44.dp),
             )
-            Spacer(modifier = Modifier.height(28.dp))
-            Text(
-                text = "Your cinema, synced everywhere.",
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    color = AuthTextPrimary,
-                    fontSize = 32.sp,
-                    lineHeight = 36.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(Res.string.compose_auth_tagline) +
-                    ". Sign in with Google to save your addons, plugins, and settings across devices.",
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = AuthTextSecondary,
-                    lineHeight = 22.sp,
-                ),
-            )
+            Spacer(modifier = Modifier.height(24.dp))
+
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                useBackdropBlur = true,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Your cinema, synced everywhere.",
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            color = AuthTextPrimary,
+                            fontSize = 30.sp,
+                            lineHeight = 34.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                    Text(
+                        text = stringResource(Res.string.compose_auth_tagline) +
+                            ". Sign in with Google to sync your profile pictures, addons, plugins, and settings across every device.",
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            color = AuthTextSecondary,
+                            lineHeight = 22.sp,
+                        ),
+                    )
+                }
+            }
         }
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 28.dp, bottom = 8.dp),
+                .padding(top = 24.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             errorMessage?.let { msg ->
                 Text(
@@ -472,19 +533,60 @@ private fun OnboardingWelcomeStep(
                         color = MaterialTheme.colorScheme.error,
                     ),
                 )
-                Spacer(modifier = Modifier.height(12.dp))
             }
 
-            AuthPrimaryButton(
-                text = "Continue with Google",
-                isLoading = isSigningInWithGoogle,
-                enabled = !isSigningInWithGoogle,
-                height = 54.dp,
-                scale = 1f,
-                onClick = onGoogleSignIn,
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
+            // Premium Google Sign-In Liquid Pill
+            GlassSurface(
+                shape = RoundedCornerShape(18.dp),
+                tintColor = Color(0xFFF5F7FA),
+                tintAlpha = 0.96f,
+                useBackdropBlur = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .clickable(enabled = !isSigningInWithGoogle, onClick = onGoogleSignIn),
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isSigningInWithGoogle) {
+                        NuvioLoadingIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Color(0xFF111111),
+                        )
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .border(1.dp, Color(0xFFE2E8F0), CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "G",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        color = Color(0xFF4285F4),
+                                        fontWeight = FontWeight.ExtraBold,
+                                    ),
+                                )
+                            }
+                            Text(
+                                text = "Continue with Google",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    color = Color(0xFF111111),
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
 
             if (deviceLinkEnabled) {
                 DeviceLinkAuthSection(
@@ -495,18 +597,30 @@ private fun OnboardingWelcomeStep(
                     onStart = onStartDeviceLink,
                     onCancel = onCancelDeviceLink,
                 )
-                Spacer(modifier = Modifier.height(14.dp))
             }
 
-            AuthSecondaryButton(
-                text = stringResource(Res.string.compose_auth_continue_without_account),
-                enabled = !isSigningInWithGoogle,
-                height = 54.dp,
-                scale = 1f,
-                onClick = onContinueAsGuest,
-            )
+            GlassSurface(
+                shape = RoundedCornerShape(18.dp),
+                useBackdropBlur = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .clickable(enabled = !isSigningInWithGoogle, onClick = onContinueAsGuest),
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.compose_auth_continue_without_account),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            color = AuthTextPrimary,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                }
+            }
 
-            Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = stringResource(Res.string.compose_auth_store_locally),
                 modifier = Modifier.fillMaxWidth(),
@@ -523,8 +637,10 @@ private fun OnboardingWelcomeStep(
 private fun OnboardingProfileStep(
     profileName: String,
     onProfileNameChange: (String) -> Unit,
+    avatars: List<AvatarCatalogItem>,
+    selectedAvatarItem: AvatarCatalogItem?,
     selectedColorHex: String,
-    onSelectColorHex: (String) -> Unit,
+    onAvatarSelected: (AvatarCatalogItem) -> Unit,
     signedInEmail: String?,
     onContinue: () -> Unit,
 ) {
@@ -534,7 +650,7 @@ private fun OnboardingProfileStep(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Set up your profile",
@@ -545,9 +661,9 @@ private fun OnboardingProfileStep(
                 )
                 Text(
                     text = if (signedInEmail != null) {
-                        "Signed in as $signedInEmail. Your addons, plugins, and settings will sync automatically."
+                        "Signed in as $signedInEmail. Your profile picture, addons, and settings sync automatically."
                     } else {
-                        "Personalize your local profile. You can link a Google account later in Settings."
+                        "Pick a profile picture and name. You can link a Google account later in Settings."
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(
                         color = AuthTextSecondary,
@@ -555,78 +671,63 @@ private fun OnboardingProfileStep(
                 )
             }
 
-            // Avatar Preview + Color Picker
-            val selectedColor = remember(selectedColorHex) {
-                parseHexColorOrDefault(selectedColorHex)
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            // Liquid Glass Profile Preview & Name Card
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                useBackdropBlur = true,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(selectedColor),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Text(
-                        text = profileName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "P",
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
+                    OnboardingAvatarPreview(
+                        avatarItem = selectedAvatarItem,
+                        fallbackColorHex = selectedColorHex,
+                        profileName = profileName,
+                        sizeDp = 72,
+                    )
+                    OutlinedTextField(
+                        value = profileName,
+                        onValueChange = onProfileNameChange,
+                        label = { Text("Profile name") },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = AuthTextPrimary,
+                            unfocusedTextColor = AuthTextPrimary,
+                            focusedBorderColor = AuthTextPrimary,
+                            unfocusedBorderColor = AuthFieldBorder,
+                            focusedLabelColor = AuthTextPrimary,
+                            unfocusedLabelColor = AuthTextSecondary,
                         ),
+                        modifier = Modifier.weight(1f),
                     )
                 }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OnboardingAvatarColors.forEach { hex ->
-                        val color = parseHexColorOrDefault(hex)
-                        val isSelected = hex.equals(selectedColorHex, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(color)
-                                .then(
-                                    if (isSelected) {
-                                        Modifier.border(2.5.dp, Color.White, CircleShape)
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                                .clickable { onSelectColorHex(hex) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                    }
-                }
             }
 
-            OutlinedTextField(
-                value = profileName,
-                onValueChange = onProfileNameChange,
-                label = { Text("Profile name") },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = AuthTextPrimary,
-                    unfocusedTextColor = AuthTextPrimary,
-                    focusedBorderColor = AuthTextPrimary,
-                    unfocusedBorderColor = AuthFieldBorder,
-                    focusedLabelColor = AuthTextPrimary,
-                    unfocusedLabelColor = AuthTextSecondary,
-                ),
+            // Synced Profile Pictures Picker inside Liquid Glass Card
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-            )
+                useBackdropBlur = true,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Choose Profile Picture",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            color = AuthTextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                    AvatarPicker(
+                        avatars = avatars,
+                        selectedAvatarId = selectedAvatarItem?.id,
+                        onAvatarSelected = onAvatarSelected,
+                    )
+                }
+            }
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
 
         AuthPrimaryButton(
             text = "Continue",
@@ -639,11 +740,57 @@ private fun OnboardingProfileStep(
     }
 }
 
+@Composable
+private fun OnboardingAvatarPreview(
+    avatarItem: AvatarCatalogItem?,
+    fallbackColorHex: String,
+    profileName: String,
+    sizeDp: Int,
+) {
+    val bgColor = remember(avatarItem, fallbackColorHex) {
+        parseHexColorOrDefault(avatarItem?.bgColor ?: fallbackColorHex)
+    }
+    val builtInPreset = avatarItem?.let { NavPlayDefaultAvatars.findPreset(it.id) }
+    val remoteUrl = avatarItem?.let { avatarImageUrl(it) }
+    val accent = MaterialTheme.nuvio.colors.accent
+
+    Box(
+        modifier = Modifier
+            .size(sizeDp.dp)
+            .clip(CircleShape)
+            .background(bgColor)
+            .border(
+                width = 2.dp,
+                brush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.85f), accent)),
+                shape = CircleShape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            builtInPreset != null -> NavPlayAvatarBadge(
+                preset = builtInPreset,
+                modifier = Modifier.fillMaxSize(),
+            )
+            !remoteUrl.isNullOrBlank() -> AsyncImage(
+                model = remoteUrl,
+                contentDescription = avatarItem?.displayName ?: profileName,
+                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                contentScale = ContentScale.Crop,
+            )
+            else -> Text(
+                text = profileName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "P",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                ),
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OnboardingLookAndFeelStep(
-    selectedTheme: AppTheme,
-    onSelectTheme: (AppTheme) -> Unit,
     amoledEnabled: Boolean,
     onToggleAmoled: (Boolean) -> Unit,
     navBarStyle: NavBarStyle,
@@ -656,7 +803,7 @@ private fun OnboardingLookAndFeelStep(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Look & feel",
@@ -666,33 +813,11 @@ private fun OnboardingLookAndFeelStep(
                     ),
                 )
                 Text(
-                    text = "Pick your accent theme, pure black AMOLED mode, and navigation bar style.",
+                    text = "White Transparent Liquid Glass is enabled. Customize AMOLED black and navigation style.",
                     style = MaterialTheme.typography.bodyMedium.copy(
                         color = AuthTextSecondary,
                     ),
                 )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Accent Theme",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        color = AuthTextPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OnboardingThemes.forEach { theme ->
-                        OnboardingChoiceChip(
-                            label = stringResource(theme.labelRes),
-                            selected = selectedTheme == theme,
-                            onClick = { onSelectTheme(theme) },
-                        )
-                    }
-                }
             }
 
             OnboardingToggleCard(
@@ -702,24 +827,29 @@ private fun OnboardingLookAndFeelStep(
                 onCheckedChange = onToggleAmoled,
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Navigation Bar Style",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        color = AuthTextPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OnboardingNavBarStyles.forEach { style ->
-                        OnboardingChoiceChip(
-                            label = stringResource(style.labelRes),
-                            selected = navBarStyle == style,
-                            onClick = { onSelectNavBarStyle(style) },
-                        )
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                useBackdropBlur = true,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Navigation Bar Style",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            color = AuthTextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OnboardingNavBarStyles.forEach { style ->
+                            GlassChip(
+                                label = stringResource(style.labelRes),
+                                selected = navBarStyle == style,
+                                onClick = { onSelectNavBarStyle(style) },
+                            )
+                        }
                     }
                 }
             }
@@ -743,12 +873,13 @@ private fun OnboardingLookAndFeelStep(
 private fun OnboardingPlaybackReadyStep(
     signedInEmail: String?,
     profileName: String,
-    selectedThemeName: String,
+    selectedAvatarItem: AvatarCatalogItem?,
+    selectedColorHex: String,
     amoledEnabled: Boolean,
     preferredLanguage: String,
     onSelectLanguage: (String) -> Unit,
-    preferredQuality: StreamAutoPlayQuality,
-    onSelectQuality: (StreamAutoPlayQuality) -> Unit,
+    preferredQuality: com.nuvio.app.features.streams.StreamAutoPlayQuality,
+    onSelectQuality: (com.nuvio.app.features.streams.StreamAutoPlayQuality) -> Unit,
     autoPlayEnabled: Boolean,
     onToggleAutoPlay: (Boolean) -> Unit,
     fallbackOnFailure: Boolean,
@@ -790,46 +921,56 @@ private fun OnboardingPlaybackReadyStep(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Default Stream Language",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        color = AuthTextPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OnboardingLanguageChoices.forEach { (code, label) ->
-                        OnboardingChoiceChip(
-                            label = label,
-                            selected = preferredLanguage.equals(code, ignoreCase = true),
-                            onClick = { onSelectLanguage(code) },
-                        )
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                useBackdropBlur = true,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Default Stream Language",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            color = AuthTextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OnboardingLanguageChoices.forEach { (code, label) ->
+                            GlassChip(
+                                label = label,
+                                selected = preferredLanguage.equals(code, ignoreCase = true),
+                                onClick = { onSelectLanguage(code) },
+                            )
+                        }
                     }
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Preferred Stream Quality",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        color = AuthTextPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    StreamAutoPlayQuality.entries.forEach { quality ->
-                        OnboardingChoiceChip(
-                            label = quality.label,
-                            selected = preferredQuality == quality,
-                            onClick = { onSelectQuality(quality) },
-                        )
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                useBackdropBlur = true,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Preferred Stream Quality",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            color = AuthTextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        com.nuvio.app.features.streams.StreamAutoPlayQuality.entries.forEach { quality ->
+                            GlassChip(
+                                label = quality.label,
+                                selected = preferredQuality == quality,
+                                onClick = { onSelectQuality(quality) },
+                            )
+                        }
                     }
                 }
             }
@@ -871,43 +1012,41 @@ private fun OnboardingPlaybackReadyStep(
                 onCheckedChange = onToggleTouchGestures,
             )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(AuthFieldBackground)
-                    .border(1.dp, AuthFieldBorder, RoundedCornerShape(16.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                useBackdropBlur = true,
             ) {
-                Text(
-                    text = "Setup Summary",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        color = AuthTextPrimary,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                )
-                Text(
-                    text = "Account: ${signedInEmail ?: "Guest (Local)"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AuthTextSecondary,
-                )
-                Text(
-                    text = "Profile: $profileName",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AuthTextSecondary,
-                )
-                Text(
-                    text = "Appearance: $selectedThemeName${if (amoledEnabled) " • AMOLED" else ""}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AuthTextSecondary,
-                )
-                Text(
-                    text = "Stream: $selectedLangLabel • ${preferredQuality.label}" +
-                        if (autoPlayEnabled) " • Auto-Play" else " • Manual",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AuthTextSecondary,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    OnboardingAvatarPreview(
+                        avatarItem = selectedAvatarItem,
+                        fallbackColorHex = selectedColorHex,
+                        profileName = profileName,
+                        sizeDp = 50,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Setup Summary",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                color = AuthTextPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                        Text(
+                            text = "$profileName • ${signedInEmail ?: "Guest (Local)"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AuthTextSecondary,
+                        )
+                        Text(
+                            text = "White Liquid Glass${if (amoledEnabled) " • AMOLED" else ""} • $selectedLangLabel • ${preferredQuality.label}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AuthTextSecondary,
+                        )
+                    }
+                }
             }
         }
 
@@ -925,66 +1064,44 @@ private fun OnboardingPlaybackReadyStep(
 }
 
 @Composable
-private fun OnboardingChoiceChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = if (selected) AuthTextPrimary else AuthFieldBackground,
-        border = BorderStroke(1.dp, if (selected) AuthTextPrimary else AuthFieldBorder),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge.copy(
-                color = if (selected) Color(0xFF111111) else AuthTextPrimary,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            ),
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-        )
-    }
-}
-
-@Composable
 private fun OnboardingToggleCard(
     title: String,
     subtitle: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    Row(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(AuthFieldBackground)
-            .border(1.dp, AuthFieldBorder, RoundedCornerShape(16.dp))
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .clickable { onCheckedChange(!checked) },
+        useBackdropBlur = true,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    color = AuthTextPrimary,
-                    fontWeight = FontWeight.Medium,
-                ),
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = AuthTextSecondary,
-                ),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        color = AuthTextPrimary,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = AuthTextSecondary,
+                    ),
+                )
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
             )
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-        )
     }
 }
 

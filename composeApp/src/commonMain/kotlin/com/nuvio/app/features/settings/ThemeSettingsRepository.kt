@@ -73,17 +73,18 @@ object ThemeSettingsRepository {
     }
 
     fun applyProfileTheme(profileId: Int) {
-        val stored = ThemeSettingsStorage.loadSelectedTheme(profileId)
-        _selectedThemePreference.value = AppTheme.entries.firstOrNull { it.name == stored }
-        _customThemePreference.value = CustomThemeColors.decode(ThemeSettingsStorage.loadCustomThemeColors(profileId))
-        applyEffectiveTheme()
+        _selectedThemePreference.value = AppTheme.WHITE
+        _selectedTheme.value = AppTheme.WHITE
+        com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository.update { current ->
+            current.copy(accentPreset = com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.MONOCHROME)
+        }
     }
 
     private fun loadFromDisk() {
         hasLoaded = true
         applyProfileTheme(ProfileRepository.activeProfileId)
-        _amoledEnabled.value = ThemeSettingsStorage.loadAmoledEnabled() ?: false
-        val liquidGlassEnabled = ThemeSettingsStorage.loadLiquidGlassNativeTabBarEnabled() ?: false
+        _amoledEnabled.value = ThemeSettingsStorage.loadAmoledEnabled() ?: true
+        val liquidGlassEnabled = ThemeSettingsStorage.loadLiquidGlassNativeTabBarEnabled() ?: true
         _liquidGlassNativeTabBarEnabled.value = liquidGlassEnabled
         NativeTabBridge.publishLiquidGlassEnabled(liquidGlassEnabled)
         val appLanguage = AppLanguage.fromCode(ThemeSettingsStorage.loadSelectedAppLanguage())
@@ -95,25 +96,12 @@ object ThemeSettingsRepository {
 
     fun setTheme(theme: AppTheme) {
         ensureLoaded()
-        val access = MemberAccessRepository.access.value
-        if (theme !in availableAppThemes(access.entitlements)) return
-        if (_selectedThemePreference.value == theme) return
-        _selectedThemePreference.value = theme
-        ThemeSettingsStorage.saveSelectedTheme(theme.name)
-        val mappedPreset = when (theme) {
-            AppTheme.CRIMSON -> com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.CRIMSON
-            AppTheme.OCEAN, AppTheme.ARCTIC_BLUE -> com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.ICY_BLUE
-            AppTheme.VIOLET -> com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.ELECTRIC_VIOLET
-            AppTheme.EMERALD, AppTheme.JADE -> com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.EMERALD
-            AppTheme.AMBER, AppTheme.GOLD -> com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.GOLD
-            AppTheme.ROSE, AppTheme.ROSE_GOLD -> com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.ROSE_GOLD
-            AppTheme.WHITE, AppTheme.GRAPHITE -> com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.MONOCHROME
-            AppTheme.CUSTOM -> com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.CUSTOM
-        }
+        _selectedThemePreference.value = AppTheme.WHITE
+        ThemeSettingsStorage.saveSelectedTheme(AppTheme.WHITE.name)
         com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository.update { current ->
-            current.copy(accentPreset = mappedPreset)
+            current.copy(accentPreset = com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.MONOCHROME)
         }
-        applyEffectiveTheme()
+        _selectedTheme.value = AppTheme.WHITE
     }
 
     fun setCustomTheme(colors: CustomThemeColors) {

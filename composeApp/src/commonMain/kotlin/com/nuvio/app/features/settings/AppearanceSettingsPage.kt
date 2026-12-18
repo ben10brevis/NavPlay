@@ -64,20 +64,6 @@ internal fun LazyListScope.appearanceSettingsContent(
     onLiquidGlassClick: () -> Unit = {},
 ) {
     item {
-        SettingsSection(
-            title = stringResource(Res.string.settings_appearance_section_theme),
-            isTablet = isTablet,
-        ) {
-            SettingsGroup(isTablet = isTablet) {
-                AppearanceThemePicker(
-                    isTablet = isTablet,
-                    selectedTheme = selectedTheme,
-                    onThemeSelected = onThemeSelected,
-                )
-            }
-        }
-    }
-    item {
         var showLanguageSheet by remember { mutableStateOf(false) }
         var showLanguageRestartDialog by remember { mutableStateOf(false) }
         val layoutDirection = LocalLayoutDirection.current

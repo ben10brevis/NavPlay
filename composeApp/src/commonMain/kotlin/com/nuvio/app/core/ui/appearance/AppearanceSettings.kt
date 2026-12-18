@@ -194,7 +194,7 @@ enum class NavPlayDragMotionQuality(val label: String) {
 @Serializable
 data class AppearanceSettings(
     // Theme
-    val themeMode: NavPlayThemeMode = NavPlayThemeMode.DARK,
+    val themeMode: NavPlayThemeMode = NavPlayThemeMode.AMOLED_BLACK,
     val ottExperience: NavPlayOttExperience = NavPlayOttExperience.NAVPLAY,
 
     // Background customization (Developer)
@@ -204,14 +204,14 @@ data class AppearanceSettings(
     val customBackgroundImageOpacity: Float = 0.35f,
 
     // Accent color
-    val accentPreset: NavPlayAccentPreset = NavPlayAccentPreset.ELECTRIC_VIOLET,
+    val accentPreset: NavPlayAccentPreset = NavPlayAccentPreset.MONOCHROME,
     val customAccentHex: String = "#9D4EDD",
     val customSecondaryAccentHex: String = "#38BDF8",
     val useDynamicColor: Boolean = false,
 
     // Liquid Glass customization
     val glassEnabled: Boolean = true,
-    val glassBlurStrength: Float = 0.0f,
+    val glassBlurStrength: Float = 0.55f,
     val glassTintOpacity: Float = 0.22f,
     val glassBorderIntensity: Float = 0.65f,
     val glassSaturation: Float = 1.25f,
