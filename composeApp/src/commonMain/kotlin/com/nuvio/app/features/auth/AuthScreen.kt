@@ -3,6 +3,7 @@ package com.nuvio.app.features.auth
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -263,7 +265,7 @@ fun AuthScreen(
             }
         }
 
-        if (AppFeaturePolicy.customServerConnectionsEnabled) {
+        if (AppFeaturePolicy.customServerConnectionsEnabled && isFirstRunCompleted) {
             ServerConnectionMenu(
                 activeServer = serverConnectionState.activeServer,
                 onUseOfficial = {
@@ -644,39 +646,36 @@ internal fun AuthPrimaryButton(
     scale: Float,
     onClick: () -> Unit,
 ) {
-    Button(
-        onClick = onClick,
+    GlassSurface(
+        shape = CircleShape,
+        tintColor = Color(0xFF10131B),
+        tintAlpha = if (enabled) 0.56f else 0.34f,
+        useBackdropBlur = true,
         modifier = Modifier
             .fillMaxWidth()
-            .height(height),
-        enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = AuthPrimaryButtonBackground,
-            contentColor = AuthPrimaryButtonText,
-            disabledContainerColor = if (isLoading) {
-                AuthPrimaryButtonBackground
-            } else {
-                AuthPrimaryButtonBackground.copy(alpha = 0.45f)
-            },
-            disabledContentColor = AuthPrimaryButtonText.copy(alpha = 0.55f),
-        ),
+            .height(height)
+            .clickable(enabled = enabled && !isLoading, onClick = onClick),
     ) {
-        if (isLoading) {
-            NuvioLoadingIndicator(
-                modifier = Modifier.size(20.dp * scale),
-                color = AuthPrimaryButtonText,
-            )
-        } else {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = (16f * scale).sp,
-                    lineHeight = (22f * scale).sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-            )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isLoading) {
+                NuvioLoadingIndicator(
+                    modifier = Modifier.size(20.dp * scale),
+                    color = AuthTextPrimary,
+                )
+            } else {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        color = if (enabled) AuthTextPrimary else AuthTextPrimary.copy(alpha = 0.5f),
+                        fontSize = (16f * scale).sp,
+                        lineHeight = (22f * scale).sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+            }
         }
     }
 }
@@ -722,31 +721,31 @@ internal fun AuthSecondaryButton(
     scale: Float,
     onClick: () -> Unit,
 ) {
-    Button(
-        onClick = onClick,
+    GlassSurface(
+        shape = CircleShape,
+        tintColor = Color(0xFF0B0D14),
+        tintAlpha = if (enabled) 0.44f else 0.26f,
+        useBackdropBlur = true,
         modifier = Modifier
             .fillMaxWidth()
-            .height(height),
-        enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, AuthSecondaryButtonBorder),
-        contentPadding = PaddingValues(0.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = AuthSecondaryButtonBackground,
-            contentColor = AuthTextPrimary,
-            disabledContainerColor = AuthSecondaryButtonBackground.copy(alpha = 0.45f),
-            disabledContentColor = AuthTextPrimary.copy(alpha = 0.55f),
-        ),
+            .height(height)
+            .clickable(enabled = enabled, onClick = onClick),
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = (15f * scale).sp,
-                lineHeight = (21f * scale).sp,
-                fontWeight = FontWeight.Medium,
-            ),
-            textAlign = TextAlign.Center,
-        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    color = if (enabled) AuthTextPrimary else AuthTextPrimary.copy(alpha = 0.5f),
+                    fontSize = (15f * scale).sp,
+                    lineHeight = (21f * scale).sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

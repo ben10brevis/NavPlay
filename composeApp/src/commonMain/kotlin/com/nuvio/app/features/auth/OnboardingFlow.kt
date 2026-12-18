@@ -535,12 +535,12 @@ private fun OnboardingWelcomeStep(
                 )
             }
 
-            // Premium Google Sign-In Liquid Pill
+            // Optical Liquid Glass Google Sign-In Pill
             GlassSurface(
-                shape = RoundedCornerShape(18.dp),
-                tintColor = Color(0xFFF5F7FA),
-                tintAlpha = 0.96f,
-                useBackdropBlur = false,
+                shape = CircleShape,
+                tintColor = Color(0xFF121620),
+                tintAlpha = 0.58f,
+                useBackdropBlur = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
@@ -553,7 +553,7 @@ private fun OnboardingWelcomeStep(
                     if (isSigningInWithGoogle) {
                         NuvioLoadingIndicator(
                             modifier = Modifier.size(20.dp),
-                            color = Color(0xFF111111),
+                            color = AuthTextPrimary,
                         )
                     } else {
                         Row(
@@ -564,8 +564,7 @@ private fun OnboardingWelcomeStep(
                                 modifier = Modifier
                                     .size(24.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White)
-                                    .border(1.dp, Color(0xFFE2E8F0), CircleShape),
+                                    .background(Color.White.copy(alpha = 0.92f)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -579,7 +578,7 @@ private fun OnboardingWelcomeStep(
                             Text(
                                 text = "Continue with Google",
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    color = Color(0xFF111111),
+                                    color = AuthTextPrimary,
                                     fontWeight = FontWeight.SemiBold,
                                 ),
                             )
@@ -600,7 +599,9 @@ private fun OnboardingWelcomeStep(
             }
 
             GlassSurface(
-                shape = RoundedCornerShape(18.dp),
+                shape = CircleShape,
+                tintColor = Color(0xFF0B0D14),
+                tintAlpha = 0.44f,
                 useBackdropBlur = true,
                 modifier = Modifier
                     .fillMaxWidth()
