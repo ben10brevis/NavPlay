@@ -52,6 +52,9 @@ val buildsReleaseApks = requestedTaskNames.any {
 val isLiteBuild = providers.gradleProperty("navplay.lite")
     .map(String::toBooleanStrict)
     .getOrElse(false)
+val isUniversalApkBuild = providers.gradleProperty("navplay.universalApk")
+    .map(String::toBooleanStrict)
+    .getOrElse(buildsReleaseApks)
 
 android {
     namespace = "com.nuvio.android"
@@ -105,7 +108,16 @@ android {
 
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += listOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/INDEX.LIST",
+                "/META-INF/*.version",
+                "/META-INF/DEPENDENCIES",
+                "/META-INF/LICENSE*",
+                "/META-INF/NOTICE*",
+                "/META-INF/io.netty.versions.properties",
+                "DebugProbesKt.bin",
+            )
         }
         jniLibs {
             // Also extracts the Usenet engine to nativeLibraryDir, where it can be executed.
@@ -116,6 +128,10 @@ android {
             }
             // Audio Sync uses the JNI API; these unused native APIs duplicate runtime code.
             excludes += listOf("lib/*/libsherpa-onnx-c-api.so", "lib/*/libsherpa-onnx-cxx-api.so")
+            if (isUniversalApkBuild && !isLiteBuild) {
+                // Universal APKs target real ARM devices; omit emulator-only x86/x86_64 native libs to cut size.
+                excludes += listOf("lib/x86/*", "lib/x86_64/*")
+            }
             if (isLiteBuild) {
                 excludes += listOf(
                     "**/libmpv.so",
@@ -149,9 +165,7 @@ android {
 
     splits {
         abi {
-            isEnable = !providers.gradleProperty("navplay.universalApk")
-                .map(String::toBooleanStrict)
-                .getOrElse(buildsReleaseApks)
+            isEnable = !isUniversalApkBuild
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
             isUniversalApk = false
@@ -175,7 +189,7 @@ android {
                 signingConfigs.getByName("debug")
             }
             ndk {
-                debugSymbolLevel = "FULL"
+                debugSymbolLevel = "SYMBOL_TABLE"
             }
         }
         create("benchmark") {

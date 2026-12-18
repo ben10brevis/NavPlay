@@ -592,6 +592,7 @@ object PartyRepository {
                 val updatedMembers = party.members.filterNot { it.id == joining.id } + joining
                 updateParty { it.copy(members = updatedMembers) }
                 broadcastRoomState()
+                runCatching { channel?.send("status", encodePresence(ownPresence(party))) }
                 if (!existing) _events.tryEmit(PartyEvent.MemberJoined(joining.displayName))
             }
             "preview_request" -> {
@@ -606,6 +607,10 @@ object PartyRepository {
                     ?.let { decode(it, PartyStream.serializer()) }
                     ?.takeIf { isShareableStreamUrl(it.url) }
                 if (stream != null) _sharedStream.value = stream
+                val currentParty = _state.value.party ?: party
+                val own = encodePresence(ownPresence(currentParty))
+                runCatching { channel?.track(own) }
+                runCatching { channel?.send("status", own) }
             }
         }
     }
@@ -616,10 +621,12 @@ object PartyRepository {
         val left = leaves.keys.filter { it != party.memberId && it !in joins }
         presence -= left.toSet()
         joins.forEach { (key, value) ->
-            if (key == party.memberId || key in presence) return@forEach
-            val decoded = decode(value.state, PartyPresence.serializer()) ?: PartyPresence(memberId = key)
-            presence[key] = decoded.copy(memberId = key)
-            if (decoded.status == PartyMemberStatus.Ready) ignoredWaiting.remove(key)
+            val decoded = decode(value.state, PartyPresence.serializer())
+            val memberId = decoded?.memberId?.takeIf { it.isNotBlank() } ?: key
+            if (memberId == party.memberId) return@forEach
+            val resolved = (decoded ?: PartyPresence(memberId = memberId)).copy(memberId = memberId)
+            presence[memberId] = resolved
+            if (resolved.status == PartyMemberStatus.Ready) ignoredWaiting.remove(memberId)
         }
         updateParty { it.copy(presence = presence) }
         if (left.isNotEmpty()) sessionScope?.launch { requestState(party) }
@@ -784,6 +791,11 @@ object PartyRepository {
         while (currentScopeActive()) {
             delay(if (sessionRealtimeDirect) REALTIME_HEARTBEAT_INTERVAL else HEARTBEAT_INTERVAL)
             val party = _state.value.party ?: return
+            if (party.connected) {
+                val own = encodePresence(ownPresence(party))
+                runCatching { channel?.track(own) }
+                runCatching { channel?.send("status", own) }
+            }
             if (sessionRealtimeDirect) {
                 if (party.isHost && party.connected) broadcastRoomState()
                 continue

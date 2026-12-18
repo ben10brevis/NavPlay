@@ -141,6 +141,33 @@ object PartyVideo {
             activeMemberId = memberId
             _state.update { it.copy(supported = PartyVideoPlatform.supported) }
             startRemoteDecay()
+            if (PartyVideoPlatform.supported && PartyVideoPlatform.hasPermission()) {
+                enableCameraInternal()
+            } else if (PartyVideoPlatform.supported && PartyVoicePlatform.hasPermission()) {
+                // Only request camera immediately if mic permission isn't currently prompting.
+                ensureDefaultCameraEnabled()
+            }
+        }
+    }
+
+    internal fun ensureDefaultCameraEnabled() {
+        scope.launch {
+            if (activePartyId == null || _state.value.camEnabled || !PartyVideoPlatform.supported) return@launch
+            if (PartyVideoPlatform.hasPermission()) {
+                enableCameraInternal()
+            } else {
+                val partyId = activePartyId
+                PartyVideoPlatform.requestPermission { granted ->
+                    scope.launch {
+                        if (activePartyId == partyId && granted) {
+                            _state.update { it.copy(permissionDenied = false) }
+                            enableCameraInternal()
+                        } else if (activePartyId == partyId) {
+                            _state.update { it.copy(permissionDenied = true, camEnabled = false) }
+                        }
+                    }
+                }
+            }
         }
     }
 

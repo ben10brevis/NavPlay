@@ -236,6 +236,7 @@ private fun PartyRoom(
     val tokens = MaterialTheme.nuvio
     val state by PartyRepository.state.collectAsStateWithLifecycle()
     val voiceState by PartyVoice.state.collectAsStateWithLifecycle()
+    val videoState by PartyVideo.state.collectAsStateWithLifecycle()
     val unread by PartyChat.unread.collectAsStateWithLifecycle()
     val party = state.party ?: return
     var showChat by rememberSaveable { mutableStateOf(unread > 0) }
@@ -244,12 +245,14 @@ private fun PartyRoom(
             chatSelected = showChat,
             unread = unread,
             onSelect = { showChat = it },
-            modifier = Modifier.padding(top = 8.dp, bottom = if (voiceState.supported) 10.dp else 16.dp),
+            modifier = Modifier.padding(top = 8.dp, bottom = if (voiceState.supported || videoState.supported) 10.dp else 16.dp),
         )
-        if (voiceState.supported) {
+        if (voiceState.supported || videoState.supported) {
             PartyVoiceBar(
                 voiceState = voiceState,
+                videoState = videoState,
                 selfMemberId = party.memberId,
+                showVideoOptions = true,
                 modifier = Modifier.padding(bottom = 14.dp),
             )
         }

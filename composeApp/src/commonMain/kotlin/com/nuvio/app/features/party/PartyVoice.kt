@@ -167,6 +167,23 @@ object PartyVoice {
                 PartyVoicePlatform.startPlayback { mixer.nextMixedFrame() }
             }
             startSpeakingDecay()
+            if (PartyVoicePlatform.supported) {
+                if (PartyVoicePlatform.hasPermission()) {
+                    enableMicInternal()
+                } else {
+                    PartyVoicePlatform.requestPermission { granted ->
+                        scope.launch {
+                            if (activePartyId == partyId && granted) {
+                                _state.update { it.copy(permissionDenied = false) }
+                                enableMicInternal()
+                            } else if (activePartyId == partyId) {
+                                _state.update { it.copy(permissionDenied = true, micEnabled = false) }
+                            }
+                            PartyVideo.ensureDefaultCameraEnabled()
+                        }
+                    }
+                }
+            }
         }
     }
 
