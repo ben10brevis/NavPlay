@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,7 +62,7 @@ internal fun SubtitleAppearanceControls(
         SubtitleStyleSection(stringResource(Res.string.subtitle_font)) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .clickable { showFonts = true }.padding(vertical = 10.dp),
+                    .liquidTouch{ showFonts = true }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(

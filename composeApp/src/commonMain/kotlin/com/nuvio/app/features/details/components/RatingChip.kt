@@ -1,4 +1,5 @@
 package com.nuvio.app.features.details.components
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -107,7 +108,7 @@ fun RatingChip(
         modifier = modifier
             .clip(MetaBadgeShape)
             .background(container)
-            .clickable(role = Role.Button, onClick = onClick)
+            .liquidTouch(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(MetaBadgePadding),
         verticalAlignment = Alignment.CenterVertically,

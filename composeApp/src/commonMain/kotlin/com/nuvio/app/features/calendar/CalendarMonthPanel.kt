@@ -1,4 +1,5 @@
 package com.nuvio.app.features.calendar
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -269,7 +270,7 @@ private fun MonthCell(cell: CalendarMonthCell, selected: Boolean, wideArtwork: B
             .clip(shape)
             .background(if (cell.inMonth) colors.surfaceCard else Color.Transparent)
             .then(if (selected) Modifier.border(2.dp, colors.accent, shape) else Modifier)
-            .clickable(onClick = onClick),
+            .liquidTouch(onClick = onClick),
     ) {
         if (artwork != null) {
             AsyncImage(

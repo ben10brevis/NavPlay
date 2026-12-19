@@ -1,4 +1,5 @@
 package com.nuvio.app.features.library
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -892,7 +893,7 @@ private fun CloudLibraryRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clickable(enabled = playableCount > 0, onClick = onClick),
+            .liquidTouch(enabled = playableCount > 0, onClick = onClick),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -1040,7 +1041,7 @@ private fun CloudLibraryFileRow(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .liquidTouch(onClick = onClick),
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.58f),
     ) {

@@ -1,4 +1,5 @@
 package com.nuvio.app.features.details
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
@@ -2587,10 +2588,7 @@ private fun TabbedSectionGroup(
                         },
                         maxLines = 1,
                         modifier = Modifier
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) { selectedIndex = index },
+                            .liquidTouch() { selectedIndex = index },
                     )
                 }
             }

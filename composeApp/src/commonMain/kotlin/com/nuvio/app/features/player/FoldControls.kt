@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -335,7 +336,7 @@ private fun Tile(
             .background(background)
             .then(if (accentFill != null) Modifier.background(accentFill, alpha = 0.5f) else Modifier)
             .border(NuvioTokens.Border.thin, TileBorder, TileShape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.liquidTouch(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
         content = content,
     )
@@ -390,7 +391,7 @@ private fun NowPlayingTile(
             }
             if (onNextEpisodeClick != null) {
                 Box(
-                    modifier = Modifier.size(48.dp).clip(TileShape).clickable(onClick = onNextEpisodeClick),
+                    modifier = Modifier.size(48.dp).clip(TileShape).liquidTouch(onClick = onNextEpisodeClick),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -495,7 +496,7 @@ private fun TimelineRow(
             } else {
                 formatPlaybackTime(playbackSnapshot.durationMs)
             },
-            modifier = Modifier.clickable(onClick = onRuntimeClick),
+            modifier = Modifier.liquidTouch(onClick = onRuntimeClick),
         )
     }
 }

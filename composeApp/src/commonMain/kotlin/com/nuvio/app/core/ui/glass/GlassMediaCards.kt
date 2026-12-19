@@ -97,16 +97,12 @@ fun GlassPosterCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = {
+            .liquidTouch(onClick = {
                     if (anim.hapticsEnabled) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                     onClick()
-                },
-            ),
+                }),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(

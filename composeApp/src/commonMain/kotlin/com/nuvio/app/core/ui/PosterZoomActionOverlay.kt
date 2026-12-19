@@ -1,4 +1,5 @@
 package com.nuvio.app.core.ui
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -500,7 +501,7 @@ private fun PosterZoomMenuRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onSelected)
+            .liquidTouch(enabled = enabled, onClick = onSelected)
             .padding(horizontal = NuvioTokens.Space.s18, vertical = NuvioTokens.Space.s16),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         verticalAlignment = Alignment.CenterVertically,

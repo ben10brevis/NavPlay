@@ -1,4 +1,5 @@
 package com.nuvio.app.features.auth
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -317,7 +318,7 @@ internal fun OnboardingFlow(
                         useBackdropBlur = true,
                         modifier = Modifier
                             .size(40.dp)
-                            .clickable { navigateTo(currentPage - 1) },
+                            .liquidTouch{ navigateTo(currentPage - 1) },
                     ) {
                         Box(
                             modifier = Modifier.fillMaxSize(),
@@ -353,7 +354,7 @@ internal fun OnboardingFlow(
                     shape = CircleShape,
                     useBackdropBlur = true,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
-                    modifier = Modifier.clickable(enabled = !isFinishing) { finishOnboarding() },
+                    modifier = Modifier.liquidTouch(enabled = !isFinishing) { finishOnboarding() },
                 ) {
                     Text(
                         text = "Skip",
@@ -548,7 +549,7 @@ private fun OnboardingWelcomeStep(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .clickable(enabled = !isSigningInWithGoogle, onClick = onGoogleSignIn),
+                    .liquidTouch(enabled = !isSigningInWithGoogle, onClick = onGoogleSignIn),
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -610,7 +611,7 @@ private fun OnboardingWelcomeStep(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
-                    .clickable(enabled = !isSigningInWithGoogle, onClick = onContinueAsGuest),
+                    .liquidTouch(enabled = !isSigningInWithGoogle, onClick = onContinueAsGuest),
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -1075,7 +1076,7 @@ private fun OnboardingToggleCard(
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) },
+            .liquidTouch{ onCheckedChange(!checked) },
         useBackdropBlur = true,
     ) {
         Row(

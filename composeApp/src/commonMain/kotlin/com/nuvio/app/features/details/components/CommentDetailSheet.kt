@@ -1,4 +1,5 @@
 package com.nuvio.app.features.details.components
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
@@ -117,7 +118,7 @@ fun CommentDetailSheet(
                                 if (canGoBack) MaterialTheme.colorScheme.surfaceVariant
                                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                             )
-                            .then(if (canGoBack) Modifier.clickable(onClick = onPrevious) else Modifier),
+                            .then(if (canGoBack) Modifier.liquidTouch(onClick = onPrevious) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -143,7 +144,7 @@ fun CommentDetailSheet(
                                 if (canGoForward) MaterialTheme.colorScheme.surfaceVariant
                                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                             )
-                            .then(if (canGoForward) Modifier.clickable(onClick = onNext) else Modifier),
+                            .then(if (canGoForward) Modifier.liquidTouch(onClick = onNext) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -184,7 +185,7 @@ fun CommentDetailSheet(
                     },
                     modifier = Modifier.then(
                         if (isSpoilerHidden) {
-                            Modifier.clickable { isSpoilerRevealed.value = true }
+                            Modifier.liquidTouch{ isSpoilerRevealed.value = true }
                         } else {
                             Modifier
                         },

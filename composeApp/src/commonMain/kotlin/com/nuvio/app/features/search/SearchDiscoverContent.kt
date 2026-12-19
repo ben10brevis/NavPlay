@@ -1,4 +1,5 @@
 package com.nuvio.app.features.search
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -205,7 +206,7 @@ private fun SearchMosaicFeaturedBlock(
                 .height(248.dp)
                 .clip(tileShape)
                 .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Card)
-                .clickable(enabled = onPosterClick != null) { onPosterClick?.invoke(primary) },
+                .liquidTouch(enabled = onPosterClick != null) { onPosterClick?.invoke(primary) },
         ) {
             coil3.compose.AsyncImage(
                 model = primary.poster ?: primary.banner,
@@ -246,7 +247,7 @@ private fun SearchMosaicFeaturedBlock(
                         .height(120.dp)
                         .clip(tileShape)
                         .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Card)
-                        .clickable(enabled = onPosterClick != null) { onPosterClick?.invoke(item) },
+                        .liquidTouch(enabled = onPosterClick != null) { onPosterClick?.invoke(item) },
                 ) {
                     coil3.compose.AsyncImage(
                         model = item.banner ?: item.poster,

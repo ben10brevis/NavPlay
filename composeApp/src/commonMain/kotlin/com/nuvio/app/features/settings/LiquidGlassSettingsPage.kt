@@ -1,4 +1,5 @@
 package com.nuvio.app.features.settings
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -800,7 +801,7 @@ private fun NavbarAccentColorPickerRow(
                         ),
                         shape = CircleShape,
                     )
-                    .clickable {
+                    .liquidTouch{
                         AppearanceSettingsRepository.updateLiquidGlass { it.copy(navbarAccentHex = "") }
                     }
                     .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -828,7 +829,7 @@ private fun NavbarAccentColorPickerRow(
                             ),
                             shape = CircleShape,
                         )
-                        .clickable {
+                        .liquidTouch{
                             AppearanceSettingsRepository.updateLiquidGlass {
                                 it.copy(navbarAccentHex = preset.primaryHex)
                             }

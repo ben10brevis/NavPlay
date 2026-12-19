@@ -1,4 +1,5 @@
 package com.nuvio.app.features.settings
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
@@ -74,7 +75,7 @@ internal fun SettingsSecretTextField(
                 tint = MaterialTheme.nuvio.colors.textMuted,
                 modifier = Modifier
                     .size(20.dp)
-                    .clickable(enabled = enabled) { visible = !visible },
+                    .liquidTouch(enabled = enabled) { visible = !visible },
             )
         },
     )

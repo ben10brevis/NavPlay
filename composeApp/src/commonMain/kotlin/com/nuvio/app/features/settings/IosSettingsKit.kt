@@ -1,4 +1,5 @@
 package com.nuvio.app.features.settings
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -267,7 +268,7 @@ internal fun IosSettingsTextField(
                         .size(20.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = if (isDark) 0.16f else 0.12f))
-                        .clickable { onValueChange("") },
+                        .liquidTouch{ onValueChange("") },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -326,7 +327,7 @@ internal fun IosSettingsButton(
             .clip(btnShape)
             .background(bgColor)
             .border(0.75.dp, borderColor, btnShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .liquidTouch(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

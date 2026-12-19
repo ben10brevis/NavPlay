@@ -1,4 +1,5 @@
 package com.nuvio.app.features.home
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -112,7 +113,7 @@ internal fun NavPlayHomeTopHeader(
                         .clip(CircleShape)
                         .background(NavPlayOttColors.Elevated.copy(alpha = 0.85f))
                         .border(0.75.dp, NavPlayOttColors.BorderSubtle, CircleShape)
-                        .clickable(onClick = onSearchClick),
+                        .liquidTouch(onClick = onSearchClick),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -157,13 +158,7 @@ private fun NavPlayHomeProfilePill(
             .clip(CircleShape)
             .background(Color(0xCC171A24))
             .border(0.8.dp, NavPlayOttColors.BorderSubtle, CircleShape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = profiles.size > 1,
-                role = Role.Button,
-                onClick = { switchByDelta(1) },
-            )
+            .liquidTouch(enabled = profiles.size > 1, role = Role.Button, onClick = { switchByDelta(1) })
             .pointerInput(profiles, activeProfile.profileIndex) {
                 var totalDrag = 0f
                 var switchedInGesture = false
@@ -339,7 +334,7 @@ internal fun NavPlayMobileHomeHeader(
                         BorderStroke(0.9.dp, Color.White.copy(alpha = 0.14f)),
                         pillShape,
                     )
-                    .clickable(enabled = (onLiveClick ?: onSearchClick) != null) {
+                    .liquidTouch(enabled = (onLiveClick ?: onSearchClick) != null) {
                         (onLiveClick ?: onSearchClick)?.invoke()
                     },
                 horizontalArrangement = Arrangement.Center,
@@ -388,7 +383,7 @@ internal fun NavPlayMobileHomeHeader(
                                 .size(34.dp)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.10f))
-                                .clickable(onClick = onSearchClick),
+                                .liquidTouch(onClick = onSearchClick),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(

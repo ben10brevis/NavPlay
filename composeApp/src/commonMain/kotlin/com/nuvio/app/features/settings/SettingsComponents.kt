@@ -1,4 +1,5 @@
 package com.nuvio.app.features.settings
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -261,7 +262,7 @@ internal fun SettingsSidebarItem(
             .fillMaxWidth()
             .padding(horizontal = tokens.spacing.listGap, vertical = NuvioTokens.Space.s2)
             .background(background, RoundedCornerShape(NuvioTokens.Space.s10))
-            .clickable(onClick = onClick)
+            .liquidTouch(onClick = onClick)
             .padding(horizontal = tokens.spacing.screenHorizontal, vertical = tokens.spacing.listGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -354,7 +355,7 @@ internal fun SettingsNavigationRow(
         modifier = Modifier
             .fillMaxWidth()
             .liquidGlassInteractive(maxOffsetDp = 2.5f, pressScale = 0.985f, maxTiltDegrees = 0.5f)
-            .clickable(enabled = enabled, onClick = onClick)
+            .liquidTouch(enabled = enabled, onClick = onClick)
             .padding(horizontal = horizontalPadding, vertical = verticalPadding)
             .alpha(if (enabled) NuvioTokens.Opacity.visible else tokens.opacity.medium),
         horizontalArrangement = Arrangement.Start,
@@ -511,7 +512,7 @@ internal fun SettingsSwitchRow(
         modifier = Modifier
             .fillMaxWidth()
             .liquidGlassInteractive(maxOffsetDp = 2.5f, pressScale = 0.985f, maxTiltDegrees = 0.5f)
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .liquidTouch(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
@@ -622,7 +623,7 @@ internal fun HomescreenCatalogRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onExpandedChange(!expanded) }
+            .liquidTouch{ onExpandedChange(!expanded) }
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

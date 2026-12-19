@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player.skip
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -116,7 +117,7 @@ fun SkipIntroButton(
                 .width(IntrinsicSize.Max)
                 .clip(shape)
                 .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.BackgroundSecondary.copy(alpha = 0.92f))
-                .clickable(enabled = canSkip) { onSkip() },
+                .liquidTouch(enabled = canSkip) { onSkip() },
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),

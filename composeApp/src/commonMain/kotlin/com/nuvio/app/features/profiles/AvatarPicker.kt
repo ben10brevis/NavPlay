@@ -1,4 +1,5 @@
 package com.nuvio.app.features.profiles
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -100,7 +101,7 @@ internal fun AvatarPicker(
                             color = if (isSelected) Color.White else Color.White.copy(alpha = 0.16f),
                             shape = CircleShape,
                         )
-                        .clickable { onAvatarSelected(avatar) },
+                        .liquidTouch{ onAvatarSelected(avatar) },
                     contentAlignment = Alignment.Center,
                 ) {
                     val builtInPreset = NavPlayDefaultAvatars.findPreset(avatar.id)
@@ -185,7 +186,7 @@ private fun AvatarChoiceItem(
                 color = if (isSelected) Color.White else NavPlayOttColors.BorderSubtle,
                 shape = CircleShape,
             )
-            .clickable(onClick = onClick),
+            .liquidTouch(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         val builtInPreset = NavPlayDefaultAvatars.findPreset(avatar.id)

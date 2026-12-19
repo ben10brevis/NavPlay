@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import com.nuvio.app.features.party.OwnSeek
@@ -674,7 +675,7 @@ private fun PartyStatusPill(
         Row(
             modifier = Modifier
                 .clip(CircleShape)
-                .clickable(onClick = onClick)
+                .liquidTouch(onClick = onClick)
                 .animateContentSize()
                 .padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

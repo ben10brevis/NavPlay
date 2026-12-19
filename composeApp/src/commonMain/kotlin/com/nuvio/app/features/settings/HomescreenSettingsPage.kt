@@ -1,4 +1,5 @@
 package com.nuvio.app.features.settings
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -258,7 +259,7 @@ private fun HeroSourcesDropdown(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp)
-                .clickable { onExpandedChange(!expanded) },
+                .liquidTouch{ onExpandedChange(!expanded) },
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(

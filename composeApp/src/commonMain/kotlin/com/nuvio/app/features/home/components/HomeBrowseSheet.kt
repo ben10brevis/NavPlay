@@ -1,4 +1,5 @@
 package com.nuvio.app.features.home.components
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -97,7 +98,7 @@ internal fun HomeBrowseSheet(
                         .size(34.dp)
                         .clip(CircleShape)
                         .background(NavPlayOttColors.Elevated)
-                        .clickable(onClick = onDismiss),
+                        .liquidTouch(onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -324,7 +325,7 @@ private fun BrowseTile(
                 ),
                 shape,
             )
-            .clickable(onClick = onClick)
+            .liquidTouch(onClick = onClick)
             .padding(10.dp),
     ) {
         Icon(
@@ -380,7 +381,7 @@ private fun BrowseTextTile(
                 ),
                 shape,
             )
-            .clickable(onClick = onClick)
+            .liquidTouch(onClick = onClick)
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.CenterStart,
     ) {

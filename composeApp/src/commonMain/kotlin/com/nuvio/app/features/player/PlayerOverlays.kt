@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -355,7 +356,7 @@ internal fun ErrorModal(
                 modifier = Modifier
                     .padding(top = 4.dp)
                     .widthIn(min = 180.dp, max = 260.dp)
-                    .clickable(onClick = onDismiss),
+                    .liquidTouch(onClick = onDismiss),
                 color = MaterialTheme.colorScheme.primary,
                 shape = RoundedCornerShape(12.dp),
             ) {

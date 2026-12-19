@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -123,7 +124,7 @@ fun SubtitleStylePanel(
         Text(
             text = stringResource(Res.string.subtitle_reset_appearance),
             modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                .clickable { onStyleChanged(style.resetAppearance()) }
+                .liquidTouch{ onStyleChanged(style.resetAppearance()) }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             color = Color.White,
             style = MaterialTheme.typography.bodyMedium,
@@ -233,11 +234,7 @@ private fun SubtitleStepperButton(
             .size(40.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(Color.White.copy(alpha = 0.08f))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                enabled = enabled,
-            ) {
+            .liquidTouch(enabled = enabled) {
                 if (holdRepeated[0]) holdRepeated[0] = false else onClick()
             },
         contentAlignment = Alignment.Center,
@@ -309,7 +306,7 @@ private fun SubtitleAutoSyncSection(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
                     .background(Color.White.copy(alpha = 0.06f))
-                    .clickable { onCueSelected(cue) }
+                    .liquidTouch{ onCueSelected(cue) }
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Top,
@@ -346,7 +343,7 @@ internal fun SubtitleTextAction(
             .alpha(if (enabled) 1f else tokens.opacity.disabled)
             .clip(RoundedCornerShape(12.dp))
             .background(Color.White.copy(alpha = 0.08f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .liquidTouch(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(

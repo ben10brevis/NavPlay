@@ -176,17 +176,12 @@ fun GlassIconButton(
                 alpha = if (enabled) 1f else 0.45f
             }
             .clip(CircleShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                onClick = {
+            .liquidTouch(enabled = enabled, onClick = {
                     if (anim.hapticsEnabled) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                     onClick()
-                },
-            ),
+                }),
         hazeState = hazeState,
         useBackdropBlur = hazeState != null,
         shape = CircleShape,
@@ -371,7 +366,7 @@ fun GlassSearchBar(
                     modifier = Modifier
                         .size(20.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = onClear),
+                        .liquidTouch(onClick = onClear),
                 )
             }
         }
@@ -393,7 +388,7 @@ fun <T> GlassDropdown(
         GlassSurface(
             modifier = Modifier
                 .clip(RoundedCornerShape(14.dp))
-                .clickable { expanded = true },
+                .liquidTouch{ expanded = true },
             hazeState = null,
             useBackdropBlur = false,
             shape = RoundedCornerShape(14.dp),

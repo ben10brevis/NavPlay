@@ -1,4 +1,5 @@
 package com.nuvio.app.core.ui
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -78,7 +79,7 @@ fun NuvioDropdownChip(
             )
             .then(
                 if (enabled) {
-                    Modifier.clickable { isSheetVisible = true }
+                    Modifier.liquidTouch{ isSheetVisible = true }
                 } else {
                     Modifier
                 },

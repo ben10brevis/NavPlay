@@ -1,4 +1,5 @@
 package com.nuvio.app.features.settings
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -956,7 +957,7 @@ private fun DevAccentSwatchRow(
                             ),
                             shape = CircleShape,
                         )
-                        .clickable { onSelect(preset) },
+                        .liquidTouch{ onSelect(preset) },
                 )
             }
         }
@@ -1034,7 +1035,7 @@ private fun DevBackgroundCustomizationBlock(
                                 ),
                                 shape = CircleShape,
                             )
-                            .clickable {
+                            .liquidTouch{
                                 hexInput = hex
                                 AppearanceSettingsRepository.update {
                                     it.copy(

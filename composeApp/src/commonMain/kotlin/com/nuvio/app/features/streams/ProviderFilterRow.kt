@@ -1,4 +1,5 @@
 package com.nuvio.app.features.streams
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -220,11 +221,7 @@ private fun FilterChip(
                     Modifier
                 },
             )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            ),
+            .liquidTouch(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (useGlass && !isSelected && hazeState != null) {

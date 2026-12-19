@@ -1,4 +1,5 @@
 package com.nuvio.app.features.home.components
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -93,11 +94,7 @@ fun HomeTop10Section(
                             .aspectRatio(2f / 3f)
                             .clip(shape)
                             .background(NavPlayOttColors.Card)
-                            .combinedClickable(
-                                enabled = onPosterClick != null || onPosterLongClick != null,
-                                onClick = { onPosterClick?.invoke(item) },
-                                onLongClick = onPosterLongClick?.let { { it(item) } },
-                            ),
+                            .liquidTouch(enabled = onPosterClick != null || onPosterLongClick != null, onClick = { onPosterClick?.invoke(item) }, onLongClick = onPosterLongClick?.let { { it(item) } }),
                     ) {
                         AsyncImage(
                             model = posterUrl,

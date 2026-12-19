@@ -328,7 +328,7 @@ fun LiquidGlassSegmentedControl(
                         Modifier
                     },
                 )
-                .clickable {
+                .liquidTouch{
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onSelect(index)
                 }

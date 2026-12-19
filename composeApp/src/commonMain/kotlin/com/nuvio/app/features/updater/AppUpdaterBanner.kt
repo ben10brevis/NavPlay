@@ -1,4 +1,5 @@
 package com.nuvio.app.features.updater
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -146,7 +147,7 @@ fun AppUpdaterHost(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.48f))
-                        .clickable { },
+                        .liquidTouch{ },
                 )
             }
         }

@@ -1,4 +1,5 @@
 package com.nuvio.app.core.ui
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -438,7 +439,7 @@ private fun NuvioViewAllPill(
                     Modifier
                 },
             )
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.liquidTouch(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

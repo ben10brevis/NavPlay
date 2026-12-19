@@ -1,4 +1,5 @@
 package com.nuvio.app.features.party
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
@@ -647,10 +648,7 @@ private fun FloatingCallTile(
             .clip(shape)
             .background(Color(0xFF141720))
             .border(borderWidth, borderColor, shape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) {
+            .liquidTouch() {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onToggleControls()
             },
@@ -770,7 +768,7 @@ private fun FloatingCallTile(
                                 if (micEnabled) Color.White.copy(alpha = 0.28f) else Color.Transparent,
                                 CircleShape,
                             )
-                            .clickable {
+                            .liquidTouch{
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onToggleMic()
                             },
@@ -792,7 +790,7 @@ private fun FloatingCallTile(
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.68f))
                         .border(0.75.dp, Color.White.copy(alpha = 0.28f), CircleShape)
-                        .clickable {
+                        .liquidTouch{
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onMinimize()
                         },

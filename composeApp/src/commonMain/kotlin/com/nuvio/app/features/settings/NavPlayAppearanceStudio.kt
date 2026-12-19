@@ -1,4 +1,5 @@
 package com.nuvio.app.features.settings
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -1004,7 +1005,7 @@ private fun AccentPresetPickerRow(
                             ),
                             shape = RoundedCornerShape(14.dp),
                         )
-                        .clickable {
+                        .liquidTouch{
                             AppearanceSettingsRepository.update { current ->
                                 current.copy(
                                     accentPreset = preset,
@@ -1522,7 +1523,7 @@ private fun AppearanceCategoryGrid(
                             BorderStroke(0.75.dp, tokens.colors.accentStrong.copy(alpha = 0.45f)),
                             CircleShape,
                         )
-                        .clickable { onSelect(AppearanceStudioCategory.ALL) }
+                        .liquidTouch{ onSelect(AppearanceStudioCategory.ALL) }
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
@@ -1630,16 +1631,12 @@ private fun AppearanceCategoryTile(
                 BorderStroke(width = if (selected) 1.15.dp else 0.75.dp, brush = tileBorder),
                 shape = tileShape,
             )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = {
+            .liquidTouch(onClick = {
                     if (anim.hapticsEnabled) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                     onClick()
-                },
-            )
+                })
             .padding(horizontal = 4.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp),

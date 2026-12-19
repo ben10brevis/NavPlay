@@ -1,4 +1,5 @@
 package com.nuvio.app.features.settings
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +53,7 @@ internal fun SignInCodeCard(shownCode: String, copyText: String, waiting: String
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable {
+            .liquidTouch{
                 clipboard.setText(AnnotatedString(copyText))
                 copied = true
             },

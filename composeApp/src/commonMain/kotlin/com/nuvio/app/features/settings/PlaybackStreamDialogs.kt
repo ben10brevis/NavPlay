@@ -1,4 +1,5 @@
 package com.nuvio.app.features.settings
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -276,7 +277,7 @@ internal fun StreamAutoPlayRegexDialog(
             ) { index ->
                 val (label, pattern) = presets[index]
                 Surface(
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.liquidTouch{
                         regex = pattern
                         regexError = null
                     },

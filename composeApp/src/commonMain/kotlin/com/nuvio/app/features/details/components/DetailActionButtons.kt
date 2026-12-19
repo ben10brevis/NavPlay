@@ -1,4 +1,5 @@
 package com.nuvio.app.features.details.components
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -115,12 +116,7 @@ fun DetailActionButtons(
                 .background(
                     if (playEnabled) Color.White else com.nuvio.app.core.ui.ott.NavPlayOttColors.Elevated,
                 )
-                .combinedClickable(
-                    enabled = playEnabled,
-                    onClick = onPlayClick,
-                    onLongClick = onPlayLongClick,
-                    role = Role.Button,
-                ),
+                .liquidTouch(enabled = playEnabled, onClick = onPlayClick, onLongClick = onPlayLongClick, role = Role.Button),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -155,19 +151,15 @@ fun DetailActionButtons(
                             .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
                             .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Card)
-                            .combinedClickable(
-                                onClick = {
+                            .liquidTouch(onClick = {
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     action.onClick()
-                                },
-                                onLongClick = action.onLongClick?.let { lc ->
+                                }, onLongClick = action.onLongClick?.let { lc ->
                                     {
                                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                         lc()
                                     }
-                                },
-                                role = Role.Button,
-                            )
+                                }, role = Role.Button)
                             .padding(vertical = 10.dp, horizontal = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -289,11 +281,7 @@ private fun DetailIconAction(
                     Modifier
                 },
             )
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-                role = Role.Button,
-            ),
+            .liquidTouch(onClick = onClick, onLongClick = onLongClick, role = Role.Button),
         contentAlignment = Alignment.Center,
     ) {
         if (useGlass && !active) {

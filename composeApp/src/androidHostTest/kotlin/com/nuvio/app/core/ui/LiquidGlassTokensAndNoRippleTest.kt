@@ -67,4 +67,37 @@ class LiquidGlassTokensAndNoRippleTest {
             offenders.isEmpty(),
         )
     }
+
+    @Test
+    fun noRawClickableRemainsOutsideLiquidTouch() {
+        val candidates = listOf(
+            File("src/commonMain/kotlin"),
+            File("composeApp/src/commonMain/kotlin"),
+        )
+        val root = candidates.firstOrNull { it.isDirectory }
+            ?: error("Could not locate commonMain/kotlin from ${File(".").absolutePath}")
+
+        val forbidden = Regex("""\.(combinedClickable|clickable)\b""")
+        val offenders = mutableListOf<String>()
+
+        root.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && it.name != "LiquidTouch.kt" }
+            .forEach { file ->
+                file.readLines().forEachIndexed { idx, line ->
+                    val trimmed = line.trim()
+                    if (!trimmed.startsWith("//") &&
+                        !trimmed.startsWith("*") &&
+                        !trimmed.startsWith("import ") &&
+                        forbidden.containsMatchIn(line)
+                    ) {
+                        offenders += "${file.path}:${idx + 1}: $trimmed"
+                    }
+                }
+            }
+
+        assertTrue(
+            "Found raw clickable/combinedClickable usages (use Modifier.liquidTouch instead):\n${offenders.joinToString("\n")}",
+            offenders.isEmpty(),
+        )
+    }
 }

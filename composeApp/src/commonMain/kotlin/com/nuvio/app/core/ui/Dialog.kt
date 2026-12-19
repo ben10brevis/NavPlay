@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+
+import com.nuvio.app.core.ui.glass.liquidTouch
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -181,8 +183,7 @@ fun DialogButton(
     GlassSurface(
         modifier = modifier
             .heightIn(min = NuvioTokens.Space.s48)
-            .liquidGlassInteractive(maxOffsetDp = 4f, pressScale = 0.94f, maxTiltDegrees = 1.5f)
-            .clickable(enabled = enabled && !loading, onClick = onClick),
+            .liquidTouch(enabled = enabled && !loading, onClick = onClick),
         shape = CircleShape,
         tintColor = containerColor,
         tintAlpha = tintAlpha,

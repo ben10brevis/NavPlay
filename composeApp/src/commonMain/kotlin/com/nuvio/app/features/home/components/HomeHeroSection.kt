@@ -1,4 +1,5 @@
 package com.nuvio.app.features.home.components
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -323,7 +324,7 @@ fun HomeHeroSection(
                                         ),
                                         cardShape,
                                     )
-                                    .clickable(enabled = isFront && onItemClick != null) {
+                                    .liquidTouch(enabled = isFront && onItemClick != null) {
                                         onItemClick?.invoke(item)
                                     },
                             ) {
@@ -469,7 +470,7 @@ fun HomeHeroSection(
                                                         if (isSaved) NavPlayOttColors.BrandCyan else Color.White.copy(alpha = 0.55f),
                                                         CircleShape,
                                                     )
-                                                    .clickable(enabled = onAddClick != null || onItemClick != null) {
+                                                    .liquidTouch(enabled = onAddClick != null || onItemClick != null) {
                                                         (onAddClick ?: onItemClick)?.invoke(item)
                                                     },
                                                 contentAlignment = Alignment.Center,
@@ -486,7 +487,7 @@ fun HomeHeroSection(
                                                     .size(52.dp)
                                                     .clip(CircleShape)
                                                     .background(Color.White)
-                                                    .clickable(enabled = onItemClick != null) {
+                                                    .liquidTouch(enabled = onItemClick != null) {
                                                         onItemClick?.invoke(item)
                                                     },
                                                 contentAlignment = Alignment.Center,
@@ -518,7 +519,7 @@ fun HomeHeroSection(
                                 val isActive = (activeDot % visibleDots) == dotIndex
                                 Box(
                                     modifier = Modifier
-                                        .clickable {
+                                        .liquidTouch{
                                             coroutineScope.launch {
                                                 pagerState.animateScrollToPage(
                                                     heroPageForItem(pagerState.currentPage, dotIndex, items.size),
@@ -647,7 +648,7 @@ fun HomeHeroSection(
                                 if (isSaved) NavPlayOttColors.BrandCyan else Color.White.copy(alpha = 0.24f),
                                 RoundedCornerShape(10.dp),
                             )
-                            .clickable { (onAddClick ?: onItemClick)?.invoke(currentItem) },
+                            .liquidTouch{ (onAddClick ?: onItemClick)?.invoke(currentItem) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -726,7 +727,7 @@ private fun HeroContentBlock(
                 modifier = Modifier
                     .fillMaxWidth(layout.logoWidthFraction)
                     .aspectRatio(2.6f)
-                    .clickable(enabled = onItemClick != null) { onItemClick?.invoke(item) },
+                    .liquidTouch(enabled = onItemClick != null) { onItemClick?.invoke(item) },
                 alignment = Alignment.CenterStart,
                 contentScale = ContentScale.Fit,
                 onError = { logoLoadError = true },
@@ -736,7 +737,7 @@ private fun HeroContentBlock(
                 text = item.name,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = onItemClick != null) { onItemClick?.invoke(item) },
+                    .liquidTouch(enabled = onItemClick != null) { onItemClick?.invoke(item) },
                 style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
                 color = Color.White,
                 textAlign = TextAlign.Start,
