@@ -475,7 +475,7 @@ fun SearchScreen(
             }
             }
             com.nuvio.app.core.ui.glass.LiquidKeyboardAccessoryBar(
-                visible = isImeVisible,
+                visible = isImeVisible || isSearchFocused,
                 showClear = query.isNotEmpty(),
                 onClear = { query = "" },
                 onDone = {

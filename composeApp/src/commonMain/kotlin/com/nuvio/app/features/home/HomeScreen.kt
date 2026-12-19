@@ -1,5 +1,11 @@
 package com.nuvio.app.features.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
@@ -1409,18 +1415,29 @@ fun HomeScreen(
             )
         }
 
-        // JioHotstar-inspired floating category switcher pill above the curved bottom navigation bar
+        // Floating category switcher pill above the curved bottom navigation bar (shown on scroll so Hero/Continue Watching title stay unobstructed)
         if (maxWidth < 600.dp) {
-            com.nuvio.app.features.home.components.HomeCategoryFloatingPill(
-                activeFilter = homeQuickFilter,
-                showLiveShortcut = onLiveClick != null,
-                onFilterSelected = { homeQuickFilter = it },
-                onLiveClick = { onLiveClick?.invoke() },
-                onOpenBrowseSheet = { showBrowseSheet = true },
+            val showFloatingCategoryPill by remember(homeListState) {
+                derivedStateOf {
+                    homeListState.firstVisibleItemIndex > 0 || homeListState.firstVisibleItemScrollOffset > 140
+                }
+            }
+            AnimatedVisibility(
+                visible = showFloatingCategoryPill,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = bottomNavOverlayPad + 14.dp),
-            )
+                enter = fadeIn(tween(180)) + slideInVertically(initialOffsetY = { it / 2 }),
+                exit = fadeOut(tween(140)) + slideOutVertically(targetOffsetY = { it / 2 }),
+            ) {
+                com.nuvio.app.features.home.components.HomeCategoryFloatingPill(
+                    activeFilter = homeQuickFilter,
+                    showLiveShortcut = onLiveClick != null,
+                    onFilterSelected = { homeQuickFilter = it },
+                    onLiveClick = { onLiveClick?.invoke() },
+                    onOpenBrowseSheet = { showBrowseSheet = true },
+                )
+            }
         }
 
         com.nuvio.app.features.home.components.HomeBrowseSheet(
