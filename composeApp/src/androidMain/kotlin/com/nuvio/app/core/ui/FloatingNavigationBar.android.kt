@@ -182,11 +182,62 @@ internal actual fun FloatingNavigationBar(
                 label = "search_orb_glow",
             )
 
+            val selectedAllIndex = items.indexOfFirst { it.selected }
+            val visualAllSelected = visualNavIndex(selectedAllIndex, items.size, isRtl)
+            val unifiedMotion = remember(items.size, isRtl) { JellyMotion(visualAllSelected, items.size) }
+            val currentAllItems by rememberUpdatedState(items)
+            val currentAllIsRtl by rememberUpdatedState(isRtl)
+            val isLightModeOuter = MaterialTheme.colorScheme.background.luminance() > 0.5f
+
+            unifiedMotion.configureMotion(
+                lensAnimationSpeed = lg.lensAnimationSpeed,
+                lensMovementSmoothness = lg.lensMovementSmoothness,
+                animationIntensity = if (appearance.animationsEnabled) lg.animationIntensity else 0f,
+            )
+            LaunchedEffect(visualAllSelected, items.size) {
+                unifiedMotion.select(visualAllSelected)
+            }
+            LaunchedEffect(unifiedMotion.running) {
+                if (!unifiedMotion.running) return@LaunchedEffect
+                var previous = withFrameNanos { it }
+                while (unifiedMotion.running) {
+                    withFrameNanos { now ->
+                        unifiedMotion.advance((now - previous) / 1_000_000_000.0)
+                        previous = now
+                    }
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .widthIn(max = maxBarWidth)
                     .fillMaxWidth()
                     .height(expandedTrackHeight)
+                    .onSizeChanged {
+                        unifiedMotion.resize(it.width / density.density, it.height / density.density, items.size)
+                    }
+                    .pointerInput(unifiedMotion, density, items.size, isRtl) {
+                        detectJellyTabGestures(unifiedMotion, density.density, { currentAllItems }, { currentAllIsRtl })
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        if (selectedAllIndex >= 0) {
+                            drawJellyPill(
+                                frame = unifiedMotion.frame,
+                                count = items.size,
+                                surfaceColor = selectedSurface,
+                                glowColor = accentColor.copy(alpha = accentColor.alpha * glowStrength),
+                                glassEnabled = useGlass,
+                                isLightMode = isLightModeOuter,
+                                lensIntensity = lg.activeLensIntensity,
+                                lensGlow = lg.activeLensGlow,
+                                edgeGlow = lg.edgeGlow,
+                                refraction = lg.refraction,
+                                glassStrength = lg.glassStrength,
+                                cornerRatio = lg.navbarCornerRadius,
+                            ) {}
+                        }
+                    }
                     .drawBehind {
                         val t = expandFractionState.value.coerceIn(0f, 1f)
                         val orbGlowStrength = searchOrbGlow * t
@@ -297,6 +348,7 @@ internal actual fun FloatingNavigationBar(
                             accentColor = accentColor,
                             selectedSurface = selectedSurface,
                             drawOwnGlass = false,
+                            suppressActivePill = true,
                         )
                         JellyFloatingBarPill(
                             items = listOf(detachedItem),
@@ -339,6 +391,7 @@ internal actual fun FloatingNavigationBar(
                             accentColor = accentColor,
                             selectedSurface = selectedSurface,
                             drawOwnGlass = false,
+                            suppressActivePill = true,
                         )
                     },
                 ) { measurables, constraints ->
@@ -415,6 +468,7 @@ internal actual fun FloatingNavigationBar(
                             accentColor = accentColor,
                             selectedSurface = selectedSurface,
                             drawOwnGlass = false,
+                            suppressActivePill = true,
                         )
                     },
                 ) { measurables, constraints ->
@@ -452,6 +506,7 @@ private fun JellyFloatingBarPill(
     accentColor: Color,
     selectedSurface: Color,
     drawOwnGlass: Boolean = true,
+    suppressActivePill: Boolean = false,
 ) {
     val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
     val lg = appearance.liquidGlass
@@ -572,7 +627,7 @@ private fun JellyFloatingBarPill(
                     ) {
                         Box(
                             Modifier.matchParentSize().drawWithContent {
-                                if (selectedIndex >= 0) {
+                                if (selectedIndex >= 0 && !suppressActivePill) {
                                     clipPath(
                                         jellyPillPath(
                                             frame = motion.frame,
@@ -602,7 +657,7 @@ private fun JellyFloatingBarPill(
                                 activeAccentColor = accentColor,
                             )
                         }
-                        if (selectedIndex >= 0) {
+                        if (selectedIndex >= 0 && !suppressActivePill) {
                             Box(
                                 Modifier.matchParentSize()
                                     .clearAndSetSemantics {}

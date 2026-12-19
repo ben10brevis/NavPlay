@@ -124,27 +124,6 @@ internal fun MainTabsDestination(
                     label = homeLabel,
                 ),
             )
-            if (appearance.navBarShowSearchTab) {
-                add(
-                    FloatingNavigationItem(
-                        selected = selectedTab == AppScreenTab.Search,
-                        onClick = { onTabSelected(AppScreenTab.Search) },
-                        drawable = Res.drawable.sidebar_search,
-                        label = searchLabel,
-                        isSearch = true,
-                    ),
-                )
-            }
-            if (appearance.navBarShowLibraryTab) {
-                add(
-                    FloatingNavigationItem(
-                        selected = selectedTab == AppScreenTab.Library,
-                        onClick = { onTabSelected(AppScreenTab.Library) },
-                        icon = Icons.Rounded.Bookmarks,
-                        label = libraryLabel,
-                    ),
-                )
-            }
             if (appearance.navBarShowDownloadsTab) {
                 add(
                     FloatingNavigationItem(
@@ -162,6 +141,16 @@ internal fun MainTabsDestination(
                         onClick = { onTabSelected(AppScreenTab.Live) },
                         icon = Icons.Rounded.LiveTv,
                         label = liveLabel,
+                    ),
+                )
+            }
+            if (appearance.navBarShowSearchTab) {
+                add(
+                    FloatingNavigationItem(
+                        selected = selectedTab == AppScreenTab.Search,
+                        onClick = { onTabSelected(AppScreenTab.Search) },
+                        drawable = Res.drawable.sidebar_search,
+                        label = searchLabel,
                     ),
                 )
             }
