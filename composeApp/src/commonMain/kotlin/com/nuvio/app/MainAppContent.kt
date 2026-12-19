@@ -1000,11 +1000,13 @@ internal fun MainAppContent(
             manualSelection: Boolean,
             startFromBeginning: Boolean,
             preferPartySourceMatch: Boolean = false,
+            downloadSelection: Boolean = false,
+            preferDownloaded: Boolean = false,
         ) {
             val targetResumePositionMs = if (startFromBeginning) 0L else (resumePositionMs ?: 0L)
             val targetResumeProgressFraction = if (startFromBeginning) null else resumeProgressFraction
 
-            if (!manualSelection) {
+            if (!manualSelection || preferDownloaded) {
                 val downloadedItem = DownloadsRepository.findPlayableDownload(
                     parentMetaId = parentMetaId,
                     seasonNumber = seasonNumber,
@@ -1075,6 +1077,7 @@ internal fun MainAppContent(
                     manualSelection = manualSelection,
                     preferPartySourceMatch = preferPartySourceMatch,
                     startFromBeginning = startFromBeginning,
+                    downloadSelection = downloadSelection,
                 ),
             )
             navController.navigate(
@@ -1240,8 +1243,9 @@ internal fun MainAppContent(
                     pauseDescription = pauseDescription,
                     resumePositionMs = resumePositionMs,
                     resumeProgressFraction = null,
-                    manualSelection = false,
+                    manualSelection = true,
                     startFromBeginning = false,
+                    preferDownloaded = true,
                 )
             }
 
@@ -1265,6 +1269,30 @@ internal fun MainAppContent(
                     resumeProgressFraction = null,
                     manualSelection = true,
                     startFromBeginning = false,
+                )
+            }
+
+        val onDownload: ContentPlayAction =
+            { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, resumePositionMs ->
+                launchPlaybackWithDownloadPreference(
+                    type = type,
+                    videoId = videoId,
+                    parentMetaId = parentMetaId,
+                    parentMetaType = parentMetaType,
+                    title = title,
+                    logo = logo,
+                    poster = poster,
+                    background = background,
+                    seasonNumber = seasonNumber,
+                    episodeNumber = episodeNumber,
+                    episodeTitle = episodeTitle,
+                    episodeThumbnail = episodeThumbnail,
+                    pauseDescription = pauseDescription,
+                    resumePositionMs = resumePositionMs,
+                    resumeProgressFraction = null,
+                    manualSelection = true,
+                    startFromBeginning = false,
+                    downloadSelection = true,
                 )
             }
 
@@ -1407,6 +1435,7 @@ internal fun MainAppContent(
                     resumeProgressFraction = item.resumeProgressFraction,
                     manualSelection = manualSelection,
                     startFromBeginning = startFromBeginning,
+                    preferDownloaded = true,
                 )
             }
         }
@@ -1424,12 +1453,12 @@ internal fun MainAppContent(
                     ),
                 )
             } else {
-                openContinueWatching(item, false, false)
+                openContinueWatching(item, true, false)
             }
         }
 
         val onContinueWatchingStartFromBeginning: (ContinueWatchingItem) -> Unit = { item ->
-            openContinueWatching(item, false, true)
+            openContinueWatching(item, true, true)
         }
 
         val onContinueWatchingPlayManually: (ContinueWatchingItem) -> Unit = { item ->
@@ -1626,6 +1655,24 @@ internal fun MainAppContent(
                                 onPosterClick = navController::openPreview,
                                 onPosterLongClick = { meta ->
                                     openPosterActions(PosterActionTarget(preview = meta))
+                                },
+                                onDownloadClick = { meta ->
+                                    onDownload(
+                                        meta.type,
+                                        meta.id,
+                                        meta.id,
+                                        meta.type,
+                                        meta.name,
+                                        meta.logo,
+                                        meta.poster,
+                                        meta.banner,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                    )
                                 },
                                 onLibraryPosterClick = { item ->
                                     navController.navigate(
@@ -1824,6 +1871,7 @@ internal fun MainAppContent(
                         navController = navController,
                         onPlay = onPlay,
                         onPlayManually = onPlayManually,
+                        onDownload = onDownload,
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = LocalNavAnimatedContentScope.current,
                     )
@@ -2167,6 +2215,28 @@ internal fun MainAppContent(
                                 },
                             ),
                             PosterZoomOverlayAction(
+                                icon = androidx.compose.material.icons.Icons.Rounded.Download,
+                                label = "Download",
+                                onSelected = {
+                                    onDownload(
+                                        preview.type,
+                                        preview.id,
+                                        preview.id,
+                                        preview.type,
+                                        preview.name,
+                                        preview.logo,
+                                        preview.poster,
+                                        preview.banner,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                    )
+                                },
+                            ),
+                            PosterZoomOverlayAction(
                                 icon = if (isWatched) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
                                 label = if (isWatched) {
                                     stringResource(Res.string.hero_mark_unwatched)
@@ -2446,7 +2516,7 @@ internal fun MainAppContent(
                 onAction = {
                     val item = resumePromptItem ?: return@NuvioFloatingPrompt
                     resumePromptItem = null
-                    openContinueWatching(item, false, false)
+                    openContinueWatching(item, true, false)
                 },
                 onDismiss = { resumePromptItem = null },
                 modifier = Modifier

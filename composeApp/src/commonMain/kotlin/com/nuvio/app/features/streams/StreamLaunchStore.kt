@@ -20,6 +20,8 @@ data class StreamLaunch(
     val manualSelection: Boolean = false,
     val preferPartySourceMatch: Boolean = false,
     val startFromBeginning: Boolean = false,
+    /** Opens the normal source list in download-only mode; selecting a stream never starts playback. */
+    val downloadSelection: Boolean = false,
 )
 
 object StreamLaunchStore {

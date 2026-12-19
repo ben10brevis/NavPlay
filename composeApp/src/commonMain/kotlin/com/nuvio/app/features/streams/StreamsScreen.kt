@@ -127,6 +127,8 @@ fun StreamsScreen(
     resumePositionMs: Long? = null,
     resumeProgressFraction: Float? = null,
     manualSelection: Boolean = false,
+    /** Shows the source picker for downloading; selecting a source opens Download Options instead of playback. */
+    downloadSelection: Boolean = false,
     startFromBeginning: Boolean = false,
     showLoadingScreen: Boolean = false,
     onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit = { _, _, _ -> },
@@ -385,7 +387,11 @@ fun StreamsScreen(
                     resumePositionMs = effectiveResumePositionMs,
                     resumeProgressFraction = effectiveResumeProgressFraction,
                     onStreamSelected = { stream, positionMs, progressFraction ->
-                        onStreamSelected(stream, positionMs, progressFraction)
+                        if (downloadSelection) {
+                            downloadChooserTarget = stream
+                        } else {
+                            onStreamSelected(stream, positionMs, progressFraction)
+                        }
                     },
                     onStreamLongPress = { stream -> streamActionsTarget = stream },
                     onRefresh = reloadStreams,
@@ -407,7 +413,11 @@ fun StreamsScreen(
                     resumePositionMs = effectiveResumePositionMs,
                     resumeProgressFraction = effectiveResumeProgressFraction,
                     onStreamSelected = { stream, positionMs, progressFraction ->
-                        onStreamSelected(stream, positionMs, progressFraction)
+                        if (downloadSelection) {
+                            downloadChooserTarget = stream
+                        } else {
+                            onStreamSelected(stream, positionMs, progressFraction)
+                        }
                     },
                     onStreamLongPress = { stream -> streamActionsTarget = stream },
                     onRefresh = reloadStreams,

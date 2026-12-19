@@ -134,6 +134,7 @@ fun HomeScreen(
     onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    onDownloadClick: ((MetaPreview) -> Unit)? = null,
     onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
@@ -1122,6 +1123,7 @@ fun HomeScreen(
                                     libraryItemsState.items.any { it.id == item.id && it.type.equals(item.type, ignoreCase = true) }
                                 },
                                 onItemClick = onPosterClick,
+                                onDownloadClick = onDownloadClick,
                                 onAddClick = { item ->
                                     val wasSaved = com.nuvio.app.features.library.LibraryRepository.isSaved(item.id, item.type)
                                     val libItem = com.nuvio.app.features.library.LibraryItem(
