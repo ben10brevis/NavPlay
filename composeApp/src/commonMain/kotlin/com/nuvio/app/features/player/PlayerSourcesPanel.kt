@@ -8,12 +8,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamsUiState
+import com.nuvio.app.features.streams.StreamSearchAndLanguageBar
+import com.nuvio.app.features.streams.StreamSearchAndLanguageMatcher
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.compose_player_episode_code_full
@@ -37,6 +43,26 @@ fun PlayerSourcesPanel(
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
+    var sourceSearchQuery by remember(contentTitle, currentSeason, currentEpisode) { mutableStateOf("") }
+    var sourceLanguage by remember(contentTitle, currentSeason, currentEpisode) { mutableStateOf<String?>(null) }
+    val sourceGroups = remember(streamsUiState, sourceSearchQuery, sourceLanguage) {
+        streamsUiState.copy(searchQuery = "", selectedLanguage = null).filteredGroups.mapNotNull { group ->
+            val matching = StreamSearchAndLanguageMatcher.filterAndSortStreams(
+                streams = group.streams,
+                searchQuery = sourceSearchQuery,
+                selectedLanguage = sourceLanguage,
+            )
+            if (matching.isEmpty() && !group.isLoading) null else group.copy(streams = matching)
+        }
+    }
+    val visibleStreamsState = remember(streamsUiState, sourceGroups) {
+        streamsUiState.copy(
+            groups = sourceGroups,
+            selectedFilter = null,
+            searchQuery = "",
+            selectedLanguage = null,
+        )
+    }
     val contentLabel = if (currentSeason != null && currentEpisode != null) {
         buildString {
             append(stringResource(Res.string.compose_player_episode_code_full, currentSeason, currentEpisode))
@@ -86,10 +112,19 @@ fun PlayerSourcesPanel(
                 onRefresh = onReload,
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
+
+            StreamSearchAndLanguageBar(
+                searchQuery = sourceSearchQuery,
+                selectedLanguage = sourceLanguage,
+                onSearchQueryChange = { sourceSearchQuery = it },
+                onLanguageSelected = { sourceLanguage = it },
+            )
+
+            Spacer(Modifier.height(10.dp))
 
             PlayerStreamList(
-                streamsUiState = streamsUiState,
+                streamsUiState = visibleStreamsState,
                 onStreamSelected = onStreamSelected,
                 modifier = Modifier.weight(1f),
                 currentStream = currentStream,
