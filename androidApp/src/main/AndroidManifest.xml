@@ -45,6 +45,7 @@
             android:exported="true"
             android:name="com.nuvio.app.MainActivity"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.Nuvio.Splash" />

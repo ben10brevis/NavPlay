@@ -1,4 +1,5 @@
 package com.nuvio.app.features.search
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -319,6 +320,7 @@ fun SearchScreen(
         val isImeVisible = WindowInsets.ime.getBottom(density) > 0
 
         CompositionLocalProvider(LocalNavPlayHazeState provides searchHazeState) {
+            Box(modifier = Modifier.fillMaxSize()) {
             NuvioScreen(
                 horizontalPadding = 0.dp,
                 listState = listState,
@@ -472,6 +474,18 @@ fun SearchScreen(
                 }
             }
             }
+            com.nuvio.app.core.ui.glass.LiquidKeyboardAccessoryBar(
+                visible = isImeVisible,
+                showClear = query.isNotEmpty(),
+                onClear = { query = "" },
+                onDone = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                },
+                modifier = Modifier.align(Alignment.BottomCenter),
+                hazeState = searchHazeState,
+            )
+            }
             // Keyboard-friendly single search bar architecture (no duplicate floating IME field)
         }
     }
@@ -569,7 +583,7 @@ private fun SearchRecentSection(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .clickable(onClick = onClearAll)
+                        .liquidTouch(onClick = onClearAll)
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
@@ -584,7 +598,7 @@ private fun SearchRecentSection(
                         .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.94f, maxTiltDegrees = 1.2f)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.10f))
-                        .clickable { onSearchPress(recentQuery) }
+                        .liquidTouch{ onSearchPress(recentQuery) }
                         .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -605,7 +619,7 @@ private fun SearchRecentSection(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                         modifier = Modifier
                             .size(14.dp)
-                            .clickable { onRemoveSearch(recentQuery) },
+                            .liquidTouch{ onRemoveSearch(recentQuery) },
                     )
                 }
             }
@@ -651,7 +665,7 @@ private fun SearchTrendingSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onTrendingPress(item.name) }
+                        .liquidTouch{ onTrendingPress(item.name) }
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -723,7 +737,7 @@ internal fun SearchRecentRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onSearchPress)
+            .liquidTouch(onClick = onSearchPress)
             .padding(vertical = 2.dp)
             .background(
                 color = MaterialTheme.colorScheme.background,
