@@ -207,7 +207,7 @@ object PlayerSettingsRepository {
     private var vodCacheEnabled = false
     private var vodCacheSizeMode = VodCacheSizeMode.AUTO
     private var vodCacheSizeMb = VodCacheSizing.DEFAULT_SIZE_MB
-    private var streamAutoPlayMode = StreamAutoPlayMode.FIRST_STREAM
+    private var streamAutoPlayMode = StreamAutoPlayMode.MANUAL
     private var streamAutoPlayPreferredQuality = StreamAutoPlayQuality.AUTO
     private var streamAutoPlaySource = StreamAutoPlaySource.ALL_SOURCES
     private var streamAutoPlaySelectedAddons: Set<String> = emptySet()
