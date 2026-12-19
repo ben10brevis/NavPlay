@@ -1001,11 +1001,12 @@ internal fun MainAppContent(
             startFromBeginning: Boolean,
             preferPartySourceMatch: Boolean = false,
             downloadSelection: Boolean = false,
+            preferDownloaded: Boolean = false,
         ) {
             val targetResumePositionMs = if (startFromBeginning) 0L else (resumePositionMs ?: 0L)
             val targetResumeProgressFraction = if (startFromBeginning) null else resumeProgressFraction
 
-            if (!manualSelection) {
+            if (!manualSelection || preferDownloaded) {
                 val downloadedItem = DownloadsRepository.findPlayableDownload(
                     parentMetaId = parentMetaId,
                     seasonNumber = seasonNumber,
@@ -1244,6 +1245,7 @@ internal fun MainAppContent(
                     resumeProgressFraction = null,
                     manualSelection = true,
                     startFromBeginning = false,
+                    preferDownloaded = true,
                 )
             }
 
