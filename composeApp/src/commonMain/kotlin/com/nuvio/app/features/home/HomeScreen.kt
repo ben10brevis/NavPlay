@@ -1123,7 +1123,7 @@ fun HomeScreen(
                                     libraryItemsState.items.any { it.id == item.id && it.type.equals(item.type, ignoreCase = true) }
                                 },
                                 onItemClick = onPosterClick,
-                        onDownloadClick = onDownloadClick,
+                                onDownloadClick = onDownloadClick,
                                 onAddClick = { item ->
                                     val wasSaved = com.nuvio.app.features.library.LibraryRepository.isSaved(item.id, item.type)
                                     val libItem = com.nuvio.app.features.library.LibraryItem(
