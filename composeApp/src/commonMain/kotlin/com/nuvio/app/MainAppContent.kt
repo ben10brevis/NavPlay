@@ -2516,7 +2516,7 @@ internal fun MainAppContent(
                 onAction = {
                     val item = resumePromptItem ?: return@NuvioFloatingPrompt
                     resumePromptItem = null
-                    openContinueWatching(item, false, false)
+                    openContinueWatching(item, true, false)
                 },
                 onDismiss = { resumePromptItem = null },
                 modifier = Modifier
