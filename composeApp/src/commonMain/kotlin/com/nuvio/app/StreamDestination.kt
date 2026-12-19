@@ -311,7 +311,7 @@ internal fun StreamDestination(
         )
     }
 
-    val effectiveManualSelection = launch.manualSelection || launch.preferPartySourceMatch
+    val effectiveManualSelection = launch.manualSelection || launch.preferPartySourceMatch || launch.downloadSelection
     val waitingForPartySourceMatch = launch.preferPartySourceMatch && !partySourceFallbackManual && !partySourceMatchHandled
 
     var reuseHandled by rememberSaveable(launch.videoId, effectiveVideoId) { mutableStateOf(false) }
@@ -1141,6 +1141,7 @@ internal fun StreamDestination(
                 resumePositionMs = launch.resumePositionMs,
                 resumeProgressFraction = launch.resumeProgressFraction,
                 manualSelection = effectiveManualSelection,
+                downloadSelection = launch.downloadSelection,
                 startFromBeginning = launch.startFromBeginning,
                 onStreamSelected = { stream, resolvedResumePositionMs, resolvedResumeProgressFraction ->
                     openSelectedStream(
