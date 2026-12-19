@@ -124,59 +124,48 @@ internal fun DrawScope.drawJellyPill(
         return
     }
 
-    // 1. Soft optical aura around the illuminated active lens
-    if (lensGlow > 0.01f && glowColor.alpha > 0.01f) {
-        val auraAlpha = (0.24f * lensGlow * (0.6f + 0.4f * lensIntensity)).coerceIn(0f, 0.38f)
+    // 1. Subtle clear-water specular aura around the floating water droplet
+    if (lensGlow > 0.01f) {
+        val auraAlpha = (0.16f * lensGlow * (0.6f + 0.4f * lensIntensity)).coerceIn(0f, 0.24f)
         drawRoundRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    glowColor.copy(alpha = auraAlpha),
-                    glowColor.copy(alpha = auraAlpha * 0.35f),
+                    Color.White.copy(alpha = auraAlpha),
+                    Color.White.copy(alpha = auraAlpha * 0.28f),
                     Color.Transparent,
                 ),
                 center = lensRect.center,
                 radius = (lensRect.width * 0.85f).coerceAtLeast(1f),
             ),
-            topLeft = Offset(lensRect.left - 18.dp.toPx(), lensRect.top - 12.dp.toPx()),
-            size = Size(lensRect.width + 36.dp.toPx(), lensRect.height + 24.dp.toPx()),
-            cornerRadius = CornerRadius(r + 12.dp.toPx(), r + 12.dp.toPx()),
+            topLeft = Offset(lensRect.left - 16.dp.toPx(), lensRect.top - 10.dp.toPx()),
+            size = Size(lensRect.width + 32.dp.toPx(), lensRect.height + 20.dp.toPx()),
+            cornerRadius = CornerRadius(r + 10.dp.toPx(), r + 10.dp.toPx()),
         )
     }
 
-    // 2. Luminous iOS 27 electric-blue active glass capsule + active icon & label content
+    // 2. Clear optical water droplet body (transparent glass dome, NO opaque blue fill)
     clipPath(lensPath) {
-        val accentBase = if (glowColor.alpha > 0.01f) glowColor else Color(0xFF2F80FF)
         val li = lensIntensity.coerceIn(0f, 1f)
         val topFill = if (isLightMode) {
-            accentBase.copy(alpha = (0.92f * li).coerceIn(0.04f, 0.96f))
+            Color.White.copy(alpha = (0.44f * li).coerceIn(0.10f, 0.56f))
         } else {
-            accentBase.copy(alpha = (0.88f * li).coerceIn(0.04f, 0.94f))
+            Color.White.copy(alpha = (0.22f * li).coerceIn(0.06f, 0.28f))
         }
         val midFill = if (isLightMode) {
-            accentBase.copy(alpha = (0.80f * li).coerceIn(0.03f, 0.88f))
+            Color.White.copy(alpha = (0.20f * li).coerceIn(0.04f, 0.30f))
         } else {
-            Color(
-                red = (accentBase.red * 0.72f).coerceIn(0f, 1f),
-                green = (accentBase.green * 0.74f).coerceIn(0f, 1f),
-                blue = (accentBase.blue * 0.94f).coerceIn(0f, 1f),
-                alpha = (0.76f * li).coerceIn(0.03f, 0.86f),
-            )
+            Color.White.copy(alpha = (0.05f * li).coerceIn(0.02f, 0.10f))
         }
         val bottomFill = if (isLightMode) {
-            Color(0xFF1D4ED8).copy(alpha = (0.86f * li).coerceIn(0.04f, 0.92f))
+            Color.White.copy(alpha = (0.34f * li).coerceIn(0.08f, 0.42f))
         } else {
-            Color(
-                red = (accentBase.red * 0.56f).coerceIn(0f, 1f),
-                green = (accentBase.green * 0.62f).coerceIn(0f, 1f),
-                blue = (accentBase.blue * 0.96f).coerceIn(0f, 1f),
-                alpha = (0.82f * li).coerceIn(0.04f, 0.90f),
-            )
+            Color.White.copy(alpha = (0.14f * li).coerceIn(0.04f, 0.20f))
         }
 
         drawRect(
             brush = Brush.verticalGradient(
                 0f to topFill,
-                0.50f to midFill,
+                0.52f to midFill,
                 1f to bottomFill,
                 startY = lensRect.top,
                 endY = lensRect.bottom,
@@ -185,17 +174,17 @@ internal fun DrawScope.drawJellyPill(
             size = lensRect.size,
         )
 
-        // Inner radial luminescence behind active item (shifts subtly with travelSpeed)
-        val lightShiftX = lensRect.width * 0.16f * frame.travelSpeed
+        // Inner radial water caustic behind active item (shifts subtly with travelSpeed)
+        val lightShiftX = lensRect.width * 0.18f * frame.travelSpeed
         val innerCenter = Offset(
             x = lensRect.center.x + lightShiftX,
-            y = lensRect.center.y - lensRect.height * 0.18f,
+            y = lensRect.center.y - lensRect.height * 0.22f,
         )
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = (0.34f * lensIntensity * (0.5f + 0.5f * glassStrength)).coerceIn(0f, 0.44f)),
-                    Color(0xFF7DD3FC).copy(alpha = (0.20f * lensGlow).coerceIn(0f, 0.30f)),
+                    Color.White.copy(alpha = (0.38f * lensIntensity * (0.5f + 0.5f * glassStrength)).coerceIn(0f, 0.46f)),
+                    Color.White.copy(alpha = (0.12f * lensGlow).coerceIn(0f, 0.18f)),
                     Color.Transparent,
                 ),
                 center = innerCenter,
@@ -205,16 +194,16 @@ internal fun DrawScope.drawJellyPill(
             size = lensRect.size,
         )
 
-        // Crisp optical top-arc specular reflection inside the pill
+        // Crisp optical top-arc specular reflection inside the water droplet
         if (glassStrength > 0.05f) {
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = (0.36f * lensIntensity * glassStrength).coerceIn(0f, 0.42f)),
+                        Color.White.copy(alpha = (0.42f * lensIntensity * glassStrength).coerceIn(0f, 0.48f)),
                         Color.Transparent,
                     ),
                     startY = lensRect.top,
-                    endY = lensRect.top + lensRect.height * 0.38f,
+                    endY = lensRect.top + lensRect.height * 0.36f,
                 ),
                 topLeft = lensRect.topLeft,
                 size = lensRect.size,

@@ -92,7 +92,7 @@ internal actual fun FloatingNavigationBar(
         label = "nav_glow_strength",
     )
     val tokens = MaterialTheme.nuvio
-    val accentColor = lg.resolvedNavbarAccentColor(com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue)
+    val accentColor = lg.resolvedNavbarAccentColor(Color.White)
     val isLightSurface = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val selectedSurface = if (isLightSurface) {
         Color.Black.copy(alpha = 0.08f)
