@@ -198,41 +198,56 @@ fun Modifier.liquidTouch(
             val center = if (hasTouchPoint) touchPoint else Offset(size.width * 0.5f, size.height * 0.5f)
             val maxDim = hypot(size.width, size.height).coerceAtLeast(1f)
 
-            // 1. Soft radial accent glow blooming from touch point + subtle outer glow wash
+            // 1. Clear optical water droplet sheen blooming from touch point
             if (glowAlpha > 0.01f) {
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
                             Color.White.copy(alpha = 0.24f * glowAlpha),
-                            accent.copy(alpha = 0.22f * glowAlpha),
-                            secondaryAccent.copy(alpha = 0.10f * glowAlpha),
+                            Color.White.copy(alpha = 0.08f * glowAlpha),
                             Color.Transparent,
                         ),
                         center = center,
-                        radius = maxDim * 0.75f,
+                        radius = maxDim * 0.72f,
                     ),
                 )
             }
 
-            // 2. Expanding cyan-to-violet wave that fades out over 450ms
+            // 2. Double concentric clear water caustic ripples fading out over 450ms
             val wp = waveProgress.value
             if (wp < 0.995f) {
-                val waveRadius = (maxDim * 0.12f + maxDim * 0.95f * wp).coerceAtLeast(1f)
-                val waveFade = (1f - wp) * (1f - wp)
+                val r1 = (maxDim * 0.08f + maxDim * 0.92f * wp).coerceAtLeast(1f)
+                val fade1 = (1f - wp) * (1f - wp)
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.58f * fade1),
+                    radius = r1,
+                    center = center,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2.2f - 1.2f * wp).coerceAtLeast(0.8f).dp.toPx()),
+                )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.Transparent,
-                            accent.copy(alpha = 0.36f * waveFade),
-                            secondaryAccent.copy(alpha = 0.28f * waveFade),
+                            Color.White.copy(alpha = 0.16f * fade1),
                             Color.Transparent,
                         ),
                         center = center,
-                        radius = waveRadius,
+                        radius = r1,
                     ),
-                    radius = waveRadius,
+                    radius = r1,
                     center = center,
                 )
+
+                val wp2 = ((wp - 0.14f) / 0.86f).coerceIn(0f, 1f)
+                if (wp2 > 0.01f && wp2 < 0.99f) {
+                    val r2 = (maxDim * 0.06f + maxDim * 0.82f * wp2).coerceAtLeast(1f)
+                    val fade2 = (1f - wp2) * (1f - wp2)
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.36f * fade2),
+                        radius = r2,
+                        center = center,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1.dp.toPx()),
+                    )
+                }
             }
         }
         .then(clickModifier)

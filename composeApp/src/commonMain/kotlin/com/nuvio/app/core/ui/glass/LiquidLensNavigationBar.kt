@@ -330,7 +330,15 @@ fun LiquidLensNavigationBar(
                         }
                         .shadow(elevation = 14.dp, shape = lensShape, ambientColor = Color.Black, spotColor = Color.Black)
                         .clip(lensShape)
-                        .background(LiquidTokens.Colors.LensBodyDark)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.26f),
+                                    Color.White.copy(alpha = 0.08f),
+                                    Color.White.copy(alpha = 0.14f),
+                                ),
+                            ),
+                        )
                         .drawWithContent {
                             drawContent()
                             val r = size.height * 0.5f

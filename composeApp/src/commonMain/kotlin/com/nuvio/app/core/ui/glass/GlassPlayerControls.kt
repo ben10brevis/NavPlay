@@ -46,14 +46,14 @@ fun GlassPlayerControls(
         NavPlayButtonSize.LARGE -> 56.dp
     }
 
-    // Clear transparent Liquid Glass for media player (blur = 0 to keep video crisp)
+    // Clear water Liquid Glass for media player (blur = 0 to keep video crisp)
     GlassSurface(
         modifier = modifier.liquidGlassInteractive(maxOffsetDp = 4f, pressScale = 0.97f, maxTiltDegrees = 1.5f),
         hazeState = null,
         useBackdropBlur = false,
         shape = RoundedCornerShape(36.dp),
-        tintColor = Color(0xFF071122),
-        tintAlpha = appearance.playerGlassOpacity.coerceIn(0.18f, 0.44f),
+        tintColor = Color.White,
+        tintAlpha = appearance.playerGlassOpacity.coerceIn(0.10f, 0.24f),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     ) {
         Row(

@@ -301,14 +301,15 @@ fun LiquidGlassSlider(
                     }
                     val thumbCenterY = size.height * 0.5f
 
-                    // Smooth active track
+                    // Clear water meniscus active track + specular shimmer
                     if (activeWidth > 1f) {
+                        val waterStart = if (isDark) Color.White.copy(alpha = 0.34f) else accent.copy(alpha = 0.45f)
+                        val waterEnd = if (isDark) Color.White.copy(alpha = 0.78f) else Color.White.copy(alpha = 0.90f)
                         drawRoundRect(
                             brush = Brush.horizontalGradient(
-                                colors = listOf(
-                                    accent.copy(alpha = 0.88f),
-                                    accentStrong.copy(alpha = 0.96f),
-                                ),
+                                colors = listOf(waterStart, waterEnd),
+                                startX = visualStart,
+                                endX = visualStart + activeWidth,
                             ),
                             topLeft = Offset(visualStart, trackTop),
                             size = Size(activeWidth, trackHeight),
@@ -316,12 +317,12 @@ fun LiquidGlassSlider(
                         )
                     }
 
-                    // Active thumb halo glow on touch
+                    // Clear water specular halo glow on touch
                     if (highlightBoost > 0.01f) {
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    accentStrong.copy(alpha = 0.34f * highlightBoost),
+                                    Color.White.copy(alpha = 0.38f * highlightBoost),
                                     Color.Transparent,
                                 ),
                                 center = Offset(thumbCenterX, thumbCenterY),
