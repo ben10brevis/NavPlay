@@ -840,20 +840,20 @@ fun OttSettingsRow(
                     if (!badgeText.isNullOrBlank()) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(NavPlayOttColors.BrandBlue.copy(alpha = 0.18f))
+                                .clip(CircleShape)
+                                .background(com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue.copy(alpha = 0.18f))
                                 .border(
-                                    0.5.dp,
-                                    NavPlayOttColors.BrandBlue.copy(alpha = 0.45f),
-                                    RoundedCornerShape(4.dp),
+                                    0.75.dp,
+                                    com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue.copy(alpha = 0.48f),
+                                    CircleShape,
                                 )
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
                         ) {
                             Text(
                                 text = badgeText,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = NavPlayOttColors.BrandCyan,
+                                color = com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentCyan,
                                 maxLines = 1,
                             )
                         }

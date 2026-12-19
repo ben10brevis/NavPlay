@@ -283,16 +283,9 @@ internal fun NavPlayMobileHomeHeader(
                     .weight(1f)
                     .height(44.dp)
                     .clip(pillShape)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                Color(0xFF11234A),
-                                Color(0xFF21184A),
-                            ),
-                        ),
-                    )
+                    .background(Color.White.copy(alpha = 0.08f))
                     .border(
-                        BorderStroke(1.2.dp, NavPlayOttColors.BrandGlowGradient),
+                        BorderStroke(0.95.dp, Color.White.copy(alpha = 0.24f)),
                         pillShape,
                     ),
                 horizontalArrangement = Arrangement.Center,
@@ -322,16 +315,9 @@ internal fun NavPlayMobileHomeHeader(
                     .weight(1f)
                     .height(44.dp)
                     .clip(pillShape)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                Color(0xFF26123C),
-                                Color(0xFF122346),
-                            ),
-                        ),
-                    )
+                    .background(Color.White.copy(alpha = 0.06f))
                     .border(
-                        BorderStroke(0.9.dp, Color.White.copy(alpha = 0.14f)),
+                        BorderStroke(0.85.dp, Color.White.copy(alpha = 0.16f)),
                         pillShape,
                     )
                     .liquidTouch(enabled = (onLiveClick ?: onSearchClick) != null) {

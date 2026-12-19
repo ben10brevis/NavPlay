@@ -595,10 +595,10 @@ private fun LiquidGlassInteractivePreview(
 
     val previewItems = listOf(
         FloatingNavigationItem("Home", selectedTab == 0, { selectedTab = 0 }, icon = Icons.Filled.Home),
-        FloatingNavigationItem("Search", selectedTab == 1, { selectedTab = 1 }, icon = Icons.Rounded.Search, isSearch = true),
-        FloatingNavigationItem("Library", selectedTab == 2, { selectedTab = 2 }, icon = Icons.Rounded.Bookmarks),
-        FloatingNavigationItem("Downloads", selectedTab == 3, { selectedTab = 3 }, icon = Icons.Rounded.Download),
-        FloatingNavigationItem("Live", selectedTab == 4, { selectedTab = 4 }, icon = Icons.Rounded.LiveTv),
+        FloatingNavigationItem("Downloads", selectedTab == 1, { selectedTab = 1 }, icon = Icons.Rounded.Download),
+        FloatingNavigationItem("Live", selectedTab == 2, { selectedTab = 2 }, icon = Icons.Rounded.LiveTv),
+        FloatingNavigationItem("Search", selectedTab == 3, { selectedTab = 3 }, icon = Icons.Rounded.Search),
+        FloatingNavigationItem("My Space", selectedTab == 4, { selectedTab = 4 }, icon = Icons.Rounded.AutoAwesome),
     )
 
     Column(

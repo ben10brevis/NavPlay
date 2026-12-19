@@ -302,6 +302,11 @@ internal fun LazyListScope.settingsRootContent(
     }
 
     settingsFooterContent(isTablet = isTablet)
+    if (!isTablet) {
+        item(key = "myspace_bottom_nav_spacer") {
+            androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(104.dp))
+        }
+    }
 }
 
 @Composable
@@ -342,8 +347,7 @@ private fun MySpaceTopHeaderSection(
     val authState by AuthRepository.state.collectAsStateWithLifecycle()
     val activeProfile = profileState.activeProfile ?: profileState.profiles.firstOrNull()
 
-    Box(modifier = Modifier.fillMaxWidth()) {
-        OttCosmicHeaderWash(height = 280.dp)
+        Box(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -440,9 +444,9 @@ private fun MySpaceTopHeaderSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xD9141826))
-                    .border(BorderStroke(0.75.dp, Color.White.copy(alpha = 0.10f)), RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .border(BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)), RoundedCornerShape(24.dp))
                     .liquidTouch(onClick = onAccountClick)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -468,12 +472,23 @@ private fun MySpaceTopHeaderSection(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                OttPrimaryButton(
-                    text = if (authState is AuthState.Authenticated && !(authState as AuthState.Authenticated).isAnonymous) "Manage" else "Sign In",
-                    useBrandAccent = true,
-                    height = 36.dp,
-                    onClick = onAccountClick,
-                )
+                Box(
+                    modifier = Modifier
+                        .height(36.dp)
+                        .clip(CircleShape)
+                        .background(com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue.copy(alpha = 0.24f))
+                        .border(0.85.dp, com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue.copy(alpha = 0.65f), CircleShape)
+                        .liquidTouch(onClick = onAccountClick)
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (authState is AuthState.Authenticated && !(authState as AuthState.Authenticated).isAnonymous) "Manage" else "Sign In",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                }
             }
 
             // Profiles horizontal row matching reference t_53s.png!
@@ -492,9 +507,11 @@ private fun MySpaceTopHeaderSection(
                     if (onSwitchProfileClick != null) {
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.07f))
+                                .border(0.75.dp, Color.White.copy(alpha = 0.14f), CircleShape)
                                 .liquidTouch(onClick = onSwitchProfileClick)
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
@@ -674,14 +691,14 @@ private fun MySpaceQuickCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(22.dp)
     Row(
         modifier = modifier
             .clip(shape)
-            .background(Brush.horizontalGradient(gradient))
-            .border(0.75.dp, Color.White.copy(alpha = 0.09f), shape)
+            .background(Color.White.copy(alpha = 0.06f))
+            .border(0.75.dp, Color.White.copy(alpha = 0.14f), shape)
             .liquidTouch(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

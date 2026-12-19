@@ -245,6 +245,8 @@ internal actual fun FloatingNavigationBar(
                                 detachedGapPx = maxSplitGapPx * t,
                                 detachedWidthPx = detachedW,
                                 isRtl = isRtl,
+                                topInsetPx = topInset,
+                                sideInsetPx = sideInset,
                             ) {}
                         }
                     }
@@ -657,7 +659,7 @@ private fun JellyFloatingBarPill(
                             JellyTabRow(
                                 items = items,
                                 labelHeight = labelHeight,
-                                labelFraction = 1f,
+                                labelFraction = labelFractionProvider(),
                                 motion = motion,
                                 active = false,
                                 iconSize = iconSize,

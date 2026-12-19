@@ -97,6 +97,9 @@ internal fun MainTabsDestination(
         }
         val tabsRouteActive = rootRouteActive
         val navBarScrollState = rememberNuvioNavBarScrollState()
+        androidx.compose.runtime.LaunchedEffect(selectedTab) {
+            navBarScrollState.expand()
+        }
         val navBarHazeState = rememberHazeState()
         val appearance = LocalAppearanceSettings.current
         val navBarStyleSetting by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()

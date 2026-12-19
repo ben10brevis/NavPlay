@@ -54,24 +54,28 @@ internal fun DrawScope.jellyPillRect(
     detachedGapPx: Float = 0f,
     detachedWidthPx: Float = 0f,
     isRtl: Boolean = false,
+    topInsetPx: Float = 0f,
+    sideInsetPx: Float = 0f,
 ): Rect {
     val safeCount = count.coerceAtLeast(1)
     val inset = 4.dp.toPx()
-    val itemHeight = (size.height - 2f * inset).coerceAtLeast(1f)
+    val availHeight = (size.height - topInsetPx).coerceAtLeast(1f)
+    val availWidth = (size.width - sideInsetPx * 2f).coerceAtLeast(1f)
+    val itemHeight = (availHeight - 2f * inset).coerceAtLeast(1f)
     val halfHeight = (itemHeight * frame.pillScaleY * 0.5f + verticalOutsetDp.dp.toPx()).coerceAtLeast(1f)
-    val centerY = size.height * 0.5f
+    val centerY = topInsetPx + availHeight * 0.5f
 
     if (detachedWidthPx > 1f && safeCount >= 2) {
         val mainCount = safeCount - 1
-        val mainW = (size.width - detachedWidthPx - detachedGapPx).coerceAtLeast(1f)
+        val mainW = (availWidth - detachedWidthPx - detachedGapPx).coerceAtLeast(1f)
         val mainTabW = ((mainW - 2f * inset) / mainCount).coerceAtLeast(1f)
 
         fun slotCenter(slot: Int): Float = if (!isRtl) {
-            if (slot < mainCount) inset + (slot + 0.5f) * mainTabW
-            else size.width - detachedWidthPx * 0.5f
+            if (slot < mainCount) sideInsetPx + inset + (slot + 0.5f) * mainTabW
+            else (size.width - sideInsetPx) - detachedWidthPx * 0.5f
         } else {
-            if (slot == 0) detachedWidthPx * 0.5f
-            else detachedWidthPx + detachedGapPx + inset + ((slot - 1) + 0.5f) * mainTabW
+            if (slot == 0) sideInsetPx + detachedWidthPx * 0.5f
+            else sideInsetPx + detachedWidthPx + detachedGapPx + inset + ((slot - 1) + 0.5f) * mainTabW
         }
 
         fun slotHalfWidth(slot: Int): Float = if (!isRtl) {
@@ -99,8 +103,8 @@ internal fun DrawScope.jellyPillRect(
         )
     }
 
-    val tabWidth = ((size.width - 2f * inset) / safeCount).coerceAtLeast(1f)
-    val centerX = inset + (frame.position + 0.5f) * tabWidth
+    val tabWidth = ((availWidth - 2f * inset) / safeCount).coerceAtLeast(1f)
+    val centerX = sideInsetPx + inset + (frame.position + 0.5f) * tabWidth
     val halfWidth = (tabWidth * frame.pillScaleX * 0.5f + 2.dp.toPx()).coerceAtLeast(1f)
     return Rect(
         left = centerX - halfWidth,
@@ -118,8 +122,10 @@ internal fun DrawScope.jellyPillPath(
     detachedGapPx: Float = 0f,
     detachedWidthPx: Float = 0f,
     isRtl: Boolean = false,
+    topInsetPx: Float = 0f,
+    sideInsetPx: Float = 0f,
 ): Path {
-    val rect = jellyPillRect(frame, count, verticalOutsetDp, detachedGapPx, detachedWidthPx, isRtl)
+    val rect = jellyPillRect(frame, count, verticalOutsetDp, detachedGapPx, detachedWidthPx, isRtl, topInsetPx, sideInsetPx)
     val maxR = min(rect.width, rect.height) * 0.5f
     val minR = min(10.dp.toPx(), maxR)
     val r = minR + (maxR - minR) * cornerRatio.coerceIn(0f, 1f)
@@ -152,11 +158,13 @@ internal fun DrawScope.drawJellyPill(
     detachedGapPx: Float = 0f,
     detachedWidthPx: Float = 0f,
     isRtl: Boolean = false,
+    topInsetPx: Float = 0f,
+    sideInsetPx: Float = 0f,
     content: () -> Unit,
 ) {
     val verticalOutset = jellyLensVerticalOutsetDp(frame, glassEnabled, lensIntensity)
-    val lensRect = jellyPillRect(frame, count, verticalOutset, detachedGapPx, detachedWidthPx, isRtl)
-    val lensPath = jellyPillPath(frame, count, cornerRatio, verticalOutset, detachedGapPx, detachedWidthPx, isRtl)
+    val lensRect = jellyPillRect(frame, count, verticalOutset, detachedGapPx, detachedWidthPx, isRtl, topInsetPx, sideInsetPx)
+    val lensPath = jellyPillPath(frame, count, cornerRatio, verticalOutset, detachedGapPx, detachedWidthPx, isRtl, topInsetPx, sideInsetPx)
     val maxR = min(lensRect.width, lensRect.height) * 0.5f
     val minR = min(10.dp.toPx(), maxR)
     val r = minR + (maxR - minR) * cornerRatio.coerceIn(0f, 1f)
