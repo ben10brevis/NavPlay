@@ -111,6 +111,36 @@ class JellyMotionTest {
         settle(motion)
     }
 
+    @Test
+    fun `overdamped spring remains finite and converges to its target`() {
+        val spring = JellySpring(value = 0.0, stiffness = 240.0, dampingRatio = 1.2)
+        spring.velocity = 12.0
+
+        repeat(600) {
+            spring.advance(target = 1.0, seconds = 1.0 / 60.0)
+            assertTrue(spring.value.isFinite(), "value became non-finite at frame $it")
+            assertTrue(spring.velocity.isFinite(), "velocity became non-finite at frame $it")
+        }
+
+        assertEquals(1.0, spring.value, 0.0001)
+        assertEquals(0.0, spring.velocity, 0.0001)
+    }
+
+    @Test
+    fun `critical damping remains stable near the critical boundary`() {
+        val spring = JellySpring(value = -2.0, stiffness = 320.0, dampingRatio = 1.0 + 1e-7)
+        spring.velocity = 18.0
+
+        repeat(360) {
+            spring.advance(target = 0.5, seconds = 1.0 / 120.0)
+            assertTrue(spring.value.isFinite())
+            assertTrue(spring.velocity.isFinite())
+        }
+
+        assertEquals(0.5, spring.value, 0.0001)
+        assertEquals(0.0, spring.velocity, 0.0001)
+    }
+
     private fun settle(motion: JellyMotion) {
         repeat(240) { motion.advance(1.0 / 60) }
         assertFalse(motion.running)

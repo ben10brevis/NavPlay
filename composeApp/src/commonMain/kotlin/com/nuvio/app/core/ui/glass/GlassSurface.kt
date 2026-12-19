@@ -105,68 +105,96 @@ fun GlassSurface(
         Brush.verticalGradient(listOf(tokens.colors.borderSubtle, tokens.colors.borderSubtle))
     }
 
+    // Use the Android optical renderer for surfaces that explicitly opt into a
+    // backdrop. Optical refraction is independent from blur: a 0.dp blur still
+    // keeps the source crisp while the AGSL lens applies distortion and rim light.
+    val useOpticalGlass = !isDesktopPlatform &&
+        useBackdropBlur &&
+        style.enabled &&
+        !style.reduceTransparency &&
+        style.settings.dynamicEffectsEnabled &&
+        tintColor == style.backgroundTint &&
+        hazeState != null
+
     Box(
-        modifier = modifier
-            .clip(shape)
-            .then(blurModifier)
-            .background(surfaceBrush)
-            .drawWithCache {
-                val topSheenAlpha = if (style.enabled && style.specularLighting) {
-                    (style.innerHighlight.alpha * (0.45f + 0.55f * style.reflectionIntensity) * (0.65f + 0.45f * style.refraction)).coerceIn(0f, 0.42f)
-                } else {
-                    0f
-                }
-                val specularBrush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = topSheenAlpha),
-                        Color.Transparent,
-                    ),
-                    startY = 0f,
-                    endY = size.height * (0.28f + 0.16f * style.glassStrength),
-                )
-                // Subtle reflection only when specularLighting is explicitly enabled
-                val causticAlpha = if (style.enabled && style.specularLighting && style.refraction > 0.05f) {
-                    (0.08f * style.refraction * style.glassStrength * (0.35f + 0.65f * style.reflectionIntensity)).coerceIn(0f, 0.12f)
-                } else {
-                    0f
-                }
-                val causticBrush = Brush.radialGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = causticAlpha),
-                        Color.Transparent,
-                    ),
-                    center = Offset(size.width * 0.24f, size.height * 0.92f),
-                    radius = (size.maxDimension * 0.65f).coerceAtLeast(1f),
-                )
-                onDrawBehind {
-                    if (topSheenAlpha > 0f) {
-                        drawRect(brush = specularBrush)
-                    }
-                    if (causticAlpha > 0f) {
-                        drawRect(brush = causticBrush)
-                    }
-                }
-            }
-            .then(
-                if (style.borderWidth > 0.dp) {
-                    Modifier.border(
-                        BorderStroke(style.borderWidth, borderBrush),
-                        shape = shape,
-                    )
-                } else {
-                    Modifier
-                },
+        modifier = modifier.clip(shape),
+    ) {
+        if (useOpticalGlass) {
+            TrueLiquidGlassSurface(
+                modifier = Modifier.matchParentSize(),
+                shape = shape,
+                hazeState = hazeState,
+                tintAlpha = effectiveAlpha,
+                // GlassBarSurface applies the configured edgeGlow internally; pass 1f
+                // here to avoid unintentionally squaring the user's glow setting.
+                glowStrength = 1f,
+                cornerRadius = style.cornerRadius,
+                material = GlassMaterialMode.CLEAR,
             )
-            .padding(contentPadding),
-        content = content,
-    )
+        } else {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .then(blurModifier)
+                    .background(surfaceBrush)
+                    .drawWithCache {
+                        val topSheenAlpha = if (style.enabled && style.specularLighting) {
+                            (style.innerHighlight.alpha * (0.45f + 0.55f * style.reflectionIntensity) * (0.65f + 0.45f * style.refraction)).coerceIn(0f, 0.42f)
+                        } else {
+                            0f
+                        }
+                        val specularBrush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = topSheenAlpha),
+                                Color.Transparent,
+                            ),
+                            startY = 0f,
+                            endY = size.height * (0.28f + 0.16f * style.glassStrength),
+                        )
+                        // Subtle reflection only when specularLighting is explicitly enabled.
+                        val causticAlpha = if (style.enabled && style.specularLighting && style.refraction > 0.05f) {
+                            (0.08f * style.refraction * style.glassStrength * (0.35f + 0.65f * style.reflectionIntensity)).coerceIn(0f, 0.12f)
+                        } else {
+                            0f
+                        }
+                        val causticBrush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = causticAlpha),
+                                Color.Transparent,
+                            ),
+                            center = Offset(size.width * 0.24f, size.height * 0.92f),
+                            radius = (size.maxDimension * 0.65f).coerceAtLeast(1f),
+                        )
+                        onDrawBehind {
+                            if (topSheenAlpha > 0f) drawRect(brush = specularBrush)
+                            if (causticAlpha > 0f) drawRect(brush = causticBrush)
+                        }
+                    }
+                    .then(
+                        if (style.borderWidth > 0.dp) {
+                            Modifier.border(
+                                BorderStroke(style.borderWidth, borderBrush),
+                                shape = shape,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
+            )
+        }
+
+        Box(
+            modifier = Modifier.padding(contentPadding),
+            content = content,
+        )
+    }
 }
 
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     style: GlassStyle = LocalGlassStyle.current,
-    hazeState: HazeState? = null,
+    hazeState: HazeState? = LocalNavPlayHazeState.current,
     shape: Shape = RoundedCornerShape(style.cornerRadius),
     useBackdropBlur: Boolean = true,
     onClick: (() -> Unit)? = null,
@@ -201,10 +229,9 @@ fun GlassCard(
         Modifier
     }
 
-    val liveBlurEverywhere = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current.liveBlurEverywhereEnabled
-    val effectiveHaze = if (isDesktopPlatform) null else {
-        hazeState ?: if (useBackdropBlur && liveBlurEverywhere) LocalNavPlayHazeState.current else null
-    }
+    // Backdrop sampling is needed for optical refraction even when the user's
+    // blur radius is 0.dp. The blur preference only controls actual blur amount.
+    val effectiveHaze = if (isDesktopPlatform || !useBackdropBlur) null else hazeState
     GlassSurface(
         modifier = modifier
             .graphicsLayer {
@@ -247,7 +274,9 @@ fun GlassSettingsGroup(
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
-        val glassHaze = if (com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current.liveBlurEverywhereEnabled) {
+        // Settings groups use the same clear optical glass path by default;
+        // liveBlurEverywhereEnabled remains a blur preference, not a refraction switch.
+        val glassHaze = if (style.enabled && style.settings.dynamicEffectsEnabled) {
             LocalNavPlayHazeState.current
         } else {
             null

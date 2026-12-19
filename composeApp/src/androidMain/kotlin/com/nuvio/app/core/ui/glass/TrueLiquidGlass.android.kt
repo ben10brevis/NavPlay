@@ -27,11 +27,13 @@ internal actual fun TrueLiquidGlassSurface(
     } else {
         appearance.liveBlurEverywhereEnabled
     }
+    // Optical refraction is not the same setting as backdrop blur. Keep the
+    // AGSL glass lens available with 0.dp blur so the content remains sharp.
+    // The live-blur preferences continue to control blur in the fallback path.
     val useShader = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         appearance.glassEnabled &&
         appearance.liquidGlass.enabled &&
         !appearance.reduceTransparency &&
-        liveBlurEnabled &&
         hazeState?.blurEnabled == true
 
     if (useShader) {
