@@ -2,6 +2,8 @@ package com.nuvio.app.features.streams
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import com.nuvio.app.features.player.PlayerSettingsUiState
 
 class StreamSearchAndLanguageFilterTest {
     private fun stream(
@@ -31,6 +33,14 @@ class StreamSearchAndLanguageFilterTest {
         )
 
         assertEquals(listOf(telugu, multi), filtered)
+    }
+
+    @Test
+    fun newPlaybackSettingsUseManualSourceSelectionByDefault() {
+        val settings = PlayerSettingsUiState()
+
+        assertEquals(StreamAutoPlayMode.MANUAL, settings.streamAutoPlayMode)
+        assertFalse(StreamAutoPlayPolicy.isEffectivelyEnabled(settings))
     }
 
     @Test
