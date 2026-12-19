@@ -51,15 +51,57 @@ internal fun DrawScope.jellyPillRect(
     frame: JellyFrame,
     count: Int,
     verticalOutsetDp: Float = 1.5f,
+    detachedGapPx: Float = 0f,
+    detachedWidthPx: Float = 0f,
+    isRtl: Boolean = false,
 ): Rect {
     val safeCount = count.coerceAtLeast(1)
     val inset = 4.dp.toPx()
-    val tabWidth = ((size.width - 2f * inset) / safeCount).coerceAtLeast(1f)
     val itemHeight = (size.height - 2f * inset).coerceAtLeast(1f)
-    val centerX = inset + (frame.position + 0.5f) * tabWidth
-    val halfWidth = (tabWidth * frame.pillScaleX * 0.5f + 2.dp.toPx()).coerceAtLeast(1f)
     val halfHeight = (itemHeight * frame.pillScaleY * 0.5f + verticalOutsetDp.dp.toPx()).coerceAtLeast(1f)
     val centerY = size.height * 0.5f
+
+    if (detachedWidthPx > 1f && safeCount >= 2) {
+        val mainCount = safeCount - 1
+        val mainW = (size.width - detachedWidthPx - detachedGapPx).coerceAtLeast(1f)
+        val mainTabW = ((mainW - 2f * inset) / mainCount).coerceAtLeast(1f)
+
+        fun slotCenter(slot: Int): Float = if (!isRtl) {
+            if (slot < mainCount) inset + (slot + 0.5f) * mainTabW
+            else size.width - detachedWidthPx * 0.5f
+        } else {
+            if (slot == 0) detachedWidthPx * 0.5f
+            else detachedWidthPx + detachedGapPx + inset + ((slot - 1) + 0.5f) * mainTabW
+        }
+
+        fun slotHalfWidth(slot: Int): Float = if (!isRtl) {
+            if (slot < mainCount) mainTabW * 0.5f + 2.dp.toPx()
+            else detachedWidthPx * 0.5f - 2.dp.toPx()
+        } else {
+            if (slot == 0) detachedWidthPx * 0.5f - 2.dp.toPx()
+            else mainTabW * 0.5f + 2.dp.toPx()
+        }
+
+        val pos = frame.position.coerceIn(0f, (safeCount - 1).toFloat())
+        val idx0 = pos.toInt().coerceIn(0, safeCount - 1)
+        val idx1 = (idx0 + 1).coerceIn(0, safeCount - 1)
+        val frac = (pos - idx0).coerceIn(0f, 1f)
+
+        val centerX = slotCenter(idx0) + (slotCenter(idx1) - slotCenter(idx0)) * frac
+        val baseHalfW = slotHalfWidth(idx0) + (slotHalfWidth(idx1) - slotHalfWidth(idx0)) * frac
+        val halfWidth = (baseHalfW * frame.pillScaleX).coerceAtLeast(1f)
+
+        return Rect(
+            left = centerX - halfWidth,
+            top = centerY - halfHeight,
+            right = centerX + halfWidth,
+            bottom = centerY + halfHeight,
+        )
+    }
+
+    val tabWidth = ((size.width - 2f * inset) / safeCount).coerceAtLeast(1f)
+    val centerX = inset + (frame.position + 0.5f) * tabWidth
+    val halfWidth = (tabWidth * frame.pillScaleX * 0.5f + 2.dp.toPx()).coerceAtLeast(1f)
     return Rect(
         left = centerX - halfWidth,
         top = centerY - halfHeight,
@@ -73,8 +115,11 @@ internal fun DrawScope.jellyPillPath(
     count: Int,
     cornerRatio: Float = 1f,
     verticalOutsetDp: Float = 1.5f,
+    detachedGapPx: Float = 0f,
+    detachedWidthPx: Float = 0f,
+    isRtl: Boolean = false,
 ): Path {
-    val rect = jellyPillRect(frame, count, verticalOutsetDp)
+    val rect = jellyPillRect(frame, count, verticalOutsetDp, detachedGapPx, detachedWidthPx, isRtl)
     val maxR = min(rect.width, rect.height) * 0.5f
     val minR = min(10.dp.toPx(), maxR)
     val r = minR + (maxR - minR) * cornerRatio.coerceIn(0f, 1f)
@@ -104,11 +149,14 @@ internal fun DrawScope.drawJellyPill(
     refraction: Float = 0.60f,
     glassStrength: Float = 0.70f,
     cornerRatio: Float = 1f,
+    detachedGapPx: Float = 0f,
+    detachedWidthPx: Float = 0f,
+    isRtl: Boolean = false,
     content: () -> Unit,
 ) {
     val verticalOutset = jellyLensVerticalOutsetDp(frame, glassEnabled, lensIntensity)
-    val lensRect = jellyPillRect(frame, count, verticalOutset)
-    val lensPath = jellyPillPath(frame, count, cornerRatio, verticalOutset)
+    val lensRect = jellyPillRect(frame, count, verticalOutset, detachedGapPx, detachedWidthPx, isRtl)
+    val lensPath = jellyPillPath(frame, count, cornerRatio, verticalOutset, detachedGapPx, detachedWidthPx, isRtl)
     val maxR = min(lensRect.width, lensRect.height) * 0.5f
     val minR = min(10.dp.toPx(), maxR)
     val r = minR + (maxR - minR) * cornerRatio.coerceIn(0f, 1f)

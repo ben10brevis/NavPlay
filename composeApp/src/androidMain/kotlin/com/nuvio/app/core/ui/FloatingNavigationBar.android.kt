@@ -222,6 +222,13 @@ internal actual fun FloatingNavigationBar(
                     .drawWithContent {
                         drawContent()
                         if (selectedAllIndex >= 0) {
+                            val t = expandFractionState.value.coerceIn(0f, 1f)
+                            val topInset = (size.height - collapsedHeightPx).coerceAtLeast(0f) * (1f - t)
+                            val currentH = (size.height - topInset).coerceAtLeast(1f)
+                            val sideInset = collapseShrinkInsetPx * (1f - t)
+                            val innerW = ((size.width - 2f * sideInset)).coerceAtLeast(currentH)
+                            val mergedSlotW = innerW / items.size
+                            val detachedW = currentH * t + mergedSlotW * (1f - t)
                             drawJellyPill(
                                 frame = unifiedMotion.frame,
                                 count = items.size,
@@ -235,6 +242,9 @@ internal actual fun FloatingNavigationBar(
                                 refraction = lg.refraction,
                                 glassStrength = lg.glassStrength,
                                 cornerRatio = lg.navbarCornerRadius,
+                                detachedGapPx = maxSplitGapPx * t,
+                                detachedWidthPx = detachedW,
+                                isRtl = isRtl,
                             ) {}
                         }
                     }
