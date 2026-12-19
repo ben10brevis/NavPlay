@@ -1435,6 +1435,7 @@ internal fun MainAppContent(
                     resumeProgressFraction = item.resumeProgressFraction,
                     manualSelection = manualSelection,
                     startFromBeginning = startFromBeginning,
+                    preferDownloaded = true,
                 )
             }
         }
@@ -1452,12 +1453,12 @@ internal fun MainAppContent(
                     ),
                 )
             } else {
-                openContinueWatching(item, false, false)
+                openContinueWatching(item, true, false)
             }
         }
 
         val onContinueWatchingStartFromBeginning: (ContinueWatchingItem) -> Unit = { item ->
-            openContinueWatching(item, false, true)
+            openContinueWatching(item, true, true)
         }
 
         val onContinueWatchingPlayManually: (ContinueWatchingItem) -> Unit = { item ->
