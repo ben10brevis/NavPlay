@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -91,11 +92,7 @@ internal fun PlayerSidePanel(
                     if (modal) {
                         Modifier
                             .background(Color.Black.copy(alpha = 0.34f))
-                            .clickable(
-                                interactionSource = backgroundInteraction,
-                                indication = null,
-                                onClick = onDismiss,
-                            )
+                            .liquidTouch(onClick = onDismiss)
                     } else {
                         Modifier
                     },
@@ -115,11 +112,7 @@ internal fun PlayerSidePanel(
                     .fillMaxHeight()
                     .clip(shape)
                     .background(tokens.colors.surfaceElevated)
-                    .clickable(
-                        interactionSource = panelInteraction,
-                        indication = null,
-                        onClick = {},
-                    )
+                    .liquidTouch(onClick = {})
                     .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.End)),
                 content = content,
             )
@@ -171,7 +164,7 @@ internal fun PlayerDialogButton(
             .alpha(if (enabled) 1f else tokens.opacity.disabled)
             .clip(RoundedCornerShape(12.dp))
             .background(tokens.colors.surfaceCard)
-            .clickable(enabled = enabled, onClick = onClick)
+            .liquidTouch(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -268,7 +261,7 @@ private fun AddonFilterChip(
                 if (hasError) tokens.colors.danger.copy(alpha = 0.7f) else tokens.colors.borderDefault,
                 RoundedCornerShape(20.dp),
             )
-            .clickable(onClick = onClick)
+            .liquidTouch(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         if (icon != null) {

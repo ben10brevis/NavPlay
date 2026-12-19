@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+
+import com.nuvio.app.core.ui.glass.liquidTouch
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -94,10 +96,9 @@ fun MenuItem(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp)
-            .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.965f, maxTiltDegrees = 1f)
             .clip(RoundedCornerShape(16.dp))
             .background(bgColor)
-            .clickable(enabled = enabled, onClick = onClick)
+            .liquidTouch(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         verticalAlignment = Alignment.CenterVertically,

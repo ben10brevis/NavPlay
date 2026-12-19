@@ -1,4 +1,5 @@
 package com.nuvio.app.features.streams
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -159,11 +160,7 @@ internal fun StreamCard(
                     else -> Modifier
                 },
             )
-            .combinedClickable(
-                enabled = enabled,
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
+            .liquidTouch(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

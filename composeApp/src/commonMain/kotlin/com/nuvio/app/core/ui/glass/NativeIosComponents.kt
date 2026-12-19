@@ -285,16 +285,12 @@ fun LiquidGlassTabBar(
                             .weight(1f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(26.dp))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
+                            .liquidTouch(onClick = {
                                     if (anim.hapticsEnabled) {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
                                     item.onClick()
-                                },
-                            ),
+                                }),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -360,14 +356,21 @@ fun LiquidGlassSearchBar(
         label = "lgSearchBorder",
     )
 
+    val capsuleHeight by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (focused) 54.dp else 48.dp,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 380f),
+        label = "lgSearchHeight",
+    )
+    val capsuleShape = RoundedCornerShape(LiquidTokens.Radii.SearchCapsule)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Elevated)
-            .border(BorderStroke(1.dp, borderColor), RoundedCornerShape(12.dp))
-            .padding(horizontal = 14.dp),
+            .height(capsuleHeight)
+            .clip(capsuleShape)
+            .background(if (isDark) LiquidTokens.Colors.NavPillFill else LiquidTokens.Colors.LavenderLightSurface)
+            .border(BorderStroke(1.dp, borderColor), capsuleShape)
+            .liquidFieldFocusRing(focused = focused)
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
@@ -420,7 +423,7 @@ fun LiquidGlassSearchBar(
                         .size(24.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = if (isDark) 0.16f else 0.12f))
-                        .clickable { onValueChange("") },
+                        .liquidTouch{ onValueChange("") },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -508,7 +511,7 @@ fun LiquidGlassToolbarButton(
             .liquidGlassInteractive(maxOffsetDp = 4f, pressScale = 0.90f, maxTiltDegrees = 1.5f)
             .clip(RoundedCornerShape(16.dp))
             .background(if (selected) tokens.colors.accent.copy(alpha = 0.22f) else Color.Transparent)
-            .clickable {
+            .liquidTouch{
                 if (anim.hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
@@ -635,7 +638,7 @@ fun NativeStyleContextMenu(
                     .liquidGlassInteractive(maxOffsetDp = 2.5f, pressScale = 0.97f, maxTiltDegrees = 0.8f)
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (action.selected) tokens.colors.accent.copy(alpha = 0.16f) else Color.Transparent)
-                    .clickable(enabled = action.enabled) {
+                    .liquidTouch(enabled = action.enabled) {
                         if (anim.hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onDismissRequest()
                         action.onClick()
@@ -741,7 +744,7 @@ fun <T> NativeStyleSelectionSheet(
                     .liquidGlassInteractive(maxOffsetDp = 2.5f, pressScale = 0.98f, maxTiltDegrees = 0.8f)
                     .clip(RoundedCornerShape(16.dp))
                     .background(if (selected) tokens.colors.accent.copy(alpha = 0.16f) else Color.Transparent)
-                    .clickable {
+                    .liquidTouch{
                         if (anim.hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(option.value)
                         onDismissRequest()
@@ -879,7 +882,7 @@ fun NativeStyleSettingsRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .clickable(enabled = enabled, onClick = onClick)
+            .liquidTouch(enabled = enabled, onClick = onClick)
             .padding(horizontal = horizontalPadding, vertical = verticalPadding)
             .alpha(if (enabled) 1f else 0.45f),
         verticalAlignment = Alignment.CenterVertically,

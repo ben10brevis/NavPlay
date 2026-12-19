@@ -1,5 +1,8 @@
 package com.nuvio.app.core.ui
 
+
+import com.nuvio.app.core.ui.glass.liquidOverscroll
+import com.nuvio.app.core.ui.glass.liquidTouch
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -107,6 +110,7 @@ fun NuvioScreen(
         itemSpacing = tokens.spacing.listGap,
         modifier = modifier
             .fillMaxSize()
+            .liquidOverscroll()
             .background(if (hasCustomBgImage || hasRootGlassBackdrop) Color.Transparent else tokens.colors.background),
         contentPadding = PaddingValues(
             start = horizontalPadding,
@@ -255,7 +259,7 @@ fun NuvioActionLabel(
         text = text,
         modifier = modifier.then(
             if (onClick != null) {
-                Modifier.clickable(onClick = onClick)
+                Modifier.liquidTouch(onClick = onClick)
             } else {
                 Modifier
             }
@@ -276,8 +280,7 @@ fun NuvioIconActionButton(
     GlassSurface(
         modifier = modifier
             .size(NuvioTokens.Space.s40)
-            .liquidGlassInteractive(maxOffsetDp = 4f, pressScale = 0.90f, maxTiltDegrees = 2f)
-            .clickable(onClick = onClick),
+            .liquidTouch(onClick = onClick),
         shape = CircleShape,
         useBackdropBlur = false,
     ) {
@@ -326,11 +329,10 @@ fun NuvioBackButton(
     Box(
         modifier = modifier
             .size(buttonSize)
-            .liquidGlassInteractive(maxOffsetDp = 4f, pressScale = 0.88f, maxTiltDegrees = 2f)
             .clip(shape)
             .background(pillFill, shape)
             .border(0.85.dp, rimColor, shape)
-            .clickable(onClick = onClick),
+            .liquidTouch(contentDescription = contentDescription, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -356,8 +358,7 @@ fun NuvioPrimaryButton(
         modifier = modifier
             .fillMaxWidth()
             .height(NuvioTokens.Space.s48 + NuvioTokens.Space.s4)
-            .liquidGlassInteractive(maxOffsetDp = 6f, pressScale = 0.95f, maxTiltDegrees = 2.2f)
-            .clickable(enabled = enabled, onClick = onClick),
+            .liquidTouch(enabled = enabled, onClick = onClick),
         shape = pillShape,
         tintColor = tokens.colors.accent,
         tintAlpha = if (!enabled) 0.24f else if (glassStyle.enabled) 0.84f else 0.96f,

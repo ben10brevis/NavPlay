@@ -1,4 +1,5 @@
 package com.nuvio.app.features.party
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
@@ -144,7 +145,7 @@ internal fun PartyVoiceBar(
                     .clip(CircleShape)
                     .background(camBg)
                     .border(0.8.dp, camBorder, CircleShape)
-                    .clickable {
+                    .liquidTouch{
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         if (videoState.supported) {
                             PartyVideo.toggleCamera()
@@ -177,7 +178,7 @@ internal fun PartyVoiceBar(
                                 tokens.colors.danger.copy(alpha = 0.18f)
                             },
                         )
-                        .clickable {
+                        .liquidTouch{
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             PartyVoice.toggleSpeaker()
                         },
@@ -231,7 +232,7 @@ private fun PartyVideoOptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .clickable { onCheckedChange(!checked) }
+            .liquidTouch{ onCheckedChange(!checked) }
             .padding(horizontal = 4.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -309,7 +310,7 @@ internal fun PartyMicPillButton(
                 .clip(CircleShape)
                 .background(bg)
                 .border(0.8.dp, borderColor, CircleShape)
-                .clickable {
+                .liquidTouch{
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     PartyVoice.toggleMic()
                 },
@@ -330,7 +331,7 @@ internal fun PartyMicPillButton(
                 .clip(CircleShape)
                 .background(bg)
                 .border(BorderStroke(0.85.dp, borderColor), CircleShape)
-                .clickable {
+                .liquidTouch{
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     PartyVoice.toggleMic()
                 }

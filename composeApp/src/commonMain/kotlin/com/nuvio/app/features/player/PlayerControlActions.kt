@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -396,7 +397,7 @@ private fun PlayerQualityToolbarPill(
                 Color.White.copy(alpha = if (expanded) 0.34f else 0.14f),
                 CircleShape,
             )
-            .clickable(role = Role.Button, onClick = onClick)
+            .liquidTouch(role = Role.Button, onClick = onClick)
             .padding(horizontal = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -472,7 +473,7 @@ internal fun QualityGlassMenu(
                         modifier = Modifier
                             .size(18.dp)
                             .clip(CircleShape)
-                            .clickable {
+                            .liquidTouch{
                                 onInteraction()
                                 onDismiss()
                             },
@@ -544,7 +545,7 @@ private fun QualityOptionRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f))
-            .clickable(onClick = onClick)
+            .liquidTouch(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -629,7 +630,7 @@ internal fun ZoomGlassMenu(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .background(Color.White.copy(alpha = 0.14f))
-                                    .clickable {
+                                    .liquidTouch{
                                         onInteraction()
                                         onVideoZoomScaleChange?.invoke(1.0f)
                                         if (onResizeModeSelect != null) {
@@ -667,7 +668,7 @@ internal fun ZoomGlassMenu(
                                     Color.White.copy(alpha = if (selected) 0.9f else 0.18f),
                                     CircleShape,
                                 )
-                                .clickable {
+                                .liquidTouch{
                                     onInteraction()
                                     if (onResizeModeSelect != null) {
                                         onResizeModeSelect(mode)
@@ -703,7 +704,7 @@ internal fun ZoomGlassMenu(
                                 .size(30.dp)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.10f))
-                                .clickable {
+                                .liquidTouch{
                                     onInteraction()
                                     onVideoZoomScaleChange((clampedScale - 0.05f).coerceIn(1.0f, 2.5f))
                                 },
@@ -735,7 +736,7 @@ internal fun ZoomGlassMenu(
                                 .size(30.dp)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.10f))
-                                .clickable {
+                                .liquidTouch{
                                     onInteraction()
                                     onVideoZoomScaleChange((clampedScale + 0.05f).coerceIn(1.0f, 2.5f))
                                 },
@@ -766,7 +767,7 @@ internal fun ZoomGlassMenu(
                                         Color.White.copy(alpha = if (selected) 0.9f else 0.18f),
                                         CircleShape,
                                     )
-                                    .clickable {
+                                    .liquidTouch{
                                         onInteraction()
                                         onVideoZoomScaleChange(preset)
                                     }
@@ -859,7 +860,7 @@ internal fun PlaybackSettingsGlassMenu(
                                     Color.White.copy(alpha = if (selected) 0.9f else 0.18f),
                                     CircleShape,
                                 )
-                                .clickable {
+                                .liquidTouch{
                                     onInteraction()
                                     if (onSpeedSelect != null) {
                                         onSpeedSelect(speed)
@@ -968,7 +969,7 @@ private fun PlaybackSettingsMenuRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(Color.White.copy(alpha = if (highlighted) 0.16f else 0.06f))
-            .clickable(onClick = onClick)
+            .liquidTouch(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

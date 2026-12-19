@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player.skip
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -181,7 +182,7 @@ fun SubmitIntroDialog(
                         .height(48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(enabled = !isSubmitting, onClick = onDismiss),
+                        .liquidTouch(enabled = !isSubmitting, onClick = onDismiss),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -196,7 +197,7 @@ fun SubmitIntroDialog(
                         .height(48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.primary)
-                        .clickable(enabled = !isSubmitting) {
+                        .liquidTouch(enabled = !isSubmitting) {
                             val start = parseTimeToSeconds(startTimeStr)
                             val end = parseTimeToSeconds(endTimeStr)
                             if (start != null && end != null && end > start) {
@@ -255,7 +256,7 @@ private fun SegmentTypeButton(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick)
+            .liquidTouch(onClick = onClick)
             .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -326,7 +327,7 @@ private fun TimeInputRow(
                 .height(48.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(onClick = onCapture)
+                .liquidTouch(onClick = onCapture)
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center
         ) {

@@ -1,4 +1,5 @@
 package com.nuvio.app.features.home.components
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -115,12 +116,7 @@ internal fun HomeCategoryFloatingPill(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onOpenBrowseSheet,
-                            ),
+                            .liquidTouch(role = Role.Button, onClick = onOpenBrowseSheet),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -142,7 +138,7 @@ internal fun HomeCategoryFloatingPill(
                             .clip(CircleShape)
                             .background(pillBgBrush)
                             .border(BorderStroke(1.dp, NavPlayOttColors.BrandCyan.copy(alpha = 0.65f)), CircleShape)
-                            .clickable(onClick = onOpenBrowseSheet)
+                            .liquidTouch(onClick = onOpenBrowseSheet)
                             .padding(horizontal = 18.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -160,10 +156,7 @@ internal fun HomeCategoryFloatingPill(
                             .clip(CircleShape)
                             .background(pillBgBrush)
                             .border(BorderStroke(0.9.dp, Color.White.copy(alpha = 0.22f)), CircleShape)
-                            .clickable(
-                                role = Role.Button,
-                                onClick = { onFilterSelected(HomeQuickFilter.ALL) },
-                            ),
+                            .liquidTouch(role = Role.Button, onClick = { onFilterSelected(HomeQuickFilter.ALL) }),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -191,10 +184,7 @@ internal fun HomeCategoryFloatingPill(
                     ),
                 )
                 .border(BorderStroke(0.9.dp, rimBrush), CircleShape)
-                .clickable(
-                    role = Role.Button,
-                    onClick = onOpenBrowseSheet,
-                ),
+                .liquidTouch(role = Role.Button, onClick = onOpenBrowseSheet),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -216,12 +206,7 @@ private fun PillSegmentLabel(
         modifier = Modifier
             .fillMaxHeight()
             .clip(CircleShape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            )
+            .liquidTouch(role = Role.Button, onClick = onClick)
             .padding(horizontal = 13.dp),
         contentAlignment = Alignment.Center,
     ) {

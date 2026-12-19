@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -165,13 +166,7 @@ internal fun LiquidGlassCapsule(
             .border(BorderStroke(0.85.dp, borderBrush), shape)
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        enabled = enabled,
-                        role = Role.Button,
-                        onClick = onClick,
-                    )
+                    Modifier.liquidTouch(enabled = enabled, role = Role.Button, onClick = onClick)
                 } else {
                     Modifier
                 },

@@ -1,4 +1,5 @@
 package com.nuvio.app.features.settings
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -390,7 +391,7 @@ private fun MySpaceTopHeaderSection(
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.08f))
                                 .border(0.75.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                                .clickable(onClick = onToggleSearchClick),
+                                .liquidTouch(onClick = onToggleSearchClick),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -406,7 +407,7 @@ private fun MySpaceTopHeaderSection(
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.08f))
                             .border(0.75.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                            .clickable(onClick = onAccountClick)
+                            .liquidTouch(onClick = onAccountClick)
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -442,7 +443,7 @@ private fun MySpaceTopHeaderSection(
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xD9141826))
                     .border(BorderStroke(0.75.dp, Color.White.copy(alpha = 0.10f)), RoundedCornerShape(14.dp))
-                    .clickable(onClick = onAccountClick)
+                    .liquidTouch(onClick = onAccountClick)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -492,7 +493,7 @@ private fun MySpaceTopHeaderSection(
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .clickable(onClick = onSwitchProfileClick)
+                                .liquidTouch(onClick = onSwitchProfileClick)
                                 .padding(horizontal = 6.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -521,7 +522,7 @@ private fun MySpaceTopHeaderSection(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier
                                 .width(64.dp)
-                                .clickable {
+                                .liquidTouch{
                                     if (!isActive) {
                                         if (profile.pinEnabled && onSwitchProfileClick != null) {
                                             onSwitchProfileClick()
@@ -587,7 +588,7 @@ private fun MySpaceTopHeaderSection(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier
                                     .width(64.dp)
-                                    .clickable(onClick = onSwitchProfileClick),
+                                    .liquidTouch(onClick = onSwitchProfileClick),
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -679,7 +680,7 @@ private fun MySpaceQuickCard(
             .clip(shape)
             .background(Brush.horizontalGradient(gradient))
             .border(0.75.dp, Color.White.copy(alpha = 0.09f), shape)
-            .clickable(onClick = onClick)
+            .liquidTouch(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -757,7 +758,7 @@ private fun MySpaceLibraryAndWatchingPreview() {
                                 .aspectRatio(2f / 3f)
                                 .clip(RoundedCornerShape(NavPlayOttDimens.PosterCornerRadius))
                                 .background(NavPlayOttColors.Card)
-                                .clickable(enabled = openMediaDetail != null) {
+                                .liquidTouch(enabled = openMediaDetail != null) {
                                     openMediaDetail?.invoke(item.type, item.id, item.name)
                                 },
                         )
@@ -779,7 +780,7 @@ private fun MySpaceLibraryAndWatchingPreview() {
                         Column(
                             modifier = Modifier
                                 .width(164.dp)
-                                .clickable(enabled = openMediaDetail != null) {
+                                .liquidTouch(enabled = openMediaDetail != null) {
                                     openMediaDetail?.invoke(entry.parentMetaType, entry.parentMetaId, entry.title)
                                 },
                             verticalArrangement = Arrangement.spacedBy(5.dp),

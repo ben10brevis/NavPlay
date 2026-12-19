@@ -1,4 +1,5 @@
 package com.nuvio.app.features.details.components
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -254,7 +255,7 @@ private fun DetailFloatingHeaderAction(
                     Modifier
                 },
             )
-            .clickable(enabled = enabled, onClick = onClick),
+            .liquidTouch(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (useGlass) {

@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -480,7 +481,7 @@ private fun AudioTrackRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(if (isSelected) tokens.colors.accent else Color.Transparent)
-            .clickable(onClick = onClick)
+            .liquidTouch(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,

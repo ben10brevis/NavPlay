@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+
+import com.nuvio.app.core.ui.glass.liquidTouch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -136,11 +138,10 @@ fun NuvioBottomSheetActionRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = NuvioTokens.Space.s10, vertical = NuvioTokens.Space.s2)
-            .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.97f, maxTiltDegrees = 1f)
             .heightIn(min = NuvioTokens.Space.s56)
             .clip(RoundedCornerShape(18.dp))
             .background(if (selected) tokens.colors.accent.copy(alpha = 0.14f) else Color.Transparent)
-            .clickable(onClick = onClick)
+            .liquidTouch(onClick = onClick)
             .padding(horizontal = NuvioTokens.Space.s10, vertical = NuvioTokens.Space.s8),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s14),
         verticalAlignment = Alignment.CenterVertically,

@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player.skip
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -156,7 +157,7 @@ fun NextEpisodeCard(
                 .semantics {
                     if (visible) dismiss { currentOnDismiss(); true }
                 }
-                .clickable(enabled = visible) { if (isPlayable) onPlayNext() }
+                .liquidTouch(enabled = visible) { if (isPlayable) onPlayNext() }
                 .padding(horizontal = 9.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -278,7 +279,7 @@ fun NextEpisodeCard(
                         .padding(start = 6.dp)
                         .clip(CircleShape)
                         .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
-                        .clickable(onClick = onDismiss)
+                        .liquidTouch(onClick = onDismiss)
                         .padding(horizontal = 8.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

@@ -264,16 +264,12 @@ fun GlassNavigationBar(
                             .weight(1f)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(26.dp))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
+                            .liquidTouch(onClick = {
                                     if (anim.hapticsEnabled) {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
                                     item.onClick()
-                                },
-                            ),
+                                }),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {

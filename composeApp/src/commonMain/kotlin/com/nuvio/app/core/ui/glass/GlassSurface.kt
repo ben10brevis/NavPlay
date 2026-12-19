@@ -214,16 +214,11 @@ fun GlassCard(
     )
 
     val clickModifier = if (onClick != null) {
-        Modifier.clickable(
-            interactionSource = interactionSource,
-            indication = null,
+        Modifier.liquidTouch(
             enabled = enabled,
-            onClick = {
-                if (anim.hapticsEnabled) {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-                onClick()
-            },
+            accent = LiquidTokens.Colors.AccentCyan,
+            secondaryAccent = LiquidTokens.Colors.AccentViolet,
+            onClick = onClick,
         )
     } else {
         Modifier

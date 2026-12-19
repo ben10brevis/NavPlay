@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -976,7 +977,7 @@ private fun SideControlButton(
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .clickable(onClick = onClick)
+                .liquidTouch(onClick = onClick)
                 .padding(metrics.sideButtonPadding * buttonScale),
             contentAlignment = Alignment.Center,
         ) {
@@ -1048,7 +1049,7 @@ internal fun PlayPauseControlButton(
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .clickable(onClick = onClick)
+                .liquidTouch(onClick = onClick)
                 .padding(metrics.playButtonPadding * buttonScale),
             contentAlignment = Alignment.Center,
         ) {
@@ -1396,7 +1397,7 @@ private fun PlayerActionPillButton(
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick)
+            .liquidTouch(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,

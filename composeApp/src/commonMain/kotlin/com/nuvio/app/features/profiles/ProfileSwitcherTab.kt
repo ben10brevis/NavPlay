@@ -1,4 +1,5 @@
 package com.nuvio.app.features.profiles
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -201,11 +202,7 @@ fun ProfileSwitcherTab(
     Box(
         modifier = modifier
             .onGloballyPositioned { triggerCoordinates = it }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            )
+            .liquidTouch(onClick = onClick)
             .pointerInput(profiles, activeProfile?.profileIndex) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { startOffset ->
@@ -533,11 +530,7 @@ private fun PopupAddProfileBubble(
                 scaleY = itemScale.value
             }
             .clip(tokens.shapes.compactCard)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            )
+            .liquidTouch(onClick = onClick)
             .padding(NuvioTokens.Space.s4),
     ) {
         Box(
@@ -627,11 +620,7 @@ private fun PopupProfileBubble(
                 scaleY = itemScale.value * pressScale
             }
             .clip(tokens.shapes.compactCard)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            )
+            .liquidTouch(onClick = onClick)
             .padding(NuvioTokens.Space.s4),
     ) {
         Box(

@@ -1,4 +1,5 @@
 package com.nuvio.app.features.live
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -148,7 +149,7 @@ fun LiveScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .background(NavPlayOttColors.Elevated)
                             .border(0.7.dp, NavPlayOttColors.BorderSubtle, RoundedCornerShape(12.dp))
-                            .clickable {
+                            .liquidTouch{
                                 sourcePickerItem = null
                                 launchItemPlayback(item, preferredSource = source)
                             }
@@ -222,7 +223,7 @@ fun LiveScreen(
                         .clip(CircleShape)
                         .background(NavPlayOttColors.Elevated)
                         .border(0.75.dp, NavPlayOttColors.BorderSubtle, CircleShape)
-                        .clickable { LiveRepository.refresh(forceRefresh = true) },
+                        .liquidTouch{ LiveRepository.refresh(forceRefresh = true) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -392,7 +393,7 @@ private fun LiveFeaturedHeroCard(
                 ),
             )
             .border(BorderStroke(0.85.dp, Color.White.copy(alpha = 0.14f)), shape)
-            .clickable(enabled = !isResolving, onClick = onClick),
+            .liquidTouch(enabled = !isResolving, onClick = onClick),
     ) {
         val art = item.primaryArtworkUrl
         if (art != null) {
@@ -489,7 +490,7 @@ private fun LiveChannelCard(
             .clip(shape)
             .background(NavPlayOttColors.Card)
             .border(0.65.dp, NavPlayOttColors.BorderSubtle, shape)
-            .clickable(enabled = !isResolving, onClick = onClick)
+            .liquidTouch(enabled = !isResolving, onClick = onClick)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

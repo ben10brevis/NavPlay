@@ -194,7 +194,7 @@ enum class NavPlayDragMotionQuality(val label: String) {
 @Serializable
 data class AppearanceSettings(
     // Theme
-    val themeMode: NavPlayThemeMode = NavPlayThemeMode.DARK,
+    val themeMode: NavPlayThemeMode = NavPlayThemeMode.AMOLED_BLACK,
     val ottExperience: NavPlayOttExperience = NavPlayOttExperience.NAVPLAY,
 
     // Background customization (Developer)
@@ -243,11 +243,11 @@ data class AppearanceSettings(
     val navBarShowDownloadsTab: Boolean = true,
     val navBarShowLiveTab: Boolean = true,
     val navBarShowLibraryTab: Boolean = true,
-    val navBarHeightDp: Int = 64,
-    val navBarCornerRadiusDp: Int = 32,
+    val navBarHeightDp: Int = 68,
+    val navBarCornerRadiusDp: Int = 34,
     val navBarWidthFraction: Float = 1.0f,
     val navBarPosition: NavPlayNavBarPosition = NavPlayNavBarPosition.BOTTOM,
-    val navBarDynamicIslandEnabled: Boolean = false,
+    val navBarDynamicIslandEnabled: Boolean = true,
     val posterDepthEffectEnabled: Boolean = false,
     val posterDepthStrength: Float = 0.6f,
     val homePosterTransitionsEnabled: Boolean = true,
@@ -300,7 +300,7 @@ data class AppearanceSettings(
         glassCornerRadiusDp = glassCornerRadiusDp.coerceIn(8, 32),
         liquidGlass = liquidGlass.sanitized(),
         animationSpeed = animationSpeed.coerceIn(0.5f, 2.0f),
-        cardRadiusDp = cardRadiusDp.coerceIn(0, 28),
+        cardRadiusDp = cardRadiusDp.coerceIn(0, 34),
         navBarHeightDp = navBarHeightDp.coerceIn(48, 76),
         navBarCornerRadiusDp = navBarCornerRadiusDp.coerceIn(0, 36),
         navBarWidthFraction = navBarWidthFraction.coerceIn(0.72f, 1.0f),

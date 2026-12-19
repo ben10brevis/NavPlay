@@ -1,4 +1,5 @@
 package com.nuvio.app.features.settings
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -378,11 +379,7 @@ internal fun TrackingProviderCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = toggleLabel,
-                        onClick = { expanded = !expanded },
-                    )
+                    .liquidTouch(role = Role.Button, onClickLabel = toggleLabel, onClick = { expanded = !expanded })
                     .padding(20.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -584,7 +581,7 @@ private fun TrackingBrandPrimaryButton(
             .heightIn(min = 48.dp)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(if (enabled) Color.White else Color.White.copy(alpha = 0.34f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .liquidTouch(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

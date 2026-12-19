@@ -1,4 +1,5 @@
 package com.nuvio.app.features.details.components
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
@@ -38,7 +39,7 @@ internal fun ExpandableDescription(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize()
-            .clickable(enabled = canExpand) { expanded = !expanded },
+            .liquidTouch(enabled = canExpand) { expanded = !expanded },
     ) {
         Text(
             text = text,

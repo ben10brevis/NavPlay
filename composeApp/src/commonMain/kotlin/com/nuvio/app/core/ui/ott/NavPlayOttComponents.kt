@@ -1,4 +1,6 @@
 package com.nuvio.app.core.ui.ott
+import com.nuvio.app.core.ui.glass.liquidFieldFocusRing
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -298,10 +300,7 @@ fun OttSectionHeader(
             .fillMaxWidth()
             .then(
                 if (onSeeAllClick != null) {
-                    Modifier.clickable(
-                        role = Role.Button,
-                        onClick = onSeeAllClick,
-                    )
+                    Modifier.liquidTouch(role = Role.Button, onClick = onSeeAllClick)
                 } else {
                     Modifier
                 },
@@ -397,16 +396,10 @@ fun OttFilterChip(
             .clip(shape)
             .background(bg)
             .border(BorderStroke(if (selected) 0.9.dp else 0.7.dp, borderBrush), shape)
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = {
+            .liquidTouch(enabled = enabled, role = Role.Button, onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onClick()
-                },
-            )
+                })
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -494,16 +487,10 @@ fun OttPrimaryButton(
             }
             .clip(shape)
             .then(bgModifier)
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = {
+            .liquidTouch(enabled = enabled, role = Role.Button, onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onClick()
-                },
-            )
+                })
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -570,16 +557,10 @@ fun OttSecondaryButton(
             .clip(shape)
             .background(Color.White.copy(alpha = if (glassStyle.enabled) 0.10f else 0.16f))
             .border(BorderStroke(0.75.dp, borderBrush), shape)
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = {
+            .liquidTouch(enabled = enabled, role = Role.Button, onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onClick()
-                },
-            )
+                })
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -662,16 +643,10 @@ fun OttToggleSwitch(
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.14f))
             .border(BorderStroke(0.75.dp, rimBrush), CircleShape)
-            .clickable(
-                enabled = enabled,
-                role = Role.Switch,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = {
+            .liquidTouch(enabled = enabled, role = Role.Switch, onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onCheckedChange(!checked)
-                },
-            ),
+                }),
         contentAlignment = Alignment.CenterStart,
     ) {
         if (trackAlpha > 0.01f) {
@@ -720,13 +695,20 @@ fun OttSearchField(
     )
     val shape = CircleShape
 
+    val capsuleHeight by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (isFocused) 54.dp else 48.dp,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 380f),
+        label = "ottSearchHeight",
+    )
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(capsuleHeight)
             .clip(shape)
-            .background(Color.White.copy(alpha = if (glassStyle.enabled) 0.09f else 0.14f))
+            .background(Color.White.copy(alpha = if (glassStyle.enabled) 0.11f else 0.14f))
             .border(BorderStroke(if (isFocused) 1.1.dp else 0.75.dp, borderColor), shape)
+            .liquidFieldFocusRing(focused = isFocused)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -776,7 +758,7 @@ fun OttSearchField(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = { onValueChange("") }),
+                    .liquidTouch(onClick = { onValueChange("") }),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -822,7 +804,7 @@ fun OttSettingsRow(
                 .heightIn(min = NavPlayOttDimens.SettingsRowMinHeight)
                 .then(
                     if (onClick != null) {
-                        Modifier.clickable(role = Role.Button, onClick = onClick)
+                        Modifier.liquidTouch(role = Role.Button, onClick = onClick)
                     } else {
                         Modifier
                     },

@@ -1,4 +1,5 @@
 package com.nuvio.app.features.onboarding
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -166,11 +167,7 @@ fun NavPlayOnboardingOverlay(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.62f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-            )
+            .liquidTouch(onClick = {})
             .padding(horizontal = 18.dp, vertical = 24.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {

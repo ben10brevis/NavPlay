@@ -1,4 +1,5 @@
 package com.nuvio.app.features.downloads
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.combinedClickable
@@ -198,7 +199,7 @@ private fun DownloadRow(
         modifier = Modifier
             .fillMaxWidth()
             .liquidGlassInteractive(maxOffsetDp = 2.5f, pressScale = 0.985f, maxTiltDegrees = 0.6f)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .liquidTouch(onClick = onClick, onLongClick = onLongClick),
         shape = RoundedCornerShape(14.dp),
         useBackdropBlur = false,
         tintColor = com.nuvio.app.core.ui.ott.NavPlayOttColors.Card,

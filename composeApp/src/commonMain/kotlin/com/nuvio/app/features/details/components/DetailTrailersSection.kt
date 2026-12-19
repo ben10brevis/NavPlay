@@ -1,4 +1,5 @@
 package com.nuvio.app.features.details.components
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -117,7 +118,7 @@ fun DetailTrailersSection(
                         tonalElevation = 0.dp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(sizing.selectorRadius))
-                            .clickable { menuExpanded = true },
+                            .liquidTouch{ menuExpanded = true },
                     ) {
                         Row(
                             modifier = Modifier.padding(
@@ -215,7 +216,7 @@ private fun TrailerCard(
                     shape = RoundedCornerShape(cornerRadius),
                     surface = NuvioCardDepthSurface.Trailers,
                 )
-                .clickable(onClick = onClick),
+                .liquidTouch(onClick = onClick),
         ) {
             AsyncImage(
                 model = if (trailer.url != null) {

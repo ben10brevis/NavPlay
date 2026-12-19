@@ -92,7 +92,7 @@ internal actual fun FloatingNavigationBar(
         label = "nav_glow_strength",
     )
     val tokens = MaterialTheme.nuvio
-    val accentColor = lg.resolvedNavbarAccentColor(tokens.colors.accent)
+    val accentColor = lg.resolvedNavbarAccentColor(com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue)
     val isLightSurface = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val selectedSurface = if (isLightSurface) {
         Color.Black.copy(alpha = 0.08f)
@@ -167,8 +167,8 @@ internal actual fun FloatingNavigationBar(
             var searchOrbDragOffsetPx by remember { mutableStateOf(Offset.Zero) }
             val motionBoost = if (appearance.animationsEnabled) lg.animationIntensity.coerceIn(0f, 1f) else 0f
             val searchOrbScale by animateFloatAsState(
-                targetValue = if (searchOrbPressed) 1f + 0.22f * motionBoost else 1f,
-                animationSpec = spring(dampingRatio = 0.44f, stiffness = 340f),
+                targetValue = if (searchOrbPressed) 1f + 0.12f * motionBoost else 1f,
+                animationSpec = spring(dampingRatio = 0.55f, stiffness = 300f),
                 label = "search_orb_scale",
             )
             val animatedSearchOrbDrag by animateOffsetAsState(

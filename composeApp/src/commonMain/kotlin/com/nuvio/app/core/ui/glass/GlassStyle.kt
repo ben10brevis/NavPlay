@@ -71,7 +71,11 @@ fun rememberNavPlayGlassStyle(
         } else {
             0.dp
         }
-        val baseTint = if (isDark) Color(0xFF0C1018) else Color(0xFFF6F9FF)
+        val baseTint = if (isDark) {
+            LiquidTokens.Colors.DarkGlassSurface
+        } else {
+            LiquidTokens.Colors.LavenderLightGlassTint
+        }
         val transparency = if (effectiveGlass) lg.transparency.coerceIn(0f, 1f) else 0f
         // Clear iOS 27-inspired optical glass: high transparency with crisp reflective rim,
         // NOT heavy opaque cards or milky white frosted blur.
@@ -124,7 +128,10 @@ fun rememberNavPlayGlassStyle(
                 },
             ),
             specularLighting = effectiveGlass && lg.dynamicEffectsEnabled,
-            cornerRadius = com.nuvio.app.core.ui.ott.NavPlayOttDimens.CardCornerRadius,
+            cornerRadius = lg.resolvedGlobalCornerRadiusDp(
+                minDp = LiquidTokens.Radii.CardMin.value.toInt(),
+                maxDp = LiquidTokens.Radii.CardHero.value.toInt(),
+            ).dp,
             shadowElevation = (appearance.cardElevationDp * 0.6f).dp,
             transparency = transparency,
             subtleNoiseTexture = appearance.subtleNoiseEnabled,

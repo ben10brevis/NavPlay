@@ -1,4 +1,5 @@
 package com.nuvio.app.features.details.components
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -193,12 +194,7 @@ fun DetailHero(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .clickable(
-                                enabled = heroTrailerReady,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = onHeroTrailerMuteToggle,
-                            ),
+                            .liquidTouch(enabled = heroTrailerReady, onClick = onHeroTrailerMuteToggle),
                     )
                     AnimatedContent(
                         targetState = heroTrailerMuted,

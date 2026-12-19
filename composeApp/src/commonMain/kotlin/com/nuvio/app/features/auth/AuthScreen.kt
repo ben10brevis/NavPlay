@@ -1,4 +1,5 @@
 package com.nuvio.app.features.auth
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -654,7 +655,7 @@ internal fun AuthPrimaryButton(
         modifier = Modifier
             .fillMaxWidth()
             .height(height)
-            .clickable(enabled = enabled && !isLoading, onClick = onClick),
+            .liquidTouch(enabled = enabled && !isLoading, onClick = onClick),
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -729,7 +730,7 @@ internal fun AuthSecondaryButton(
         modifier = Modifier
             .fillMaxWidth()
             .height(height)
-            .clickable(enabled = enabled, onClick = onClick),
+            .liquidTouch(enabled = enabled, onClick = onClick),
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),

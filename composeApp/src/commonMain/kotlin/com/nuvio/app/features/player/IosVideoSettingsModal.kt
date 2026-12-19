@@ -1,4 +1,5 @@
 package com.nuvio.app.features.player
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -244,7 +245,7 @@ private fun <T> OptionGroup(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onSelect(option) },
+                        .liquidTouch{ onSelect(option) },
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                     } else {

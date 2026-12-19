@@ -1,4 +1,5 @@
 package com.nuvio.app.features.profiles
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -168,7 +169,7 @@ internal fun InlinePinEntry(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .clip(tokens.shapes.compactCard)
-                .clickable(onClick = onCancel)
+                .liquidTouch(onClick = onCancel)
                 .padding(horizontal = tokens.spacing.cardPadding, vertical = NuvioTokens.Space.s6),
         )
     }
@@ -202,7 +203,7 @@ private fun CompactPinKeypad(
                                     .size(tokens.components.avatarSize)
                                     .clip(tokens.shapes.avatar)
                                     .background(tokens.colors.surfaceCard)
-                                    .clickable(onClick = onBackspace),
+                                    .liquidTouch(onClick = onBackspace),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -219,7 +220,7 @@ private fun CompactPinKeypad(
                                     .size(tokens.components.avatarSize)
                                     .clip(tokens.shapes.avatar)
                                     .background(tokens.colors.surfaceCard)
-                                    .clickable { onDigit(key) },
+                                    .liquidTouch{ onDigit(key) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(

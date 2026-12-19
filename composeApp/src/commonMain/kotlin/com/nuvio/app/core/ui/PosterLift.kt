@@ -1,4 +1,5 @@
 package com.nuvio.app.core.ui
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
@@ -78,12 +79,7 @@ internal fun Modifier.posterCardClickable(
 ): Modifier {
     if (isDesktopPlatform) {
         if (onClick == null && onLongClick == null) return this
-        return this.combinedClickable(
-            interactionSource = null,
-            indication = LocalIndication.current,
-            onClick = { onClick?.invoke() },
-            onLongClick = onLongClick,
-        )
+        return this.liquidTouch(onClick = { onClick?.invoke() }, onLongClick = onLongClick)
     }
     val graphicsContext = LocalGraphicsContext.current
     val anim = LocalAnimationTokens.current
@@ -107,10 +103,7 @@ internal fun Modifier.posterCardClickable(
         .then(this)
     if (onClick == null && onLongClick == null) return posterModifier
     return posterModifier
-        .combinedClickable(
-            interactionSource = null,
-            indication = if (onPosterClickAnchor == null) LocalIndication.current else null,
-            onClick = {
+        .liquidTouch(onClick = {
                 if (onClick != null) {
                     if (anim.hapticsEnabled) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -122,8 +115,7 @@ internal fun Modifier.posterCardClickable(
                     }
                     onClick()
                 }
-            },
-            onLongClick = onLongClick?.let { longClick ->
+            }, onLongClick = onLongClick?.let { longClick ->
                 {
                     source.bounds?.let { cardBounds ->
                         PosterZoomAnchorHolder.stash(
@@ -134,8 +126,7 @@ internal fun Modifier.posterCardClickable(
                     }
                     longClick()
                 }
-            },
-        )
+            })
 }
 
 internal fun DrawScope.drawLiftedPoster(source: PosterLiftSource) {

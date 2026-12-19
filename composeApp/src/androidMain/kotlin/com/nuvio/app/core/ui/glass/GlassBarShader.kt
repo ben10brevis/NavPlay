@@ -236,9 +236,11 @@ half4 main(float2 coord) {
     float spec = (hair * 0.85 * (lobeF + lobeB * 0.85) + innerRim * 0.16 * lobeF) *
         specStrength * (0.45 + 0.55 * liftAmount);
 
-    // Subtle prismatic cyan/warm glint on the outer lens bevel when moving
-    half3 prismTint = mix(half3(0.25, 0.78, 1.0), half3(1.0, 0.62, 0.35), clamp(0.5 + 0.5 * n.x, 0.0, 1.0));
-    half3 rimColor = mix(half3(1.0), prismTint, half(0.32 * liftAmount * refractionStrength));
+    // Chromatic lens rim matching iOS 27 preview: blue left, pink right, mint bottom, white top
+    half3 sidePrism = mix(half3(0.275, 0.627, 1.0), half3(1.0, 0.314, 0.510), clamp(0.5 + 0.5 * n.x, 0.0, 1.0));
+    half3 vertPrism = mix(half3(1.0, 1.0, 1.0), half3(0.431, 1.0, 0.745), clamp(0.5 + 0.5 * n.y, 0.0, 1.0));
+    half3 prismTint = mix(sidePrism, vertPrism, abs(n.y));
+    half3 rimColor = mix(half3(1.0), prismTint, half(0.52 * liftAmount * max(refractionStrength, 0.6)));
 
     // Glass droplet body tint
     half bodyBoost = half((0.06 + 0.08 * liftAmount) * (1.0 - 0.35 * t));

@@ -1,4 +1,5 @@
 package com.nuvio.app.core.ui.ott
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -138,12 +139,7 @@ private fun OttBottomNavTabItem(
 
     Column(
         modifier = modifier
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick,
-            )
+            .liquidTouch(role = Role.Tab, onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

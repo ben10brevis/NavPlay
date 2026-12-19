@@ -1,4 +1,5 @@
 package com.nuvio.app.features.profiles
+import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -285,7 +286,7 @@ fun ProfileSelectionScreen(
                         },
                         shape = RoundedCornerShape(24.dp),
                     )
-                    .clickable(enabled = interactionEnabled) { isEditMode = !isEditMode }
+                    .liquidTouch(enabled = interactionEnabled) { isEditMode = !isEditMode }
                     .padding(horizontal = 24.dp, vertical = 10.dp),
             ) {
                 Text(
@@ -388,12 +389,7 @@ private fun ProfileAvatarCard(
                 translationY = animOffset.value
             }
             .clip(RoundedCornerShape(20.dp))
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
+            .liquidTouch(enabled = enabled, onClick = onClick)
             .padding(8.dp),
     ) {
         Box(
@@ -542,12 +538,7 @@ private fun AddProfileCard(
                 translationY = animOffset.value
             }
             .clip(RoundedCornerShape(20.dp))
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
+            .liquidTouch(enabled = enabled, onClick = onClick)
             .padding(8.dp),
     ) {
         Box(
