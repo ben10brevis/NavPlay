@@ -125,7 +125,9 @@ fun GlassSurface(
                 shape = shape,
                 hazeState = hazeState,
                 tintAlpha = effectiveAlpha,
-                glowStrength = style.borderIntensity,
+                // GlassBarSurface applies the configured edgeGlow internally; pass 1f
+                // here to avoid unintentionally squaring the user's glow setting.
+                glowStrength = 1f,
                 cornerRadius = style.cornerRadius,
                 material = GlassMaterialMode.CLEAR,
             )
