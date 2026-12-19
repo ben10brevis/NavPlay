@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -130,6 +131,7 @@ fun HomeHeroSection(
     isItemSaved: (MetaPreview) -> Boolean = { false },
     onItemClick: ((MetaPreview) -> Unit)? = null,
     onAddClick: ((MetaPreview) -> Unit)? = null,
+    onDownloadClick: ((MetaPreview) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -636,6 +638,24 @@ fun HomeHeroSection(
                         onClick = { onItemClick?.invoke(currentItem) },
                         height = 46.dp,
                     )
+                    if (onDownloadClick != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(NavPlayOttColors.Elevated.copy(alpha = 0.90f))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(10.dp))
+                                .clickable { onDownloadClick.invoke(currentItem) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = "Download",
+                                tint = Color.White,
+                                modifier = Modifier.size(21.dp),
+                            )
+                        }
+                    }
                     val isSaved = isItemSaved(currentItem)
                     Box(
                         modifier = Modifier
