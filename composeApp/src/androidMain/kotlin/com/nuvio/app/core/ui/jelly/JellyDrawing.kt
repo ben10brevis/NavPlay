@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 
 internal fun DrawScope.drawJellyGlow(
@@ -124,91 +125,62 @@ internal fun DrawScope.drawJellyPill(
         return
     }
 
-    // 1. Subtle clear-water specular aura around the floating water droplet
-    if (lensGlow > 0.01f) {
-        val auraAlpha = (0.16f * lensGlow * (0.6f + 0.4f * lensIntensity)).coerceIn(0f, 0.24f)
-        drawRoundRect(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = auraAlpha),
-                    Color.White.copy(alpha = auraAlpha * 0.28f),
-                    Color.Transparent,
-                ),
-                center = lensRect.center,
-                radius = (lensRect.width * 0.85f).coerceAtLeast(1f),
-            ),
-            topLeft = Offset(lensRect.left - 16.dp.toPx(), lensRect.top - 10.dp.toPx()),
-            size = Size(lensRect.width + 32.dp.toPx(), lensRect.height + 20.dp.toPx()),
-            cornerRadius = CornerRadius(r + 10.dp.toPx(), r + 10.dp.toPx()),
-        )
-    }
+    // 1. Soft water-drop contact shadow beneath the lifted droplet
+    drawRoundRect(
+        color = Color.Black.copy(alpha = (0.34f + 0.16f * frame.lensLift).coerceIn(0f, 0.52f)),
+        topLeft = Offset(lensRect.left, lensRect.top + 2.5.dp.toPx()),
+        size = lensRect.size,
+        cornerRadius = CornerRadius(r, r),
+    )
 
-    // 2. Clear optical water droplet body (transparent glass dome, NO opaque blue fill)
+    // 2. Crystal-clear optical water droplet (transparent center + meniscus + bottom caustic)
     clipPath(lensPath) {
         val li = lensIntensity.coerceIn(0f, 1f)
-        val topFill = if (isLightMode) {
-            Color.White.copy(alpha = (0.44f * li).coerceIn(0.10f, 0.56f))
-        } else {
-            Color.White.copy(alpha = (0.22f * li).coerceIn(0.06f, 0.28f))
-        }
-        val midFill = if (isLightMode) {
-            Color.White.copy(alpha = (0.20f * li).coerceIn(0.04f, 0.30f))
-        } else {
-            Color.White.copy(alpha = (0.05f * li).coerceIn(0.02f, 0.10f))
-        }
-        val bottomFill = if (isLightMode) {
-            Color.White.copy(alpha = (0.34f * li).coerceIn(0.08f, 0.42f))
-        } else {
-            Color.White.copy(alpha = (0.14f * li).coerceIn(0.04f, 0.20f))
-        }
-
+        // Ultra-clear center so underlying artwork stays razor-sharp like real water
         drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.White.copy(alpha = 0.03f * li),
+                    Color.Black.copy(alpha = if (isLightMode) 0.08f * li else 0.24f * li),
+                    Color.White.copy(alpha = 0.16f * li),
+                ),
+                center = lensRect.center,
+                radius = (max(lensRect.width, lensRect.height) * 0.58f).coerceAtLeast(1f),
+            ),
+            topLeft = lensRect.topLeft,
+            size = lensRect.size,
+        )
+
+        // Sharp top-left curved water specular highlight (wet meniscus crescent)
+        val lightShiftX = lensRect.width * 0.16f * frame.travelSpeed
+        drawRoundRect(
             brush = Brush.verticalGradient(
-                0f to topFill,
-                0.52f to midFill,
-                1f to bottomFill,
+                0f to Color.White.copy(alpha = (0.62f * li * glassStrength.coerceAtLeast(0.5f)).coerceIn(0f, 0.72f)),
+                0.22f to Color.White.copy(alpha = 0.12f * li),
+                0.45f to Color.Transparent,
                 startY = lensRect.top,
                 endY = lensRect.bottom,
             ),
-            topLeft = lensRect.topLeft,
-            size = lensRect.size,
+            topLeft = Offset(lensRect.left + 2.dp.toPx() + lightShiftX * 0.3f, lensRect.top + 1.5.dp.toPx()),
+            size = Size((lensRect.width - 4.dp.toPx()).coerceAtLeast(1f), (lensRect.height - 3.dp.toPx()).coerceAtLeast(1f)),
+            cornerRadius = CornerRadius((r - 1.5.dp.toPx()).coerceAtLeast(1f), (r - 1.5.dp.toPx()).coerceAtLeast(1f)),
         )
 
-        // Inner radial water caustic behind active item (shifts subtly with travelSpeed)
-        val lightShiftX = lensRect.width * 0.18f * frame.travelSpeed
-        val innerCenter = Offset(
-            x = lensRect.center.x + lightShiftX,
-            y = lensRect.center.y - lensRect.height * 0.22f,
-        )
+        // Focused bottom caustic bounce (light refracting through the convex water drop)
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = (0.38f * lensIntensity * (0.5f + 0.5f * glassStrength)).coerceIn(0f, 0.46f)),
-                    Color.White.copy(alpha = (0.12f * lensGlow).coerceIn(0f, 0.18f)),
+                    Color.White.copy(alpha = (0.28f * li).coerceIn(0f, 0.34f)),
+                    Color(0xFFA5F3FC).copy(alpha = (0.10f * li).coerceIn(0f, 0.14f)),
                     Color.Transparent,
                 ),
-                center = innerCenter,
-                radius = (lensRect.width * 0.72f).coerceAtLeast(1f),
+                center = Offset(lensRect.center.x + lightShiftX * 0.5f, lensRect.bottom - 3.dp.toPx()),
+                radius = (lensRect.width * 0.52f).coerceAtLeast(1f),
             ),
             topLeft = lensRect.topLeft,
             size = lensRect.size,
         )
-
-        // Crisp optical top-arc specular reflection inside the water droplet
-        if (glassStrength > 0.05f) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = (0.42f * lensIntensity * glassStrength).coerceIn(0f, 0.48f)),
-                        Color.Transparent,
-                    ),
-                    startY = lensRect.top,
-                    endY = lensRect.top + lensRect.height * 0.36f,
-                ),
-                topLeft = lensRect.topLeft,
-                size = lensRect.size,
-            )
-        }
 
         content()
     }
