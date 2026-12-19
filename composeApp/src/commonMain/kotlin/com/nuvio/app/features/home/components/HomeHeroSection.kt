@@ -646,7 +646,7 @@ fun HomeHeroSection(
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(NavPlayOttColors.Elevated.copy(alpha = 0.90f))
                                 .border(0.8.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(10.dp))
-                                .clickable { onDownloadClick.invoke(currentItem) },
+                                .liquidTouch{ onDownloadClick.invoke(currentItem) },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
