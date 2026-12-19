@@ -16,8 +16,8 @@
 
 **NavPlay** is a Kotlin Multiplatform &amp; Compose Multiplatform streaming and media hub, featuring:
 
-- **Original NavPlay Brand Identity &amp; Liquid Glass Design System** (`GlassSurface`, `GlassCard`, `GlassButton`, `GlassSlider`, `GlassNavigationBar`, `GlassPlayerControls`, and real backdrop blur via Haze with automatic low-transparency fallbacks).
-- **Four-Theme OTT UI System**: Switch seamlessly between **NavPlay**, **Netflix**, **Prime Video**, and **Disney+ Hotstar** experiences.
+- **Original NavPlay Brand Identity &amp; iOS 27 Liquid Glass Design System** (`LiquidTokens`, `LiquidTouch`, `LiquidLensNavigationBar`, `LiquidOverscroll`, `LiquidKeyboardAccessoryBar`, `GlassSurface`, `GlassCard`, `GlassButton`, `GlassSlider`, `GlassNavigationBar`, `GlassPlayerControls`, real backdrop blur via Haze, AGSL chromatic lens refraction on Android 13+, and automatic low-blur fallbacks).
+- **Four-Theme OTT UI System**: Switch seamlessly between **NavPlay**, **Netflix**, **Prime Video**, and **Disney+ Hotstar** experiences, plus **AMOLED Black** (default), Dark, **Pastel-Lavender Glass Light**, and System modes.
 - **Appearance Studio &amp; Customization (Developer)** in Settings: AMOLED Black / Dark / Light / System themes, 8+ curated accent palettes + custom HSV/Hex mixer, Liquid Glass blur/opacity/border/radius controls, Motion &amp; Haptic tuning, Navigation Bar &amp; tab visibility controls, UI density scaling, Poster size/ratio/density/layout toggles, Typography controls, Player overlay customization, and JSON theme export/import.
 - **Full Core Feature Set**: Stremio-compatible addons, QuickJS/WASM plugins, Media3/ExoPlayer + MPVKit + libass subtitles, Usenet/P2P/Debrid/Trakt/Simkl/MDBList/Plex/Jellyfin/Emby integrations, Downloads manager, Profiles, Watch Party, and 30+ localizations.
 
