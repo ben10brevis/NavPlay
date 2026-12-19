@@ -194,7 +194,7 @@ fun GlassSurface(
 fun GlassCard(
     modifier: Modifier = Modifier,
     style: GlassStyle = LocalGlassStyle.current,
-    hazeState: HazeState? = null,
+    hazeState: HazeState? = LocalNavPlayHazeState.current,
     shape: Shape = RoundedCornerShape(style.cornerRadius),
     useBackdropBlur: Boolean = true,
     onClick: (() -> Unit)? = null,
@@ -229,10 +229,9 @@ fun GlassCard(
         Modifier
     }
 
-    val liveBlurEverywhere = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current.liveBlurEverywhereEnabled
-    val effectiveHaze = if (isDesktopPlatform) null else {
-        hazeState ?: if (useBackdropBlur && liveBlurEverywhere) LocalNavPlayHazeState.current else null
-    }
+    // Backdrop sampling is needed for optical refraction even when the user's
+    // blur radius is 0.dp. The blur preference only controls actual blur amount.
+    val effectiveHaze = if (isDesktopPlatform || !useBackdropBlur) null else hazeState
     GlassSurface(
         modifier = modifier
             .graphicsLayer {
@@ -275,7 +274,9 @@ fun GlassSettingsGroup(
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
-        val glassHaze = if (com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current.liveBlurEverywhereEnabled) {
+        // Settings groups use the same clear optical glass path by default;
+        // liveBlurEverywhereEnabled remains a blur preference, not a refraction switch.
+        val glassHaze = if (style.enabled && style.settings.dynamicEffectsEnabled) {
             LocalNavPlayHazeState.current
         } else {
             null
