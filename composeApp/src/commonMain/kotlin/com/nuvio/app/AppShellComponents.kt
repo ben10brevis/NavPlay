@@ -98,6 +98,8 @@ internal data class AppTabActions(
     val onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     val onRequestedSettingsPageConsumed: () -> Unit = {},
     val onInitialHomeContentRendered: () -> Unit = {},
+    val onSearchClick: (() -> Unit)? = null,
+    val onLiveClick: (() -> Unit)? = null,
 )
 
 @Composable
@@ -129,6 +131,8 @@ internal fun AppTabHost(
                         continueWatchingDisintegrationRequest = state.continueWatchingDisintegrationRequest,
                         onFolderClick = actions.onFolderClick,
                         onFirstCatalogRendered = actions.onInitialHomeContentRendered,
+                        onSearchClick = actions.onSearchClick,
+                        onLiveClick = actions.onLiveClick,
                     )
                 }
             }

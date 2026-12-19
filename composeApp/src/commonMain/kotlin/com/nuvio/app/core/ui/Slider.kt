@@ -50,6 +50,18 @@ fun Slider(
     val activeColor = if (enabled) tokens.colors.accent else tokens.colors.textDisabled
     val inactiveColor = tokens.colors.textPrimary.copy(alpha = if (enabled) 0.18f else 0.08f)
 
+    if (trackBrush == null && steps == 0) {
+        com.nuvio.app.core.ui.glass.LiquidGlassSlider(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = modifier,
+            valueRange = valueRange,
+            enabled = enabled,
+            showValueText = false,
+            onValueChangeFinished = onValueChangeFinished,
+        )
+        return
+    }
     MaterialSlider(
         state = state,
         onValueChange = onValueChange,

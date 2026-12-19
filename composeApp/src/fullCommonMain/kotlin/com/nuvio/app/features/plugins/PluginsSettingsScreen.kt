@@ -26,8 +26,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import com.nuvio.app.core.ui.glass.GlassCard
+import com.nuvio.app.core.ui.glass.LiquidGlassToggle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,7 +49,6 @@ import com.nuvio.app.core.ui.NuvioInfoBadge
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioSectionLabel
-import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.features.plugins.runtime.PluginRuntime
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -135,7 +135,7 @@ fun PluginsSettingsPageContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         NuvioSectionLabel(stringResource(Res.string.plugins_section_overview))
-        NuvioSurfaceCard {
+        GlassCard(shape = RoundedCornerShape(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -170,9 +170,10 @@ fun PluginsSettingsPageContent(
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
-                Switch(
+                LiquidGlassToggle(
                     checked = uiState.pluginsEnabled,
                     onCheckedChange = { PluginRepository.setPluginsEnabled(it) },
+                    contentDescriptionText = stringResource(Res.string.plugins_enable_globally_title),
                 )
             }
 
@@ -199,15 +200,16 @@ fun PluginsSettingsPageContent(
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
-                Switch(
+                LiquidGlassToggle(
                     checked = uiState.groupStreamsByRepository,
                     onCheckedChange = { PluginRepository.setGroupStreamsByRepository(it) },
+                    contentDescriptionText = stringResource(Res.string.plugins_group_by_repo_title),
                 )
             }
         }
 
         NuvioSectionLabel(stringResource(Res.string.plugins_section_add_repo))
-        NuvioSurfaceCard {
+        GlassCard(shape = RoundedCornerShape(14.dp)) {
             NuvioInputField(
                 value = repositoryUrl,
                 onValueChange = {
@@ -258,7 +260,7 @@ fun PluginsSettingsPageContent(
 
         NuvioSectionLabel(stringResource(Res.string.plugins_section_installed_repos))
         if (sortedRepos.isEmpty()) {
-            NuvioSurfaceCard {
+            GlassCard(shape = RoundedCornerShape(14.dp)) {
                 Text(
                     text = stringResource(Res.string.plugins_empty_repos_title),
                     style = MaterialTheme.typography.titleLarge,
@@ -273,7 +275,7 @@ fun PluginsSettingsPageContent(
             }
         } else {
             sortedRepos.forEach { repo ->
-                NuvioSurfaceCard {
+                GlassCard(shape = RoundedCornerShape(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -309,7 +311,7 @@ fun PluginsSettingsPageContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = repo.name,
-                                    style = MaterialTheme.typography.headlineLarge,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
@@ -389,7 +391,7 @@ fun PluginsSettingsPageContent(
 
         NuvioSectionLabel(stringResource(Res.string.plugins_section_providers))
         if (sortedScrapers.isEmpty()) {
-            NuvioSurfaceCard {
+            GlassCard(shape = RoundedCornerShape(14.dp)) {
                 Text(
                     text = stringResource(Res.string.plugins_empty_providers),
                     style = MaterialTheme.typography.bodyLarge,
@@ -403,7 +405,7 @@ fun PluginsSettingsPageContent(
                 val repositoryName = repositoryNameByUrl[scraper.repositoryUrl]
                     ?: scraper.repositoryUrl.fallbackRepositoryLabel(repoFallbackLabel)
 
-                NuvioSurfaceCard {
+                GlassCard(shape = RoundedCornerShape(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -479,10 +481,11 @@ fun PluginsSettingsPageContent(
                                     )
                                 }
                             }
-                            Switch(
+                            LiquidGlassToggle(
                                 checked = scraper.enabled,
                                 onCheckedChange = { PluginRepository.toggleScraper(scraper.id, it) },
                                 enabled = scraper.isCompatible && scraper.manifestEnabled,
+                                contentDescriptionText = scraper.name,
                             )
                         }
                     }

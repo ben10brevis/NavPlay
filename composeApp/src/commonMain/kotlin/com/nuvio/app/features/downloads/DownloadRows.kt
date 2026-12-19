@@ -8,8 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.glass.GlassSurface
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Download
@@ -189,37 +194,47 @@ private fun DownloadRow(
     trailing: @Composable () -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
-    Row(
+    GlassSurface(
         modifier = Modifier
             .fillMaxWidth()
+            .liquidGlassInteractive(maxOffsetDp = 2.5f, pressScale = 0.985f, maxTiltDegrees = 0.6f)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
-        verticalAlignment = Alignment.CenterVertically,
+        shape = RoundedCornerShape(14.dp),
+        useBackdropBlur = false,
+        tintColor = com.nuvio.app.core.ui.ott.NavPlayOttColors.Card,
+        tintAlpha = 0.98f,
+        contentPadding = PaddingValues(12.dp),
     ) {
-        artwork()
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = tokens.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!subtitle.isNullOrBlank()) {
+            artwork()
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s2),
+            ) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.nuvioTypeScale.bodySm,
-                    color = tokens.colors.textSecondary,
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.nuvioTypeScale.bodySm,
+                        color = tokens.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                footer()
             }
-            footer()
+            trailing()
         }
-        trailing()
     }
 }
 

@@ -200,35 +200,46 @@ fun GlassNavigationBar(
                 .height(barHeight),
         ) {
             val slotWidth = maxWidth / items.size
+            val targetOffset = slotWidth * selectedIndex
             val indicatorOffset by animateDpAsState(
-                targetValue = slotWidth * selectedIndex,
+                targetValue = targetOffset,
                 animationSpec = anim.tabMorphSpring(),
                 label = "glassNavMorphOffset",
             )
+            val isLensTravelling = kotlin.math.abs((indicatorOffset - targetOffset).value) > 2f
+            val lensSwell by animateFloatAsState(
+                targetValue = if (isLensTravelling) 1f else 0f,
+                animationSpec = anim.liquidSquishSpring(),
+                label = "glassNavLensSwell",
+            )
 
-            // Morphing liquid glass pill indicator
+            // Morphing liquid glass pill indicator (swells into a clear lens while sliding)
             Box(
                 modifier = Modifier
                     .offset(x = indicatorOffset)
                     .width(slotWidth)
                     .fillMaxHeight()
                     .padding(2.dp)
+                    .graphicsLayer {
+                        scaleX = 1f + 0.06f * lensSwell
+                        scaleY = 1f + 0.08f * lensSwell
+                    }
                     .clip(RoundedCornerShape(26.dp))
                     .background(
                         Brush.horizontalGradient(
                             listOf(
-                                tokens.colors.accent.copy(alpha = 0.28f),
-                                tokens.colors.accentStrong.copy(alpha = 0.22f),
+                                tokens.colors.accent.copy(alpha = 0.28f - 0.08f * lensSwell),
+                                tokens.colors.accentStrong.copy(alpha = 0.22f - 0.06f * lensSwell),
                             ),
                         ),
                     )
                     .border(
                         BorderStroke(
-                            0.75.dp,
+                            (0.75f + 0.45f * lensSwell).dp,
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.35f),
-                                    tokens.colors.accentStrong.copy(alpha = 0.16f),
+                                    Color.White.copy(alpha = 0.35f + 0.30f * lensSwell),
+                                    tokens.colors.accentStrong.copy(alpha = 0.16f + 0.18f * lensSwell),
                                 ),
                             ),
                         ),

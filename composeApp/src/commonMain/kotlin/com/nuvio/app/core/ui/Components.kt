@@ -17,7 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Brush
 import com.nuvio.app.core.ui.glass.GlassSurface
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
-import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -175,8 +175,8 @@ fun NuvioScreenHeader(
     }
     val resolvedTopPadding = topPadding ?: if (includeStatusBarPadding) statusBarTop else NuvioTokens.Space.none
     val headerScrim = Brush.verticalGradient(
-        0.0f to tokens.colors.background.copy(alpha = 0.98f),
-        0.78f to tokens.colors.background.copy(alpha = 0.90f),
+        0.0f to tokens.colors.background.copy(alpha = 0.88f),
+        0.65f to tokens.colors.background.copy(alpha = 0.48f),
         1.0f to Color.Transparent,
     )
     Box(
@@ -212,9 +212,13 @@ fun NuvioScreenHeader(
                     Text(
                         text = currentTitle,
                         modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.displayLarge,
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                        ),
                         color = tokens.colors.textPrimary,
                         textAlign = TextAlign.Start,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -272,7 +276,7 @@ fun NuvioIconActionButton(
     GlassSurface(
         modifier = modifier
             .size(NuvioTokens.Space.s40)
-            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.90f, maxTiltDegrees = 2f)
+            .liquidGlassInteractive(maxOffsetDp = 4f, pressScale = 0.90f, maxTiltDegrees = 2f)
             .clickable(onClick = onClick),
         shape = CircleShape,
         useBackdropBlur = false,
@@ -322,7 +326,7 @@ fun NuvioBackButton(
     Box(
         modifier = modifier
             .size(buttonSize)
-            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.88f, maxTiltDegrees = 2f)
+            .liquidGlassInteractive(maxOffsetDp = 4f, pressScale = 0.88f, maxTiltDegrees = 2f)
             .clip(shape)
             .background(pillFill, shape)
             .border(0.85.dp, rimColor, shape)
@@ -352,12 +356,12 @@ fun NuvioPrimaryButton(
         modifier = modifier
             .fillMaxWidth()
             .height(NuvioTokens.Space.s48 + NuvioTokens.Space.s4)
-            .colorOsFluidDragMotion(maxOffsetDp = 5f, pressScale = 0.95f, maxTiltDegrees = 2f)
+            .liquidGlassInteractive(maxOffsetDp = 6f, pressScale = 0.95f, maxTiltDegrees = 2.2f)
             .clickable(enabled = enabled, onClick = onClick),
         shape = pillShape,
         tintColor = tokens.colors.accent,
-        tintAlpha = if (!enabled) 0.20f else if (glassStyle.enabled) 0.42f else 0.88f,
-        useBackdropBlur = glassStyle.enabled,
+        tintAlpha = if (!enabled) 0.24f else if (glassStyle.enabled) 0.84f else 0.96f,
+        useBackdropBlur = false,
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -371,7 +375,8 @@ fun NuvioPrimaryButton(
                 Text(
                     text = animatedText,
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (enabled) Color.White else tokens.colors.textDisabled,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -385,35 +390,23 @@ fun NuvioInputField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(22.dp),
+    shape: Shape = RoundedCornerShape(12.dp),
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
     trailingContent: (@Composable (() -> Unit))? = null,
 ) {
     val tokens = MaterialTheme.nuvio
-    val glassStyle = LocalGlassStyle.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val containerColor = when {
-        !isDark -> Color.White.copy(alpha = if (glassStyle.enabled) 0.76f else 1f)
-        glassStyle.enabled -> glassStyle.backgroundTint.copy(alpha = (glassStyle.tintOpacity * 0.85f).coerceIn(0.42f, 0.78f))
-        else -> tokens.colors.surfaceCard
-    }
-    val focusedBorder = if (glassStyle.enabled) {
-        Color.White.copy(alpha = 0.48f)
-    } else {
-        tokens.colors.accentStrong
-    }
-    val unfocusedBorder = when {
-        !isDark && !glassStyle.enabled -> tokens.colors.borderDefault
-        !isDark -> Color(0xFF0F172A).copy(alpha = 0.14f)
-        glassStyle.enabled -> Color.White.copy(alpha = 0.24f)
-        else -> tokens.colors.borderDefault
-    }
+    val containerColor = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.Elevated else Color.White
+    val focusedBorder = com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandBlue
+    val unfocusedBorder = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.BorderSubtle else tokens.colors.borderDefault
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         singleLine = true,
         shape = shape,
+        visualTransformation = visualTransformation,
         placeholder = {
             Text(
                 text = placeholder,
@@ -590,7 +583,7 @@ fun NuvioToastHost(
             GlassSurface(
                 shape = CircleShape,
                 tintColor = Color(0xFF0E1320),
-                tintAlpha = if (glassStyle.enabled) (glassStyle.tintOpacity + 0.36f).coerceIn(0.48f, 0.88f) else 0.94f,
+                tintAlpha = if (glassStyle.enabled) (glassStyle.tintOpacity + 0.16f).coerceIn(0.22f, 0.56f) else 0.94f,
                 elevation = 16.dp,
                 contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s18, vertical = NuvioTokens.Space.s10),
             ) {

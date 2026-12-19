@@ -97,7 +97,7 @@ private val onboardingStepSpecs = listOf(
         targetIcon = Icons.Rounded.Person,
         actionLabel = "Open Profiles",
         previewPills = listOf("6 Profiles", "20 Avatars", "PIN Lock"),
-        accentStart = Color(0xFF9D4EDD),
+        accentStart = Color(0xFF2B7FFF),
         accentEnd = Color(0xFF38BDF8),
     ),
     OnboardingStepSpec(
@@ -117,8 +117,8 @@ private val onboardingStepSpecs = listOf(
         targetIcon = Icons.Rounded.Extension,
         actionLabel = "Open Addons",
         previewPills = listOf("catalog.nuvio.tv", "Stremio Compatible", "Reorder"),
-        accentStart = Color(0xFF8B5CF6),
-        accentEnd = Color(0xFFEC4899),
+        accentStart = Color(0xFF6B5BFF),
+        accentEnd = Color(0xFF2B7FFF),
     ),
     OnboardingStepSpec(
         title = "Fast Downloads & External Apps",
@@ -127,8 +127,8 @@ private val onboardingStepSpecs = listOf(
         targetIcon = Icons.Rounded.Download,
         actionLabel = "Open Downloads",
         previewPills = listOf("4x Turbo", "FDM / 1DM", "Downloads/NavPlay"),
-        accentStart = Color(0xFF10B981),
-        accentEnd = Color(0xFF38BDF8),
+        accentStart = Color(0xFF2B7FFF),
+        accentEnd = Color(0xFF6B5BFF),
     ),
     OnboardingStepSpec(
         title = "Cinema Player & Glass Studio",
@@ -137,8 +137,8 @@ private val onboardingStepSpecs = listOf(
         targetIcon = Icons.Rounded.Palette,
         actionLabel = "Open Appearance",
         previewPills = listOf("MPVKit + libass", "AMOLED Black", "Liquid Glass"),
-        accentStart = Color(0xFFF59E0B),
-        accentEnd = Color(0xFF9D4EDD),
+        accentStart = Color(0xFF38BDF8),
+        accentEnd = Color(0xFF6B5BFF),
     ),
 )
 
@@ -183,8 +183,8 @@ fun NavPlayOnboardingOverlay(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xFF0E1322).copy(alpha = 0.96f),
-                            Color(0xFF070A14).copy(alpha = 0.98f),
+                            Color(0xFF101116).copy(alpha = 0.98f),
+                            Color(0xFF08090D).copy(alpha = 0.99f),
                         ),
                     ),
                 )

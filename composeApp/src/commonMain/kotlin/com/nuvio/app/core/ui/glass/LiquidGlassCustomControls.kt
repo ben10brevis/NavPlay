@@ -123,15 +123,31 @@ fun LiquidGlassSlider(
         label = "liquidGlassSliderFraction",
     )
 
-    val thumbScale by animateFloatAsState(
-        targetValue = if (isTouching && enabled) 1.20f else 1f,
+    val thumbScaleX by animateFloatAsState(
+        targetValue = if (isTouching && enabled) 1f + 0.36f * style.deformationStrength else 1f,
         animationSpec = if (anim.isMotionActive) {
-            spring(dampingRatio = 0.62f, stiffness = 500f)
+            LiquidGlassPhysics.Springs.HoverX.toFloatSpec(
+                intensity = style.animationIntensity,
+                bounce = style.bounceStrength,
+            )
         } else {
             tween(0)
         },
-        label = "liquidGlassThumbScale",
+        label = "liquidGlassThumbScaleX",
     )
+    val thumbScaleY by animateFloatAsState(
+        targetValue = if (isTouching && enabled) 1f + 0.22f * style.deformationStrength else 1f,
+        animationSpec = if (anim.isMotionActive) {
+            LiquidGlassPhysics.Springs.HoverY.toFloatSpec(
+                intensity = style.animationIntensity,
+                bounce = style.bounceStrength,
+            )
+        } else {
+            tween(0)
+        },
+        label = "liquidGlassThumbScaleY",
+    )
+    val thumbScale = (thumbScaleX + thumbScaleY) * 0.5f
     val highlightBoost by animateFloatAsState(
         targetValue = if (isTouching && enabled) 1f else 0f,
         animationSpec = tween(140),
@@ -316,62 +332,73 @@ fun LiquidGlassSlider(
                         )
                     }
 
-                    // Subtle thumb shadow
-                    drawCircle(
-                        color = Color.Black.copy(alpha = 0.28f),
-                        radius = thumbRadius + 1.5.dp.toPx(),
-                        center = Offset(thumbCenterX, thumbCenterY + 1.2.dp.toPx()),
+                    // Subtle pill shadow (only clear/elevated lens casts deeper shadow)
+                    val thumbWidth = thumbBaseRadius * thumbScaleX * (2.30f + 0.62f * highlightBoost)
+                    val thumbHeight = thumbBaseRadius * thumbScaleY * (1.50f + 0.28f * highlightBoost)
+                    val thumbLeft = thumbCenterX - thumbWidth * 0.5f
+                    val thumbTop = thumbCenterY - thumbHeight * 0.5f
+                    val thumbCorner = CornerRadius(thumbHeight * 0.5f, thumbHeight * 0.5f)
+
+                    drawRoundRect(
+                        color = Color.Black.copy(alpha = 0.24f + 0.10f * highlightBoost),
+                        topLeft = Offset(thumbLeft, thumbTop + 1.4.dp.toPx()),
+                        size = Size(thumbWidth, thumbHeight),
+                        cornerRadius = thumbCorner,
                     )
 
-                    // Circular optical glass thumb body
+                    // Frosted resting pill -> Clear refracting lens on touch/drag (pressedLens)
+                    val frostAmount = (1f - highlightBoost * 0.85f).coerceIn(0.10f, 1f)
                     val thumbCoreAlpha = if (style.enabled) {
-                        (0.32f + 0.28f * highlightBoost + (1f - style.transparency) * 0.28f).coerceIn(0.28f, 0.86f)
+                        (0.24f + 0.68f * frostAmount * (1f - style.transparency * 0.25f)).coerceIn(0.20f, 0.94f)
                     } else {
                         0.92f
                     }
-                    drawCircle(
+                    drawRoundRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = (0.76f + 0.18f * highlightBoost).coerceAtMost(0.95f)),
-                                (if (isDark) Color(0xFF1A2236) else Color(0xFFEFF4FC)).copy(alpha = thumbCoreAlpha),
-                                Color.White.copy(alpha = 0.42f),
+                                Color.White.copy(alpha = (0.38f + 0.58f * frostAmount).coerceAtMost(0.98f)),
+                                (if (isDark) Color(0xFF1A2236) else Color(0xFFF3F6FC)).copy(alpha = thumbCoreAlpha),
+                                Color.White.copy(alpha = 0.28f + 0.36f * frostAmount),
                             ),
-                            startY = thumbCenterY - thumbRadius,
-                            endY = thumbCenterY + thumbRadius,
+                            startY = thumbTop,
+                            endY = thumbTop + thumbHeight,
                         ),
-                        radius = thumbRadius,
-                        center = Offset(thumbCenterX, thumbCenterY),
+                        topLeft = Offset(thumbLeft, thumbTop),
+                        size = Size(thumbWidth, thumbHeight),
+                        cornerRadius = thumbCorner,
                     )
 
-                    // Small optical reflective highlight inside thumb (top-left glint)
-                    drawCircle(
+                    // Optical reflective highlight inside lens (top-left glint)
+                    drawRoundRect(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.88f),
-                                Color.White.copy(alpha = 0.18f),
+                                Color.White.copy(alpha = (0.72f + 0.22f * highlightBoost) * (0.4f + 0.6f * style.reflectionIntensity)),
+                                Color.White.copy(alpha = 0.14f * style.reflectionIntensity),
                                 Color.Transparent,
                             ),
-                            center = Offset(thumbCenterX - thumbRadius * 0.30f, thumbCenterY - thumbRadius * 0.32f),
-                            radius = thumbRadius * 0.72f,
+                            center = Offset(thumbCenterX - thumbWidth * 0.18f, thumbCenterY - thumbHeight * 0.20f),
+                            radius = thumbWidth * 0.55f,
                         ),
-                        radius = thumbRadius * 0.72f,
-                        center = Offset(thumbCenterX - thumbRadius * 0.20f, thumbCenterY - thumbRadius * 0.22f),
+                        topLeft = Offset(thumbLeft, thumbTop),
+                        size = Size(thumbWidth, thumbHeight),
+                        cornerRadius = thumbCorner,
                     )
 
-                    // Edge illumination rim
-                    drawCircle(
+                    // Specular edge illumination rim
+                    drawRoundRect(
                         brush = Brush.linearGradient(
                             colors = listOf(
                                 Color.White.copy(alpha = 0.92f),
-                                accentStrong.copy(alpha = 0.38f + 0.30f * highlightBoost),
-                                Color.White.copy(alpha = 0.45f),
+                                accentStrong.copy(alpha = 0.34f + 0.42f * highlightBoost),
+                                Color.White.copy(alpha = 0.48f + 0.24f * highlightBoost),
                             ),
-                            start = Offset(thumbCenterX - thumbRadius, thumbCenterY - thumbRadius),
-                            end = Offset(thumbCenterX + thumbRadius, thumbCenterY + thumbRadius),
+                            start = Offset(thumbLeft, thumbTop),
+                            end = Offset(thumbLeft + thumbWidth, thumbTop + thumbHeight),
                         ),
-                        radius = thumbRadius,
-                        center = Offset(thumbCenterX, thumbCenterY),
-                        style = Stroke(width = (1.15f + 0.45f * highlightBoost).dp.toPx()),
+                        topLeft = Offset(thumbLeft, thumbTop),
+                        size = Size(thumbWidth, thumbHeight),
+                        cornerRadius = thumbCorner,
+                        style = Stroke(width = (1.10f + 0.55f * highlightBoost).dp.toPx()),
                     )
                 }
             }
@@ -402,6 +429,26 @@ fun LiquidGlassToggle(
     enabled: Boolean = true,
     contentDescriptionText: String? = null,
 ) {
+    com.nuvio.app.core.ui.ott.OttToggleSwitch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        modifier = modifier.semantics {
+            if (!contentDescriptionText.isNullOrBlank()) {
+                contentDescription = contentDescriptionText
+            }
+        },
+    )
+}
+
+@Composable
+private fun LegacyUnusedLiquidGlassToggleStub(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentDescriptionText: String? = null,
+) {
     val tokens = MaterialTheme.nuvio
     val anim = LocalAnimationTokens.current
     val haptics = LocalHapticFeedback.current
@@ -419,27 +466,34 @@ fun LiquidGlassToggle(
     )
     val trackColor by animateColorAsState(
         targetValue = when {
-            checked -> tokens.colors.accent.copy(alpha = if (style.enabled) 0.76f else 0.92f)
-            isDark -> Color.White.copy(alpha = 0.14f)
-            else -> Color(0xFF0F172A).copy(alpha = 0.14f)
+            checked -> tokens.colors.accent.copy(alpha = if (style.enabled) 0.90f else 0.96f)
+            isDark -> Color.White.copy(alpha = 0.16f)
+            else -> Color(0xFF0F172A).copy(alpha = 0.16f)
         },
         animationSpec = tween(160),
         label = "liquidGlassToggleTrack",
     )
     val borderColor by animateColorAsState(
         targetValue = if (checked) {
-            Color.White.copy(alpha = 0.52f * style.borderIntensity.coerceAtLeast(0.4f))
+            Color.White.copy(alpha = (0.48f * style.borderIntensity.coerceAtLeast(0.35f)).coerceIn(0.08f, 0.65f))
         } else {
-            Color.White.copy(alpha = if (isDark) 0.22f else 0.55f)
+            Color.White.copy(alpha = if (isDark) (0.24f * style.borderIntensity.coerceAtLeast(0.25f)) else 0.60f)
         },
         animationSpec = tween(160),
         label = "liquidGlassToggleBorder",
     )
 
-    val trackWidth = 52.dp
+    val trackWidth = 54.dp
     val trackHeight = 30.dp
-    val thumbSize = 24.dp
+    val thumbWidth = 28.dp
+    val thumbHeight = 24.dp
     val thumbPad = 3.dp
+    val isTravelling = thumbProgress > 0.05f && thumbProgress < 0.95f
+    val lensMorph by animateFloatAsState(
+        targetValue = if (isTravelling) 1f else 0f,
+        animationSpec = anim.liquidSquishSpring(),
+        label = "liquidGlassToggleLens",
+    )
 
     Box(
         modifier = modifier
@@ -469,7 +523,8 @@ fun LiquidGlassToggle(
             .padding(thumbPad),
         contentAlignment = Alignment.CenterStart,
     ) {
-        val travelDp = trackWidth - thumbSize - thumbPad * 2
+        val travelDp = trackWidth - thumbWidth - thumbPad * 2
+        val knobFrost = (1f - lensMorph * 0.65f).coerceIn(0.30f, 1f)
         Box(
             modifier = Modifier
                 .offset {
@@ -478,18 +533,22 @@ fun LiquidGlassToggle(
                         y = 0,
                     )
                 }
-                .size(thumbSize)
+                .graphicsLayer {
+                    scaleX = 1f + 0.14f * lensMorph
+                    scaleY = 1f + 0.10f * lensMorph
+                }
+                .size(width = thumbWidth, height = thumbHeight)
                 .clip(CircleShape)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color.White,
-                            Color(0xFFE6EEFA),
+                            Color.White.copy(alpha = knobFrost),
+                            Color(0xFFE6EEFA).copy(alpha = knobFrost * 0.92f),
                         ),
                     ),
                 )
                 .border(
-                    BorderStroke(0.75.dp, Color.White.copy(alpha = 0.85f)),
+                    BorderStroke((0.75f + 0.55f * lensMorph).dp, Color.White.copy(alpha = 0.88f)),
                     CircleShape,
                 ),
         )

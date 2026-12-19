@@ -22,13 +22,17 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 
 object LiquidGlassColors {
-    val Background = Color(0xFF070910)
-    val SurfaceElevated = Color(0xFF101522)
-    val SurfaceCard = Color(0xFF161D2E)
-    val SurfaceNav = Color(0xFF0B101D)
-    val Accent = Color(0xFF60A5FA)
-    val AccentSecondary = Color(0xFFA78BFA)
+    val Background = Color(0xFF08090D)
+    val SurfaceElevated = Color(0xFF101116)
+    val SurfaceCard = Color(0xFF171920)
+    val SurfaceNav = Color(0xFF0B0D13)
+    val Accent = Color(0xFF2B7FFF)
+    val AccentBright = Color(0xFF38BDF8)
+    val AccentSecondary = Color(0xFF6B5BFF)
     val CyanHighlight = Color(0xFF38BDF8)
+    val Destructive = Color(0xFFEF4444)
+    val Success = Color(0xFF22C55E)
+    val Warning = Color(0xFFF59E0B)
     val SpecularWhite = Color(0xFFFFFFFF)
 }
 
@@ -50,10 +54,10 @@ object LiquidGlassGradients {
 }
 
 object LiquidGlassDimensions {
-    val CardRadius = 24.dp
-    val PillRadius = 32.dp
-    val SheetRadius = 30.dp
-    val DialogRadius = 28.dp
+    val CardRadius = 14.dp
+    val PillRadius = 12.dp
+    val SheetRadius = 24.dp
+    val DialogRadius = 20.dp
 }
 
 /**
@@ -104,34 +108,48 @@ fun LiquidGlassBackground(
                     ),
                 )
             } else {
+                // Deep obsidian-sapphire aurora ribbon glow inspired by iOS 27 Liquid Glass references
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            primaryAccent.copy(alpha = 0.18f),
+                            Color(0xFF2563EB).copy(alpha = 0.24f),
+                            Color(0xFF38BDF8).copy(alpha = 0.08f),
                             Color.Transparent,
                         ),
-                        center = Offset(size.width * 0.18f, size.height * 0.10f),
-                        radius = size.maxDimension * 0.58f,
+                        center = Offset(size.width * 0.14f, size.height * 0.08f),
+                        radius = size.maxDimension * 0.62f,
                     ),
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            secondaryAccent.copy(alpha = 0.15f),
+                            Color(0xFF7C3AED).copy(alpha = 0.18f),
+                            Color(0xFF4F46E5).copy(alpha = 0.06f),
                             Color.Transparent,
                         ),
-                        center = Offset(size.width * 0.86f, size.height * 0.30f),
+                        center = Offset(size.width * 0.90f, size.height * 0.26f),
+                        radius = size.maxDimension * 0.56f,
+                    ),
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF0EA5E9).copy(alpha = 0.16f),
+                            Color(0xFF6366F1).copy(alpha = 0.08f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.42f, size.height * 0.72f),
+                        radius = size.maxDimension * 0.64f,
+                    ),
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            primaryAccent.copy(alpha = 0.16f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(size.width * 0.68f, size.height * 0.96f),
                         radius = size.maxDimension * 0.52f,
-                    ),
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            primaryAccent.copy(alpha = 0.14f),
-                            Color.Transparent,
-                        ),
-                        center = Offset(size.width * 0.50f, size.height * 0.94f),
-                        radius = size.maxDimension * 0.58f,
                     ),
                 )
             }
@@ -181,13 +199,17 @@ fun LiquidGlassButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     variant: GlassButtonStyle = GlassButtonStyle.FROSTED,
+    shape: Shape = androidx.compose.foundation.shape.CircleShape,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
     GlassButton(
         onClick = onClick,
-        modifier = modifier.colorOsFluidDragMotion(maxOffsetDp = 5f, pressScale = 0.96f, maxTiltDegrees = 2f),
+        modifier = modifier,
         enabled = enabled,
         variant = variant,
+        shape = shape,
+        contentPadding = contentPadding,
         content = content,
     )
 }

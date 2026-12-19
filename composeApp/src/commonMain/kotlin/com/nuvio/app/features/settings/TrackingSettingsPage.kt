@@ -505,9 +505,11 @@ private fun TrackingInlineErrorRow(
             style = MaterialTheme.typography.bodySmall,
             color = tokens.colors.danger,
         )
-        TextButton(onClick = onRetry) {
-            Text(stringResource(Res.string.action_retry))
-        }
+        IosSettingsButton(
+            text = stringResource(Res.string.action_retry),
+            height = 36.dp,
+            onClick = onRetry,
+        )
     }
 }
 

@@ -889,9 +889,11 @@ private fun ErrorState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Button(onClick = onRetry) {
-            Text(stringResource(Res.string.action_retry))
-        }
+        IosSettingsButton(
+            text = stringResource(Res.string.action_retry),
+            primary = true,
+            onClick = onRetry,
+        )
     }
 }
 

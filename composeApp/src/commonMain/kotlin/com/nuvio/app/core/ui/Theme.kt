@@ -430,10 +430,14 @@ fun NuvioTheme(
     val palette = remember(appTheme, customThemeColors, appearance, isDark, dynamicScheme) {
         val primary = when {
             dynamicScheme != null -> dynamicScheme.primary
+            appearance.accentPreset == com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.ICY_BLUE &&
+                !appearance.allowAccentOverrideInOtt -> com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandBlue
             else -> appearance.resolvedPrimaryAccentColor()
         }
         val secondary = when {
             dynamicScheme != null -> dynamicScheme.secondary
+            appearance.accentPreset == com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.ICY_BLUE &&
+                !appearance.allowAccentOverrideInOtt -> com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandViolet
             else -> appearance.resolvedSecondaryAccentColor()
         }
         val customBgColor = appearance.resolvedCustomBackgroundColor()
@@ -441,10 +445,10 @@ fun NuvioTheme(
             customBgColor != null -> customBgColor
             !isDark -> Color(0xFFF2F4FB)
             useAmoled -> Color.Black
-            else -> Color(0xFF070910)
+            else -> com.nuvio.app.core.ui.ott.NavPlayOttColors.Background
         }
-        val elevated = if (isDark) Color(0xFF101522) else Color(0xFFFFFFFF)
-        val card = if (isDark) Color(0xFF161D2E) else Color(0xFFEAF0FA)
+        val elevated = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.BackgroundSecondary else Color(0xFFFFFFFF)
+        val card = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.Card else Color(0xFFEAF0FA)
         ThemeColorPalette(
             secondary = primary,
             secondaryVariant = secondary,
@@ -519,7 +523,10 @@ fun NuvioTheme(
     val typeScale = remember(fontFamily, appearance.fontWeightPreference) {
         navPlayTypeTokens(fontFamily, appearance.fontWeightPreference)
     }
-    val animationTokens = rememberAnimationTokens(appearance)
+    val animationTokens = rememberAnimationTokens(
+        if (appearance.liquidGlass.smoothAnimationsEnabled) appearance
+        else appearance.copy(animationsEnabled = false),
+    )
     val glassStyle = rememberNavPlayGlassStyle(appearance = appearance, isDark = isDark)
 
     val density = LocalDensity.current
@@ -562,19 +569,19 @@ fun NuvioTheme(
                             .fillMaxSize()
                             .hazeSource(rootHazeState),
                     ) {
-                        Box(
-                            modifier = androidx.compose.ui.Modifier
-                                .fillMaxSize()
-                                .background(
-                                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                                        colors = listOf(
-                                            palette.secondary.copy(alpha = if (isDark) 0.14f else 0.10f),
-                                            palette.background,
-                                            palette.secondaryVariant.copy(alpha = if (isDark) 0.11f else 0.08f),
-                                        ),
-                                    ),
-                                ),
-                        )
+                        if (!useAmoled) {
+                            Box(
+                                modifier = androidx.compose.ui.Modifier
+                                    .fillMaxSize()
+                                    .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Background),
+                            )
+                        } else {
+                            Box(
+                                modifier = androidx.compose.ui.Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black),
+                            )
+                        }
                         if (hasCustomBgImage) {
                             AsyncImage(
                                 model = appearance.customBackgroundImageUrl,

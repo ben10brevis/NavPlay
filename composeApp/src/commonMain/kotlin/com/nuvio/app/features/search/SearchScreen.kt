@@ -39,9 +39,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.HorizontalDivider
+import com.nuvio.app.core.ui.glass.GlassSurface
+import com.nuvio.app.core.ui.glass.LiquidGlassSearchBar
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -319,65 +327,50 @@ fun SearchScreen(
                     .hazeSource(state = searchHazeState),
             ) {
         stickyHeader {
-            val headerScrim = Brush.verticalGradient(
-                listOf(
-                    MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
-                    MaterialTheme.colorScheme.background.copy(alpha = 0.80f),
-                    Color.Transparent,
-                ),
-            )
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(headerScrim)
-                        .nuvioConsumePointerEvents(),
-                )
-                androidx.compose.foundation.layout.Column(
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    NuvioScreenHeader(
-                        title = headerTitle,
-                        modifier = Modifier.padding(horizontal = 16.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                com.nuvio.app.core.ui.ott.NavPlayOttColors.Background,
+                                com.nuvio.app.core.ui.ott.NavPlayOttColors.Background.copy(alpha = 0.96f),
+                                Color.Transparent,
+                            ),
+                        ),
                     )
-                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
-                    androidx.compose.foundation.layout.Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        NuvioInputField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = stringResource(Res.string.compose_search_placeholder),
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                            shape = CircleShape,
-                            modifier = Modifier
-                                .focusRequester(focusRequester)
-                                .onFocusChanged { isSearchFocused = it.isFocused },
-                            trailingContent = if (query.isNotBlank()) {
-                                {
-                                    IconButton(onClick = { query = "" }) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = stringResource(Res.string.compose_search_clear),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            } else {
-                                null
-                            },
-                        )
-                    }
-                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
-                }
+                    .nuvioConsumePointerEvents()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 6.dp, bottom = 12.dp),
+            ) {
+                com.nuvio.app.core.ui.ott.OttSearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = stringResource(Res.string.compose_search_placeholder),
+                    focusRequester = focusRequester,
+                    onFocusChanged = { isSearchFocused = it },
+                )
             }
         }
 
         if (query.isBlank()) {
-            if (isSearchFocused && recentSearches.isNotEmpty()) {
+            if (recentSearches.isNotEmpty()) {
                 item(key = "recent_searches") {
                     SearchRecentSection(
                         recentSearches = recentSearches,
                         onSearchPress = { recentQuery -> query = recentQuery },
                         onRemoveSearch = SearchHistoryRepository::removeSearch,
+                        onClearAll = {
+                            recentSearches.toList().forEach { SearchHistoryRepository.removeSearch(it) }
+                        },
+                    )
+                }
+            }
+            if (filteredDiscoverState.items.isNotEmpty() && !isImeVisible) {
+                item(key = "trending_searches") {
+                    SearchTrendingSection(
+                        items = filteredDiscoverState.items.take(5),
+                        onTrendingPress = { trendingTitle -> query = trendingTitle },
                     )
                 }
             }
@@ -479,137 +472,7 @@ fun SearchScreen(
                 }
             }
             }
-            // iOS 27 keyboard-open floating Liquid Glass Search Pill + detached circular X orb
-            AnimatedVisibility(
-                visible = isImeVisible,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .imePadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                enter = fadeIn(tween(180)) + slideInVertically(
-                    animationSpec = spring(
-                        dampingRatio = 0.78f,
-                        stiffness = 380f,
-                    ),
-                    initialOffsetY = { (it * 0.7f).toInt() },
-                ) + scaleIn(
-                    initialScale = 0.92f,
-                    animationSpec = spring(dampingRatio = 0.76f, stiffness = 380f),
-                ),
-                exit = fadeOut(tween(140)) + slideOutVertically(
-                    animationSpec = tween(160),
-                    targetOffsetY = { (it * 0.7f).toInt() },
-                ) + scaleOut(targetScale = 0.92f),
-            ) {
-                Row(
-                    modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(52.dp)
-                            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 1.02f),
-                    ) {
-                        TrueLiquidGlassSurface(
-                            modifier = Modifier.matchParentSize(),
-                            shape = CircleShape,
-                            hazeState = searchHazeState,
-                            tintAlpha = 0.44f,
-                            glowStrength = 1.08f,
-                            material = GlassMaterialMode.CLEAR,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Box(
-                                modifier = Modifier.weight(1f),
-                                contentAlignment = Alignment.CenterStart,
-                            ) {
-                                if (query.isEmpty()) {
-                                    Text(
-                                        text = stringResource(Res.string.compose_search_placeholder),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                BasicTextField(
-                                    value = query,
-                                    onValueChange = { query = it },
-                                    singleLine = true,
-                                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        textDirection = TextDirection.Content,
-                                    ),
-                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                            if (query.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { query = "" },
-                                    modifier = Modifier.size(28.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = stringResource(Res.string.compose_search_clear),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .colorOsFluidDragMotion(maxOffsetDp = 8f, pressScale = 1.14f)
-                            .clip(CircleShape)
-                            .clickable {
-                                if (query.isNotEmpty()) {
-                                    query = ""
-                                } else {
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-                                }
-                            },
-                    ) {
-                        TrueLiquidGlassSurface(
-                            modifier = Modifier.matchParentSize(),
-                            shape = CircleShape,
-                            hazeState = searchHazeState,
-                            tintAlpha = 0.44f,
-                            glowStrength = 1.12f,
-                            material = GlassMaterialMode.CLEAR,
-                        )
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = stringResource(Res.string.compose_search_clear),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
-                }
-            }
+            // Keyboard-friendly single search bar architecture (no duplicate floating IME field)
         }
     }
 }
@@ -672,33 +535,181 @@ private fun SearchEmptyStateCard(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SearchRecentSection(
     recentSearches: List<String>,
     onSearchPress: (String) -> Unit,
     onRemoveSearch: (String) -> Unit,
+    onClearAll: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.compose_search_recent_searches),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            if (onClearAll != null) {
+                Text(
+                    text = stringResource(Res.string.compose_search_clear),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = accent,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onClearAll)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            recentSearches.take(8).forEach { recentQuery ->
+                Row(
+                    modifier = Modifier
+                        .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.94f, maxTiltDegrees = 1.2f)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .clickable { onSearchPress(recentQuery) }
+                        .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = recentQuery,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            textDirection = TextDirection.Content,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(Res.string.compose_search_remove_recent_search),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clickable { onRemoveSearch(recentQuery) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchTrendingSection(
+    items: List<MetaPreview>,
+    onTrendingPress: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            text = stringResource(Res.string.compose_search_recent_searches),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        recentSearches.forEach { recentQuery ->
-            SearchRecentRow(
-                query = recentQuery,
-                onSearchPress = { onSearchPress(recentQuery) },
-                onRemovePress = { onRemoveSearch(recentQuery) },
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.LocalFireDepartment,
+                contentDescription = null,
+                tint = com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandCyan,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = "Popular Searches",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = com.nuvio.app.core.ui.ott.NavPlayOttColors.TextPrimary,
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Card),
+        ) {
+            items.forEachIndexed { index, item ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onTrendingPress(item.name) }
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    coil3.compose.AsyncImage(
+                        model = item.poster ?: item.banner,
+                        contentDescription = item.name,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier
+                            .size(width = 36.dp, height = 50.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Elevated),
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                textDirection = TextDirection.Content,
+                            ),
+                            color = com.nuvio.app.core.ui.ott.NavPlayOttColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val meta = listOfNotNull(
+                            item.type.replaceFirstChar { it.uppercase() },
+                            item.releaseInfo?.take(4)?.takeIf { it.isNotBlank() },
+                            item.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" },
+                        ).joinToString(" • ")
+                        if (meta.isNotBlank()) {
+                            Text(
+                                text = meta,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = com.nuvio.app.core.ui.ott.NavPlayOttColors.TextMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = com.nuvio.app.core.ui.ott.NavPlayOttColors.TextMuted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                if (index != items.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 60.dp, end = 12.dp),
+                        thickness = 0.6.dp,
+                        color = com.nuvio.app.core.ui.ott.NavPlayOttColors.Divider,
+                    )
+                }
+            }
+        }
     }
 }
 

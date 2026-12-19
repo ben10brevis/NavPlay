@@ -152,14 +152,13 @@ private fun AddressStep(state: SiloSignInState, flow: SiloSignInFlow, initial: S
         subtitle = stringResource(Res.string.silo_address_subtitle),
     )
     Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
-    OutlinedTextField(
+    IosSettingsTextField(
         value = address,
         onValueChange = { address = it },
-        modifier = Modifier.fillMaxWidth(),
+        label = stringResource(Res.string.servers_address),
+        placeholder = stringResource(Res.string.silo_address_hint),
         enabled = !finding,
         singleLine = true,
-        label = { Text(stringResource(Res.string.servers_address)) },
-        placeholder = { Text(stringResource(Res.string.silo_address_hint)) },
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
             autoCorrectEnabled = false,
@@ -167,8 +166,7 @@ private fun AddressStep(state: SiloSignInState, flow: SiloSignInFlow, initial: S
             imeAction = ImeAction.Go,
         ),
         keyboardActions = KeyboardActions(onGo = { flow.find(address) }),
-        shape = MaterialTheme.nuvio.shapes.button,
-        colors = sheetFieldColors(),
+        modifier = Modifier.fillMaxWidth(),
     )
     ErrorLine(state)
     Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
@@ -241,20 +239,18 @@ private fun PasswordStep(state: SiloSignInState, flow: SiloSignInFlow) {
     )
     Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
     Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12)) {
-        OutlinedTextField(
+        IosSettingsTextField(
             value = username,
             onValueChange = { username = it },
-            modifier = Modifier.fillMaxWidth(),
+            label = stringResource(Res.string.servers_username),
             enabled = !state.busy,
             singleLine = true,
-            label = { Text(stringResource(Res.string.servers_username)) },
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
                 imeAction = ImeAction.Next,
             ),
-            shape = tokens.shapes.button,
-            colors = sheetFieldColors(),
+            modifier = Modifier.fillMaxWidth(),
         )
         SettingsSecretTextField(
             value = password,

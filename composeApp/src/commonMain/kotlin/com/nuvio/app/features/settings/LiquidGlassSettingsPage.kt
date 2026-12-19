@@ -194,13 +194,31 @@ internal fun LazyListScope.liquidGlassSettingsContent(
                         .padding(horizontal = horizontalPad, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    // iOS-style Clear <-> Tinted Strength Customizer
+                    val clarityTintLevel = (1f - lg.transparency).coerceIn(0f, 1f)
+                    val clarityLabel = when {
+                        clarityTintLevel < 0.33f -> "Clear"
+                        clarityTintLevel < 0.67f -> "Balanced"
+                        else -> "Tinted"
+                    }
                     LiquidGlassSlider(
-                        label = "Glass Strength",
-                        value = lg.glassStrength,
+                        label = "Glass Clarity (Clear ↔ Tinted)",
+                        valueText = clarityLabel,
+                        value = clarityTintLevel,
                         enabled = enabled,
                         onValueChange = { v ->
-                            AppearanceSettingsRepository.updateLiquidGlass { it.copy(glassStrength = v) }
+                            AppearanceSettingsRepository.updateLiquidGlass {
+                                it.copy(
+                                    transparency = (1f - v * 0.78f).coerceIn(0.18f, 0.96f),
+                                    backgroundBlur = (v * 0.85f).coerceIn(0.0f, 0.95f),
+                                )
+                            }
                         },
+                    )
+                    Text(
+                        text = "Clear is more transparent and tinted increases opacity, adding contrast to content and controls.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.nuvio.colors.textMuted,
                     )
                     LiquidGlassSlider(
                         label = "Transparency",
@@ -211,23 +229,7 @@ internal fun LazyListScope.liquidGlassSettingsContent(
                         },
                     )
                     LiquidGlassSlider(
-                        label = "Refraction",
-                        value = lg.refraction,
-                        enabled = enabled,
-                        onValueChange = { v ->
-                            AppearanceSettingsRepository.updateLiquidGlass { it.copy(refraction = v) }
-                        },
-                    )
-                    LiquidGlassSlider(
-                        label = "Edge Glow",
-                        value = lg.edgeGlow,
-                        enabled = enabled,
-                        onValueChange = { v ->
-                            AppearanceSettingsRepository.updateLiquidGlass { it.copy(edgeGlow = v) }
-                        },
-                    )
-                    LiquidGlassSlider(
-                        label = "Background Blur",
+                        label = "Blur Strength",
                         value = lg.backgroundBlur,
                         enabled = enabled,
                         onValueChange = { v ->
@@ -235,22 +237,119 @@ internal fun LazyListScope.liquidGlassSettingsContent(
                         },
                     )
                     LiquidGlassSlider(
+                        label = "Reflection",
+                        value = lg.refraction,
+                        enabled = enabled,
+                        onValueChange = { v ->
+                            AppearanceSettingsRepository.updateLiquidGlass { it.copy(refraction = v) }
+                        },
+                    )
+                    LiquidGlassSlider(
+                        label = "Highlight",
+                        value = lg.edgeGlow,
+                        enabled = enabled,
+                        onValueChange = { v ->
+                            AppearanceSettingsRepository.updateLiquidGlass { it.copy(edgeGlow = v) }
+                        },
+                    )
+                    val borderRatio = ((LocalAppearanceSettings.current.cardBorderWidthDp - 0.25f) / 1.50f).coerceIn(0f, 1f)
+                    LiquidGlassSlider(
+                        label = "Border Intensity",
+                        value = borderRatio,
+                        valueText = "${(borderRatio * 100f).roundToInt()}%",
+                        enabled = enabled && lg.glassBordersEnabled,
+                        onValueChange = { v ->
+                            AppearanceSettingsRepository.update {
+                                it.copy(cardBorderWidthDp = (0.25f + v * 1.50f).coerceIn(0.25f, 1.75f))
+                            }
+                        },
+                    )
+                    LiquidGlassSlider(
                         label = "Corner Radius",
                         value = lg.cornerRadius,
+                        valueText = "${lg.resolvedGlobalCornerRadiusDp()}dp",
                         enabled = enabled,
                         onValueChange = { v ->
                             AppearanceSettingsRepository.updateLiquidGlass { it.copy(cornerRadius = v) }
                         },
                     )
                     LiquidGlassSlider(
-                        label = "Animation Intensity",
+                        label = "Glass Strength",
+                        value = lg.glassStrength,
+                        enabled = enabled,
+                        onValueChange = { v ->
+                            AppearanceSettingsRepository.updateLiquidGlass { it.copy(glassStrength = v) }
+                        },
+                    )
+                    LiquidGlassSlider(
+                        label = "Animation Strength",
                         value = lg.animationIntensity,
                         enabled = enabled,
                         onValueChange = { v ->
                             AppearanceSettingsRepository.updateLiquidGlass { it.copy(animationIntensity = v) }
                         },
                     )
+                    LiquidGlassSlider(
+                        label = "Reflection Intensity",
+                        value = lg.reflectionIntensity,
+                        enabled = enabled,
+                        onValueChange = { v ->
+                            AppearanceSettingsRepository.updateLiquidGlass { it.copy(reflectionIntensity = v) }
+                        },
+                    )
+                    LiquidGlassSlider(
+                        label = "Bounce Strength",
+                        value = lg.bounceStrength,
+                        enabled = enabled,
+                        onValueChange = { v ->
+                            AppearanceSettingsRepository.updateLiquidGlass { it.copy(bounceStrength = v) }
+                        },
+                    )
+                    LiquidGlassSlider(
+                        label = "Liquid Deformation",
+                        value = lg.deformationStrength,
+                        enabled = enabled,
+                        onValueChange = { v ->
+                            AppearanceSettingsRepository.updateLiquidGlass { it.copy(deformationStrength = v) }
+                        },
+                    )
                 }
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Dynamic Effects",
+                    description = "Optical sheen, caustics, and interactive light reflections",
+                    checked = lg.dynamicEffectsEnabled,
+                    enabled = enabled,
+                    isTablet = isTablet,
+                    horizontalPadding = horizontalPad,
+                    onCheckedChange = { next ->
+                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(dynamicEffectsEnabled = next) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Glass Borders",
+                    description = "Delicate specular rims around glass surfaces",
+                    checked = lg.glassBordersEnabled,
+                    enabled = enabled,
+                    isTablet = isTablet,
+                    horizontalPadding = horizontalPad,
+                    onCheckedChange = { next ->
+                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(glassBordersEnabled = next) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Smooth Animations",
+                    description = "Spring-based press, tab, and sheet transitions",
+                    checked = lg.smoothAnimationsEnabled,
+                    enabled = enabled,
+                    isTablet = isTablet,
+                    horizontalPadding = horizontalPad,
+                    onCheckedChange = { next ->
+                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(smoothAnimationsEnabled = next) }
+                    },
+                )
             }
         }
     }
@@ -294,6 +393,7 @@ internal fun LazyListScope.liquidGlassSettingsContent(
                         enabled = enabled,
                         onValueChange = { v ->
                             AppearanceSettingsRepository.updateLiquidGlass { it.copy(activeLensGlow = v) }
+                            ThemeSettingsRepository.setNavBarGlowEnabled(v > 0.01f)
                         },
                     )
                     LiquidGlassSlider(
@@ -435,7 +535,7 @@ internal fun LazyListScope.liquidGlassSettingsContent(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Reset Liquid Glass",
+                            text = "Reset to Default",
                             style = MaterialTheme.typography.labelLarge,
                             color = Color.White,
                             maxLines = 1,

@@ -199,15 +199,16 @@ private fun MdbListApiKeyRow(
         )
 
         Row(modifier = Modifier.fillMaxWidth()) {
-            Button(
+            IosSettingsButton(
+                text = stringResource(Res.string.action_save),
+                primary = true,
+                enabled = normalizedDraft != value,
+                height = 40.dp,
                 onClick = {
                     draft = normalizedDraft
                     onApiKeyCommitted(normalizedDraft)
                 },
-                enabled = normalizedDraft != value,
-            ) {
-                Text(stringResource(Res.string.action_save))
-            }
+            )
         }
     }
 }

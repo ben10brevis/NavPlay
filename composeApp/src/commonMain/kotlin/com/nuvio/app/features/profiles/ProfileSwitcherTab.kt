@@ -763,9 +763,9 @@ fun ActiveProfileMiniAvatar(
     }
 
     val borderColor = if (selected) {
-        tokens.colors.borderSelected
+        androidx.compose.ui.graphics.Color.White
     } else {
-        avatarColor.copy(alpha = 0.5f)
+        androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f)
     }
 
     Box(
@@ -779,7 +779,7 @@ fun ActiveProfileMiniAvatar(
                     avatarColor.copy(alpha = 0.15f)
                 },
             )
-            .border(tokens.borders.thin + NuvioTokens.Space.hairline, borderColor, tokens.shapes.avatar),
+            .border(if (selected) 1.8.dp else 1.dp, borderColor, tokens.shapes.avatar),
         contentAlignment = Alignment.Center,
     ) {
         if (avatarImageUrl != null) {

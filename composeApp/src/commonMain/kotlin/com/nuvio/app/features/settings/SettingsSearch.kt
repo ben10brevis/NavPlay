@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.glass.LiquidGlassSearchBar
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
@@ -221,6 +222,42 @@ internal fun settingsSearchEntries(
         description = stringResource(Res.string.settings_appearance_description),
     )
     addPage(
+        page = SettingsPage.LiquidGlass,
+        key = "liquid_glass",
+        title = "Liquid Glass",
+        description = "Transparency, blur strength down to 0%, reflections, highlights, borders & navbar lens",
+    )
+    addPage(
+        page = SettingsPage.AudioSubtitles,
+        key = "audio_subtitles",
+        title = "Audio & Subtitles",
+        description = "Preferred languages, night mode, downmix, sync offsets & subtitle appearance",
+    )
+    addPage(
+        page = SettingsPage.DownloadsSettings,
+        key = "downloads_settings",
+        title = "Downloads",
+        description = "Save location, 1x–64x parallel connections, Wi-Fi only & queue controls",
+    )
+    addPage(
+        page = SettingsPage.WatchPartySettings,
+        key = "watch_party_settings",
+        title = "Watch Party",
+        description = "Synchronized room status, host controls, stream sharing, voice & camera settings",
+    )
+    addPage(
+        page = SettingsPage.Privacy,
+        key = "privacy",
+        title = "Privacy",
+        description = "Crash diagnostics, search history & profile isolation",
+    )
+    addPage(
+        page = SettingsPage.Storage,
+        key = "storage",
+        title = "Storage",
+        description = "Offline media disk usage, save directory & cache cleanup",
+    )
+    addPage(
         page = SettingsPage.Layout,
         key = "layout",
         title = layoutPage,
@@ -399,12 +436,6 @@ internal fun settingsSearchEntries(
         title = stringResource(Res.string.settings_appearance_section_theme),
         pageLabel = appearancePage,
         section = stringResource(Res.string.settings_appearance_section_theme),
-    )
-    addPage(
-        page = SettingsPage.LiquidGlass,
-        key = "liquid-glass-studio",
-        title = "Liquid Glass",
-        description = "Customize optical glass strength, transparency, refraction, edge glow, blur, and floating navbar lens",
     )
     addRow(
         page = SettingsPage.LiquidGlass,
@@ -1176,47 +1207,12 @@ private fun SettingsSearchField(
     onQueryChange: (String) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    OutlinedTextField(
+    LiquidGlassSearchBar(
         value = query,
         onValueChange = onQueryChange,
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        shape = RoundedCornerShape(NuvioTokens.Radius.xl),
-        leadingIcon = {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = null,
-                tint = tokens.colors.textMuted,
-            )
-        },
-        trailingIcon = if (query.isNotBlank()) {
-            {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(Res.string.compose_search_clear),
-                        tint = tokens.colors.textMuted,
-                    )
-                }
-            }
-        } else {
-            null
-        },
-        placeholder = {
-            Text(
-                text = stringResource(Res.string.settings_search_placeholder),
-                color = tokens.colors.textMuted,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        },
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = tokens.colors.textPrimary),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = tokens.colors.borderFocus,
-            unfocusedBorderColor = tokens.colors.borderDefault,
-            focusedContainerColor = tokens.colors.surfaceCard,
-            unfocusedContainerColor = tokens.colors.surfaceCard,
-            cursorColor = tokens.colors.accent,
-        ),
+        placeholder = stringResource(Res.string.settings_search_placeholder),
+        clearContentDescription = stringResource(Res.string.compose_search_clear),
+        hazeState = null,
     )
 }
 

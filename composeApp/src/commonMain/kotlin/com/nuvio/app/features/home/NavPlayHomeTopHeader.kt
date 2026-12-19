@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,7 +15,9 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,9 +28,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,37 +43,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
-import com.nuvio.app.core.ui.glass.GlassMaterialMode
-import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
-import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
-import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
-import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.ott.NavPlayOttColors
+import com.nuvio.app.core.ui.ott.OttBrandLogoMark
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.ProfileAvatarContent
 import com.nuvio.app.features.profiles.ProfileRepository
-import com.nuvio.app.features.settings.AppBrandWordmark
 import kotlin.math.abs
 
 /**
- * Top Home bar displaying the startup-style NavPlay logo + wordmark on the left
- * and a translucent depth-effect pill with the active profile avatar on the right.
- * Swiping up or down on the profile pill cycles through profiles.
+ * Wide / Tablet Home header featuring NavPlay brand emblem, search pill, and swipeable profile switcher.
  */
 @Composable
 internal fun NavPlayHomeTopHeader(
     horizontalPadding: Dp,
     modifier: Modifier = Modifier,
+    onSearchClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -79,12 +78,53 @@ internal fun NavPlayHomeTopHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppBrandWordmark(
-            modifier = Modifier.height(34.dp),
-            contentDescription = "NavPlay",
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OttBrandLogoMark(size = 32.dp, cornerRadius = 8.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Nav",
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    letterSpacing = (-0.5).sp,
+                )
+                Text(
+                    text = "Play",
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = NavPlayOttColors.BrandCyan,
+                    letterSpacing = (-0.5).sp,
+                )
+            }
+        }
 
-        NavPlayHomeProfilePill()
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onSearchClick != null) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(NavPlayOttColors.Elevated.copy(alpha = 0.85f))
+                        .border(0.75.dp, NavPlayOttColors.BorderSubtle, CircleShape)
+                        .clickable(onClick = onSearchClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = "Search",
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
+            NavPlayHomeProfilePill()
+        }
     }
 }
 
@@ -92,7 +132,6 @@ internal fun NavPlayHomeTopHeader(
 private fun NavPlayHomeProfilePill(
     modifier: Modifier = Modifier,
 ) {
-    val tokens = MaterialTheme.nuvio
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
     val activeProfile = profileState.activeProfile ?: profileState.profiles.firstOrNull() ?: return
@@ -113,48 +152,13 @@ private fun NavPlayHomeProfilePill(
         }
     }
 
-    val pillShape = RoundedCornerShape(50)
-    val appearance = LocalAppearanceSettings.current
-    val useGlass = appearance.glassEnabled && !appearance.reduceTransparency
-    val hazeState = LocalNavPlayHazeState.current
-    val glassBrush = remember(tokens.colors.surfaceElevated, tokens.colors.surface) {
-        Brush.verticalGradient(
-            colors = listOf(
-                tokens.colors.surfaceElevated.copy(alpha = 0.72f),
-                tokens.colors.surface.copy(alpha = 0.42f),
-            ),
-        )
-    }
-    val rimBrush = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.38f),
-                Color.White.copy(alpha = 0.08f),
-            ),
-        )
-    }
-    val interactionSource = remember { MutableInteractionSource() }
-
-    Box(
+    Row(
         modifier = modifier
-            .graphicsLayer {
-                shadowElevation = 14f
-                shape = pillShape
-                clip = false
-            }
-            .colorOsFluidDragMotion(maxOffsetDp = 5f, pressScale = 0.94f, maxTiltDegrees = 2f)
-            .clip(pillShape)
-            .then(
-                if (!useGlass) {
-                    Modifier
-                        .background(glassBrush)
-                        .border(width = 1.dp, brush = rimBrush, shape = pillShape)
-                } else {
-                    Modifier
-                },
-            )
+            .clip(CircleShape)
+            .background(Color(0xCC171A24))
+            .border(0.8.dp, NavPlayOttColors.BorderSubtle, CircleShape)
             .clickable(
-                interactionSource = interactionSource,
+                interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 enabled = profiles.size > 1,
                 role = Role.Button,
@@ -178,6 +182,7 @@ private fun NavPlayHomeProfilePill(
                     },
                 )
             }
+            .padding(start = if (profiles.size > 1) 7.dp else 3.dp, end = 3.dp, top = 3.dp, bottom = 3.dp)
             .semantics {
                 contentDescription = if (profiles.size > 1) {
                     "Active profile ${activeProfile.name}. Swipe up or down to switch profiles."
@@ -185,122 +190,218 @@ private fun NavPlayHomeProfilePill(
                     "Active profile ${activeProfile.name}"
                 }
             },
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        if (useGlass) {
-            TrueLiquidGlassSurface(
-                modifier = Modifier.matchParentSize(),
-                shape = pillShape,
-                hazeState = hazeState,
-                tintAlpha = 0.42f,
-                glowStrength = 1.0f,
-                material = GlassMaterialMode.CLEAR,
+        if (profiles.size > 1) {
+            Icon(
+                imageVector = Icons.Rounded.UnfoldMore,
+                contentDescription = null,
+                tint = NavPlayOttColors.TextSecondary,
+                modifier = Modifier.size(15.dp),
             )
         }
-        Row(
+        Box(
             modifier = Modifier
-                .padding(start = if (profiles.size > 1) 8.dp else 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .size(30.dp)
+                .clip(CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
-            if (profiles.size > 1) {
-                Icon(
-                    imageVector = Icons.Rounded.UnfoldMore,
-                    contentDescription = null,
-                    tint = tokens.colors.textSecondary.copy(alpha = 0.8f),
-                    modifier = Modifier.size(16.dp),
+            AnimatedContent(
+                targetState = activeProfile,
+                transitionSpec = {
+                    (slideInVertically(tween(220)) { height -> lastDirection * height } + fadeIn(tween(180)))
+                        .togetherWith(
+                            slideOutVertically(tween(220)) { height -> -lastDirection * height } + fadeOut(tween(160)),
+                        )
+                },
+                label = "HomeHeaderProfileSwipe",
+            ) { targetProfile ->
+                ProfileAvatarContent(
+                    profile = targetProfile,
+                    avatars = avatars,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape),
                 )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                AnimatedContent(
-                    targetState = activeProfile,
-                    transitionSpec = {
-                        (slideInVertically(tween(220)) { height -> lastDirection * height } + fadeIn(tween(180)))
-                            .togetherWith(
-                                slideOutVertically(tween(220)) { height -> -lastDirection * height } + fadeOut(tween(160)),
-                            )
-                    },
-                    label = "HomeHeaderProfileSwipe",
-                ) { targetProfile ->
-                    ProfileAvatarContent(
-                        profile = targetProfile,
-                        avatars = avatars,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape),
-                    )
-                }
             }
         }
     }
 }
 
-
 /**
- * Compact NavPlay-only mobile header matching the stacked-poster home layout.
- * It intentionally contains one brand mark only; profile switching remains
- * available from the existing Profile destination.
+ * JioHotstar-inspired twin-pill mobile Home header using authentic NavPlay branding.
+ * Left pill: NavPlay brand tab (active sapphire-violet rim).
+ * Right pill: Quick access to Live/Search (real NavPlay destination).
  */
 @Composable
 internal fun NavPlayMobileHomeHeader(
     modifier: Modifier = Modifier,
     floatingOverHero: Boolean = false,
     scrolled: Boolean = false,
+    onSearchClick: (() -> Unit)? = null,
+    onLiveClick: (() -> Unit)? = null,
 ) {
-    val bgColor = MaterialTheme.colorScheme.background
-    val headerModifier = if (floatingOverHero) {
-        modifier
-            .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    colors = if (scrolled) {
-                        listOf(
-                            bgColor.copy(alpha = 0.92f),
-                            bgColor.copy(alpha = 0.72f),
-                            Color.Transparent,
-                        )
-                    } else {
-                        listOf(
-                            bgColor.copy(alpha = 0.56f),
-                            bgColor.copy(alpha = 0.22f),
-                            Color.Transparent,
-                        )
-                    },
-                ),
-            )
+    val headerBg = if (scrolled) {
+        Brush.verticalGradient(
+            listOf(
+                NavPlayOttColors.Background.copy(alpha = 0.96f),
+                NavPlayOttColors.Background.copy(alpha = 0.80f),
+                Color.Transparent,
+            ),
+        )
+    } else if (floatingOverHero) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xBB090D1E),
+                Color(0x44090D1E),
+                Color.Transparent,
+            ),
+        )
     } else {
-        modifier.fillMaxWidth()
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFF101836),
+                NavPlayOttColors.Background,
+            ),
+        )
     }
-    androidx.compose.foundation.layout.Column(
-        modifier = headerModifier
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(headerBg)
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 20.dp, vertical = if (floatingOverHero) 8.dp else 6.dp),
-        verticalArrangement = Arrangement.spacedBy(if (floatingOverHero) 0.dp else 12.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Twin JioHotstar-style top pills adapted to NavPlay identity
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppBrandWordmark(
-                modifier = Modifier.height(34.dp),
-                contentDescription = "NavPlay",
-            )
-            NavPlayHomeProfilePill()
+            val pillShape = RoundedCornerShape(14.dp)
+            // Left active NavPlay brand pill
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(pillShape)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color(0xFF11234A),
+                                Color(0xFF21184A),
+                            ),
+                        ),
+                    )
+                    .border(
+                        BorderStroke(1.2.dp, NavPlayOttColors.BrandGlowGradient),
+                        pillShape,
+                    ),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OttBrandLogoMark(size = 24.dp, cornerRadius = 6.dp)
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(
+                    text = "Nav",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    letterSpacing = (-0.3).sp,
+                )
+                Text(
+                    text = "Play",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = NavPlayOttColors.BrandCyan,
+                    letterSpacing = (-0.3).sp,
+                )
+            }
+
+            // Right secondary real-action pill (Live or Search)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(pillShape)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color(0xFF26123C),
+                                Color(0xFF122346),
+                            ),
+                        ),
+                    )
+                    .border(
+                        BorderStroke(0.9.dp, Color.White.copy(alpha = 0.14f)),
+                        pillShape,
+                    )
+                    .clickable(enabled = (onLiveClick ?: onSearchClick) != null) {
+                        (onLiveClick ?: onSearchClick)?.invoke()
+                    },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = if (onLiveClick != null) Icons.Rounded.LiveTv else Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = NavPlayOttColors.BrandCyan,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.size(7.dp))
+                Text(
+                    text = if (onLiveClick != null) "LIVE & SPORTS" else "DISCOVER",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    letterSpacing = 0.6.sp,
+                )
+            }
         }
-        if (!floatingOverHero) {
-            Text(
-                text = "For You",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            )
+
+        // "For You" sub-header row matching t_19s.png
+        if (!scrolled) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "For You",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    letterSpacing = (-0.2).sp,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onSearchClick != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.10f))
+                                .clickable(onClick = onSearchClick),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = "Search",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    NavPlayHomeProfilePill()
+                }
+            }
         }
     }
 }

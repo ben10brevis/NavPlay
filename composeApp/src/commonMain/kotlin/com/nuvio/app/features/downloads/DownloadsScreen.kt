@@ -17,12 +17,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.animation.AnimatedVisibility
+import com.nuvio.app.core.ui.glass.GlassIconButton
+import com.nuvio.app.core.ui.glass.LiquidGlassSearchBar
+import com.nuvio.app.core.ui.glass.LiquidGlassSegmentedControl
+import com.nuvio.app.core.ui.glass.LiquidGlassToggle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,6 +109,9 @@ fun DownloadsScreen(
     var actionsItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var showDownloadSettings by rememberSaveable { mutableStateOf(false) }
+    var showSearchBar by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedFilterIndex by rememberSaveable { mutableStateOf(0) } // 0=All, 1=Downloading, 2=Completed
     val downloadSettings by DownloadSettingsRepository.state.collectAsStateWithLifecycle()
     val speeds = rememberDownloadSpeeds(uiState.items)
     val watchStatusOf = remember(watchProgressState, watchedState) {
@@ -135,28 +143,39 @@ fun DownloadsScreen(
                     onBack
                 },
                 actions = {
-                    IconButton(
+                    GlassIconButton(
+                        onClick = {
+                            showSearchBar = !showSearchBar
+                            if (!showSearchBar) searchQuery = ""
+                        },
+                        icon = Icons.Rounded.Search,
+                        contentDescription = "Search downloads",
+                        size = 38.dp,
+                        iconSize = 19.dp,
+                        selected = showSearchBar,
+                        hazeState = null,
+                    )
+                    GlassIconButton(
                         onClick = { showDownloadSettings = !showDownloadSettings },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Tune,
-                            contentDescription = "Download Settings",
-                            tint = if (showDownloadSettings) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    IconButton(
+                        icon = Icons.Rounded.Tune,
+                        contentDescription = "Download Settings",
+                        size = 38.dp,
+                        iconSize = 19.dp,
+                        selected = showDownloadSettings,
+                        hazeState = null,
+                    )
+                    GlassIconButton(
                         onClick = {
                             if (!DownloadsPlatformDownloader.openDownloadsDirectory()) {
                                 NuvioToastController.show(openDownloadsDirectoryFailedText)
                             }
                         },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Folder,
-                            contentDescription = stringResource(Res.string.downloads_open_directory),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                        icon = Icons.Rounded.Folder,
+                        contentDescription = stringResource(Res.string.downloads_open_directory),
+                        size = 38.dp,
+                        iconSize = 19.dp,
+                        hazeState = null,
+                    )
                 },
             )
         }
@@ -176,8 +195,42 @@ fun DownloadsScreen(
 
         val showId = selectedShowId
         if (showId == null) {
+            item(key = "downloads_search_and_filter") {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AnimatedVisibility(visible = showSearchBar) {
+                        LiquidGlassSearchBar(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = "Search downloads...",
+                            hazeState = null,
+                        )
+                    }
+                    LiquidGlassSegmentedControl(
+                        options = listOf("All", "Downloading", "Completed"),
+                        selectedIndex = selectedFilterIndex,
+                        onSelect = { selectedFilterIndex = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        hazeState = null,
+                    )
+                }
+            }
+            val normalizedQuery = searchQuery.trim()
+            val filteredItems = uiState.items.filter { item ->
+                val matchesFilter = when (selectedFilterIndex) {
+                    1 -> item.status != DownloadStatus.Completed
+                    2 -> item.status == DownloadStatus.Completed
+                    else -> true
+                }
+                val matchesQuery = normalizedQuery.isBlank() ||
+                    item.title.contains(normalizedQuery, ignoreCase = true) ||
+                    (item.episodeTitle?.contains(normalizedQuery, ignoreCase = true) == true)
+                matchesFilter && matchesQuery
+            }
             downloadsRootContent(
-                items = uiState.items,
+                items = filteredItems,
                 speeds = speeds,
                 watchStatusOf = watchStatusOf,
                 onPlay = onOpenDownload,
@@ -608,9 +661,10 @@ private fun DownloadSettingsPanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(
+                LiquidGlassToggle(
                     checked = settings.wifiOnly,
                     onCheckedChange = { checked -> onUpdateSettings { it.copy(wifiOnly = checked) } },
+                    contentDescriptionText = "Wi-Fi Only",
                 )
             }
 
@@ -631,9 +685,10 @@ private fun DownloadSettingsPanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(
+                LiquidGlassToggle(
                     checked = settings.askWhereToSave,
                     onCheckedChange = { checked -> onUpdateSettings { it.copy(askWhereToSave = checked) } },
+                    contentDescriptionText = "Ask Where to Save",
                 )
             }
 

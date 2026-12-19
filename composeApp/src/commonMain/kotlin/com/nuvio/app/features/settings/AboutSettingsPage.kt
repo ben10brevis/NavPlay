@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Policy
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
@@ -41,6 +43,16 @@ internal fun LazyListScope.aboutSettingsContent(
     onTestUpdateBannerClick: (() -> Unit)?,
     showSupportersContributorsPage: Boolean,
 ) {
+    item(key = "about_ios_hero") {
+        IosSettingsHeroHeader(
+            title = "NavPlay",
+            subtitle = "Version ${AppVersionConfig.VERSION_NAME} • Premium OTT Streaming Experience",
+            icon = Icons.Rounded.Info,
+            iconColor = com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandBlue,
+            isTablet = isTablet,
+        )
+    }
+
     item {
         val uriHandler = LocalUriHandler.current
         SettingsSection(

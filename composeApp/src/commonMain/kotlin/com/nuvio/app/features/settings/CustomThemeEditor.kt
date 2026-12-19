@@ -119,19 +119,13 @@ internal fun CustomThemeEditor(
                         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                     ) {
                         listOf(true, false).forEach { gradient ->
-                            FilterChip(
+                            IosSettingsOptionPill(
+                                label = stringResource(
+                                    if (gradient) Res.string.custom_theme_mode_gradient else Res.string.custom_theme_mode_solid,
+                                ),
                                 selected = gradientEnabled == gradient,
                                 onClick = { gradientEnabled = gradient },
-                                label = {
-                                    Text(stringResource(
-                                        if (gradient) Res.string.custom_theme_mode_gradient else Res.string.custom_theme_mode_solid,
-                                    ))
-                                },
                                 modifier = Modifier.semantics { role = Role.RadioButton },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ),
                             )
                         }
                     }
@@ -194,9 +188,11 @@ internal fun CustomThemeEditor(
                 modifier = Modifier.padding(bottom = NuvioTokens.Space.s12),
                 horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
             ) {
-                TextButton(onClick = ::dismiss, modifier = Modifier.height(NuvioTokens.Space.s48 + NuvioTokens.Space.s4)) {
-                    Text(stringResource(Res.string.action_cancel))
-                }
+                IosSettingsButton(
+                    text = stringResource(Res.string.action_cancel),
+                    onClick = ::dismiss,
+                    height = NuvioTokens.Space.s48 + NuvioTokens.Space.s4,
+                )
                 NuvioPrimaryButton(
                     text = stringResource(Res.string.custom_theme_save),
                     modifier = Modifier.weight(1f),

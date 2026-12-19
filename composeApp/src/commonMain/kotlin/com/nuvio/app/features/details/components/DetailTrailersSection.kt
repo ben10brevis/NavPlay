@@ -235,8 +235,24 @@ private fun TrailerCard(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.2f))
-            )
+                    .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.28f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.64f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = com.nuvio.app.core.ui.appIconPainter(com.nuvio.app.core.ui.AppIconResource.PlayerPlay),
+                        contentDescription = null,
+                        tint = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
         }
 
         Text(

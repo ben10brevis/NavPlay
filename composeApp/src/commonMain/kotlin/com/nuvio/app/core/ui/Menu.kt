@@ -32,9 +32,9 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
-import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 
-private val MenuShape = RoundedCornerShape(26.dp)
+private val MenuShape = RoundedCornerShape(14.dp)
 
 private val MenuMinWidth = 204.dp
 
@@ -49,15 +49,16 @@ fun Menu(
     val tokens = MaterialTheme.nuvio
     val glassStyle = LocalGlassStyle.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val containerColor = if (glassStyle.enabled) {
-        if (isDark) Color(0xEA141926) else Color(0xF5FCFDFF)
-    } else {
-        tokens.colors.surfacePopover
+    val containerColor = when {
+        !glassStyle.enabled -> if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.Elevated else Color(0xFFFCFDFF)
+        isDark -> Color(0xFF0F141F).copy(alpha = (0.72f + (1f - glassStyle.transparency) * 0.22f).coerceIn(0.64f, 0.92f))
+        else -> Color(0xFFFCFDFF).copy(alpha = 0.86f)
     }
-    val rimBrush = Brush.verticalGradient(
+    val rimBrush = Brush.linearGradient(
         listOf(
-            Color.White.copy(alpha = if (isDark) 0.28f else 0.90f),
-            Color.White.copy(alpha = if (isDark) 0.08f else 0.35f),
+            if (isDark) Color.White.copy(alpha = (0.42f * glassStyle.borderIntensity).coerceIn(0.14f, 0.50f)) else Color(0xFFCBD5E1),
+            com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandCyan.copy(alpha = if (isDark) 0.14f else 0.06f),
+            if (isDark) Color.White.copy(alpha = (0.12f * glassStyle.borderIntensity).coerceIn(0.04f, 0.20f)) else Color(0xFFE2E8F0),
         ),
     )
     DropdownMenu(
@@ -69,7 +70,7 @@ fun Menu(
         containerColor = containerColor,
         tonalElevation = tokens.elevation.flat,
         shadowElevation = 18.dp,
-        border = BorderStroke(0.85.dp, rimBrush),
+        border = BorderStroke(0.75.dp, rimBrush),
         content = content,
     )
 }
@@ -93,7 +94,7 @@ fun MenuItem(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp)
-            .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.965f, maxTiltDegrees = 1f)
+            .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.965f, maxTiltDegrees = 1f)
             .clip(RoundedCornerShape(16.dp))
             .background(bgColor)
             .clickable(enabled = enabled, onClick = onClick)

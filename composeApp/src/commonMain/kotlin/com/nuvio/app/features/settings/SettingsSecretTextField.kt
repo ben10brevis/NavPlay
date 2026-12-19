@@ -1,16 +1,15 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,6 +22,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.nuvio
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_hide_secret
 import nuvio.composeapp.generated.resources.settings_show_secret
@@ -49,15 +50,14 @@ internal fun SettingsSecretTextField(
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
 
-    OutlinedTextField(
+    IosSettingsTextField(
         value = value,
         onValueChange = onValueChange,
+        label = label,
         modifier = modifier,
         enabled = enabled,
         isError = isError,
         singleLine = true,
-        shape = shape,
-        label = { Text(label) },
         visualTransformation = if (visible) {
             VisualTransformation.None
         } else {
@@ -65,17 +65,17 @@ internal fun SettingsSecretTextField(
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
         keyboardActions = keyboardActions,
-        trailingIcon = {
-            IconButton(onClick = { visible = !visible }) {
-                Icon(
-                    imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                    contentDescription = stringResource(
-                        if (visible) Res.string.settings_hide_secret else Res.string.settings_show_secret,
-                    ),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        trailingContent = {
+            Icon(
+                imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                contentDescription = stringResource(
+                    if (visible) Res.string.settings_hide_secret else Res.string.settings_show_secret,
+                ),
+                tint = MaterialTheme.nuvio.colors.textMuted,
+                modifier = Modifier
+                    .size(20.dp)
+                    .clickable(enabled = enabled) { visible = !visible },
+            )
         },
-        colors = colors,
     )
 }

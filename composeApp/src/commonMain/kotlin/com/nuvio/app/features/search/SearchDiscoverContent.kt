@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
@@ -66,42 +67,20 @@ internal fun LazyListScope.discoverContent(
         )
     }
     if (onLanguageSelected != null) {
-        item(key = "prime_languages_heading") {
-            Text(
-                text = "Languages",
-                modifier = Modifier.padding(start = 16.dp, top = 18.dp, bottom = 8.dp),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold,
-            )
-        }
         item(key = "prime_languages") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 listOf("All", "English", "Hindi", "Bengali", "Telugu", "Tamil", "Malayalam", "Kannada").forEach { language ->
-                    val selected = languageFilter == language
-                    androidx.compose.foundation.layout.Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.surfaceVariant,
-                            )
-                            .clickable { onLanguageSelected(language) }
-                            .padding(horizontal = 16.dp, vertical = 13.dp),
-                    ) {
-                        Text(
-                            text = language,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        )
-                    }
+                    com.nuvio.app.core.ui.ott.OttFilterChip(
+                        label = language,
+                        selected = languageFilter == language,
+                        onClick = { onLanguageSelected(language) },
+                    )
                 }
             }
         }
@@ -147,17 +126,43 @@ internal fun LazyListScope.discoverContent(
         }
 
         else -> {
-            items(count = (state.items.size + columns - 1) / columns) { rowIndex ->
-                val firstIndex = rowIndex * columns
-                PosterGridRow(
-                    items = state.items.subList(firstIndex, minOf(firstIndex + columns, state.items.size)),
-                    columns = columns,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    watchedKeys = watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    onPosterClick = onPosterClick,
-                    onPosterLongClick = onPosterLongClick,
-                )
+            // JioHotstar-inspired visual mosaic highlight row for top 3 discovered items (phone portrait)
+            if (columns <= 3 && state.items.size >= 3) {
+                item(key = "discover_mosaic_featured") {
+                    SearchMosaicFeaturedBlock(
+                        primary = state.items[0],
+                        secondaryTop = state.items[1],
+                        secondaryBottom = state.items[2],
+                        onPosterClick = onPosterClick,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    )
+                }
+                val remaining = state.items.drop(3)
+                items(count = (remaining.size + columns - 1) / columns) { rowIndex ->
+                    val firstIndex = rowIndex * columns
+                    PosterGridRow(
+                        items = remaining.subList(firstIndex, minOf(firstIndex + columns, remaining.size)),
+                        columns = columns,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        watchedKeys = watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        onPosterClick = onPosterClick,
+                        onPosterLongClick = onPosterLongClick,
+                    )
+                }
+            } else {
+                items(count = (state.items.size + columns - 1) / columns) { rowIndex ->
+                    val firstIndex = rowIndex * columns
+                    PosterGridRow(
+                        items = state.items.subList(firstIndex, minOf(firstIndex + columns, state.items.size)),
+                        columns = columns,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        watchedKeys = watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        onPosterClick = onPosterClick,
+                        onPosterLongClick = onPosterLongClick,
+                    )
+                }
             }
             if (state.isLoading) {
                 item {
@@ -174,10 +179,107 @@ internal fun LazyListScope.discoverContent(
 private fun DiscoverSectionHeader(modifier: Modifier = Modifier, title: String? = null) {
     Text(
         text = title ?: stringResource(Res.string.compose_search_discover_title),
-        modifier = modifier,
-        style = MaterialTheme.typography.displaySmall,
-        color = MaterialTheme.colorScheme.onBackground,
+        modifier = modifier.padding(top = 6.dp),
+        fontSize = 18.sp,
+        fontWeight = FontWeight.Bold,
+        color = com.nuvio.app.core.ui.ott.NavPlayOttColors.TextPrimary,
     )
+}
+
+@Composable
+private fun SearchMosaicFeaturedBlock(
+    primary: MetaPreview,
+    secondaryTop: MetaPreview,
+    secondaryBottom: MetaPreview,
+    onPosterClick: ((MetaPreview) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val tileShape = RoundedCornerShape(com.nuvio.app.core.ui.ott.NavPlayOttDimens.PosterCornerRadius)
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1.45f)
+                .height(248.dp)
+                .clip(tileShape)
+                .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Card)
+                .clickable(enabled = onPosterClick != null) { onPosterClick?.invoke(primary) },
+        ) {
+            coil3.compose.AsyncImage(
+                model = primary.poster ?: primary.banner,
+                contentDescription = primary.name,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(68.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color(0xDD06080E)),
+                        ),
+                    ),
+            )
+            Text(
+                text = primary.name,
+                color = androidx.compose.ui.graphics.Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(10.dp),
+            )
+        }
+        androidx.compose.foundation.layout.Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(secondaryTop, secondaryBottom).forEach { item ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .clip(tileShape)
+                        .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Card)
+                        .clickable(enabled = onPosterClick != null) { onPosterClick?.invoke(item) },
+                ) {
+                    coil3.compose.AsyncImage(
+                        model = item.banner ?: item.poster,
+                        contentDescription = item.name,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .align(Alignment.BottomCenter)
+                            .background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color(0xCC06080E)),
+                                ),
+                            ),
+                    )
+                    Text(
+                        text = item.name,
+                        color = androidx.compose.ui.graphics.Color.White,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(8.dp),
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

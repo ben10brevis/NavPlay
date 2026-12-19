@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
 import com.nuvio.app.core.ui.glass.GlassCard
+import com.nuvio.app.core.ui.glass.LiquidGlassToggle
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
-import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.NativeStyleSettingsIconBadge
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -96,13 +98,16 @@ private fun SettingsCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val tokens = MaterialTheme.nuvio
-    val glassStyle = LocalGlassStyle.current
-    GlassCard(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(glassStyle.cornerRadius.coerceIn(14.dp, 28.dp)),
-        useBackdropBlur = true,
-        contentPadding = PaddingValues(0.dp),
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val shape = RoundedCornerShape(14.dp)
+    val fill = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.BackgroundSecondary else Color.White
+    val border = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.BorderSubtle else Color(0xFF0F172A).copy(alpha = 0.08f)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(fill)
+            .border(0.6.dp, border, shape),
         content = content,
     )
 }
@@ -185,12 +190,15 @@ internal fun Modifier.settingsCardSegment(
 }
 
 @Composable
-internal fun SettingsGroupDivider(isTablet: Boolean) {
-    val tokens = MaterialTheme.nuvio
+internal fun SettingsGroupDivider(
+    isTablet: Boolean,
+    leadingInset: Dp = if (isTablet) 56.dp else 52.dp,
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     HorizontalDivider(
-        modifier = Modifier.padding(start = if (isTablet) NuvioTokens.Space.s80 - NuvioTokens.Space.s2 else NuvioTokens.Space.s64 + NuvioTokens.Space.s2),
-        thickness = tokens.borders.hairline,
-        color = tokens.colors.borderSubtle,
+        modifier = Modifier.padding(start = leadingInset, end = 16.dp),
+        thickness = 0.6.dp,
+        color = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.Divider else Color(0xFF0F172A).copy(alpha = 0.08f),
     )
 }
 
@@ -288,6 +296,7 @@ internal fun SettingsSidebarItem(
 internal fun SettingsSection(
     title: String,
     isTablet: Boolean,
+    footer: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -296,19 +305,28 @@ internal fun SettingsSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = NuvioTokens.Radius.card),
+                .padding(horizontal = if (isTablet) 20.dp else 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            NuvioSectionLabel(text = title)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = tokens.colors.textPrimary,
+            )
             Row(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
                 content = actions,
             )
         }
-        Spacer(modifier = Modifier.height(if (isTablet) tokens.spacing.listGap else NuvioTokens.Space.s10))
+        Spacer(modifier = Modifier.height(7.dp))
         content()
+        if (!footer.isNullOrBlank()) {
+            IosSettingsFooterCaption(text = footer)
+        }
     }
 }
 
@@ -318,20 +336,24 @@ internal fun SettingsNavigationRow(
     description: String?,
     icon: ImageVector? = null,
     iconPainter: Painter? = null,
+    iconColor: Color? = null,
+    value: String? = null,
+    showChevron: Boolean = true,
     enabled: Boolean = true,
     isTablet: Boolean,
+    horizontalPadding: Dp = if (isTablet) 20.dp else 16.dp,
     trailingContent: (@Composable RowScope.() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val iconSize = if (isTablet) 42.dp else 36.dp
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
-    val horizontalPadding = if (isTablet) 20.dp else 16.dp
+    val iconSize = if (isTablet) 36.dp else 32.dp
+    val verticalPadding = if (isTablet) 14.dp else 12.dp
+    val badgeColor = iconColor ?: tokens.colors.accent
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .colorOsFluidDragMotion(maxOffsetDp = 2.5f, pressScale = 0.985f, maxTiltDegrees = 0.8f)
+            .liquidGlassInteractive(maxOffsetDp = 2.5f, pressScale = 0.985f, maxTiltDegrees = 0.5f)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = horizontalPadding, vertical = verticalPadding)
             .alpha(if (enabled) NuvioTokens.Opacity.visible else tokens.opacity.medium),
@@ -341,39 +363,40 @@ internal fun SettingsNavigationRow(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(end = 12.dp)
+                .padding(end = 10.dp)
                 .widthIn(max = if (isTablet) 560.dp else Dp.Unspecified),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null || iconPainter != null) {
-                Surface(
-                    modifier = Modifier.size(iconSize),
-                    color = tokens.colors.accent.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(11.dp),
-                    border = BorderStroke(0.6.dp, tokens.colors.accent.copy(alpha = 0.24f)),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
+                if (iconPainter != null) {
+                    Surface(
+                        modifier = Modifier.size(iconSize),
+                        color = badgeColor.copy(alpha = 0.22f),
+                        shape = RoundedCornerShape((iconSize.value * 0.28f).dp),
+                        border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.24f)),
                     ) {
-                        if (iconPainter != null) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             androidx.compose.foundation.Image(
                                 painter = iconPainter,
                                 contentDescription = null,
-                                modifier = Modifier.size(if (isTablet) 28.dp else 24.dp),
+                                modifier = Modifier.size(if (isTablet) 24.dp else 20.dp),
                                 contentScale = ContentScale.Fit,
-                            )
-                        } else if (icon != null) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = tokens.colors.accent,
                             )
                         }
                     }
+                } else if (icon != null) {
+                    NativeStyleSettingsIconBadge(
+                        icon = icon,
+                        containerColor = badgeColor,
+                        size = iconSize,
+                        iconSize = if (isTablet) 20.dp else 18.dp,
+                    )
                 }
-                Spacer(modifier = Modifier.width(if (isTablet) 16.dp else 14.dp))
+                Spacer(modifier = Modifier.width(if (isTablet) 14.dp else 12.dp))
             }
             Column {
                 Text(
@@ -381,25 +404,31 @@ internal fun SettingsNavigationRow(
                     style = MaterialTheme.typography.bodyLarge,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (!description.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(1.dp))
                     Text(
                         text = description,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = tokens.colors.textMuted,
-                        modifier = Modifier.alpha(0.92f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
+        if (!value.isNullOrBlank()) {
+            IosSettingsValueText(text = value)
+        }
         if (trailingContent != null) {
             trailingContent.invoke(this)
-        } else {
+        } else if (showChevron) {
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = tokens.colors.textMuted.copy(alpha = 0.65f),
+                tint = tokens.colors.textMuted.copy(alpha = 0.58f),
                 modifier = Modifier.size(20.dp),
             )
         }
@@ -436,7 +465,7 @@ private fun Ios27ToggleSwitch(
         modifier = modifier
             .size(width = 50.dp, height = 30.dp)
             .alpha(if (enabled) 1f else 0.45f)
-            .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.92f, maxTiltDegrees = 1f)
+            .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.92f, maxTiltDegrees = 1f)
             .clip(CircleShape)
             .background(trackColor)
             .border(
@@ -470,27 +499,39 @@ internal fun SettingsSwitchRow(
     checked: Boolean,
     enabled: Boolean = true,
     isTablet: Boolean,
+    icon: ImageVector? = null,
+    iconColor: Color? = null,
     horizontalPadding: Dp = if (isTablet) 20.dp else 16.dp,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val verticalPadding = if (isTablet) 16.dp else 14.dp
+    val verticalPadding = if (isTablet) 14.dp else 12.dp
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .liquidGlassInteractive(maxOffsetDp = 2.5f, pressScale = 0.985f, maxTiltDegrees = 0.5f)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) {
+            NativeStyleSettingsIconBadge(
+                icon = icon,
+                containerColor = iconColor ?: tokens.colors.accent,
+                size = if (isTablet) 34.dp else 32.dp,
+                iconSize = if (isTablet) 19.dp else 18.dp,
+            )
+            Spacer(modifier = Modifier.width(if (isTablet) 14.dp else 12.dp))
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
                 .padding(end = 12.dp)
                 .widthIn(max = if (isTablet) 560.dp else Dp.Unspecified)
                 .alpha(if (enabled) NuvioTokens.Opacity.visible else tokens.opacity.medium),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = title,
@@ -501,15 +542,16 @@ internal fun SettingsSwitchRow(
             if (!description.isNullOrBlank()) {
                 Text(
                     text = description,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = tokens.colors.textMuted,
                 )
             }
         }
-        Ios27ToggleSwitch(
+        LiquidGlassToggle(
             checked = checked,
             enabled = enabled,
             onCheckedChange = onCheckedChange,
+            contentDescriptionText = title,
             modifier = Modifier.padding(start = 4.dp),
         )
     }
@@ -646,10 +688,11 @@ internal fun HomescreenCatalogRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Ios27ToggleSwitch(
+                LiquidGlassToggle(
                     checked = item.enabled,
                     enabled = true,
                     onCheckedChange = onEnabledChange,
+                    contentDescriptionText = item.displayTitle,
                 )
                 if (item.isPinnedToTop) {
                     IconButton(
@@ -676,20 +719,12 @@ internal fun HomescreenCatalogRow(
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
+                IosSettingsTextField(
                     value = item.customTitle,
                     onValueChange = onTitleChange,
-                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(Res.string.settings_homescreen_display_name),
+                    placeholder = item.defaultTitle,
                     singleLine = true,
-                    label = { Text(stringResource(Res.string.settings_homescreen_display_name)) },
-                    placeholder = { Text(item.defaultTitle) },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = tokens.colors.borderFocus.copy(alpha = tokens.opacity.strong),
-                        unfocusedBorderColor = tokens.colors.borderDefault.copy(alpha = tokens.opacity.medium),
-                        focusedContainerColor = tokens.colors.surface,
-                        unfocusedContainerColor = tokens.colors.surface,
-                        disabledContainerColor = tokens.colors.surface,
-                    ),
                 )
             }
         }

@@ -1,6 +1,16 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CollectionsBookmark
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.RoundedCorner
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.ViewList
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,15 +53,27 @@ internal fun LazyListScope.layoutSettingsContent(
     onContinueWatchingClick: () -> Unit,
     onPosterCustomizationClick: () -> Unit,
 ) {
+    item(key = "layout_ios_hero") {
+        IosSettingsHeroHeader(
+            title = "Layout & Home",
+            subtitle = "Fine-tune Home sections, Collections, Continue Watching, poster cards, detail views, and tab bar layout.",
+            icon = Icons.Rounded.Dashboard,
+            iconColor = Color(0xFF6366F1),
+            isTablet = isTablet,
+        )
+    }
     item {
         SettingsSection(
             title = stringResource(Res.string.settings_appearance_section_home),
             isTablet = isTablet,
+            footer = "Changes apply immediately across the Home feed and carousels.",
         ) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_homescreen),
                     description = stringResource(Res.string.settings_content_discovery_homescreen_description),
+                    icon = Icons.Rounded.Dashboard,
+                    iconColor = Color(0xFF2F80FF),
                     isTablet = isTablet,
                     onClick = onHomescreenClick,
                 )
@@ -59,6 +81,8 @@ internal fun LazyListScope.layoutSettingsContent(
                 SettingsNavigationRow(
                     title = stringResource(Res.string.collections_header),
                     description = stringResource(Res.string.settings_content_discovery_collections_description),
+                    icon = Icons.Rounded.CollectionsBookmark,
+                    iconColor = Color(0xFF8B5CF6),
                     isTablet = isTablet,
                     onClick = onCollectionsClick,
                 )
@@ -66,6 +90,8 @@ internal fun LazyListScope.layoutSettingsContent(
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_continue_watching),
                     description = stringResource(Res.string.settings_appearance_continue_watching_description),
+                    icon = Icons.Rounded.History,
+                    iconColor = Color(0xFFFF9F0A),
                     isTablet = isTablet,
                     onClick = onContinueWatchingClick,
                 )
@@ -73,6 +99,8 @@ internal fun LazyListScope.layoutSettingsContent(
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_poster_customization),
                     description = stringResource(Res.string.settings_appearance_poster_customization_description),
+                    icon = Icons.Rounded.RoundedCorner,
+                    iconColor = Color(0xFF14B8A6),
                     isTablet = isTablet,
                     onClick = onPosterCustomizationClick,
                 )
@@ -88,6 +116,8 @@ internal fun LazyListScope.layoutSettingsContent(
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_streams),
                     description = stringResource(Res.string.compose_settings_root_streams_description),
+                    icon = Icons.Rounded.ViewList,
+                    iconColor = Color(0xFF0EA5E9),
                     isTablet = isTablet,
                     onClick = onStreamsClick,
                 )
@@ -103,6 +133,8 @@ internal fun LazyListScope.layoutSettingsContent(
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_meta_screen),
                     description = stringResource(Res.string.settings_content_discovery_meta_screen_description),
+                    icon = Icons.Rounded.Description,
+                    iconColor = Color(0xFFEC4899),
                     isTablet = isTablet,
                     onClick = onMetaScreenClick,
                 )
@@ -135,7 +167,8 @@ internal fun LazyListScope.layoutSettingsContent(
                         if (liquidGlassNativeTabBarSupported) SettingsGroupDivider(isTablet = isTablet)
                         SettingsNavigationRow(
                             title = stringResource(Res.string.settings_appearance_nav_bar_style),
-                            description = if (floatingNavigationGlowSupported && effectiveNavBarStyle != NavBarStyle.CLASSIC) {
+                            description = null,
+                            value = if (floatingNavigationGlowSupported && effectiveNavBarStyle != NavBarStyle.CLASSIC) {
                                 stringResource(
                                     Res.string.settings_nav_bar_summary,
                                     stringResource(effectiveNavBarStyle.labelRes),
@@ -144,6 +177,8 @@ internal fun LazyListScope.layoutSettingsContent(
                             } else {
                                 stringResource(effectiveNavBarStyle.labelRes)
                             },
+                            icon = Icons.Rounded.ViewAgenda,
+                            iconColor = Color(0xFF38BDF8),
                             isTablet = isTablet,
                             onClick = { showNavBarStyleSheet = true },
                         )

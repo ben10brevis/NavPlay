@@ -247,15 +247,16 @@ private fun TmdbApiKeyRow(
             modifier = Modifier.fillMaxWidth(),
             label = stringResource(Res.string.settings_tmdb_api_key_label),
         )
-        Button(
+        IosSettingsButton(
+            text = stringResource(Res.string.action_save),
+            primary = true,
+            enabled = normalizedDraft != value,
+            height = 40.dp,
             onClick = {
                 draft = normalizedDraft
                 onApiKeyCommitted(normalizedDraft)
             },
-            enabled = normalizedDraft != value,
-        ) {
-            Text(stringResource(Res.string.action_save))
-        }
+        )
     }
 }
 
@@ -291,34 +292,28 @@ private fun TmdbLanguageRow(
             )
         }
 
-        OutlinedTextField(
+        IosSettingsTextField(
             value = draft,
             onValueChange = {
                 draft = it
             },
+            label = stringResource(Res.string.settings_tmdb_language_code_label),
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text(stringResource(Res.string.settings_tmdb_language_code_label)) },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                disabledContainerColor = MaterialTheme.colorScheme.surface,
-            ),
+            modifier = Modifier.fillMaxWidth(),
         )
 
         Row(modifier = Modifier.fillMaxWidth()) {
-            Button(
+            IosSettingsButton(
+                text = stringResource(Res.string.action_save),
+                primary = true,
+                enabled = enabled && normalizedDraft != value,
+                height = 40.dp,
                 onClick = {
                     draft = normalizedDraft
                     onLanguageCommitted(normalizedDraft)
                 },
-                enabled = enabled && normalizedDraft != value,
-            ) {
-                Text(stringResource(Res.string.action_save))
-            }
+            )
         }
     }
 }

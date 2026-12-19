@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -154,9 +153,12 @@ internal fun SubtitleAppearanceSettings(
                 onValueChange = { onStyleChanged(style.copy(bottomOffset = it)) },
             )
         }
-        TextButton(onClick = { onStyleChanged(style.resetAppearance()) }, enabled = enabled) {
-            Text(stringResource(Res.string.subtitle_reset_appearance))
-        }
+        IosSettingsButton(
+            text = stringResource(Res.string.subtitle_reset_appearance),
+            onClick = { onStyleChanged(style.resetAppearance()) },
+            enabled = enabled,
+            destructive = true,
+        )
     }
     if (showFonts) {
         SubtitleFontPicker(

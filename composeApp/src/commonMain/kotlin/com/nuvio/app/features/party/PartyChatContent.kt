@@ -13,6 +13,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +63,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -301,10 +303,18 @@ private fun Bubble(
             .widthIn(max = maxWidth)
             .graphicsLayer { this.alpha = alpha }
             .clip(shape)
-            .background(if (message.mine) tokens.colors.accent else tokens.colors.surfaceCard)
+            .background(
+                if (message.mine) tokens.colors.accent.copy(alpha = 0.88f)
+                else Color(0xFF141E32).copy(alpha = 0.68f),
+            )
+            .border(
+                width = 0.75.dp,
+                color = if (message.mine) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.16f),
+                shape = shape,
+            )
             .padding(horizontal = 14.dp, vertical = 9.dp),
         style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
-        color = if (message.mine) tokens.colors.onAccent else tokens.colors.textPrimary,
+        color = Color.White,
     )
 }
 
@@ -396,7 +406,8 @@ private fun Composer() {
                     modifier = Modifier
                         .heightIn(min = CONTROL_SIZE)
                         .clip(RoundedCornerShape(CONTROL_SIZE / 2))
-                        .background(tokens.colors.surfaceCard)
+                        .background(Color(0xFF111A2C).copy(alpha = 0.72f))
+                        .border(0.85.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(CONTROL_SIZE / 2))
                         .padding(horizontal = 16.dp, vertical = 11.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {

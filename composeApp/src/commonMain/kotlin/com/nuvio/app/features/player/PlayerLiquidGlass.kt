@@ -56,7 +56,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 
 /**
  * Pure 0dp-blur Clear Liquid Glass capsule surface.
@@ -101,10 +101,10 @@ internal fun LiquidGlassCapsule(
         )
     }
 
-    val darkBodyAlpha = if (glassStyle.enabled) (0.08f + (1f - glassStyle.transparency) * 0.52f).coerceIn(0.08f, 0.68f) else 0.84f
+    val darkBodyAlpha = if (glassStyle.enabled) (0.06f + (1f - glassStyle.transparency) * 0.44f).coerceIn(0.06f, 0.54f) else 0.78f
     val bodyBrush = remember(isPressed, glassStyle.enabled, darkBodyAlpha, glassStyle.glassStrength) {
         if (!glassStyle.enabled) {
-            Brush.verticalGradient(listOf(Color(0xFF141822).copy(alpha = darkBodyAlpha), Color(0xFF0E121A).copy(alpha = darkBodyAlpha)))
+            Brush.verticalGradient(listOf(Color(0xFF141822).copy(alpha = darkBodyAlpha.coerceAtLeast(0.72f)), Color(0xFF0A0C12).copy(alpha = darkBodyAlpha.coerceAtLeast(0.80f))))
         } else {
             Brush.verticalGradient(
                 colors = listOf(
@@ -119,7 +119,7 @@ internal fun LiquidGlassCapsule(
         modifier = modifier
             .then(
                 if (dragMotionEnabled && enabled) {
-                    Modifier.colorOsFluidDragMotion(
+                    Modifier.liquidGlassInteractive(
                         maxOffsetDp = 7f,
                         pressScale = 0.94f,
                         maxTiltDegrees = 3.5f,

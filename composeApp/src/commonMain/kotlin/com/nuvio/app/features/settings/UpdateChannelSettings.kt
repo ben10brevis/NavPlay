@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
+import com.nuvio.app.core.ui.DialogOption
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.updater.UpdateChannel
@@ -63,37 +64,20 @@ internal fun UpdateChannelSettingsRow(isTablet: Boolean) {
                 modifier = Modifier.selectableGroup().verticalScroll(rememberScrollState()),
             ) {
                 UpdateChannel.entries.forEach { option ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().selectable(
-                            selected = option == channel,
-                            role = Role.RadioButton,
-                            onClick = {
-                                UpdatePreferences.shared.setChannel(option)
-                                showDialog = false
+                    DialogOption(
+                        text = updateChannelLabel(option),
+                        description = stringResource(
+                            when (option) {
+                                UpdateChannel.STABLE -> Res.string.updates_channel_stable_description
+                                UpdateChannel.BETA -> Res.string.updates_channel_beta_description
                             },
-                        ).padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
-                    ) {
-                        RadioButton(selected = option == channel, onClick = null)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = updateChannelLabel(option),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = tokens.colors.textPrimary,
-                            )
-                            Text(
-                                text = stringResource(
-                                    when (option) {
-                                        UpdateChannel.STABLE -> Res.string.updates_channel_stable_description
-                                        UpdateChannel.BETA -> Res.string.updates_channel_beta_description
-                                    },
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = tokens.colors.textSecondary,
-                            )
-                        }
-                    }
+                        ),
+                        selected = option == channel,
+                        onClick = {
+                            UpdatePreferences.shared.setChannel(option)
+                            showDialog = false
+                        },
+                    )
                 }
             }
             DialogButtons {

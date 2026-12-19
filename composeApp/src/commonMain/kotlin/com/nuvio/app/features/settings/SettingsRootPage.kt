@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,440 +10,820 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Subtitles
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.glass.GlassButton
-import com.nuvio.app.core.ui.glass.GlassButtonStyle
-import com.nuvio.app.core.ui.glass.GlassCard
-import com.nuvio.app.isDesktopPlatform
-import com.nuvio.app.core.ui.nuvio
+import coil3.compose.AsyncImage
+import com.nuvio.app.core.auth.AuthRepository
+import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.ui.ott.NavPlayOttColors
+import com.nuvio.app.core.ui.ott.NavPlayOttDimens
+import com.nuvio.app.core.ui.ott.OttBrandLogoMark
+import com.nuvio.app.core.ui.ott.OttCosmicHeaderWash
+import com.nuvio.app.core.ui.ott.OttPrimaryButton
+import com.nuvio.app.core.ui.ott.OttSectionHeader
+import com.nuvio.app.core.ui.ott.OttSettingsRow
+import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.ProfileAvatarContent
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.isDesktopPlatform
 import nuvio.composeapp.generated.resources.*
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 internal val LocalOpenDownloads = staticCompositionLocalOf<(() -> Unit)?> { null }
+internal val LocalOpenMediaDetail = staticCompositionLocalOf<((type: String, id: String, title: String) -> Unit)?> { null }
 
+/**
+ * JioHotstar-inspired My Space + Help & Settings hub.
+ * Preserves 100% of existing NavPlay Settings destinations, callbacks, and profile logic
+ * using the clean deep-black cosmic OTT aesthetic and monochrome outline icon list.
+ */
 internal fun LazyListScope.settingsRootContent(
     isTablet: Boolean,
     onPageClick: (SettingsPage) -> Unit,
     onSwitchProfileClick: (() -> Unit)? = null,
     onWatchPartyClick: (() -> Unit)? = null,
+    onOpenDownloadsClick: (() -> Unit)? = null,
+    onToggleSearchClick: (() -> Unit)? = null,
     category: SettingsCategory? = null,
 ) {
     if (category == null) {
-        item(key = "settings_netflix_profile_hero") {
-            SettingsProfileHeroCard(
-                isTablet = isTablet,
+        item(key = "myspace_cosmic_header") {
+            MySpaceTopHeaderSection(
                 onAccountClick = { onPageClick(SettingsPage.Account) },
                 onSwitchProfileClick = onSwitchProfileClick,
+                onOpenDownloadsClick = onOpenDownloadsClick ?: { onPageClick(SettingsPage.DownloadsSettings) },
+                onOpenWatchPartyClick = onWatchPartyClick ?: { onPageClick(SettingsPage.WatchPartySettings) },
+                onOpenAddonsClick = { onPageClick(SettingsPage.ContentDiscovery) },
+                onOpenStreamsClick = { onPageClick(SettingsPage.Streams) },
+                onToggleSearchClick = onToggleSearchClick,
             )
         }
 
-        item(key = "settings_quick_glass_tiles") {
-            SettingsQuickActionTiles(
-                isTablet = isTablet,
-                onAppearanceClick = { onPageClick(SettingsPage.Appearance) },
-                onDownloadsClick = LocalOpenDownloads.current,
-                onLayoutClick = { onPageClick(SettingsPage.Layout) },
-            )
+        item(key = "myspace_watchlist_and_cw") {
+            MySpaceLibraryAndWatchingPreview()
         }
-    }
 
-    SettingsCategory.entries.filter { category == null || it == category }.forEach { group ->
-        item(key = group.name) {
-            SettingsSection(
-                title = stringResource(group.labelRes),
-                isTablet = isTablet,
+        item(key = "myspace_help_settings_heading") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 18.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SettingsGroup(isTablet = isTablet) {
-                    when (group) {
-                        SettingsCategory.You -> {
-                            SettingsPageRow(
-                                page = SettingsPage.Account,
-                                description = Res.string.compose_settings_root_account_description,
-                                isTablet = isTablet,
-                                onPageClick = onPageClick,
-                            )
-                            if (onSwitchProfileClick != null) {
-                                SettingsGroupDivider(isTablet = isTablet)
-                                SettingsNavigationRow(
-                                    title = stringResource(Res.string.compose_settings_root_switch_profile_title),
-                                    description = stringResource(Res.string.compose_settings_root_switch_profile_description),
-                                    icon = Icons.Default.People,
-                                    isTablet = isTablet,
-                                    onClick = onSwitchProfileClick,
-                                )
-                            }
-                            if (onWatchPartyClick != null) {
-                                SettingsGroupDivider(isTablet = isTablet)
-                                SettingsNavigationRow(
-                                    title = stringResource(Res.string.party_title),
-                                    description = stringResource(Res.string.party_settings_description),
-                                    icon = Icons.Rounded.Groups,
-                                    isTablet = isTablet,
-                                    onClick = onWatchPartyClick,
-                                )
-                            }
-                        }
-
-                        SettingsCategory.Look -> {
-                            SettingsPageRow(
-                                page = SettingsPage.Appearance,
-                                description = Res.string.settings_appearance_description,
-                                isTablet = isTablet,
-                                onPageClick = onPageClick,
-                            )
-                            SettingsGroupDivider(isTablet = isTablet)
-                            SettingsPageRow(
-                                page = SettingsPage.Layout,
-                                description = Res.string.compose_settings_root_layout_description,
-                                isTablet = isTablet,
-                                onPageClick = onPageClick,
-                            )
-                            if (!isDesktopPlatform) {
-                                SettingsGroupDivider(isTablet = isTablet)
-                                SettingsNavigationRow(
-                                    title = "Customization (Developer)",
-                                    description = "Background color & wallpaper, nav bar buttons, UI density, cards & motion",
-                                    icon = SettingsPage.CustomizationDeveloper.icon,
-                                    isTablet = isTablet,
-                                    trailingContent = {
-                                        SettingsBadgePill(text = "DEV")
-                                    },
-                                    onClick = { onPageClick(SettingsPage.CustomizationDeveloper) },
-                                )
-                            }
-                        }
-
-                        SettingsCategory.Watch -> {
-                            SettingsPageRow(
-                                page = SettingsPage.ContentDiscovery,
-                                description = Res.string.compose_settings_root_content_discovery_description,
-                                isTablet = isTablet,
-                                onPageClick = onPageClick,
-                            )
-                            SettingsGroupDivider(isTablet = isTablet)
-                            SettingsPageRow(
-                                page = SettingsPage.Playback,
-                                description = Res.string.settings_playback_subtitle,
-                                isTablet = isTablet,
-                                onPageClick = onPageClick,
-                            )
-                            LocalOpenDownloads.current?.let { openDownloads ->
-                                SettingsGroupDivider(isTablet = isTablet)
-                                SettingsNavigationRow(
-                                    title = "Downloads & Storage",
-                                    description = "Manage active downloads, 1x-64x speed, save folder & storage",
-                                    icon = Icons.Rounded.Download,
-                                    isTablet = isTablet,
-                                    onClick = openDownloads,
-                                )
-                            }
-                        }
-
-                        SettingsCategory.Services -> {
-                            SettingsPageRow(
-                                page = SettingsPage.Integrations,
-                                description = Res.string.compose_settings_root_integrations_description,
-                                isTablet = isTablet,
-                                onPageClick = onPageClick,
-                            )
-                            SettingsGroupDivider(isTablet = isTablet)
-                            SettingsPageRow(
-                                page = SettingsPage.TraktAuthentication,
-                                description = Res.string.compose_settings_root_tracking_description,
-                                isTablet = isTablet,
-                                onPageClick = onPageClick,
-                            )
-                        }
-
-                        SettingsCategory.System -> {
-                            SettingsPageRow(
-                                page = SettingsPage.Notifications,
-                                description = Res.string.compose_settings_root_notifications_description,
-                                isTablet = isTablet,
-                                onPageClick = onPageClick,
-                            )
-                            SettingsGroupDivider(isTablet = isTablet)
-                            SettingsPageRow(
-                                page = SettingsPage.Advanced,
-                                description = Res.string.compose_settings_root_advanced_description,
-                                isTablet = isTablet,
-                                onPageClick = onPageClick,
-                            )
-                            SettingsGroupDivider(isTablet = isTablet)
-                            SettingsPageRow(
-                                page = SettingsPage.About,
-                                description = Res.string.compose_settings_root_about_description,
-                                isTablet = isTablet,
-                                onPageClick = onPageClick,
-                            )
-                        }
-                    }
-                }
+                Icon(
+                    imageVector = Icons.Outlined.Settings,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(19.dp),
+                )
+                Text(
+                    text = "Help & Settings",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
             }
         }
     }
+
+    // Group 1: Look & Glass
+    if (category == null || category == SettingsCategory.Look) {
+        item(key = "ott_settings_group_appearance") {
+            OttSettingsGroupBlock(title = if (category != null) "Appearance & Layout" else null) {
+                OttSettingsRow(
+                    title = "Appearance",
+                    subtitle = "Theme, accents, typography & icons",
+                    icon = Icons.Outlined.Palette,
+                    onClick = { onPageClick(SettingsPage.Appearance) },
+                )
+                OttSettingsRow(
+                    title = "Liquid Glass",
+                    subtitle = "Transparency, blur, reflections & lens",
+                    icon = Icons.Outlined.AutoAwesome,
+                    badgeText = "New",
+                    onClick = { onPageClick(SettingsPage.LiquidGlass) },
+                )
+                OttSettingsRow(
+                    title = "Layout & Home",
+                    subtitle = stringResource(Res.string.compose_settings_root_layout_description),
+                    icon = Icons.Outlined.GridView,
+                    onClick = { onPageClick(SettingsPage.Layout) },
+                )
+            }
+        }
+    }
+
+    // Group 2: Playback & Media
+    if (category == null || category == SettingsCategory.Watch) {
+        item(key = "ott_settings_group_media") {
+            OttSettingsGroupBlock(title = if (category != null) "Playback & Media" else null) {
+                OttSettingsRow(
+                    title = "Playback",
+                    subtitle = stringResource(Res.string.settings_playback_subtitle),
+                    icon = Icons.Outlined.PlayArrow,
+                    onClick = { onPageClick(SettingsPage.Playback) },
+                )
+                OttSettingsRow(
+                    title = "Audio & Subtitles",
+                    subtitle = "Preferred languages, tracks & styling",
+                    icon = Icons.Outlined.Subtitles,
+                    onClick = { onPageClick(SettingsPage.AudioSubtitles) },
+                )
+                OttSettingsRow(
+                    title = "Streaming",
+                    subtitle = "Sources, badges, debrid & servers",
+                    icon = Icons.Outlined.Dns,
+                    onClick = { onPageClick(SettingsPage.Streams) },
+                )
+                OttSettingsRow(
+                    title = "Downloads",
+                    subtitle = "Download quality, speed, storage & queue",
+                    icon = Icons.Outlined.Download,
+                    onClick = { onPageClick(SettingsPage.DownloadsSettings) },
+                )
+            }
+        }
+    }
+
+    // Group 3: Social, Extensions & Account
+    if (category == null || category == SettingsCategory.You || category == SettingsCategory.Services) {
+        item(key = "ott_settings_group_social_services") {
+            OttSettingsGroupBlock(title = if (category != null) "Account & Extensions" else null) {
+                OttSettingsRow(
+                    title = "Watch Party",
+                    subtitle = stringResource(Res.string.party_settings_description),
+                    icon = Icons.Outlined.Groups,
+                    onClick = { onPageClick(SettingsPage.WatchPartySettings) },
+                )
+                OttSettingsRow(
+                    title = "Plugins & Addons",
+                    subtitle = stringResource(Res.string.compose_settings_root_content_discovery_description),
+                    icon = Icons.Outlined.Extension,
+                    onClick = { onPageClick(SettingsPage.ContentDiscovery) },
+                )
+                OttSettingsRow(
+                    title = "Account Settings",
+                    subtitle = stringResource(Res.string.compose_settings_root_account_description),
+                    icon = Icons.Outlined.Person,
+                    onClick = { onPageClick(SettingsPage.Account) },
+                )
+                if (onSwitchProfileClick != null) {
+                    OttSettingsRow(
+                        title = stringResource(Res.string.compose_settings_root_switch_profile_title),
+                        subtitle = stringResource(Res.string.compose_settings_root_switch_profile_description),
+                        icon = Icons.Outlined.People,
+                        onClick = onSwitchProfileClick,
+                    )
+                }
+                OttSettingsRow(
+                    title = stringResource(Res.string.compose_settings_page_integrations),
+                    subtitle = stringResource(Res.string.compose_settings_root_integrations_description),
+                    icon = Icons.Outlined.Link,
+                    onClick = { onPageClick(SettingsPage.Integrations) },
+                )
+                OttSettingsRow(
+                    title = stringResource(Res.string.compose_settings_page_tracking),
+                    subtitle = stringResource(Res.string.compose_settings_root_tracking_description),
+                    icon = Icons.Outlined.Sync,
+                    onClick = { onPageClick(SettingsPage.TraktAuthentication) },
+                )
+            }
+        }
+    }
+
+    // Group 4: System & Info
+    if (category == null || category == SettingsCategory.System) {
+        item(key = "ott_settings_group_system") {
+            OttSettingsGroupBlock(title = if (category != null) "System & Support" else null) {
+                OttSettingsRow(
+                    title = "Notifications",
+                    subtitle = stringResource(Res.string.compose_settings_root_notifications_description),
+                    icon = Icons.Outlined.Notifications,
+                    onClick = { onPageClick(SettingsPage.Notifications) },
+                )
+                OttSettingsRow(
+                    title = "Privacy",
+                    subtitle = "Diagnostics, search history & security",
+                    icon = Icons.Outlined.Lock,
+                    onClick = { onPageClick(SettingsPage.Privacy) },
+                )
+                OttSettingsRow(
+                    title = "Storage",
+                    subtitle = "Offline media, save folder & cleanup",
+                    icon = Icons.Outlined.Storage,
+                    onClick = { onPageClick(SettingsPage.Storage) },
+                )
+                OttSettingsRow(
+                    title = "Advanced",
+                    subtitle = stringResource(Res.string.compose_settings_root_advanced_description),
+                    icon = Icons.Outlined.Build,
+                    onClick = { onPageClick(SettingsPage.Advanced) },
+                )
+                if (!isDesktopPlatform) {
+                    OttSettingsRow(
+                        title = "Customization (Developer)",
+                        subtitle = "Wallpaper, navbar layout, density & motion",
+                        icon = Icons.Outlined.AutoAwesome,
+                        badgeText = "DEV",
+                        onClick = { onPageClick(SettingsPage.CustomizationDeveloper) },
+                    )
+                }
+                OttSettingsRow(
+                    title = "About NavPlay",
+                    subtitle = stringResource(Res.string.compose_settings_root_about_description),
+                    icon = Icons.Outlined.Info,
+                    showDivider = false,
+                    onClick = { onPageClick(SettingsPage.About) },
+                )
+            }
+        }
+    }
+
     settingsFooterContent(isTablet = isTablet)
 }
 
 @Composable
-private fun SettingsProfileHeroCard(
-    isTablet: Boolean,
+private fun OttSettingsGroupBlock(
+    title: String? = null,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(NavPlayOttColors.Background),
+    ) {
+        if (!title.isNullOrBlank()) {
+            Text(
+                text = title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = NavPlayOttColors.TextSecondary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            )
+        }
+        content()
+    }
+}
+
+@Composable
+private fun MySpaceTopHeaderSection(
     onAccountClick: () -> Unit,
     onSwitchProfileClick: (() -> Unit)?,
+    onOpenDownloadsClick: () -> Unit,
+    onOpenWatchPartyClick: () -> Unit,
+    onOpenAddonsClick: () -> Unit,
+    onOpenStreamsClick: () -> Unit,
+    onToggleSearchClick: (() -> Unit)? = null,
 ) {
-    val tokens = MaterialTheme.nuvio
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
+    val authState by AuthRepository.state.collectAsStateWithLifecycle()
     val activeProfile = profileState.activeProfile ?: profileState.profiles.firstOrNull()
 
-    GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = tokens.shapes.card,
-        useBackdropBlur = true,
-        contentPadding = PaddingValues(if (isTablet) 20.dp else 16.dp),
-    ) {
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OttCosmicHeaderWash(height = 280.dp)
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = 16.dp)
+                .padding(top = 10.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
+            // Top bar: NavPlay emblem + Help & Settings shortcut
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .border(2.dp, tokens.colors.accent.copy(alpha = 0.85f), CircleShape)
-                        .background(tokens.colors.surfaceElevated),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    if (activeProfile != null) {
-                        ProfileAvatarContent(
-                            profile = activeProfile,
-                            avatars = avatars,
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clip(CircleShape),
+                    OttBrandLogoMark(size = 30.dp, cornerRadius = 8.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Nav",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            letterSpacing = (-0.4).sp,
                         )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.ManageAccounts,
-                            contentDescription = null,
-                            tint = tokens.colors.accent,
-                            modifier = Modifier.size(28.dp),
+                        Text(
+                            text = "Play",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = NavPlayOttColors.BrandCyan,
+                            letterSpacing = (-0.4).sp,
                         )
                     }
                 }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onToggleSearchClick != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .border(0.75.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                                .clickable(onClick = onToggleSearchClick),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = "Search settings",
+                                tint = Color.White,
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                            .clickable(onClick = onAccountClick)
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "Account",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                        )
+                    }
+                }
+            }
 
+            // Real Account / Sync Status card (never fake subscription data!)
+            val accountTitle = when (val s = authState) {
+                is AuthState.Authenticated -> if (s.isAnonymous) "Guest Mode" else (activeProfile?.name ?: "NavPlay Account")
+                else -> activeProfile?.name ?: "Sign in to Sync"
+            }
+            val accountSubtitle = when (val s = authState) {
+                is AuthState.Authenticated -> if (s.isAnonymous) "Local profile • Sign in to sync across devices" else (s.email ?: "Account connected")
+                else -> "${profileState.profiles.size.coerceAtLeast(1)} profile(s) • Local mode"
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xD9141826))
+                    .border(BorderStroke(0.75.dp, Color.White.copy(alpha = 0.10f)), RoundedCornerShape(14.dp))
+                    .clickable(onClick = onAccountClick)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(end = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Text(
-                        text = activeProfile?.name ?: "NavPlay Profile",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = accountTitle,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = tokens.colors.textPrimary,
+                        color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${profileState.profiles.size.coerceAtLeast(1)} profile(s)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.colors.textMuted,
+                        text = accountSubtitle,
+                        fontSize = 12.sp,
+                        color = NavPlayOttColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                }
+                OttPrimaryButton(
+                    text = if (authState is AuthState.Authenticated && !(authState as AuthState.Authenticated).isAnonymous) "Manage" else "Sign In",
+                    useBrandAccent = true,
+                    height = 36.dp,
+                    onClick = onAccountClick,
+                )
+            }
+
+            // Profiles horizontal row matching reference t_53s.png!
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Profiles",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                    if (onSwitchProfileClick != null) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(onClick = onSwitchProfileClick)
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = null,
+                                tint = NavPlayOttColors.TextSecondary,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = "Edit",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = NavPlayOttColors.TextSecondary,
+                            )
+                        }
+                    }
+                }
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items(profileState.profiles, key = { "myspace_prof_${it.profileIndex}" }) { profile ->
+                        val isActive = profile.profileIndex == activeProfile?.profileIndex
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .width(64.dp)
+                                .clickable {
+                                    if (!isActive) {
+                                        if (profile.pinEnabled && onSwitchProfileClick != null) {
+                                            onSwitchProfileClick()
+                                        } else {
+                                            ProfileRepository.selectProfile(profile.profileIndex)
+                                        }
+                                    }
+                                },
+                        ) {
+                            Box(modifier = Modifier.size(58.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                        .border(
+                                            width = if (isActive) 2.5.dp else 1.dp,
+                                            color = if (isActive) Color.White else Color.White.copy(alpha = 0.16f),
+                                            shape = CircleShape,
+                                        )
+                                        .padding(if (isActive) 2.dp else 0.dp)
+                                        .clip(CircleShape),
+                                ) {
+                                    ProfileAvatarContent(
+                                        profile = profile,
+                                        avatars = avatars,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                                if (profile.pinEnabled) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .align(Alignment.BottomEnd)
+                                            .clip(CircleShape)
+                                            .background(NavPlayOttColors.Elevated)
+                                            .border(1.dp, NavPlayOttColors.Background, CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Lock,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(10.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = profile.name,
+                                fontSize = 12.sp,
+                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isActive) Color.White else NavPlayOttColors.TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    if (onSwitchProfileClick != null) {
+                        item(key = "myspace_add_profile") {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .width(64.dp)
+                                    .clickable(onClick = onSwitchProfileClick),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(58.dp)
+                                        .clip(CircleShape)
+                                        .background(NavPlayOttColors.Elevated)
+                                        .border(0.8.dp, Color.White.copy(alpha = 0.14f), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = "Add profile",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(26.dp),
+                                    )
+                                }
+                                Text(
+                                    text = "Add",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = NavPlayOttColors.TextSecondary,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
+            // Real NavPlay Quick Access Banner Tiles
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (onSwitchProfileClick != null) {
-                    GlassButton(
-                        onClick = onSwitchProfileClick,
-                        variant = GlassButtonStyle.FROSTED,
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.People,
-                            contentDescription = null,
-                            tint = tokens.colors.textPrimary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Switch Profile",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = tokens.colors.textPrimary,
-                            maxLines = 1,
+                MySpaceQuickCard(
+                    title = "Downloads",
+                    subtitle = "Offline media",
+                    icon = Icons.Outlined.Download,
+                    gradient = listOf(Color(0xFF152A4C), Color(0xFF111521)),
+                    onClick = onOpenDownloadsClick,
+                    modifier = Modifier.weight(1f),
+                )
+                MySpaceQuickCard(
+                    title = "Watch Party",
+                    subtitle = "Watch together",
+                    icon = Icons.Outlined.Groups,
+                    gradient = listOf(Color(0xFF2B184B), Color(0xFF111521)),
+                    onClick = onOpenWatchPartyClick,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MySpaceQuickCard(
+                    title = "Addons",
+                    subtitle = "Manage sources",
+                    icon = Icons.Outlined.Extension,
+                    gradient = listOf(Color(0xFF142B3E), Color(0xFF111521)),
+                    onClick = onOpenAddonsClick,
+                    modifier = Modifier.weight(1f),
+                )
+                MySpaceQuickCard(
+                    title = "Streaming",
+                    subtitle = "Debrid & quality",
+                    icon = Icons.Outlined.Dns,
+                    gradient = listOf(Color(0xFF1E1D3D), Color(0xFF111521)),
+                    onClick = onOpenStreamsClick,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MySpaceQuickCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    gradient: List<Color>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(Brush.horizontalGradient(gradient))
+            .border(0.75.dp, Color.White.copy(alpha = 0.09f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = NavPlayOttColors.BrandCyan,
+            modifier = Modifier.size(20.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                fontSize = 11.sp,
+                color = NavPlayOttColors.TextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MySpaceLibraryAndWatchingPreview() {
+    val openMediaDetail = LocalOpenMediaDetail.current
+    val libraryState by remember {
+        LibraryRepository.ensureLoaded()
+        LibraryRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val progressState by remember {
+        WatchProgressRepository.ensureLoaded()
+        WatchProgressRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val watchlist = remember(libraryState.items) { libraryState.items.take(10) }
+    val recentWatching = remember(progressState.entries) {
+        progressState.entries
+            .filter { it.progressFraction > 0.01f }
+            .distinctBy { it.parentMetaId }
+            .take(8)
+    }
+
+    if (watchlist.isEmpty() && recentWatching.isEmpty()) return
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        if (watchlist.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OttSectionHeader(
+                    title = "Watchlist",
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(watchlist, key = { "ms_wl_${it.id}_${it.type}" }) { item ->
+                        AsyncImage(
+                            model = item.poster ?: item.banner,
+                            contentDescription = item.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .width(104.dp)
+                                .aspectRatio(2f / 3f)
+                                .clip(RoundedCornerShape(NavPlayOttDimens.PosterCornerRadius))
+                                .background(NavPlayOttColors.Card)
+                                .clickable(enabled = openMediaDetail != null) {
+                                    openMediaDetail?.invoke(item.type, item.id, item.name)
+                                },
                         )
                     }
                 }
-                GlassButton(
-                    onClick = onAccountClick,
-                    variant = GlassButtonStyle.ACCENT_GRADIENT,
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            }
+        }
+        if (recentWatching.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OttSectionHeader(
+                    title = "Continue Watching",
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ManageAccounts,
-                        contentDescription = null,
-                        tint = tokens.colors.onAccent,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Account",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = tokens.colors.onAccent,
-                        maxLines = 1,
-                    )
+                    items(recentWatching, key = { "ms_cw_${it.videoId}_${it.parentMetaId}" }) { entry ->
+                        Column(
+                            modifier = Modifier
+                                .width(164.dp)
+                                .clickable(enabled = openMediaDetail != null) {
+                                    openMediaDetail?.invoke(entry.parentMetaType, entry.parentMetaId, entry.title)
+                                },
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(16f / 9f)
+                                    .clip(RoundedCornerShape(NavPlayOttDimens.LandscapeCornerRadius))
+                                    .background(NavPlayOttColors.Card),
+                            ) {
+                                AsyncImage(
+                                    model = entry.episodeThumbnail ?: entry.background ?: entry.poster,
+                                    contentDescription = entry.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .fillMaxWidth()
+                                        .height(3.dp)
+                                        .background(Color.Black.copy(alpha = 0.45f)),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(entry.progressFraction.coerceIn(0f, 1f))
+                                            .height(3.dp)
+                                            .background(NavPlayOttColors.BrandGlowGradient),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = entry.title,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun SettingsQuickActionTiles(
-    isTablet: Boolean,
-    onAppearanceClick: () -> Unit,
-    onDownloadsClick: (() -> Unit)?,
-    onLayoutClick: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        GlassCard(
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onAppearanceClick),
-            shape = tokens.shapes.card,
-            useBackdropBlur = true,
-            contentPadding = PaddingValues(if (isTablet) 16.dp else 14.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(
-                    imageVector = SettingsPage.Appearance.icon,
-                    contentDescription = null,
-                    tint = tokens.colors.accent,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(
-                    text = "Appearance",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = tokens.colors.textPrimary,
-                )
-                Text(
-                    text = "NavPlay Glass & Colors",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.colors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        GlassCard(
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onDownloadsClick ?: onLayoutClick),
-            shape = tokens.shapes.card,
-            useBackdropBlur = true,
-            contentPadding = PaddingValues(if (isTablet) 16.dp else 14.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(
-                    imageVector = if (onDownloadsClick != null) Icons.Rounded.Download else SettingsPage.Layout.icon,
-                    contentDescription = null,
-                    tint = tokens.colors.accent,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(
-                    text = if (onDownloadsClick != null) "Downloads" else "Layout",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = tokens.colors.textPrimary,
-                )
-                Text(
-                    text = if (onDownloadsClick != null) "1x–64x Speed & Files" else "Navigation & Grids",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.colors.textMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsBadgePill(text: String) {
-    val tokens = MaterialTheme.nuvio
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(tokens.colors.accent.copy(alpha = 0.14f))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = tokens.colors.accent,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
-@Composable
-private fun SettingsPageRow(
-    page: SettingsPage,
-    description: StringResource,
-    isTablet: Boolean,
-    onPageClick: (SettingsPage) -> Unit,
-) {
-    SettingsNavigationRow(
-        title = stringResource(page.titleRes),
-        description = stringResource(description),
-        icon = page.icon,
-        isTablet = isTablet,
-        onClick = { onPageClick(page) },
-    )
 }

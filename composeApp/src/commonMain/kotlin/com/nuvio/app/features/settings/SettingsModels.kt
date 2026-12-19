@@ -29,9 +29,11 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VideoSettings
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.ui.graphics.vector.ImageVector
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -167,6 +169,31 @@ internal enum class SettingsPage(
         category = SettingsCategory.System,
         parentPage = Root,
     ),
+    Privacy(
+        titleRes = Res.string.compose_settings_page_advanced,
+        category = SettingsCategory.System,
+        parentPage = Root,
+    ),
+    Storage(
+        titleRes = Res.string.compose_settings_root_downloads_title,
+        category = SettingsCategory.System,
+        parentPage = Root,
+    ),
+    AudioSubtitles(
+        titleRes = Res.string.settings_playback_page_subtitles,
+        category = SettingsCategory.Watch,
+        parentPage = Root,
+    ),
+    DownloadsSettings(
+        titleRes = Res.string.compose_settings_root_downloads_title,
+        category = SettingsCategory.Watch,
+        parentPage = Root,
+    ),
+    WatchPartySettings(
+        titleRes = Res.string.party_title,
+        category = SettingsCategory.Services,
+        parentPage = Root,
+    ),
     ContinueWatching(
         titleRes = Res.string.compose_settings_page_continue_watching,
         category = SettingsCategory.Look,
@@ -286,6 +313,11 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Streams -> Icons.AutoMirrored.Filled.ViewList
         SettingsPage.Advanced -> Icons.Default.Build
         SettingsPage.Notifications -> Icons.Rounded.Notifications
+        SettingsPage.Privacy -> Icons.Rounded.Lock
+        SettingsPage.Storage -> Icons.Rounded.Storage
+        SettingsPage.AudioSubtitles -> Icons.Default.Subtitles
+        SettingsPage.DownloadsSettings -> Icons.Rounded.Storage
+        SettingsPage.WatchPartySettings -> Icons.Default.Hub
         SettingsPage.ContinueWatching -> Icons.Default.History
         SettingsPage.PosterCustomization -> Icons.Default.RoundedCorner
         SettingsPage.ContentDiscovery -> Icons.Default.Explore

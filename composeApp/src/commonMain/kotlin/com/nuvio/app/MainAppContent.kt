@@ -1495,6 +1495,9 @@ internal fun MainAppContent(
                     com.nuvio.app.features.settings.LocalOpenDownloads provides {
                         navController.navigate(DownloadsRoute(downloadsTitle))
                     },
+                    com.nuvio.app.features.settings.LocalOpenMediaDetail provides { type, id, title ->
+                        navController.navigate(DetailRoute(type = type, id = id, title = title))
+                    },
                 ) {
                 NavDisplay(
                     backStack = navBackStack,
@@ -1784,6 +1787,13 @@ internal fun MainAppContent(
                                     requestedSettingsPageName = null
                                 },
                                 onInitialHomeContentRendered = { initialHomeReady = true },
+                                onSearchClick = {
+                                    selectedTab = AppScreenTab.Search
+                                    searchFocusRequestCount += 1
+                                },
+                                onLiveClick = {
+                                    activateTab(AppScreenTab.Live)
+                                },
                             )
                         },
                         onBack = {

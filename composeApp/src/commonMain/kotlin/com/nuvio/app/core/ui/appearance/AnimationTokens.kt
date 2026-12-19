@@ -113,7 +113,41 @@ data class AnimationTokens(
             tween(durationMillis = 0)
         } else {
             spring(
-                dampingRatio = 0.54f,
+                dampingRatio = 0.56f,
+                stiffness = 380f * speedMultiplier.coerceIn(0.5f, 2.0f),
+            )
+        }
+
+    /**
+     * Out-of-phase X/Y liquid wobble springs (bilalgursen/liquid-glass HOVER_X / HOVER_Y)
+     * so glass surfaces swell and settle like a drop of liquid.
+     */
+    fun <T> liquidHoverXSpring(): FiniteAnimationSpec<T> =
+        if (!isMotionActive) {
+            tween(durationMillis = 0)
+        } else {
+            spring(
+                dampingRatio = 0.44f,
+                stiffness = 420f * speedMultiplier.coerceIn(0.5f, 2.0f),
+            )
+        }
+
+    fun <T> liquidHoverYSpring(): FiniteAnimationSpec<T> =
+        if (!isMotionActive) {
+            tween(durationMillis = 0)
+        } else {
+            spring(
+                dampingRatio = 0.36f,
+                stiffness = 300f * speedMultiplier.coerceIn(0.5f, 2.0f),
+            )
+        }
+
+    fun <T> liquidDropletSpring(): FiniteAnimationSpec<T> =
+        if (!isMotionActive) {
+            tween(durationMillis = 0)
+        } else {
+            spring(
+                dampingRatio = 0.55f,
                 stiffness = 360f * speedMultiplier.coerceIn(0.5f, 2.0f),
             )
         }

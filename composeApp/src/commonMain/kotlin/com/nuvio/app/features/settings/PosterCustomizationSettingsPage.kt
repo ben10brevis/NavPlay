@@ -34,6 +34,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.nuvio.app.core.ui.glass.LiquidGlassToggle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.Switch
@@ -207,33 +208,25 @@ internal fun LazyListScope.posterCustomizationSettingsContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedTextField(
+                    IosSettingsTextField(
                         value = editingPattern,
                         onValueChange = { editingPattern = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = {
-                            Text(
-                                text = stringResource(Res.string.settings_custom_poster_placeholder),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        },
-                        textStyle = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                        ),
+                        placeholder = stringResource(Res.string.settings_custom_poster_placeholder),
                         singleLine = false,
                         maxLines = 4,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Button(
+                        IosSettingsButton(
+                            text = stringResource(Res.string.settings_custom_poster_save),
+                            primary = true,
+                            enabled = editingPattern.trim() != currentPattern,
                             onClick = {
                                 CustomPosterUrlRepository.setPattern(editingPattern)
                             },
-                            enabled = editingPattern.trim() != currentPattern,
-                        ) {
-                            Text(text = stringResource(Res.string.settings_custom_poster_save))
-                        }
+                        )
                     }
                     if (isActive) {
                         Text(
@@ -822,15 +815,10 @@ private fun PosterToggleRow(
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f).padding(end = 16.dp),
         )
-        Switch(
+        LiquidGlassToggle(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
-            ),
+            contentDescriptionText = title,
         )
     }
 }
@@ -950,14 +938,10 @@ private fun PosterStyleOptionRow(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             options.forEach { option ->
-                FilterChip(
+                IosSettingsOptionPill(
+                    label = option.label,
                     selected = option.value == selectedValue,
                     onClick = { onSelected(option.value) },
-                    label = { Text(option.label) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
                 )
             }
         }

@@ -458,21 +458,18 @@ private fun MembershipRefreshButton(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
 ) {
-    TextButton(
-        onClick = onRefresh,
+    IosSettingsButton(
+        text = stringResource(
+            if (isRefreshing) {
+                Res.string.community_membership_refreshing
+            } else {
+                Res.string.community_membership_refresh
+            },
+        ),
         enabled = !isRefreshing,
-        colors = ButtonDefaults.textButtonColors(contentColor = SecondaryTextColor),
-    ) {
-        Text(
-            stringResource(
-                if (isRefreshing) {
-                    Res.string.community_membership_refreshing
-                } else {
-                    Res.string.community_membership_refresh
-                },
-            ),
-        )
-    }
+        height = 38.dp,
+        onClick = onRefresh,
+    )
 }
 
 @Composable
@@ -492,16 +489,11 @@ private fun MembershipButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    Button(
-        onClick = onClick,
+    IosSettingsButton(
+        text = label,
+        primary = true,
         enabled = enabled,
-        modifier = Modifier.heightIn(min = 44.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = PrimaryTextColor,
-            contentColor = CardColor,
-        ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-    ) {
-        Text(label)
-    }
+        height = 44.dp,
+        onClick = onClick,
+    )
 }

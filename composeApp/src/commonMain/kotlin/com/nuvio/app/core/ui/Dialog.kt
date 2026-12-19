@@ -4,12 +4,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -51,7 +49,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
 import com.nuvio.app.core.ui.glass.GlassSurface
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
-import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 
 enum class DialogButtonStyle {
     Primary,
@@ -72,26 +70,16 @@ fun DialogSurface(
     val tokens = MaterialTheme.nuvio
     val glassStyle = LocalGlassStyle.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val dialogAlpha = if (glassStyle.enabled) {
-        (glassStyle.tintOpacity + 0.44f).coerceIn(0.46f, 0.94f)
-    } else {
-        1f
-    }
-    val dialogBg = if (glassStyle.enabled) {
-        (if (isDark) Color(0xFF0E1320) else Color(0xFFFCFDFF)).copy(alpha = dialogAlpha)
-    } else {
-        tokens.colors.surfaceDialog
-    }
-    val borderAlphaTop = if (glassStyle.enabled) {
-        ((if (isDark) 0.40f else 0.90f) * glassStyle.borderIntensity).coerceIn(0.04f, 0.92f)
-    } else {
-        0.14f
+    val dialogBg = when {
+        !glassStyle.enabled -> if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.BackgroundSecondary else Color(0xFFFCFDFF)
+        isDark -> Color(0xFF0D111A).copy(alpha = (0.72f + (1f - glassStyle.transparency) * 0.22f).coerceIn(0.66f, 0.94f))
+        else -> Color(0xFFF8FAFF).copy(alpha = 0.86f)
     }
     val rimBrush = Brush.linearGradient(
         listOf(
-            Color.White.copy(alpha = borderAlphaTop),
-            tokens.colors.accent.copy(alpha = if (glassStyle.enabled) 0.20f * glassStyle.borderIntensity else 0f),
-            Color.White.copy(alpha = borderAlphaTop * 0.35f),
+            if (isDark) Color.White.copy(alpha = (0.44f * glassStyle.borderIntensity).coerceIn(0.14f, 0.52f)) else Color(0xFFCBD5E1),
+            com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandCyan.copy(alpha = if (isDark) 0.14f else 0.08f),
+            if (isDark) Color.White.copy(alpha = (0.14f * glassStyle.borderIntensity).coerceIn(0.05f, 0.22f)) else Color(0xFFE2E8F0),
         ),
     )
     BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
@@ -99,11 +87,11 @@ fun DialogSurface(
             modifier = modifier
                 .fillMaxWidth()
                 .widthIn(max = tokens.components.dialogMaxWidth),
-            shape = RoundedCornerShape(glassStyle.cornerRadius.coerceIn(14.dp, 30.dp)),
+            shape = RoundedCornerShape(com.nuvio.app.core.ui.ott.NavPlayOttDimens.DialogCornerRadius),
             color = dialogBg,
             contentColor = tokens.colors.textPrimary,
-            shadowElevation = if (glassStyle.enabled) 18.dp else 12.dp,
-            border = BorderStroke(0.9.dp, rimBrush),
+            shadowElevation = 20.dp,
+            border = BorderStroke(0.75.dp, rimBrush),
         ) {
             Column(
                 modifier = Modifier.padding(tokens.spacing.dialogPadding),
@@ -178,18 +166,22 @@ fun DialogButton(
     val containerColor = when (style) {
         DialogButtonStyle.Primary -> tokens.colors.accent
         DialogButtonStyle.Secondary -> glassStyle.backgroundTint
-        DialogButtonStyle.Destructive -> tokens.colors.danger
+        DialogButtonStyle.Destructive -> Color(0xFFFF453A)
     }
     val tintAlpha = when (style) {
-        DialogButtonStyle.Primary -> if (enabled) 0.52f else 0.24f
-        DialogButtonStyle.Secondary -> if (enabled) 0.42f else 0.20f
-        DialogButtonStyle.Destructive -> if (enabled) 0.52f else 0.24f
+        DialogButtonStyle.Primary -> if (enabled) 0.90f else 0.30f
+        DialogButtonStyle.Secondary -> if (enabled) 0.38f else 0.18f
+        DialogButtonStyle.Destructive -> if (enabled) 0.88f else 0.30f
     }
-    val contentColor = if (enabled) tokens.colors.textPrimary else tokens.colors.textDisabled
+    val contentColor = when {
+        !enabled -> tokens.colors.textDisabled
+        style == DialogButtonStyle.Primary || style == DialogButtonStyle.Destructive -> Color.White
+        else -> tokens.colors.textPrimary
+    }
     GlassSurface(
         modifier = modifier
             .heightIn(min = NuvioTokens.Space.s48)
-            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.94f, maxTiltDegrees = 1.5f)
+            .liquidGlassInteractive(maxOffsetDp = 4f, pressScale = 0.94f, maxTiltDegrees = 1.5f)
             .clickable(enabled = enabled && !loading, onClick = onClick),
         shape = CircleShape,
         tintColor = containerColor,
@@ -249,7 +241,7 @@ fun DialogOption(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.97f, maxTiltDegrees = 1f)
+            .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.97f, maxTiltDegrees = 1f)
             .clip(RoundedCornerShape(18.dp))
             .background(bgColor)
             .border(0.8.dp, borderColor, RoundedCornerShape(18.dp))

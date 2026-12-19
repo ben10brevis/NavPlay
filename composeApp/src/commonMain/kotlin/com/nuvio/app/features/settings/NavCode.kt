@@ -563,9 +563,8 @@ internal fun NavCodeSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    CircularProgressIndicator(
+                    com.nuvio.app.core.ui.NuvioLoadingIndicator(
                         modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
                         color = tokens.colors.accentStrong,
                     )
                     Text(
@@ -595,7 +594,12 @@ internal fun NavCodeSheet(
                 )
             }
 
-            OutlinedButton(
+            IosSettingsButton(
+                text = "Copy My Addons & Plugins",
+                icon = Icons.Rounded.ContentCopy,
+                enabled = !isApplying,
+                height = 44.dp,
+                modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     val exported = NavCodeRegistry.exportInstalledSources()
                     clipboard.setText(AnnotatedString(exported))
@@ -610,17 +614,7 @@ internal fun NavCodeSheet(
                     statusMessage = msg
                     NuvioToastController.show(msg)
                 },
-                enabled = !isApplying,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.ContentCopy,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.size(8.dp))
-                Text("Copy My Addons & Plugins")
-            }
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
         }

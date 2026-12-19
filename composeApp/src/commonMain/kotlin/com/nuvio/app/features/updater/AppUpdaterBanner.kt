@@ -187,7 +187,7 @@ private fun AppUpdateBanner(
         animationSpec = tween(durationMillis = 180),
         label = "updateBannerProgress",
     )
-    val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val containerColor = com.nuvio.app.core.ui.ott.NavPlayOttColors.Card
     val isWhiteTheme = MaterialTheme.appTheme == AppTheme.WHITE
     val progressBrush = MaterialTheme.themePalette.accentBrush()
     val progressAlpha = if (isWhiteTheme) 0.18f else 1f

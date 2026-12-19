@@ -22,10 +22,8 @@ import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.nuvio.app.core.ui.glass.LiquidGlassToggle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -235,12 +233,16 @@ internal fun LazyListScope.usenetSortingContent(isTablet: Boolean) {
                     }
                     NuvioPrimaryButton(text = stringResource(Res.string.usenet_save), enabled = uiState.loaded, onClick = ::save)
                     if (dirty) {
-                        TextButton(onClick = {
-                            draft = StreamRankingEditing.startingDraft(sources.ranking, sources.sort)
-                            dirty = false
-                            error = null
-                            preview = null
-                        }) { Text(stringResource(Res.string.usenet_ranking_discard)) }
+                        IosSettingsButton(
+                            text = stringResource(Res.string.usenet_ranking_discard),
+                            destructive = true,
+                            onClick = {
+                                draft = StreamRankingEditing.startingDraft(sources.ranking, sources.sort)
+                                dirty = false
+                                error = null
+                                preview = null
+                            },
+                        )
                     }
                     EditorField(draft.name, { value -> edit { it.copy(name = value) } }, stringResource(Res.string.usenet_ranking_name),
                         capitalization = KeyboardCapitalization.Sentences)
@@ -408,16 +410,14 @@ internal fun LazyListScope.usenetSortingContent(isTablet: Boolean) {
                         UsenetChip(stringResource(Res.string.usenet_ranking_movies), mediaType == "movie") { mediaType = "movie"; preview = null }
                         UsenetChip(stringResource(Res.string.usenet_ranking_episodes), mediaType == "series") { mediaType = "series"; preview = null }
                     }
-                    OutlinedTextField(
+                    IosSettingsTextField(
                         value = samples,
                         onValueChange = { samples = it; preview = null; previewError = null },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(Res.string.usenet_ranking_samples)) },
-                        minLines = 6,
-                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        label = stringResource(Res.string.usenet_ranking_samples),
+                        singleLine = false,
+                        maxLines = 10,
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
-                        shape = MaterialTheme.nuvio.shapes.button,
-                        colors = sheetFieldColors(),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     NuvioPrimaryButton(text = stringResource(Res.string.usenet_ranking_preview), onClick = {
                         runCatching { UsenetPlatform.previewRanking(draft, StreamRankingEditing.parseSamples(samples), mediaType) }
@@ -436,24 +436,33 @@ internal fun LazyListScope.usenetSortingContent(isTablet: Boolean) {
                 EditorColumn(isTablet) {
                     Hint(stringResource(Res.string.usenet_ranking_import_hint))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = {
-                            clipboard.setText(AnnotatedString(StreamRankingEditing.exportJson(draft)))
-                            NuvioToastController.show(copiedText)
-                        }) { Text(stringResource(Res.string.usenet_ranking_export)) }
-                        TextButton(onClick = {
-                            val text = clipboard.getText()?.text
-                            if (text.isNullOrBlank()) {
-                                error = clipboardEmptyText
-                            } else {
-                                runCatching { StreamRankingEditing.importJson(text) }
-                                    .onSuccess { imported ->
-                                        edit { imported }
-                                        expandedRule = null
-                                        NuvioToastController.show(importedText)
-                                    }
-                                    .onFailure { error = it.message ?: invalidText }
-                            }
-                        }) { Text(stringResource(Res.string.usenet_ranking_import)) }
+                        IosSettingsButton(
+                            text = stringResource(Res.string.usenet_ranking_export),
+                            height = 38.dp,
+                            onClick = {
+                                clipboard.setText(AnnotatedString(StreamRankingEditing.exportJson(draft)))
+                                NuvioToastController.show(copiedText)
+                            },
+                        )
+                        IosSettingsButton(
+                            text = stringResource(Res.string.usenet_ranking_import),
+                            primary = true,
+                            height = 38.dp,
+                            onClick = {
+                                val text = clipboard.getText()?.text
+                                if (text.isNullOrBlank()) {
+                                    error = clipboardEmptyText
+                                } else {
+                                    runCatching { StreamRankingEditing.importJson(text) }
+                                        .onSuccess { imported ->
+                                            edit { imported }
+                                            expandedRule = null
+                                            NuvioToastController.show(importedText)
+                                        }
+                                        .onFailure { error = it.message ?: invalidText }
+                                }
+                            },
+                        )
                     }
                 }
             }
@@ -552,7 +561,7 @@ private fun RuleEditor(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(Res.string.usenet_ranking_enabled), modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.nuvio.colors.textPrimary)
-            Switch(checked = rule.enabled, onCheckedChange = { value -> onRule { it.copy(enabled = value) } })
+            LiquidGlassToggle(checked = rule.enabled, onCheckedChange = { value -> onRule { it.copy(enabled = value) } })
         }
         Label(stringResource(Res.string.usenet_ranking_action))
         ChipFlow {
@@ -594,11 +603,12 @@ private fun RuleEditor(
             )
         }
         if (rule.conditions.size < StreamRankingEditing.MAX_CONDITIONS) {
-            TextButton(onClick = { onRule(StreamRankingEditing::addCondition) }) {
-                Icon(Icons.Rounded.Add, contentDescription = null)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(Res.string.usenet_ranking_add_condition))
-            }
+            IosSettingsButton(
+                text = stringResource(Res.string.usenet_ranking_add_condition),
+                icon = Icons.Rounded.Add,
+                height = 36.dp,
+                onClick = { onRule(StreamRankingEditing::addCondition) },
+            )
         }
         ItemActions(index, count, onMove = onMove, onRemove = onRemove)
     }
@@ -698,15 +708,13 @@ private fun EditorField(
     keyboardType: KeyboardType = KeyboardType.Text,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
 ) {
-    OutlinedTextField(
+    IosSettingsTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
+        label = label,
         singleLine = true,
-        label = { Text(label) },
         keyboardOptions = KeyboardOptions(capitalization = capitalization, autoCorrectEnabled = false, keyboardType = keyboardType),
-        shape = MaterialTheme.nuvio.shapes.button,
-        colors = sheetFieldColors(),
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
@@ -753,23 +761,42 @@ private fun MoveIcons(index: Int, count: Int, onMove: (Int) -> Unit) {
 
 @Composable
 private fun ItemActions(index: Int, count: Int, onMove: (Int) -> Unit, onRemove: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { onMove(-1) }, enabled = index > 0) { Text(stringResource(Res.string.usenet_ranking_up)) }
-        TextButton(onClick = { onMove(1) }, enabled = index < count - 1) { Text(stringResource(Res.string.usenet_ranking_down)) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        IosSettingsButton(
+            text = stringResource(Res.string.usenet_ranking_up),
+            enabled = index > 0,
+            height = 34.dp,
+            onClick = { onMove(-1) },
+        )
+        IosSettingsButton(
+            text = stringResource(Res.string.usenet_ranking_down),
+            enabled = index < count - 1,
+            height = 34.dp,
+            onClick = { onMove(1) },
+        )
         Spacer(modifier = Modifier.weight(1f))
-        TextButton(onClick = onRemove) {
-            Text(stringResource(Res.string.usenet_ranking_remove), color = MaterialTheme.nuvio.colors.danger)
-        }
+        IosSettingsButton(
+            text = stringResource(Res.string.usenet_ranking_remove),
+            destructive = true,
+            height = 34.dp,
+            onClick = onRemove,
+        )
     }
 }
 
 @Composable
 private fun AddButton(text: String, isTablet: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.padding(horizontal = if (isTablet) 12.dp else 8.dp, vertical = 4.dp)) {
-        Icon(Icons.Rounded.Add, contentDescription = null)
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(text)
-    }
+    IosSettingsButton(
+        text = text,
+        icon = Icons.Rounded.Add,
+        height = 36.dp,
+        modifier = Modifier.padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 10.dp),
+        onClick = onClick,
+    )
 }
 
 private val NUMERIC_FIELDS = setOf(StreamRankingField.RESOLUTION, StreamRankingField.SIZE_GB, StreamRankingField.AGE_DAYS)

@@ -7,10 +7,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.nuvio.app.core.ui.glass.LiquidGlassToggle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,19 +64,16 @@ internal fun TrackingAddonConsentDialog(
             horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Checkbox(
-                checked = accepted,
-                onCheckedChange = null,
-                colors = CheckboxDefaults.colors(
-                    checkedColor = tokens.colors.accent,
-                    checkmarkColor = tokens.colors.onAccent,
-                ),
-            )
             Text(
                 text = stringResource(Res.string.addons_tracking_consent_checkbox),
                 style = MaterialTheme.typography.bodyMedium,
                 color = tokens.colors.textPrimary,
                 modifier = Modifier.weight(1f),
+            )
+            LiquidGlassToggle(
+                checked = accepted,
+                onCheckedChange = { accepted = it },
+                contentDescriptionText = stringResource(Res.string.addons_tracking_consent_checkbox),
             )
         }
         DialogButtons {

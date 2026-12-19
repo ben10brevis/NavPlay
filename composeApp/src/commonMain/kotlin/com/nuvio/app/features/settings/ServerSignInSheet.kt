@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
@@ -141,43 +142,39 @@ internal fun ServerSignInSheet(
             )
             Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
             Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12)) {
-                OutlinedTextField(
+                IosSettingsTextField(
                     value = address,
                     onValueChange = {
                         address = it
                         error = null
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(Res.string.servers_address),
+                    placeholder = stringResource(Res.string.servers_address_hint),
                     enabled = !connecting,
                     singleLine = true,
-                    label = { Text(stringResource(Res.string.servers_address)) },
-                    placeholder = { Text(stringResource(Res.string.servers_address_hint)) },
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
                         autoCorrectEnabled = false,
                         keyboardType = KeyboardType.Uri,
                         imeAction = ImeAction.Next,
                     ),
-                    shape = tokens.shapes.button,
-                    colors = sheetFieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                IosSettingsTextField(
                     value = username,
                     onValueChange = {
                         username = it
                         error = null
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(Res.string.servers_username),
                     enabled = !connecting,
                     singleLine = true,
-                    label = { Text(stringResource(Res.string.servers_username)) },
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.None,
                         autoCorrectEnabled = false,
                         imeAction = ImeAction.Next,
                     ),
-                    shape = tokens.shapes.button,
-                    colors = sheetFieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 SettingsSecretTextField(
                     value = password,
@@ -203,33 +200,14 @@ internal fun ServerSignInSheet(
                 )
             }
             Spacer(modifier = Modifier.height(NuvioTokens.Space.s20))
-            Button(
+            IosSettingsButton(
+                text = stringResource(if (connecting) Res.string.servers_connecting else Res.string.servers_connect),
+                primary = true,
+                enabled = canConnect && !connecting,
+                height = 48.dp,
+                modifier = Modifier.fillMaxWidth(),
                 onClick = ::connect,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(NuvioTokens.Space.s56),
-                enabled = canConnect,
-                shape = tokens.shapes.button,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = tokens.colors.accent,
-                    contentColor = tokens.colors.onAccent,
-                ),
-            ) {
-                if (connecting) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        NuvioLoadingIndicator(
-                            modifier = Modifier.size(tokens.icons.sm),
-                            color = tokens.colors.onAccent,
-                        )
-                        Text(stringResource(Res.string.servers_connecting))
-                    }
-                } else {
-                    Text(stringResource(Res.string.servers_connect))
-                }
-            }
+            )
         }
     }
 }

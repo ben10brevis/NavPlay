@@ -241,63 +241,14 @@ fun GlassChip(
     leadingIcon: ImageVector? = null,
     hazeState: HazeState? = null,
 ) {
-    val tokens = MaterialTheme.nuvio
-    val style = LocalGlassStyle.current
-    val anim = LocalAnimationTokens.current
-    val chipAlpha = if (style.enabled) (style.tintOpacity * 0.95f).coerceIn(0.10f, 0.72f) else 0.82f
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) {
-            tokens.colors.accent.copy(alpha = if (style.enabled) 0.26f else 0.32f)
-        } else {
-            tokens.colors.surfaceCard.copy(alpha = chipAlpha)
-        },
-        animationSpec = anim.fadeTween(),
-        label = "glassChipBg",
+    com.nuvio.app.core.ui.ott.OttFilterChip(
+        label = label,
+        selected = selected,
+        onClick = { onClick?.invoke() },
+        modifier = modifier,
+        leadingIcon = leadingIcon,
+        enabled = onClick != null,
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) {
-            tokens.colors.accentStrong.copy(alpha = (0.55f + 0.35f * style.borderIntensity).coerceIn(0.35f, 0.95f))
-        } else {
-            Color.White.copy(alpha = if (style.enabled) (0.24f * style.borderIntensity).coerceIn(0.04f, 0.36f) else 0.14f)
-        },
-        animationSpec = anim.fadeTween(),
-        label = "glassChipBorder",
-    )
-
-    val clickMod = if (onClick != null) {
-        Modifier.clickable(onClick = onClick)
-    } else {
-        Modifier
-    }
-
-    Row(
-        modifier = modifier
-            .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.94f, maxTiltDegrees = 1.5f)
-            .clip(CircleShape)
-            .then(clickMod)
-            .background(bgColor, CircleShape)
-            .border(BorderStroke(0.85.dp, borderColor), CircleShape)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (leadingIcon != null) {
-            Icon(
-                imageVector = leadingIcon,
-                contentDescription = null,
-                tint = if (selected) tokens.colors.accentStrong else tokens.colors.textSecondary,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) tokens.colors.textPrimary else tokens.colors.textSecondary,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
 
 @Composable

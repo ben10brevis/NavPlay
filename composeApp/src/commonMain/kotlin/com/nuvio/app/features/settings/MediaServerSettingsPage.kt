@@ -241,22 +241,14 @@ private fun MediaServerSettingsBody(
             )
         }
 
-        Button(
+        IosSettingsButton(
+            text = stringResource(Res.string.servers_remove),
+            destructive = true,
+            primary = true,
+            height = 48.dp,
+            modifier = Modifier.fillMaxWidth(),
             onClick = { confirmRemove = true },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(NuvioTokens.Space.s48 + NuvioTokens.Space.s4),
-            shape = tokens.shapes.button,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = tokens.colors.danger,
-                contentColor = tokens.colors.textInverse,
-            ),
-        ) {
-            Text(
-                text = stringResource(Res.string.servers_remove),
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
+        )
     }
 
     NuvioStatusModal(

@@ -43,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
+import com.nuvio.app.core.ui.glass.LiquidGlassToggle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1098,7 +1099,7 @@ private fun OnboardingToggleCard(
                     ),
                 )
             }
-            Switch(
+            LiquidGlassToggle(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
             )

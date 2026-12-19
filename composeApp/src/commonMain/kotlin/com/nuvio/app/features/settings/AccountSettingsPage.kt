@@ -228,23 +228,14 @@ private fun DeleteAccountCard(
             )
         }
         Spacer(modifier = Modifier.height(14.dp))
-        Button(
+        IosSettingsButton(
+            text = stringResource(Res.string.settings_account_delete_account),
+            destructive = true,
+            primary = true,
+            height = 48.dp,
+            modifier = Modifier.fillMaxWidth(),
             onClick = onDeleteClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(NuvioTokens.Space.s48 + NuvioTokens.Space.s4),
-            shape = tokens.shapes.button,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = tokens.colors.danger,
-                contentColor = tokens.colors.textInverse,
-            ),
-        ) {
-            Text(
-                text = stringResource(Res.string.settings_account_delete_account),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-            )
-        }
+        )
     }
 }
 
@@ -370,23 +361,23 @@ private fun AccountGoogleSignInCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedTextField(
+                IosSettingsTextField(
                     value = supabaseUrl,
                     onValueChange = {
                         supabaseUrl = it
                         serverMessage = null
                     },
-                    label = { Text("Supabase URL (https://xxx.supabase.co)") },
+                    label = "Supabase URL (https://xxx.supabase.co)",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                IosSettingsTextField(
                     value = supabaseAnonKey,
                     onValueChange = {
                         supabaseAnonKey = it
                         serverMessage = null
                     },
-                    label = { Text("Supabase Anon / Publishable Key") },
+                    label = "Supabase Anon / Publishable Key",
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -517,16 +508,14 @@ private fun AccountTvLinkCard(userId: String) {
         }
         if (scanQr != null) {
             Spacer(modifier = Modifier.height(12.dp))
-            Button(
-                onClick = scanQr,
+            IosSettingsButton(
+                text = if (isLinking) "Linking TV..." else "Scan TV QR Code",
+                primary = true,
                 enabled = !isLinking,
+                height = 46.dp,
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = if (isLinking) "Linking TV..." else "Scan TV QR Code",
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+                onClick = scanQr,
+            )
         }
         tvLinkStatus?.let { status ->
             Spacer(modifier = Modifier.height(8.dp))

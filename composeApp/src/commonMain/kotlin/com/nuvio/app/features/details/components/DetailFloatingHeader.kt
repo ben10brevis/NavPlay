@@ -53,7 +53,7 @@ import com.nuvio.app.core.ui.glass.GlassSurface
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
 import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
 import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
-import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.isIos
@@ -238,12 +238,12 @@ private fun DetailFloatingHeaderAction(
     val appearance = LocalAppearanceSettings.current
     val useGlass = appearance.glassEnabled && !appearance.reduceTransparency
     val hazeState = LocalNavPlayHazeState.current
-    val pillFill = if (isDark) Color(0xFF141926).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.84f)
-    val rimColor = if (isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.85f)
+    val pillFill = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.BackgroundSecondary.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.84f)
+    val rimColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.85f)
     Box(
         modifier = Modifier
             .size(40.dp)
-            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.88f, maxTiltDegrees = 2f)
+            .liquidGlassInteractive(maxOffsetDp = 4f, pressScale = 0.88f, maxTiltDegrees = 2f)
             .clip(CircleShape)
             .then(
                 if (!useGlass) {

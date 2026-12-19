@@ -68,18 +68,18 @@ fun GlassSurface(
 
     val effectiveAlpha = when {
         !style.enabled || style.reduceTransparency -> if (isDark) 0.92f else 0.96f
-        canBlur -> (tintAlpha * 0.78f).coerceIn(0.08f, 0.85f)
-        !isDark -> tintAlpha.coerceIn(0.18f, 0.94f)
-        else -> tintAlpha.coerceIn(0.06f, 0.90f)
+        canBlur -> (tintAlpha * 0.68f).coerceIn(0.06f, 0.62f)
+        !isDark -> tintAlpha.coerceIn(0.18f, 0.78f)
+        else -> tintAlpha.coerceIn(0.06f, 0.62f)
     }
 
     val surfaceBrush = remember(tintColor, effectiveAlpha, style.enabled, style.glassStrength) {
         if (!style.enabled) {
             Brush.verticalGradient(listOf(tintColor.copy(alpha = effectiveAlpha), tintColor.copy(alpha = effectiveAlpha)))
         } else {
-            val topTint = tintColor.copy(alpha = effectiveAlpha)
-            val bottomShift = (0.04f + 0.05f * style.glassStrength).coerceAtMost(0.10f)
-            val bottomTint = tintColor.copy(alpha = (effectiveAlpha + bottomShift).coerceAtMost(0.95f))
+            val topTint = tintColor.copy(alpha = (effectiveAlpha * 0.92f).coerceAtLeast(0.05f))
+            val bottomShift = (0.04f + 0.06f * style.glassStrength).coerceAtMost(0.12f)
+            val bottomTint = tintColor.copy(alpha = (effectiveAlpha + bottomShift).coerceAtMost(0.92f))
             Brush.verticalGradient(listOf(topTint, bottomTint))
         }
     }
@@ -112,7 +112,7 @@ fun GlassSurface(
             .background(surfaceBrush)
             .drawWithCache {
                 val topSheenAlpha = if (style.enabled && style.specularLighting) {
-                    (style.innerHighlight.alpha * (0.65f + 0.45f * style.refraction)).coerceIn(0f, 0.38f)
+                    (style.innerHighlight.alpha * (0.45f + 0.55f * style.reflectionIntensity) * (0.65f + 0.45f * style.refraction)).coerceIn(0f, 0.42f)
                 } else {
                     0f
                 }
@@ -124,9 +124,9 @@ fun GlassSurface(
                     startY = 0f,
                     endY = size.height * (0.28f + 0.16f * style.glassStrength),
                 )
-                // Optical bottom caustic reflection driven by refraction & glassStrength
-                val causticAlpha = if (style.enabled && style.refraction > 0.05f) {
-                    (0.08f * style.refraction * style.glassStrength).coerceIn(0f, 0.12f)
+                // Subtle reflection only when specularLighting is explicitly enabled
+                val causticAlpha = if (style.enabled && style.specularLighting && style.refraction > 0.05f) {
+                    (0.08f * style.refraction * style.glassStrength * (0.35f + 0.65f * style.reflectionIntensity)).coerceIn(0f, 0.12f)
                 } else {
                     0f
                 }

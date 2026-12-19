@@ -143,28 +143,40 @@ internal fun DrawScope.drawJellyPill(
         )
     }
 
-    // 2. Lens interior illumination + active-colored icon & label content
+    // 2. Luminous iOS 27 electric-blue active glass capsule + active icon & label content
     clipPath(lensPath) {
+        val accentBase = if (glowColor.alpha > 0.01f) glowColor else Color(0xFF2F80FF)
+        val li = lensIntensity.coerceIn(0f, 1f)
         val topFill = if (isLightMode) {
-            Color.White.copy(alpha = (0.52f * lensIntensity).coerceIn(0.05f, 0.72f))
+            accentBase.copy(alpha = (0.92f * li).coerceIn(0.04f, 0.96f))
         } else {
-            Color.White.copy(alpha = (0.22f * lensIntensity).coerceIn(0.02f, 0.36f))
+            accentBase.copy(alpha = (0.88f * li).coerceIn(0.04f, 0.94f))
         }
         val midFill = if (isLightMode) {
-            Color.White.copy(alpha = (0.28f * lensIntensity).coerceIn(0.03f, 0.44f))
+            accentBase.copy(alpha = (0.80f * li).coerceIn(0.03f, 0.88f))
         } else {
-            Color.White.copy(alpha = (0.08f * lensIntensity).coerceIn(0.01f, 0.16f))
+            Color(
+                red = (accentBase.red * 0.72f).coerceIn(0f, 1f),
+                green = (accentBase.green * 0.74f).coerceIn(0f, 1f),
+                blue = (accentBase.blue * 0.94f).coerceIn(0f, 1f),
+                alpha = (0.76f * li).coerceIn(0.03f, 0.86f),
+            )
         }
         val bottomFill = if (isLightMode) {
-            Color.White.copy(alpha = (0.42f * lensIntensity).coerceIn(0.04f, 0.56f))
+            Color(0xFF1D4ED8).copy(alpha = (0.86f * li).coerceIn(0.04f, 0.92f))
         } else {
-            Color.White.copy(alpha = (0.14f * lensIntensity).coerceIn(0.02f, 0.24f))
+            Color(
+                red = (accentBase.red * 0.56f).coerceIn(0f, 1f),
+                green = (accentBase.green * 0.62f).coerceIn(0f, 1f),
+                blue = (accentBase.blue * 0.96f).coerceIn(0f, 1f),
+                alpha = (0.82f * li).coerceIn(0.04f, 0.90f),
+            )
         }
 
         drawRect(
             brush = Brush.verticalGradient(
                 0f to topFill,
-                0.48f to midFill,
+                0.50f to midFill,
                 1f to bottomFill,
                 startY = lensRect.top,
                 endY = lensRect.bottom,
@@ -177,32 +189,32 @@ internal fun DrawScope.drawJellyPill(
         val lightShiftX = lensRect.width * 0.16f * frame.travelSpeed
         val innerCenter = Offset(
             x = lensRect.center.x + lightShiftX,
-            y = lensRect.center.y - lensRect.height * 0.12f,
+            y = lensRect.center.y - lensRect.height * 0.18f,
         )
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = (0.18f * lensIntensity * (0.5f + 0.5f * glassStrength)).coerceIn(0f, 0.28f)),
-                    glowColor.copy(alpha = (0.16f * lensGlow).coerceIn(0f, 0.26f)),
+                    Color.White.copy(alpha = (0.34f * lensIntensity * (0.5f + 0.5f * glassStrength)).coerceIn(0f, 0.44f)),
+                    Color(0xFF7DD3FC).copy(alpha = (0.20f * lensGlow).coerceIn(0f, 0.30f)),
                     Color.Transparent,
                 ),
                 center = innerCenter,
-                radius = (lensRect.width * 0.68f).coerceAtLeast(1f),
+                radius = (lensRect.width * 0.72f).coerceAtLeast(1f),
             ),
             topLeft = lensRect.topLeft,
             size = lensRect.size,
         )
 
-        // Subtle optical top-arc reflection inside the lens
+        // Crisp optical top-arc specular reflection inside the pill
         if (glassStrength > 0.05f) {
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = (0.24f * lensIntensity * glassStrength).coerceIn(0f, 0.34f)),
+                        Color.White.copy(alpha = (0.36f * lensIntensity * glassStrength).coerceIn(0f, 0.42f)),
                         Color.Transparent,
                     ),
                     startY = lensRect.top,
-                    endY = lensRect.top + lensRect.height * 0.34f,
+                    endY = lensRect.top + lensRect.height * 0.38f,
                 ),
                 topLeft = lensRect.topLeft,
                 size = lensRect.size,

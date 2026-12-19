@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
@@ -113,7 +114,7 @@ internal fun MainTabsDestination(
         val searchLabel = stringResource(Res.string.compose_nav_search)
         val libraryLabel = stringResource(Res.string.compose_nav_library)
         val liveLabel = stringResource(Res.string.compose_nav_live)
-        val profileLabel = stringResource(Res.string.compose_nav_profile)
+        val profileLabel = "My Space"
         val floatingNavigationItems = buildList {
             add(
                 FloatingNavigationItem(
@@ -190,64 +191,12 @@ internal fun MainTabsDestination(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
-                if (!isTabletLayout && !useNativeBottomTabs && effectiveNavBarStyle == NavBarStyle.CLASSIC) {
-                    NuvioClassicNavigationBar {
-                        NavItem(
-                            selected = selectedTab == AppScreenTab.Home,
-                            onClick = { onTabSelected(AppScreenTab.Home) },
-                            icon = Icons.Filled.Home,
-                            contentDescription = stringResource(Res.string.compose_nav_home),
-                        )
-                        if (appearance.navBarShowSearchTab) {
-                            NavItem(
-                                selected = selectedTab == AppScreenTab.Search,
-                                onClick = { onTabSelected(AppScreenTab.Search) },
-                                icon = Res.drawable.sidebar_search,
-                                contentDescription = stringResource(Res.string.compose_nav_search),
-                            )
-                        }
-                        if (appearance.navBarShowLibraryTab) {
-                            NavItem(
-                                selected = selectedTab == AppScreenTab.Library,
-                                onClick = { onTabSelected(AppScreenTab.Library) },
-                                icon = Icons.Rounded.Bookmarks,
-                                contentDescription = libraryLabel,
-                            )
-                        }
-                        if (appearance.navBarShowDownloadsTab) {
-                            NavItem(
-                                selected = selectedTab == AppScreenTab.Downloads,
-                                onClick = { onTabSelected(AppScreenTab.Downloads) },
-                                icon = Icons.Rounded.Download,
-                                contentDescription = "Downloads",
-                            )
-                        }
-                        if (!isDesktopPlatform && appearance.navBarShowLiveTab) {
-                            NavItem(
-                                selected = selectedTab == AppScreenTab.Live,
-                                onClick = { onTabSelected(AppScreenTab.Live) },
-                                icon = Icons.Rounded.LiveTv,
-                                contentDescription = liveLabel,
-                            )
-                        }
-                        NavItem(
-                            selected = selectedTab == AppScreenTab.Settings,
-                            onClick = { onTabSelected(AppScreenTab.Settings) },
-                        ) {
-                            ProfileSwitcherTab(
-                                selected = selectedTab == AppScreenTab.Settings,
-                                onClick = { onTabSelected(AppScreenTab.Settings) },
-                                onProfileSelected = onProfileSelected,
-                                onAddProfileRequested = onAddProfileRequested,
-                            )
-                        }
-                    }
-                }
+                // Keep Scaffold bottomBar empty so content draws behind the curved translucent bottom nav
             },
         ) { innerPadding ->
             Box(modifier = Modifier.fillMaxSize()) {
                 CompositionLocalProvider(
-                    LocalNuvioBottomNavigationOverlayPadding provides if (useNativeBottomTabs) 49.dp else if (!isTabletLayout && effectiveNavBarStyle != NavBarStyle.CLASSIC) 72.dp else 0.dp,
+                    LocalNuvioBottomNavigationOverlayPadding provides if (useNativeBottomTabs) 49.dp else if (!isTabletLayout) 86.dp else 0.dp,
                     LocalNuvioNavBarScrollState provides navBarScrollState,
                     LocalNavPlayHazeState provides null,
                 ) {
@@ -288,14 +237,7 @@ internal fun MainTabsDestination(
                     )
                 }
 
-                if (!isTabletLayout && !useNativeBottomTabs && effectiveNavBarStyle != NavBarStyle.CLASSIC) {
-                    androidx.compose.runtime.LaunchedEffect(effectiveNavBarStyle) {
-                        when (effectiveNavBarStyle) {
-                            NavBarStyle.EXPANDED -> navBarScrollState.expand()
-                            NavBarStyle.COMPACT -> navBarScrollState.collapse()
-                            else -> {}
-                        }
-                    }
+                if (!isTabletLayout && !useNativeBottomTabs) {
                     val navBarTop = appearance.navBarPosition == com.nuvio.app.core.ui.appearance.NavPlayNavBarPosition.TOP
                     AnimatedVisibility(
                         visible = navBarTop || !hideBottomNavForSearchIme,
@@ -305,22 +247,36 @@ internal fun MainTabsDestination(
                         enter = fadeIn(tween(180)) + slideInVertically(
                             animationSpec = spring(
                                 stiffness = Spring.StiffnessMediumLow,
-                                dampingRatio = 0.82f,
+                                dampingRatio = 0.85f,
                             ),
                             initialOffsetY = { it / 2 },
-                        ) + scaleIn(initialScale = 0.94f),
+                        ),
                         exit = fadeOut(tween(140)) + slideOutVertically(
                             animationSpec = tween(160),
                             targetOffsetY = { it / 2 },
-                        ) + scaleOut(targetScale = 0.94f),
+                        ),
                     ) {
-                        FloatingNavigationBar(
-                            scrollState = navBarScrollState,
-                            hazeState = navBarHazeState,
-                            contentPadding = if (navBarTop) PaddingValues(top = 8.dp) else com.nuvio.app.core.ui.floatingNavigationBarPadding(),
-                            items = floatingNavigationItems,
-                            glowEnabled = navBarGlowEnabled,
-                        )
+                        if (navBarTop) {
+                            FloatingNavigationBar(
+                                scrollState = navBarScrollState,
+                                hazeState = navBarHazeState,
+                                contentPadding = PaddingValues(top = 8.dp),
+                                items = floatingNavigationItems,
+                                glowEnabled = navBarGlowEnabled,
+                            )
+                        } else {
+                            FloatingNavigationBar(
+                                scrollState = navBarScrollState,
+                                hazeState = navBarHazeState,
+                                contentPadding = PaddingValues(
+                                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 10.dp,
+                                    top = 4.dp,
+                                ),
+                                compactSize = effectiveNavBarStyle == NavBarStyle.COMPACT || !appearance.showNavBarLabels,
+                                items = floatingNavigationItems,
+                                glowEnabled = appearance.liquidGlass.activeLensGlow > 0.01f && navBarGlowEnabled,
+                            )
+                        }
                     }
                 }
             }

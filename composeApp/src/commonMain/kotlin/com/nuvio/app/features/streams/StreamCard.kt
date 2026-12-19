@@ -50,7 +50,7 @@ import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.SkeletonBlock
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
-import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.features.usenet.isLabelBadge
 
@@ -93,7 +93,7 @@ internal fun StreamCard(
     val appearance = LocalAppearanceSettings.current
     val useGlass = appearance.glassEnabled && glassStyle.enabled && !appearance.reduceTransparency
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = RoundedCornerShape(14.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
@@ -116,20 +116,14 @@ internal fun StreamCard(
         }
         isCurrent -> Brush.verticalGradient(
             listOf(
-                Color(0xFF1A233A).copy(alpha = 0.84f),
-                Color(0xFF0E1424).copy(alpha = 0.78f),
-            ),
-        )
-        useGlass -> Brush.verticalGradient(
-            listOf(
-                Color(0xFF141A2A).copy(alpha = (glassStyle.tintOpacity * 0.82f).coerceIn(0.42f, 0.76f)),
-                Color(0xFF0A0E18).copy(alpha = (glassStyle.tintOpacity * 0.92f).coerceIn(0.50f, 0.84f)),
+                Color(0xFF1A2540),
+                Color(0xFF131929),
             ),
         )
         else -> Brush.verticalGradient(
             listOf(
-                Color(0xFF121624).copy(alpha = 0.90f),
-                Color(0xFF121624).copy(alpha = 0.90f),
+                com.nuvio.app.core.ui.ott.NavPlayOttColors.Card,
+                com.nuvio.app.core.ui.ott.NavPlayOttColors.Card,
             ),
         )
     }
@@ -137,7 +131,7 @@ internal fun StreamCard(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
-            .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.985f, maxTiltDegrees = 1.2f)
+            .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.985f, maxTiltDegrees = 1.2f)
             .clip(cardShape)
             .background(cardContainerBrush)
             .then(

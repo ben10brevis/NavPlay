@@ -8,6 +8,12 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -227,20 +233,25 @@ fun DetailHero(
                 }
 
                 if (!cinematicBackground) {
+                    com.nuvio.app.core.ui.ott.OttBrandWatermark(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = heroChromeTopPadding + 4.dp, end = if (isTablet) 72.dp else 16.dp),
+                        alpha = 0.50f,
+                        iconSize = 13.dp,
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(if (isTablet) 360.dp else 320.dp)
+                            .height(if (isTablet) 320.dp else 260.dp)
                             .align(Alignment.BottomCenter)
                             .background(
                                 Brush.verticalGradient(
                                     colorStops = arrayOf(
                                         0.00f to Color.Transparent,
-                                        0.16f to bottomGradientColor.copy(alpha = 0.04f),
-                                        0.32f to bottomGradientColor.copy(alpha = 0.14f),
-                                        0.50f to bottomGradientColor.copy(alpha = 0.34f),
-                                        0.68f to bottomGradientColor.copy(alpha = 0.62f),
-                                        0.84f to bottomGradientColor.copy(alpha = 0.84f),
+                                        0.28f to bottomGradientColor.copy(alpha = 0.22f),
+                                        0.62f to bottomGradientColor.copy(alpha = 0.68f),
+                                        0.86f to bottomGradientColor.copy(alpha = 0.92f),
                                         1.00f to bottomGradientColor,
                                     ),
                                 ),
@@ -252,18 +263,18 @@ fun DetailHero(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = if (isTablet) 32.dp else 18.dp)
-                        .padding(bottom = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .padding(bottom = 10.dp),
+                    horizontalAlignment = if (isTablet) Alignment.CenterHorizontally else Alignment.Start,
                 ) {
                     if (logoUrl != null && !logoLoadError) {
                         AsyncImage(
                             model = logoUrl,
                             contentDescription = stringResource(Res.string.detail_logo_content_description, meta.name),
                             modifier = Modifier
-                                .fillMaxWidth(if (isTablet) 0.56f else 0.6f)
+                                .fillMaxWidth(if (isTablet) 0.56f else 0.64f)
                                 .widthIn(max = contentMaxWidth)
-                                .height(if (isTablet) 72.dp else 80.dp),
-                            alignment = Alignment.Center,
+                                .height(if (isTablet) 72.dp else 78.dp),
+                            alignment = if (isTablet) Alignment.Center else Alignment.CenterStart,
                             contentScale = ContentScale.Fit,
                             onError = { logoLoadError = true },
                         )
@@ -271,20 +282,37 @@ fun DetailHero(
                         Text(
                             text = meta.name,
                             modifier = Modifier.fillMaxWidth(),
-                            style = if (isTablet) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayLarge,
+                            style = (if (isTablet) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayLarge).copy(
+                                fontWeight = FontWeight.Bold,
+                            ),
                             color = MaterialTheme.colorScheme.onBackground,
-                            textAlign = TextAlign.Center,
+                            textAlign = if (isTablet) TextAlign.Center else TextAlign.Start,
                         )
                     }
 
                     if (meta.genres.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = meta.genres.take(3).joinToString(" \u2022 "),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            meta.genres.take(3).forEach { genre ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.14f))
+                                        .border(0.7.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        text = genre,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -294,7 +322,7 @@ fun DetailHero(
 
 private fun detailHeroHeight(maxWidth: Dp, isTablet: Boolean): Dp =
     if (!isTablet) {
-        (maxWidth * 1.33f).coerceIn(420.dp, 760.dp)
+        (maxWidth * 1.02f).coerceIn(340.dp, 460.dp)
     } else {
         (maxWidth * 0.42f).coerceIn(300.dp, 420.dp)
     }

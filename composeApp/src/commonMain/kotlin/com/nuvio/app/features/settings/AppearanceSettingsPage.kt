@@ -8,7 +8,12 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +68,16 @@ internal fun LazyListScope.appearanceSettingsContent(
     onAppLanguageSelected: (AppLanguage) -> Unit,
     onLiquidGlassClick: () -> Unit = {},
 ) {
+    item(key = "appearance_ios_hero") {
+        IosSettingsHeroHeader(
+            title = "Appearance & Personalization",
+            subtitle = "Customize theme mode, colors, icons, typography, motion, and Liquid Glass across NavPlay.",
+            icon = Icons.Rounded.Palette,
+            iconColor = Color(0xFF2F80FF),
+            isTablet = isTablet,
+        )
+    }
+
     item {
         var showLanguageSheet by remember { mutableStateOf(false) }
         var showLanguageRestartDialog by remember { mutableStateOf(false) }
@@ -71,6 +86,7 @@ internal fun LazyListScope.appearanceSettingsContent(
         SettingsSection(
             title = stringResource(Res.string.settings_appearance_section_display),
             isTablet = isTablet,
+            footer = "AMOLED Black saves battery on OLED displays by using true black backgrounds.",
         ) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
@@ -78,19 +94,24 @@ internal fun LazyListScope.appearanceSettingsContent(
                     description = stringResource(Res.string.settings_appearance_amoled_description),
                     checked = amoledEnabled,
                     isTablet = isTablet,
+                    icon = Icons.Rounded.Contrast,
+                    iconColor = Color(0xFF1E293B),
                     onCheckedChange = onAmoledToggle,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_appearance_app_icon),
-                    description = stringResource(appIconState.selected.labelResource),
+                    description = null,
+                    value = stringResource(appIconState.selected.labelResource),
+                    icon = Icons.Rounded.Apps,
+                    iconColor = Color(0xFF6366F1),
                     enabled = appIconState.pending == null,
                     isTablet = isTablet,
                     trailingContent = {
                         AppIconThumbnail(
                             icon = appIconState.selected,
-                            modifier = Modifier.size(if (isTablet) 44.dp else 40.dp),
-                            cornerRadius = if (isTablet) 11.dp else 10.dp,
+                            modifier = Modifier.size(if (isTablet) 36.dp else 32.dp),
+                            cornerRadius = 8.dp,
                         )
                     },
                     onClick = {
@@ -101,7 +122,10 @@ internal fun LazyListScope.appearanceSettingsContent(
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_appearance_app_language),
-                    description = stringResource(selectedAppLanguage.labelRes),
+                    description = null,
+                    value = stringResource(selectedAppLanguage.labelRes),
+                    icon = Icons.Rounded.Language,
+                    iconColor = Color(0xFF0EA5E9),
                     isTablet = isTablet,
                     onClick = { showLanguageSheet = true },
                 )
@@ -161,11 +185,13 @@ internal fun LazyListScope.appearanceSettingsContent(
                 SettingsNavigationRow(
                     title = "Liquid Glass Customization",
                     description = if (lg.enabled) {
-                        "Strength ${(lg.glassStrength * 100).roundToInt()}% • Transparency ${(lg.transparency * 100).roundToInt()}% • Blur ${(lg.backgroundBlur * 100).roundToInt()}%"
+                        "Opacity, 0% blur, reflection, highlight & navbar lens"
                     } else {
                         "Disabled — tap to preview and configure"
                     },
+                    value = if (lg.enabled) "${(lg.transparency * 100).roundToInt()}% · ${(lg.backgroundBlur * 100).roundToInt()}%" else "Off",
                     icon = Icons.Rounded.AutoAwesome,
+                    iconColor = Color(0xFF38BDF8),
                     isTablet = isTablet,
                     onClick = onLiquidGlassClick,
                 )

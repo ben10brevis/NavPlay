@@ -261,8 +261,9 @@ private fun CatalogHeader(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.statusBars)
             .padding(horizontal = 16.dp)
-            .padding(top = 52.dp, bottom = 12.dp),
+            .padding(top = 10.dp, bottom = 12.dp),
     ) {
         NuvioBackButton(
             onClick = onBack,

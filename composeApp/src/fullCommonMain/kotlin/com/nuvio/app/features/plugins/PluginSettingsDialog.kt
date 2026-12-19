@@ -1,5 +1,8 @@
 package com.nuvio.app.features.plugins
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,7 +13,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.glass.LiquidGlassToggle
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogButtons
@@ -80,7 +86,12 @@ fun PluginSettingsDialog(
                             NuvioInputField(
                                 value = value,
                                 onValueChange = { currentSettings[key] = JsonPrimitive(it) },
-                                placeholder = field["placeholder"]?.jsonPrimitive?.content ?: ""
+                                placeholder = field["placeholder"]?.jsonPrimitive?.content ?: "",
+                                visualTransformation = if (isPassword) {
+                                    androidx.compose.ui.text.input.PasswordVisualTransformation()
+                                } else {
+                                    androidx.compose.ui.text.input.VisualTransformation.None
+                                },
                             )
                             description?.let {
                                 Text(
@@ -101,24 +112,26 @@ fun PluginSettingsDialog(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(text = label, style = MaterialTheme.typography.labelLarge)
                             Box {
-                                OutlinedButton(
-                                    onClick = { expanded = true },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
-                                    contentPadding = PaddingValues(16.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Elevated)
+                                        .border(0.75.dp, com.nuvio.app.core.ui.ott.NavPlayOttColors.BorderSubtle, RoundedCornerShape(12.dp))
+                                        .clickable { expanded = true }
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        val selectedLabel = options.find { 
-                                            it.jsonObject["value"]?.jsonPrimitive?.content == currentValue 
-                                        }?.jsonObject?.get("label")?.jsonPrimitive?.content ?: currentValue
-                                        
-                                        Text(text = selectedLabel.ifBlank { "Select option" })
-                                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
-                                    }
+                                    val selectedLabel = options.find {
+                                        it.jsonObject["value"]?.jsonPrimitive?.content == currentValue
+                                    }?.jsonObject?.get("label")?.jsonPrimitive?.content ?: currentValue
+
+                                    Text(
+                                        text = selectedLabel.ifBlank { "Select option" },
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
                                 }
                                 Menu(
                                     expanded = expanded,
@@ -166,9 +179,10 @@ fun PluginSettingsDialog(
                                     )
                                 }
                             }
-                            Switch(
+                            LiquidGlassToggle(
                                 checked = value,
-                                onCheckedChange = { currentSettings[key] = JsonPrimitive(it) }
+                                onCheckedChange = { currentSettings[key] = JsonPrimitive(it) },
+                                contentDescriptionText = label,
                             )
                         }
                     }

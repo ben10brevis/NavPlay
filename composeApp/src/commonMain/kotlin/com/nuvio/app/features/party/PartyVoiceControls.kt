@@ -30,8 +30,6 @@ import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,7 +48,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
-import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.LiquidGlassToggle
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 import com.nuvio.app.core.ui.nuvio
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.party_cam_off
@@ -141,7 +140,7 @@ internal fun PartyVoiceBar(
                 modifier = Modifier
                     .size(36.dp)
                     .alpha(if (videoState.supported) 1f else 0.45f)
-                    .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.90f, maxTiltDegrees = 1.5f)
+                    .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.90f, maxTiltDegrees = 1.5f)
                     .clip(CircleShape)
                     .background(camBg)
                     .border(0.8.dp, camBorder, CircleShape)
@@ -169,7 +168,7 @@ internal fun PartyVoiceBar(
                 Box(
                     modifier = Modifier
                         .size(36.dp)
-                        .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.90f, maxTiltDegrees = 1.5f)
+                        .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.90f, maxTiltDegrees = 1.5f)
                         .clip(CircleShape)
                         .background(
                             if (voiceState.speakerEnabled) {
@@ -245,19 +244,10 @@ private fun PartyVideoOptionRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Switch(
+        LiquidGlassToggle(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            modifier = Modifier
-                .scale(0.76f)
-                .height(26.dp),
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = tokens.colors.onAccent,
-                checkedTrackColor = tokens.colors.accent,
-                uncheckedThumbColor = tokens.colors.textMuted,
-                uncheckedTrackColor = Color.White.copy(alpha = 0.12f),
-                uncheckedBorderColor = Color.White.copy(alpha = 0.22f),
-            ),
+            contentDescriptionText = label,
         )
     }
 }
@@ -315,7 +305,7 @@ internal fun PartyMicPillButton(
                     scaleX = pulse
                     scaleY = pulse
                 }
-                .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.88f, maxTiltDegrees = 2f)
+                .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.88f, maxTiltDegrees = 2f)
                 .clip(CircleShape)
                 .background(bg)
                 .border(0.8.dp, borderColor, CircleShape)
@@ -336,7 +326,7 @@ internal fun PartyMicPillButton(
         Row(
             modifier = modifier
                 .height(36.dp)
-                .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.96f, maxTiltDegrees = 1f)
+                .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.96f, maxTiltDegrees = 1f)
                 .clip(CircleShape)
                 .background(bg)
                 .border(BorderStroke(0.85.dp, borderColor), CircleShape)

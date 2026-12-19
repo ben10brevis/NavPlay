@@ -85,10 +85,10 @@ internal actual fun FloatingNavigationBar(
     val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
     val lg = appearance.liquidGlass
     val useGlass = appearance.glassEnabled && lg.enabled && !appearance.reduceTransparency
-    val showGlow = useGlass && (!floatingNavigationGlowSupported || glowEnabled) && lg.activeLensGlow > 0.01f
+    val showGlow = useGlass && lg.activeLensGlow > 0.01f
     val glowStrength by animateFloatAsState(
         targetValue = if (showGlow) lg.activeLensGlow else 0f,
-        animationSpec = tween(320, easing = NuvioTokens.Motion.standard),
+        animationSpec = tween(180, easing = NuvioTokens.Motion.standard),
         label = "nav_glow_strength",
     )
     val tokens = MaterialTheme.nuvio
@@ -144,7 +144,7 @@ internal actual fun FloatingNavigationBar(
     val maxSplitGapPx = with(density) { 10.dp.toPx() }
     val configuredCornerPx = with(density) { navCornerRadiusDp.toPx() }
     val capsuleTintAlpha = if (useGlass) {
-        (0.04f + lg.navbarGlassOpacity * 0.56f).coerceIn(0.04f, 0.86f)
+        (0.02f + lg.navbarGlassOpacity * 0.78f).coerceIn(0.02f, 0.86f)
     } else {
         0.94f
     }

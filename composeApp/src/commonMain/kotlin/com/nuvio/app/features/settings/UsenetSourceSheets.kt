@@ -14,18 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import com.nuvio.app.core.ui.glass.LiquidGlassToggle
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogButtons
@@ -218,12 +211,15 @@ internal fun UsenetProviderSheet(
             UsenetPriorityChips(priority, stringResource(Res.string.usenet_provider_priority_hint)) { priority = it }
             UsenetSwitchLine(stringResource(Res.string.usenet_source_enabled), enabled) { enabled = it }
 
-            OutlinedButton(
+            IosSettingsButton(
+                text = stringResource(if (testing) Res.string.usenet_provider_test_running else Res.string.usenet_provider_test),
+                enabled = !testing,
+                modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     val provider = entered()
                     if (provider == null) {
                         invalid = true
-                        return@OutlinedButton
+                        return@IosSettingsButton
                     }
                     testing = true
                     testResult = null
@@ -241,19 +237,7 @@ internal fun UsenetProviderSheet(
                         }
                     }
                 },
-                enabled = !testing,
-                modifier = Modifier.fillMaxWidth(),
-                shape = tokens.shapes.button,
-            ) {
-                if (testing) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8), verticalAlignment = Alignment.CenterVertically) {
-                        NuvioLoadingIndicator(modifier = Modifier.size(tokens.icons.sm))
-                        Text(stringResource(Res.string.usenet_provider_test_running))
-                    }
-                } else {
-                    Text(stringResource(Res.string.usenet_provider_test))
-                }
-            }
+            )
             testResult?.let { (result, anonymous) ->
                 Text(
                     text = providerTestMessage(result, anonymous),
@@ -266,12 +250,12 @@ internal fun UsenetProviderSheet(
             }
             // Tuning measures the saved provider, so it is offered once the provider exists.
             if (existing != null) {
-                OutlinedButton(
-                    onClick = { tuning = true },
+                IosSettingsButton(
+                    text = stringResource(Res.string.usenet_provider_tune),
                     enabled = !testing,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = tokens.shapes.button,
-                ) { Text(stringResource(Res.string.usenet_provider_tune)) }
+                    onClick = { tuning = true },
+                )
                 Text(
                     stringResource(Res.string.usenet_provider_tune_description),
                     style = MaterialTheme.typography.bodySmall,
@@ -416,7 +400,10 @@ internal fun UsenetIndexerSheet(
             }
             UsenetSwitchLine(stringResource(Res.string.usenet_source_enabled), enabled) { enabled = it }
 
-            OutlinedButton(
+            IosSettingsButton(
+                text = stringResource(if (testing) Res.string.usenet_test_running else Res.string.usenet_test_indexer),
+                enabled = !testing,
+                modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     testing = true
                     testPassed = null
@@ -428,19 +415,7 @@ internal fun UsenetIndexerSheet(
                         }
                     }
                 },
-                enabled = !testing,
-                modifier = Modifier.fillMaxWidth(),
-                shape = tokens.shapes.button,
-            ) {
-                if (testing) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8), verticalAlignment = Alignment.CenterVertically) {
-                        NuvioLoadingIndicator(modifier = Modifier.size(tokens.icons.sm))
-                        Text(stringResource(Res.string.usenet_test_running))
-                    }
-                } else {
-                    Text(stringResource(Res.string.usenet_test_indexer))
-                }
-            }
+            )
             testPassed?.let { passed ->
                 Text(
                     text = stringResource(if (passed) Res.string.usenet_test_success else Res.string.usenet_test_failed),
@@ -485,27 +460,37 @@ private fun SheetActions(
 ) {
     val tokens = MaterialTheme.nuvio
     Spacer(modifier = Modifier.height(NuvioTokens.Space.s4))
-    Button(
+    IosSettingsButton(
+        text = stringResource(Res.string.usenet_save),
+        primary = true,
+        height = 48.dp,
+        modifier = Modifier.fillMaxWidth(),
         onClick = onSave,
-        modifier = Modifier.fillMaxWidth().height(NuvioTokens.Space.s56),
-        shape = tokens.shapes.button,
-        colors = ButtonDefaults.buttonColors(containerColor = tokens.colors.accent, contentColor = tokens.colors.onAccent),
-    ) {
-        Text(stringResource(Res.string.usenet_save))
-    }
+    )
     if (existing) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row {
-                TextButton(onClick = { onMove(-1) }) { Text(stringResource(Res.string.usenet_move_up)) }
-                TextButton(onClick = { onMove(1) }) { Text(stringResource(Res.string.usenet_move_down)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IosSettingsButton(
+                    text = stringResource(Res.string.usenet_move_up),
+                    height = 36.dp,
+                    onClick = { onMove(-1) },
+                )
+                IosSettingsButton(
+                    text = stringResource(Res.string.usenet_move_down),
+                    height = 36.dp,
+                    onClick = { onMove(1) },
+                )
             }
-            TextButton(onClick = onDelete) {
-                Text(stringResource(Res.string.usenet_source_delete), color = tokens.colors.danger)
-            }
+            IosSettingsButton(
+                text = stringResource(Res.string.usenet_source_delete),
+                destructive = true,
+                height = 36.dp,
+                onClick = onDelete,
+            )
         }
     }
 }
@@ -579,20 +564,18 @@ private fun UsenetTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.None,
 ) {
-    OutlinedTextField(
+    IosSettingsTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier,
+        label = label,
         singleLine = true,
-        label = { Text(label) },
         keyboardOptions = KeyboardOptions(
             capitalization = capitalization,
             autoCorrectEnabled = false,
             keyboardType = keyboardType,
             imeAction = ImeAction.Next,
         ),
-        shape = MaterialTheme.nuvio.shapes.button,
-        colors = sheetFieldColors(),
+        modifier = modifier,
     )
 }
 
@@ -605,15 +588,10 @@ private fun UsenetSwitchLine(title: String, checked: Boolean, onCheckedChange: (
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(title, style = MaterialTheme.typography.bodyLarge, color = tokens.colors.textPrimary, modifier = Modifier.weight(1f))
-        Switch(
+        LiquidGlassToggle(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = tokens.colors.onAccent,
-                checkedTrackColor = tokens.colors.accent,
-                uncheckedThumbColor = tokens.colors.textMuted,
-                uncheckedTrackColor = tokens.colors.borderDefault,
-            ),
+            contentDescriptionText = title,
         )
     }
 }
@@ -635,15 +613,10 @@ private fun UsenetPriorityChips(selected: Int, hint: String, onSelect: (Int) -> 
 
 @Composable
 internal fun UsenetChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val tokens = MaterialTheme.nuvio
-    FilterChip(
+    IosSettingsOptionPill(
+        label = label,
         selected = selected,
         onClick = onClick,
-        label = { Text(label) },
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = tokens.colors.accent,
-            selectedLabelColor = tokens.colors.onAccent,
-        ),
     )
 }
 

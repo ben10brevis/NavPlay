@@ -3,7 +3,12 @@ package com.nuvio.app.features.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +62,16 @@ internal fun LazyListScope.advancedSettingsContent(
     isTablet: Boolean,
     rememberLastProfileEnabled: Boolean,
 ) {
+    item(key = "advanced_ios_hero") {
+        IosSettingsHeroHeader(
+            title = "Advanced",
+            subtitle = "Startup profile behavior, anonymous diagnostics, and local enrichment caches.",
+            icon = Icons.Rounded.Build,
+            iconColor = Color(0xFF64748B),
+            isTablet = isTablet,
+        )
+    }
+
     item {
         SettingsSection(
             title = stringResource(Res.string.settings_advanced_section_startup),
@@ -68,6 +83,8 @@ internal fun LazyListScope.advancedSettingsContent(
                     description = stringResource(Res.string.settings_advanced_remember_last_profile_description),
                     checked = rememberLastProfileEnabled,
                     isTablet = isTablet,
+                    icon = Icons.Rounded.Person,
+                    iconColor = Color(0xFF0EA5E9),
                     onCheckedChange = ProfileRepository::setRememberLastProfileEnabled,
                 )
             }
@@ -92,6 +109,8 @@ internal fun LazyListScope.advancedSettingsContent(
                         description = stringResource(Res.string.settings_advanced_sentry_reports_subtitle),
                         checked = sentryEnabled,
                         isTablet = isTablet,
+                        icon = Icons.Rounded.Security,
+                        iconColor = Color(0xFF10B981),
                         onCheckedChange = { showSentryDialog = true },
                     )
                 }

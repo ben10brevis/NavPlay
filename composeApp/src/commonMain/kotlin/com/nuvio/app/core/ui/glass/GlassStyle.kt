@@ -42,6 +42,9 @@ data class GlassStyle(
     val glassStrength: Float = 0.70f,
     val refraction: Float = 0.60f,
     val animationIntensity: Float = 0.70f,
+    val reflectionIntensity: Float = 0.80f,
+    val bounceStrength: Float = 0.65f,
+    val deformationStrength: Float = 0.72f,
     val settings: LiquidGlassSettings = LiquidGlassSettings.Default,
 ) {
     companion object {
@@ -62,68 +65,77 @@ fun rememberNavPlayGlassStyle(
     return remember(appearance, isDark, primaryAccent, secondaryAccent) {
         val lg = appearance.liquidGlass
         val effectiveGlass = appearance.glassEnabled && lg.enabled && !appearance.reduceTransparency
-        // Background Blur defaults to 0% -> 0.dp so underlying content stays sharp unless user adds blur
+        // Background Blur defaults to 0% -> 0.dp so underlying content stays razor-sharp unless user adds blur
         val blur = if (effectiveGlass && lg.backgroundBlur > 0.005f) {
             (lg.backgroundBlur * 28f).dp
         } else {
             0.dp
         }
-        val baseTint = if (isDark) Color(0xFF071122) else Color(0xFFF6F9FF)
+        val baseTint = if (isDark) Color(0xFF0C1018) else Color(0xFFF6F9FF)
         val transparency = if (effectiveGlass) lg.transparency.coerceIn(0f, 1f) else 0f
-        // Deep sapphire-blue optical liquid glass with ice-blue & white specular rim
+        // Clear iOS 27-inspired optical glass: high transparency with crisp reflective rim,
+        // NOT heavy opaque cards or milky white frosted blur.
         val tintAlpha = when {
-            appearance.reduceTransparency -> 0.92f
-            !effectiveGlass -> if (isDark) 0.78f else 0.96f
-            isDark -> (0.32f + (1f - transparency) * 0.42f).coerceIn(0.30f, 0.74f)
-            else -> (0.16f + (1f - transparency) * 0.72f).coerceIn(0.16f, 0.90f)
+            appearance.reduceTransparency -> 0.96f
+            !effectiveGlass -> if (isDark) 0.94f else 0.96f
+            isDark -> (0.10f + (1f - transparency) * 0.46f).coerceIn(0.08f, 0.58f)
+            else -> (0.28f + (1f - transparency) * 0.42f).coerceIn(0.24f, 0.72f)
         }
         val strength = lg.glassStrength.coerceIn(0f, 1f)
-        val edgeGlow = lg.edgeGlow.coerceIn(0f, 1f)
-        val refraction = lg.refraction.coerceIn(0f, 1f)
-        val borderAlphaTop = ((if (isDark) 0.62f else 0.82f) * edgeGlow * (0.50f + 0.50f * strength)).coerceIn(0f, 0.88f)
-        val borderAlphaMid = (0.24f * edgeGlow + 0.18f * refraction * edgeGlow).coerceIn(0f, 0.48f)
-        val borderAlphaBottom = ((if (isDark) 0.38f else 0.52f) * edgeGlow).coerceIn(0f, 0.65f)
+        val edgeGlow = if (lg.glassBordersEnabled) lg.edgeGlow.coerceIn(0f, 1f) else 0f
+        val refraction = if (lg.dynamicEffectsEnabled) lg.refraction.coerceIn(0f, 1f) else 0f
+        val effectiveAnimationIntensity = if (lg.smoothAnimationsEnabled && appearance.animationsEnabled) {
+            lg.animationIntensity.coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        val borderAlphaTop = ((if (isDark) 0.42f else 0.72f) * edgeGlow * (0.45f + 0.55f * strength)).coerceIn(0f, 0.62f)
+        val borderAlphaMid = (0.10f * edgeGlow + 0.08f * refraction * edgeGlow).coerceIn(0f, 0.24f)
+        val borderAlphaBottom = ((if (isDark) 0.20f else 0.40f) * edgeGlow).coerceIn(0f, 0.34f)
         val edgeBase = Color.White
-        val iceBlueRim = Color(0xFF38BDF8)
+        val iceBlueRim = com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandCyan
         val darkBottomEdge = if (isDark) edgeBase.copy(alpha = borderAlphaBottom) else Color(0xFF94A3B8).copy(alpha = borderAlphaBottom)
         GlassStyle(
             enabled = effectiveGlass,
             blurRadius = blur,
             backgroundTint = baseTint,
             tintOpacity = tintAlpha,
-            saturation = appearance.glassSaturation.coerceAtLeast(1.50f),
+            saturation = appearance.glassSaturation.coerceAtLeast(1.0f),
             borderGradient = Brush.linearGradient(
                 listOf(
                     edgeBase.copy(alpha = borderAlphaTop),
                     iceBlueRim.copy(alpha = borderAlphaMid),
-                    primaryAccent.copy(alpha = (borderAlphaMid * 0.75f).coerceIn(0f, 0.36f)),
+                    primaryAccent.copy(alpha = (borderAlphaMid * 0.65f).coerceIn(0f, 0.18f)),
                     darkBottomEdge,
                 ),
             ),
-            borderWidth = if (effectiveGlass && edgeGlow > 0.02f && appearance.cardBorderWidthDp > 0.02f) {
-                (appearance.cardBorderWidthDp * (0.65f + 0.55f * strength)).coerceIn(0.45f, 2.0f).dp
+            borderWidth = if (effectiveGlass && lg.glassBordersEnabled && edgeGlow > 0.02f && appearance.cardBorderWidthDp > 0.02f) {
+                (0.65f + 0.35f * strength).dp
             } else if (!effectiveGlass) {
-                0.75.dp
+                0.6.dp
             } else {
                 0.dp
             },
             innerHighlight = Color.White.copy(
-                alpha = if (effectiveGlass) {
-                    ((if (isDark) 0.18f else 0.42f) * strength).coerceIn(0f, 0.36f)
+                alpha = if (effectiveGlass && lg.dynamicEffectsEnabled) {
+                    if (isDark) (0.08f + 0.10f * strength).coerceAtMost(0.22f) else 0.30f
                 } else {
                     0f
                 },
             ),
-            specularLighting = effectiveGlass && (edgeGlow > 0.05f || strength > 0.05f),
-            cornerRadius = lg.resolvedGlobalCornerRadiusDp().dp,
-            shadowElevation = (appearance.cardElevationDp * (0.5f + 0.7f * strength)).dp,
+            specularLighting = effectiveGlass && lg.dynamicEffectsEnabled,
+            cornerRadius = com.nuvio.app.core.ui.ott.NavPlayOttDimens.CardCornerRadius,
+            shadowElevation = (appearance.cardElevationDp * 0.6f).dp,
             transparency = transparency,
             subtleNoiseTexture = appearance.subtleNoiseEnabled,
             reduceTransparency = appearance.reduceTransparency,
             borderIntensity = edgeGlow,
             glassStrength = strength,
             refraction = refraction,
-            animationIntensity = lg.animationIntensity.coerceIn(0f, 1f),
+            animationIntensity = effectiveAnimationIntensity,
+            reflectionIntensity = if (effectiveGlass && lg.dynamicEffectsEnabled) lg.reflectionIntensity.coerceIn(0f, 1f) else 0f,
+            bounceStrength = if (effectiveAnimationIntensity > 0f) lg.bounceStrength.coerceIn(0f, 1f) else 0f,
+            deformationStrength = if (effectiveAnimationIntensity > 0f) lg.deformationStrength.coerceIn(0f, 1f) else 0f,
             settings = lg,
         )
     }

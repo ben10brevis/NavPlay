@@ -28,12 +28,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,6 +102,16 @@ import nuvio.composeapp.generated.resources.settings_meta_background_mode_normal
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.streamsSettingsContent(isTablet: Boolean) {
+    item(key = "streams_ios_hero") {
+        IosSettingsHeroHeader(
+            title = "Streaming & Sources",
+            subtitle = "Customize stream badges, imported rules, background presentation, and addon logos.",
+            icon = Icons.Rounded.Visibility,
+            iconColor = Color(0xFF14B8A6),
+            isTablet = isTablet,
+        )
+    }
+
     item {
         val currentSettings by remember {
             StreamBadgeSettingsRepository.ensureLoaded()
@@ -265,22 +272,11 @@ private fun StreamBackgroundModeDialog(
             color = tokens.colors.textSecondary,
         )
         StreamBackgroundMode.entries.forEach { mode ->
-            Row(
-                modifier = Modifier.fillMaxWidth().selectable(
-                    selected = mode == selectedMode,
-                    role = Role.RadioButton,
-                    onClick = { onModeSelected(mode) },
-                ).padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
-            ) {
-                RadioButton(selected = mode == selectedMode, onClick = null)
-                Text(
-                    text = streamBackgroundModeLabel(mode),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = tokens.colors.textPrimary,
-                )
-            }
+            DialogOption(
+                text = streamBackgroundModeLabel(mode),
+                selected = mode == selectedMode,
+                onClick = { onModeSelected(mode) },
+            )
         }
         DialogButtons {
             DialogButton(
@@ -364,21 +360,11 @@ private fun StreamBadgePositionDialog(
             color = tokens.colors.textSecondary,
         )
         StreamBadgePlacement.entries.forEach { placement ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
-            ) {
-                RadioButton(
-                    selected = placement == selectedPlacement,
-                    onClick = { onPlacementSelected(placement) },
-                )
-                Text(
-                    text = streamBadgePlacementLabel(placement),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = tokens.colors.textPrimary,
-                )
-            }
+            DialogOption(
+                text = streamBadgePlacementLabel(placement),
+                selected = placement == selectedPlacement,
+                onClick = { onPlacementSelected(placement) },
+            )
         }
         DialogButtons {
             DialogButton(
@@ -412,25 +398,18 @@ private fun BadgeUrlManagerDialog(
             style = MaterialTheme.typography.bodyMedium,
             color = tokens.colors.textSecondary,
         )
-        OutlinedTextField(
+        IosSettingsTextField(
             value = draftUrl,
             onValueChange = {
                 draftUrl = it
                 errorMessage = null
             },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(Res.string.settings_fusion_badge_url_label)) },
+            label = stringResource(Res.string.settings_fusion_badge_url_label),
+            placeholder = "https://...",
             singleLine = false,
-            minLines = 2,
             maxLines = 4,
             enabled = !isImporting,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = tokens.colors.borderFocus.copy(alpha = tokens.opacity.strong),
-                unfocusedBorderColor = tokens.colors.borderDefault.copy(alpha = tokens.opacity.medium),
-                focusedContainerColor = tokens.colors.surface,
-                unfocusedContainerColor = tokens.colors.surface,
-                disabledContainerColor = tokens.colors.surface,
-            ),
+            modifier = Modifier.fillMaxWidth(),
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -562,10 +541,11 @@ private fun BadgeUrlRow(
                 horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
             ) {
                 if (showActiveChoice) {
-                    RadioButton(
+                    IosSettingsOptionPill(
+                        label = if (import.isActive) "Active" else "Use",
                         selected = import.isActive,
-                        onClick = onActivate,
                         enabled = enabled,
+                        onClick = onActivate,
                     )
                 }
                 Text(
@@ -598,18 +578,13 @@ private fun BadgeUrlRow(
                     color = tokens.colors.textMuted,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(
+                IosSettingsButton(
+                    text = stringResource(Res.string.settings_fusion_badge_preview_action),
+                    icon = Icons.Rounded.Visibility,
                     enabled = enabled,
+                    height = 34.dp,
                     onClick = onPreview,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Visibility,
-                        contentDescription = null,
-                        modifier = Modifier.size(tokens.icons.sm),
-                    )
-                    Spacer(modifier = Modifier.width(NuvioTokens.Space.s4))
-                    Text(text = stringResource(Res.string.settings_fusion_badge_preview_action), maxLines = 1)
-                }
+                )
                 IconButton(
                     enabled = enabled,
                     onClick = onDelete,

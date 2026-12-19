@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 
@@ -17,8 +18,8 @@ fun NuvioProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
     height: Dp = NuvioTokens.Space.s4,
-    trackColor: Color = MaterialTheme.nuvio.colors.playerTimelineTrack,
-    fillColor: Color = MaterialTheme.nuvio.colors.playerTimelineFill,
+    trackColor: Color = Color.White.copy(alpha = 0.16f),
+    fillColor: Color = MaterialTheme.nuvio.colors.accent,
 ) {
     val tokens = MaterialTheme.nuvio
     val clampedProgress = progress.coerceIn(0f, 1f)
@@ -32,10 +33,16 @@ fun NuvioProgressBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth(clampedProgress)
-                .width(NuvioTokens.Space.none)
                 .height(height)
                 .clip(tokens.shapes.chip)
-                .background(fillColor),
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            fillColor,
+                            tokens.colors.accentStrong,
+                        ),
+                    ),
+                ),
         )
     }
 }

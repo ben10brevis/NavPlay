@@ -61,6 +61,7 @@ private data class CachedLensKey(
     val refractionStrength: Float,
     val glassStrength: Float,
     val dimAmount: Float,
+    val blurRadiusPx: Float,
 )
 
 private class LensEffectCache(val shader: RuntimeShader) {
@@ -109,7 +110,7 @@ internal fun GlassBarSurface(
             saturation = appearance.glassSaturation,
             refractionStrength = lg.refraction,
             glassStrength = lg.glassStrength,
-            dimAmount = (resolvedTintAlpha * 0.52f).coerceIn(0f, 0.78f),
+            dimAmount = (resolvedTintAlpha * 0.78f).coerceIn(0f, 0.86f),
             shape1Rect = shape1Rect,
             shape2Rect = shape2Rect,
             radius2Dp = radius2Dp,
@@ -435,6 +436,7 @@ private fun RefractedGlassBar(
                     refractionStrength = refractionStrength,
                     glassStrength = glassStrength,
                     dimAmount = dimAmount,
+                    blurRadiusPx = with(densityObj) { blurRadiusDp.toPx() },
                 )
                 if (key != effectCache.lastKey || effectCache.lastEffect == null) {
                     val shader = effectCache.shader

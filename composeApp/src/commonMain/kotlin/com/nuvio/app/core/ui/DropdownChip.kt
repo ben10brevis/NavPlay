@@ -35,7 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
-import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 import kotlinx.coroutines.launch
 
 data class NuvioDropdownOption(
@@ -63,7 +63,7 @@ fun NuvioDropdownChip(
 
     Row(
         modifier = modifier
-            .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.94f, maxTiltDegrees = 1.5f)
+            .liquidGlassInteractive(maxOffsetDp = 4f, pressScale = 0.94f, maxTiltDegrees = 1.8f)
             .clip(CircleShape)
             .background(
                 if (glassStyle.enabled) glassStyle.backgroundTint.copy(alpha = glassStyle.tintOpacity)

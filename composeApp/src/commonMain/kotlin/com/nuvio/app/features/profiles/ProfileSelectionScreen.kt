@@ -125,8 +125,13 @@ fun ProfileSelectionScreen(
 
     BoxWithConstraints(
         modifier = modifier
-            .fillMaxSize(),
+            .fillMaxSize()
+            .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Background),
     ) {
+        com.nuvio.app.core.ui.ott.OttCosmicHeaderWash(
+            height = 360.dp,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
         val isTabletLayout = maxWidth >= 768.dp
         val isCompactHeight = maxHeight < 580.dp
         Column(

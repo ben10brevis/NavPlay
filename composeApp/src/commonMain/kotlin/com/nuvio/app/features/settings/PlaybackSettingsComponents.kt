@@ -24,7 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.ui.Slider
+import com.nuvio.app.core.ui.glass.LiquidGlassSlider
 import nuvio.composeapp.generated.resources.*
 import kotlin.math.roundToInt
 
@@ -104,7 +104,7 @@ internal fun SettingsSliderRow(
             )
             ValueBox(text = valueText(shownValue), modifier = Modifier.wrapContentWidth())
         }
-        Slider(
+        LiquidGlassSlider(
             value = sliderValue.coerceIn(rangeStart, rangeEnd),
             onValueChange = { raw ->
                 if (enabled) {
@@ -124,7 +124,7 @@ internal fun SettingsSliderRow(
             },
             enabled = enabled,
             valueRange = valueRange.first.toFloat()..valueRange.last.toFloat(),
-            steps = calculateSteps(valueRange.first.toFloat(), valueRange.last.toFloat(), step.toFloat()),
+            showValueText = false,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = title },
         )
     }

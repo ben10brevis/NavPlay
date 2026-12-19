@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -52,9 +53,11 @@ import com.nuvio.app.core.ui.appIconPainter
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.backdropControlColor
 import com.nuvio.app.core.ui.glass.GlassMaterialMode
+import com.nuvio.app.core.ui.glass.GlassSurface
 import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
 import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
-import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
+import com.nuvio.app.core.ui.nuvio
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_play
 import nuvio.composeapp.generated.resources.details_actions_menu_label
@@ -89,189 +92,108 @@ fun DetailActionButtons(
     onPlayLongClick: (() -> Unit)? = null,
 ) {
     val playPainter = appIconPainter(AppIconResource.PlayerPlay)
-    val buttonHeight = if (isTablet) 56.dp else 52.dp
-    val iconButtonSize = buttonHeight
-    val playShape = RoundedCornerShape(40.dp)
+    val buttonHeight = if (isTablet) 52.dp else 48.dp
+    val playShape = RoundedCornerShape(10.dp)
     val hapticFeedback = LocalHapticFeedback.current
-    val appearance = LocalAppearanceSettings.current
-    val useGlass = appearance.glassEnabled && !appearance.reduceTransparency
-    val hazeState = LocalNavPlayHazeState.current
-    var actionsExpanded by remember { mutableStateOf(false) }
-    val menuProgress by animateFloatAsState(
-        targetValue = if (actionsExpanded) 1f else 0f,
-        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-        label = "detail_action_menu_progress",
-    )
-    val hasSecondaryActions = secondaryActions.isNotEmpty()
+    val allActions = buildList {
+        if (pinnedAction != null) add(pinnedAction)
+        addAll(secondaryActions)
+    }
 
-    Box(
+    androidx.compose.foundation.layout.Column(
         modifier = modifier
-            .widthIn(max = if (isTablet) 520.dp else 420.dp)
-            .fillMaxWidth()
-            .height(buttonHeight),
+            .widthIn(max = if (isTablet) 520.dp else 460.dp)
+            .fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // High-contrast crisp solid white OTT Watch Now / Play button
         Row(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.Start,
+                .fillMaxWidth()
+                .height(buttonHeight)
+                .clip(playShape)
+                .background(
+                    if (playEnabled) Color.White else com.nuvio.app.core.ui.ott.NavPlayOttColors.Elevated,
+                )
+                .combinedClickable(
+                    enabled = playEnabled,
+                    onClick = onPlayClick,
+                    onLongClick = onPlayLongClick,
+                    role = Role.Button,
+                ),
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(buttonHeight)
-                    .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.96f, maxTiltDegrees = 1.5f)
-                    .clip(playShape),
-                shape = playShape,
-                color = if (playEnabled) {
-                    MaterialTheme.colorScheme.onBackground
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
-                contentColor = if (playEnabled) {
-                    MaterialTheme.colorScheme.background
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                },
+            Icon(
+                painter = playPainter,
+                contentDescription = null,
+                tint = if (playEnabled) Color(0xFF08090D) else com.nuvio.app.core.ui.ott.NavPlayOttColors.TextMuted,
+                modifier = Modifier.size(if (isTablet) 20.dp else 18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = playLabel,
+                color = if (playEnabled) Color(0xFF08090D) else com.nuvio.app.core.ui.ott.NavPlayOttColors.TextMuted,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        // Directly visible clean JioHotstar-style labeled action row (Watchlist / Shuffle / Watched)
+        if (allActions.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .combinedClickable(
-                            enabled = playEnabled,
-                            onClick = {
-                                onPlayClick()
-                            },
-                            onLongClick = onPlayLongClick,
-                            role = Role.Button,
-                        )
-                        .height(buttonHeight),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painter = playPainter,
-                        contentDescription = null,
-                        modifier = Modifier.size(if (isTablet) 20.dp else 18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = playLabel,
-                        style = if (isTablet) {
-                            MaterialTheme.typography.titleMedium
-                        } else {
-                            MaterialTheme.typography.titleSmall
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            if (pinnedAction != null) {
-                Spacer(modifier = Modifier.width(12.dp))
-                DetailIconAction(
-                    label = pinnedAction.label,
-                    icon = pinnedAction.icon,
-                    active = pinnedAction.isActive,
-                    progress = 1f,
-                    size = iconButtonSize,
-                    onClick = {
-                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                        pinnedAction.onClick()
-                    },
-                )
-            }
-
-            if (hasSecondaryActions) {
-                Spacer(modifier = Modifier.width(12.dp))
-                secondaryActions.forEachIndexed { index, action ->
-                    Box(
+                allActions.forEach { action ->
+                    androidx.compose.foundation.layout.Column(
                         modifier = Modifier
-                            .width(iconButtonSize * menuProgress)
-                            .height(iconButtonSize)
-                            .graphicsLayer {
-                                clip = true
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (actionsExpanded || menuProgress > 0.01f) {
-                            DetailIconAction(
-                                label = action.label,
-                                icon = action.icon,
-                                active = action.isActive,
-                                progress = menuProgress,
-                                size = iconButtonSize,
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Card)
+                            .combinedClickable(
                                 onClick = {
-                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     action.onClick()
                                 },
-                                onLongClick = action.onLongClick?.let { longClick ->
+                                onLongClick = action.onLongClick?.let { lc ->
                                     {
                                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        longClick()
+                                        lc()
                                     }
                                 },
+                                role = Role.Button,
                             )
-                        }
-                    }
-
-                    if (index != secondaryActions.lastIndex) {
-                        Spacer(modifier = Modifier.width(12.dp * menuProgress))
-                    }
-                }
-                Spacer(modifier = Modifier.width(12.dp * menuProgress))
-            }
-
-            if (hasSecondaryActions) {
-                Box(
-                    modifier = Modifier
-                        .size(iconButtonSize)
-                        .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.90f, maxTiltDegrees = 2f)
-                        .clip(CircleShape)
-                        .then(
-                            if (actionsExpanded) {
-                                Modifier.background(MaterialTheme.colorScheme.onBackground, CircleShape)
-                            } else if (!useGlass) {
-                                Modifier.background(
-                                    backdropControlColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f)),
-                                    CircleShape,
-                                )
+                            .padding(vertical = 10.dp, horizontal = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = action.icon,
+                            contentDescription = action.label,
+                            tint = if (action.isActive) {
+                                com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandCyan
                             } else {
-                                Modifier
+                                Color.White
                             },
+                            modifier = Modifier.size(20.dp),
                         )
-                        .clickable(role = Role.Button) {
-                            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            actionsExpanded = !actionsExpanded
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (useGlass && !actionsExpanded) {
-                        TrueLiquidGlassSurface(
-                            modifier = Modifier.matchParentSize(),
-                            shape = CircleShape,
-                            hazeState = hazeState,
-                            tintAlpha = 0.44f,
-                            glowStrength = 1.0f,
-                            material = GlassMaterialMode.CLEAR,
+                        Text(
+                            text = action.label,
+                            color = if (action.isActive) {
+                                com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandCyan
+                            } else {
+                                com.nuvio.app.core.ui.ott.NavPlayOttColors.TextSecondary
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Default.MoreHoriz,
-                        contentDescription = actionsMenuLabel,
-                        tint = if (actionsExpanded) {
-                            MaterialTheme.colorScheme.background
-                        } else {
-                            Color.White
-                        },
-                        modifier = Modifier
-                            .size(24.dp)
-                            .graphicsLayer {
-                                rotationZ = 90f * menuProgress
-                            },
-                    )
                 }
             }
         }
@@ -302,27 +224,26 @@ fun DetailActions(
             onClick = onClick,
         )
     }
+    val saveAction = DetailSecondaryAction(
+        label = stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
+        icon = if (isSaved) Icons.Default.Check else Icons.Default.Add,
+        isActive = isSaved,
+        onClick = onSaveClick,
+        onLongClick = onSaveLongClick,
+    )
     DetailActionButtons(
         playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
         playEnabled = playEnabled,
-        pinnedAction = shuffleAction?.takeIf { shuffleEnabled },
+        pinnedAction = if (shuffleEnabled && shuffleAction != null) shuffleAction else saveAction,
         secondaryActions = buildList {
             if (!shuffleEnabled) shuffleAction?.let(::add)
+            if (shuffleEnabled) add(saveAction)
             add(
                 DetailSecondaryAction(
                     label = stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched),
                     icon = if (isWatched) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
                     isActive = isWatched,
                     onClick = onWatchedClick,
-                ),
-            )
-            add(
-                DetailSecondaryAction(
-                    label = stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
-                    icon = if (isSaved) Icons.Default.Check else Icons.Default.Add,
-                    isActive = isSaved,
-                    onClick = onSaveClick,
-                    onLongClick = onSaveLongClick,
                 ),
             )
         },
@@ -354,7 +275,7 @@ private fun DetailIconAction(
                 scaleX = 0.86f + (0.14f * progress)
                 scaleY = 0.86f + (0.14f * progress)
             }
-            .colorOsFluidDragMotion(maxOffsetDp = 4f, pressScale = 0.90f, maxTiltDegrees = 2f)
+            .liquidGlassInteractive(maxOffsetDp = 4f, pressScale = 0.90f, maxTiltDegrees = 2f)
             .clip(CircleShape)
             .then(
                 if (active) {

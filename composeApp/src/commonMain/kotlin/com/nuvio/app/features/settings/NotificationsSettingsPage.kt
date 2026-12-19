@@ -5,10 +5,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
@@ -24,10 +28,21 @@ internal fun LazyListScope.notificationsSettingsContent(
     isTablet: Boolean,
     uiState: EpisodeReleaseNotificationsUiState,
 ) {
+    item(key = "notifications_ios_hero") {
+        IosSettingsHeroHeader(
+            title = "Notifications",
+            subtitle = "Control episode release alerts and system notification permissions for NavPlay.",
+            icon = Icons.Rounded.Notifications,
+            iconColor = Color(0xFFFF375F),
+            isTablet = isTablet,
+        )
+    }
+
     item {
         SettingsSection(
             title = stringResource(Res.string.settings_notifications_section_alerts),
             isTablet = isTablet,
+            footer = "Alerts are delivered using your device's native notification center when new episodes air.",
         ) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
@@ -36,6 +51,8 @@ internal fun LazyListScope.notificationsSettingsContent(
                     checked = uiState.isEnabled,
                     enabled = !uiState.isLoading,
                     isTablet = isTablet,
+                    icon = Icons.Rounded.NotificationsActive,
+                    iconColor = Color(0xFFFF375F),
                     onCheckedChange = EpisodeReleaseNotificationsRepository::setEnabled,
                 )
             }

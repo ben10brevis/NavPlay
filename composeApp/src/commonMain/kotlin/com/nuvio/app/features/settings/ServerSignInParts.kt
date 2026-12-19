@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
@@ -162,31 +163,24 @@ internal fun SignInErrorText(text: String?) {
 
 @Composable
 internal fun SignInPrimaryButton(text: String, enabled: Boolean = true, loading: Boolean = false, onClick: () -> Unit) {
-    val tokens = MaterialTheme.nuvio
-    Button(
+    IosSettingsButton(
+        text = if (loading) "..." else text,
+        primary = true,
+        enabled = enabled && !loading,
+        height = 48.dp,
+        modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(NuvioTokens.Space.s56),
-        enabled = enabled,
-        shape = tokens.shapes.button,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = tokens.colors.accent,
-            contentColor = tokens.colors.onAccent,
-        ),
-    ) {
-        if (loading) {
-            NuvioLoadingIndicator(modifier = Modifier.size(tokens.icons.sm), color = tokens.colors.onAccent)
-        } else {
-            Text(text)
-        }
-    }
+    )
 }
 
 @Composable
 internal fun SignInTextButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     Spacer(modifier = Modifier.height(NuvioTokens.Space.s8))
-    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-        Text(text = text, color = MaterialTheme.nuvio.colors.accent)
-    }
+    IosSettingsButton(
+        text = text,
+        enabled = enabled,
+        height = 40.dp,
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+    )
 }

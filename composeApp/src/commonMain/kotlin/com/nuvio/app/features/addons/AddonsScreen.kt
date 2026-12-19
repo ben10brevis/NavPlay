@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import com.nuvio.app.core.ui.glass.LiquidGlassToggle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -396,7 +397,7 @@ private fun OverviewStat(
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
@@ -533,7 +534,10 @@ private fun InstalledAddonCard(
 ) {
     val manifest = addon.manifest
 
-    NuvioSurfaceCard(modifier = modifier) {
+    com.nuvio.app.core.ui.glass.GlassCard(
+        modifier = modifier,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
@@ -547,7 +551,7 @@ private fun InstalledAddonCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = addon.displayTitle,
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -562,15 +566,9 @@ private fun InstalledAddonCard(
                 }
             }
             Spacer(modifier = Modifier.width(12.dp))
-            Switch(
+            LiquidGlassToggle(
                 checked = addon.enabled,
                 onCheckedChange = onEnabledChange,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                ),
             )
         }
 
@@ -691,7 +689,10 @@ private fun BuiltInUsenetAddonCard(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
-    NuvioSurfaceCard(modifier = modifier) {
+    com.nuvio.app.core.ui.glass.GlassCard(
+        modifier = modifier,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
@@ -701,7 +702,7 @@ private fun BuiltInUsenetAddonCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(Res.string.usenet_builtin_addon_title),
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -712,15 +713,9 @@ private fun BuiltInUsenetAddonCard(
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
-            Switch(
+            LiquidGlassToggle(
                 checked = enabled,
                 onCheckedChange = onEnabledChange,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                ),
             )
         }
         if (dragHandleScope != null) {

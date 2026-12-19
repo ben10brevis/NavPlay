@@ -171,9 +171,18 @@ object ThemeSettingsRepository {
 
     fun setNavBarGlowEnabled(enabled: Boolean) {
         ensureLoaded()
-        if (_navBarGlowEnabled.value == enabled) return
-        _navBarGlowEnabled.value = enabled
-        ThemeSettingsStorage.saveNavBarGlowEnabled(enabled)
+        if (_navBarGlowEnabled.value != enabled) {
+            _navBarGlowEnabled.value = enabled
+            ThemeSettingsStorage.saveNavBarGlowEnabled(enabled)
+        }
+        com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository.updateLiquidGlass { current ->
+            val syncedGlow = if (enabled) {
+                current.activeLensGlow.takeIf { it > 0.01f } ?: com.nuvio.app.core.ui.appearance.LiquidGlassSettings.Default.activeLensGlow
+            } else {
+                0f
+            }
+            if (current.activeLensGlow == syncedGlow) current else current.copy(activeLensGlow = syncedGlow)
+        }
     }
 
     private fun observeMembership() {

@@ -46,6 +46,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
+import com.nuvio.app.core.ui.glass.GlassIconButton
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.ui.AppTheme
@@ -137,6 +140,11 @@ private fun settingsPageTitles(): Map<SettingsPage, String> {
         titles[page] = stringResource(page.titleRes)
     }
     titles[SettingsPage.CustomizationDeveloper] = "Customization (Developer)"
+    titles[SettingsPage.Privacy] = "Privacy"
+    titles[SettingsPage.Storage] = "Storage"
+    titles[SettingsPage.AudioSubtitles] = "Audio & Subtitles"
+    titles[SettingsPage.DownloadsSettings] = "Downloads"
+    titles[SettingsPage.WatchPartySettings] = "Watch Party"
     return titles
 }
 
@@ -620,20 +628,32 @@ private fun MobileSettingsScreen(
         }
 
         val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
+        val openDownloads = LocalOpenDownloads.current
         NuvioScreen(
             modifier = Modifier.nestedScroll(rootSearchRevealConnection),
+            horizontalPadding = if (page == SettingsPage.Root) 0.dp else 16.dp,
+            topPadding = if (page == SettingsPage.Root) 0.dp else null,
             listState = listState,
             onReorder = ::moveSettingsListRow,
         ) {
-            if (showInternalHeader) {
+            if (showInternalHeader && page != SettingsPage.Root) {
                 stickyHeader {
                     val previousPage = page.previousPage()
+                    val headerTitle = when (page) {
+                        SettingsPage.Privacy -> "Privacy"
+                        SettingsPage.Storage -> "Storage"
+                        SettingsPage.AudioSubtitles -> "Audio & Subtitles"
+                        SettingsPage.DownloadsSettings -> "Downloads"
+                        SettingsPage.WatchPartySettings -> "Watch Party"
+                        SettingsPage.CustomizationDeveloper -> "Customization (Developer)"
+                        else -> stringResource(page.titleRes)
+                    }
                     NuvioScreenHeader(
-                        title = stringResource(page.titleRes),
+                        title = headerTitle,
                         onBack = previousPage?.let { { onNavigateBack() } },
                     )
                 }
-            } else {
+            } else if (!showInternalHeader) {
                 item { Spacer(modifier = Modifier.height(44.dp)) }
             }
 
@@ -665,6 +685,11 @@ private fun MobileSettingsScreen(
                             onPageClick = { openSearchTarget(SettingsSearchTarget.Page(it)) },
                             onSwitchProfileClick = onSwitchProfile,
                             onWatchPartyClick = watchPartyRowClick,
+                            onOpenDownloadsClick = openDownloads,
+                            onToggleSearchClick = {
+                                rootSearchVisible = !rootSearchVisible
+                                if (!rootSearchVisible) settingsSearchQuery = ""
+                            },
                         )
                     }
                 }
@@ -741,6 +766,24 @@ private fun MobileSettingsScreen(
                 SettingsPage.Notifications -> notificationsSettingsContent(
                     isTablet = false,
                     uiState = episodeReleaseNotificationsUiState,
+                )
+                SettingsPage.Privacy -> privacySettingsContent(
+                    isTablet = false,
+                )
+                SettingsPage.Storage -> storageSettingsContent(
+                    isTablet = false,
+                    onOpenDownloads = openDownloads,
+                )
+                SettingsPage.AudioSubtitles -> audioSubtitlesSettingsContent(
+                    isTablet = false,
+                )
+                SettingsPage.DownloadsSettings -> downloadsSettingsContent(
+                    isTablet = false,
+                    onOpenDownloads = openDownloads,
+                )
+                SettingsPage.WatchPartySettings -> watchPartySettingsContent(
+                    isTablet = false,
+                    onOpenWatchParty = watchPartyRowClick,
                 )
                 SettingsPage.ContinueWatching -> continueWatchingSettingsContent(
                     isTablet = false,
@@ -1028,6 +1071,7 @@ private fun TabletSettingsScreen(
                 }
             }
             val watchPartyRowClick = watchPartyRow(onWatchPartyClick)
+            val openDownloads = LocalOpenDownloads.current
             NuvioReorderableLazyColumn(
                 state = listState,
                 onReorder = ::moveSettingsListRow,
@@ -1054,7 +1098,15 @@ private fun TabletSettingsScreen(
                                     stringResource(Res.string.compose_settings_page_root)
                                 }
                             } else {
-                                stringResource(page.titleRes)
+                                when (page) {
+                                    SettingsPage.CustomizationDeveloper -> "Customization (Developer)"
+                                    SettingsPage.Privacy -> "Privacy"
+                                    SettingsPage.Storage -> "Storage"
+                                    SettingsPage.AudioSubtitles -> "Audio & Subtitles"
+                                    SettingsPage.DownloadsSettings -> "Downloads"
+                                    SettingsPage.WatchPartySettings -> "Watch Party"
+                                    else -> stringResource(page.titleRes)
+                                }
                             },
                             showBack = previousPage != null,
                             onBack = onNavigateBack,
@@ -1089,6 +1141,7 @@ private fun TabletSettingsScreen(
                                 onPageClick = ::openInlinePage,
                                 onSwitchProfileClick = onSwitchProfile,
                                 onWatchPartyClick = watchPartyRowClick,
+                                onOpenDownloadsClick = openDownloads,
                                 category = activeCategory,
                             )
                         }
@@ -1166,6 +1219,24 @@ private fun TabletSettingsScreen(
                     SettingsPage.Notifications -> notificationsSettingsContent(
                         isTablet = true,
                         uiState = episodeReleaseNotificationsUiState,
+                    )
+                    SettingsPage.Privacy -> privacySettingsContent(
+                        isTablet = true,
+                    )
+                    SettingsPage.Storage -> storageSettingsContent(
+                        isTablet = true,
+                        onOpenDownloads = openDownloads,
+                    )
+                    SettingsPage.AudioSubtitles -> audioSubtitlesSettingsContent(
+                        isTablet = true,
+                    )
+                    SettingsPage.DownloadsSettings -> downloadsSettingsContent(
+                        isTablet = true,
+                        onOpenDownloads = openDownloads,
+                    )
+                    SettingsPage.WatchPartySettings -> watchPartySettingsContent(
+                        isTablet = true,
+                        onOpenWatchParty = watchPartyRowClick,
                     )
                     SettingsPage.ContinueWatching -> continueWatchingSettingsContent(
                         isTablet = true,

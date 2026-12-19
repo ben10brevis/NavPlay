@@ -66,6 +66,9 @@ fun Modifier.liquidGlassInteractive(
     val style = LocalGlassStyle.current
     val quality = appearance.dragMotionQuality
     val animFactor = (appearance.liquidGlass.animationIntensity * 0.85f + 0.15f).coerceIn(0.2f, 1f)
+    val bounce = appearance.liquidGlass.bounceStrength.coerceIn(0f, 1f)
+    val deform = appearance.liquidGlass.deformationStrength.coerceIn(0f, 1f)
+    val refl = appearance.liquidGlass.reflectionIntensity.coerceIn(0f, 1f)
     if (!appearance.animationsEnabled || quality == NavPlayDragMotionQuality.OFF) {
         return@composed this
     }
@@ -75,16 +78,21 @@ fun Modifier.liquidGlassInteractive(
     var targetDy by remember { mutableFloatStateOf(0f) }
     var touchOffset by remember { mutableStateOf<Offset?>(null) }
 
-    val springSpec = spring<Float>(
-        dampingRatio = 0.56f,
-        stiffness = 380f,
-    )
+    val springSpec = LiquidGlassPhysics.Springs.Press.toFloatSpec(intensity = animFactor, bounce = bounce)
+    // Out-of-phase X/Y wobble springs for liquid water drop feel (HOVER_X / HOVER_Y)
+    val wobbleXSpec = LiquidGlassPhysics.Springs.HoverX.toFloatSpec(intensity = animFactor, bounce = bounce)
+    val wobbleYSpec = LiquidGlassPhysics.Springs.HoverY.toFloatSpec(intensity = animFactor, bounce = bounce)
 
-    val resolvedPressScale = 1f - ((1f - pressScale) * (0.35f + 0.65f * animFactor))
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) resolvedPressScale else 1f,
-        animationSpec = springSpec,
-        label = "lgPressScale",
+    val resolvedPressScale = 1f - ((1f - pressScale) * (0.35f + 0.65f * animFactor) * (0.45f + 0.55f * deform))
+    val scaleXAnim by animateFloatAsState(
+        targetValue = if (isPressed) resolvedPressScale + 0.032f * animFactor * deform else 1f,
+        animationSpec = wobbleXSpec,
+        label = "lgPressScaleX",
+    )
+    val scaleYAnim by animateFloatAsState(
+        targetValue = if (isPressed) resolvedPressScale - 0.020f * animFactor * deform else 1f,
+        animationSpec = wobbleYSpec,
+        label = "lgPressScaleY",
     )
     val dx by animateFloatAsState(
         targetValue = targetDx,
@@ -96,13 +104,23 @@ fun Modifier.liquidGlassInteractive(
         animationSpec = springSpec,
         label = "lgDragDy",
     )
+    // Press-origin liquid water ripple (expands outward on press & release)
+    val rippleRadiusFactor by animateFloatAsState(
+        targetValue = if (isPressed) 0.95f else 0.08f,
+        animationSpec = LiquidGlassPhysics.Springs.Expand.toFloatSpec(intensity = animFactor, bounce = bounce * 0.6f),
+        label = "lgRippleRadius",
+    )
     val reflectionAlpha by animateFloatAsState(
-        targetValue = if (isPressed && reflectionEnabled && style.enabled) 0.24f else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 420f),
+        targetValue = if (isPressed && reflectionEnabled && style.enabled) {
+            (LiquidGlassPhysics.Light.StrengthDark + 0.14f) * (0.35f + 0.65f * refl)
+        } else {
+            0f
+        },
+        animationSpec = LiquidGlassPhysics.Springs.Dismiss.toFloatSpec(intensity = animFactor, bounce = 0.25f),
         label = "lgReflectionAlpha",
     )
 
-    val maxPx = with(LocalDensity.current) { maxOffsetDp.dp.toPx() } * (0.35f + 0.65f * animFactor)
+    val maxPx = with(LocalDensity.current) { maxOffsetDp.dp.toPx() } * (0.35f + 0.65f * animFactor) * (0.4f + 0.6f * deform)
 
     this
         .pointerInput(quality, maxPx) {
@@ -126,8 +144,14 @@ fun Modifier.liquidGlassInteractive(
                         touchOffset = change.position
                         val origin = downPos ?: change.position
                         val delta = change.position - origin
-                        targetDx = (delta.x * 0.28f).coerceIn(-maxPx, maxPx)
-                        targetDy = (delta.y * 0.28f).coerceIn(-maxPx, maxPx)
+                        // Rubber-band resistance curve (PULL.resistance = 0.55)
+                        val r = LiquidGlassPhysics.Pull.Resistance
+                        val rawX = delta.x * 0.42f
+                        val rawY = delta.y * 0.42f
+                        val denomX = (maxPx + kotlin.math.abs(rawX) * r).coerceAtLeast(1f)
+                        val denomY = (maxPx + kotlin.math.abs(rawY) * r).coerceAtLeast(1f)
+                        targetDx = (rawX * maxPx / denomX).coerceIn(-maxPx, maxPx)
+                        targetDy = (rawY * maxPx / denomY).coerceIn(-maxPx, maxPx)
                     } else {
                         isPressed = false
                         targetDx = 0f
@@ -141,34 +165,34 @@ fun Modifier.liquidGlassInteractive(
             drawContent()
             val pos = touchOffset
             if (reflectionAlpha > 0.005f && pos != null) {
-                val radius = size.maxDimension * 0.55f
-                if (radius > 1f) {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = reflectionAlpha),
-                                Color(0xFF38BDF8).copy(alpha = reflectionAlpha * 0.35f),
-                                Color.Transparent,
-                            ),
-                            center = pos,
-                            radius = radius,
+                val radius = (size.maxDimension * 0.72f * rippleRadiusFactor).coerceAtLeast(1f)
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = reflectionAlpha),
+                            Color(0xFF38BDF8).copy(alpha = reflectionAlpha * 0.42f),
+                            Color.White.copy(alpha = reflectionAlpha * 0.14f),
+                            Color.Transparent,
                         ),
-                    )
-                }
+                        center = pos,
+                        radius = radius,
+                    ),
+                )
             }
         }
         .graphicsLayer {
-            val stretch = if (maxPx > 0f) {
-                (kotlin.math.abs(dx) - kotlin.math.abs(dy)) / maxPx * 0.05f
-            } else {
-                0f
-            }
-            scaleX = (scale + stretch).coerceIn(0.86f, 1.10f)
-            scaleY = (scale - stretch * 0.65f).coerceIn(0.86f, 1.10f)
+            // Area-preserving directional water-glass stretch (sqrt inverse cross-axis compression)
+            val normX = if (maxPx > 0f) kotlin.math.abs(dx) / maxPx else 0f
+            val normY = if (maxPx > 0f) kotlin.math.abs(dy) / maxPx else 0f
+            val stretchAmount = (normX - normY) * 0.095f * deform
+            val sx = (scaleXAnim + stretchAmount).coerceIn(0.84f, 1.16f)
+            val sy = (scaleYAnim - stretchAmount * 0.68f).coerceIn(0.84f, 1.16f)
+            scaleX = sx
+            scaleY = sy
             translationX = dx
             translationY = dy
             if (maxPx > 0f) {
-                rotationZ = (dx / maxPx) * maxTiltDegrees
+                rotationZ = (dx / maxPx) * maxTiltDegrees * (0.4f + 0.6f * deform)
             }
         }
 }

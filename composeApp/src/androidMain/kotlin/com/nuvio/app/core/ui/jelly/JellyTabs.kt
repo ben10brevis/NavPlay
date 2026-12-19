@@ -91,21 +91,14 @@ internal fun JellyTabRow(
 ) {
     val isLightMode = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val inactiveColor = if (isLightMode) {
-        Color(0xFF1C1C1E).copy(alpha = 0.84f)
+        Color(0xFF1C1C1E).copy(alpha = 0.78f)
     } else {
-        Color.White.copy(alpha = 0.92f)
+        Color.White.copy(alpha = 0.80f)
     }
-    val color = if (active) activeAccentColor else inactiveColor
+    val color = if (active) Color.White else inactiveColor
     val labelStyle = jellyTabLabelStyle(compactSize, active, items.size)
-    val activeBrush = Brush.linearGradient(
-        listOf(
-            activeAccentColor,
-            activeAccentColor.copy(alpha = 0.88f),
-        ),
-    )
     val iconModifier = Modifier.size(iconSize)
-        .then(if (active) Modifier.gradientMask(activeBrush) else Modifier)
-    val iconTint = if (active) Color.White else color
+    val iconTint = color
     val resolveLabelFraction: () -> Float = labelFractionProvider ?: { labelFraction }
     Row(
         modifier = modifier.padding(4.dp).clearAndSetSemantics {},

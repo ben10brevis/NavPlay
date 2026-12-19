@@ -470,20 +470,13 @@ internal fun TrackingProviderCard(
                                 enabled = !isLoading,
                                 onClick = { actionScope.launch { openUrl(onResumeAuthorization()) } },
                             )
-                            OutlinedButton(
-                                onClick = onCancelAuthorization,
+                            IosSettingsButton(
+                                text = stringResource(Res.string.action_cancel),
                                 enabled = !isLoading,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.44f)),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = Color.White,
-                                    disabledContentColor = Color.White.copy(alpha = 0.45f),
-                                ),
-                            ) {
-                                Text(stringResource(Res.string.action_cancel))
-                            }
+                                height = 44.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = onCancelAuthorization,
+                            )
                         }
 
                         TrackingConnectionCardMode.DISCONNECTED -> {
@@ -533,53 +526,30 @@ internal fun TrackingProviderCard(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (hasWebsiteAction) {
-                                TextButton(
-                                    onClick = { openUrl(websiteUrl) },
+                                IosSettingsButton(
+                                    text = websiteLabel.orEmpty(),
+                                    height = 36.dp,
                                     modifier = if (footerActionCount > 1) Modifier.weight(0.95f) else Modifier,
-                                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
-                                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
-                                ) {
-                                    Text(
-                                        text = websiteLabel.orEmpty(),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                    onClick = { openUrl(websiteUrl) },
+                                )
                             }
                             if (hasDisconnectAction) {
-                                TextButton(
-                                    onClick = { showDisconnectDialog = true },
-                                    modifier = if (footerActionCount > 1) Modifier.weight(1.05f) else Modifier,
+                                IosSettingsButton(
+                                    text = disconnectLabel,
+                                    destructive = true,
                                     enabled = !isLoading && !isSyncing,
-                                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
-                                    colors = ButtonDefaults.textButtonColors(
-                                        contentColor = Color.White.copy(alpha = 0.84f),
-                                        disabledContentColor = Color.White.copy(alpha = 0.38f),
-                                    ),
-                                ) {
-                                    Text(
-                                        text = disconnectLabel,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                    height = 36.dp,
+                                    modifier = if (footerActionCount > 1) Modifier.weight(1.05f) else Modifier,
+                                    onClick = { showDisconnectDialog = true },
+                                )
                             }
                             if (hasInfoAction) {
-                                TextButton(
-                                    onClick = { onInfoRequested?.invoke() },
+                                IosSettingsButton(
+                                    text = infoLabel.orEmpty(),
+                                    height = 36.dp,
                                     modifier = if (footerActionCount > 1) Modifier.weight(1.55f) else Modifier,
-                                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp),
-                                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
-                                ) {
-                                    Text(
-                                        text = infoLabel.orEmpty(),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
+                                    onClick = { onInfoRequested?.invoke() },
+                                )
                             }
                         }
                     }
@@ -608,34 +578,38 @@ private fun TrackingBrandPrimaryButton(
     onClick: () -> Unit,
     showSyncIcon: Boolean = false,
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
+    androidx.compose.foundation.layout.Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.White,
-            contentColor = Color(0xFF171717),
-            disabledContainerColor = Color.White.copy(alpha = 0.34f),
-            disabledContentColor = Color.White.copy(alpha = 0.7f),
-        ),
+            .heightIn(min = 48.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (enabled) Color.White else Color.White.copy(alpha = 0.34f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        val contentTint = if (enabled) Color(0xFF171717) else Color.White.copy(alpha = 0.7f)
         when {
             loading -> NuvioLoadingIndicator(
-                color = Color(0xFF171717),
+                color = contentTint,
                 modifier = Modifier.size(18.dp),
             )
             showSyncIcon -> Icon(
                 imageVector = Icons.Rounded.Sync,
                 contentDescription = null,
+                tint = contentTint,
                 modifier = Modifier.size(18.dp),
             )
         }
         if (loading || showSyncIcon) {
             Spacer(modifier = Modifier.width(8.dp))
         }
-        Text(label)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = contentTint,
+        )
     }
 }
 

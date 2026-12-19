@@ -139,6 +139,8 @@ fun HomeScreen(
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     onFirstCatalogRendered: (() -> Unit)? = null,
+    onSearchClick: (() -> Unit)? = null,
+    onLiveClick: (() -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) {
         AddonRepository.initialize()
@@ -1032,6 +1034,40 @@ fun HomeScreen(
         }
 
         val floatMobileHeaderOverHero = maxWidth < 600.dp && showHeroSlot
+        var homeQuickFilter by remember { mutableStateOf(com.nuvio.app.features.home.components.HomeQuickFilter.ALL) }
+        var showBrowseSheet by remember { mutableStateOf(false) }
+        val activeProfileName by ProfileRepository.state.collectMappedAsState { it.activeProfile?.name?.takeIf(String::isNotBlank) }
+        val libraryItemsState by remember {
+            com.nuvio.app.features.library.LibraryRepository.ensureLoaded()
+            com.nuvio.app.features.library.LibraryRepository.uiState
+        }.collectAsStateWithLifecycle()
+        val addonsListState by AddonRepository.uiState.collectAsStateWithLifecycle()
+        val discoveredGenres = remember(homeUiState.sections, regionalContent) {
+            (homeUiState.sections + regionalContent?.sections.orEmpty())
+                .flatMap { it.items }
+                .flatMap { it.genres }
+                .map(String::trim)
+                .filter(String::isNotBlank)
+                .groupingBy { it }
+                .eachCount()
+                .entries
+                .sortedByDescending { it.value }
+                .map { it.key }
+                .take(12)
+        }
+        val matchesQuickFilter: (MetaPreview) -> Boolean = remember(homeQuickFilter) {
+            { preview ->
+                when (homeQuickFilter) {
+                    com.nuvio.app.features.home.components.HomeQuickFilter.ALL -> true
+                    com.nuvio.app.features.home.components.HomeQuickFilter.MOVIES ->
+                        preview.type.equals("movie", ignoreCase = true)
+                    com.nuvio.app.features.home.components.HomeQuickFilter.SERIES ->
+                        preview.type.isHomeSeriesLikeType()
+                }
+            }
+        }
+        val continueWatchingTitle = activeProfileName?.let { "Continue Watching for $it" }
+        val bottomNavOverlayPad = com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding.current
 
         NuvioScreen(
             modifier = Modifier.fillMaxSize().then(heroStretchModifier),
@@ -1043,18 +1079,25 @@ fun HomeScreen(
             // the floating header overlay; otherwise keep the header as a scrolled list item.
             if (!floatMobileHeaderOverHero && maxWidth < 600.dp) {
                 item(key = "navplay_mobile_home_header", contentType = "navplay_header") {
-                    NavPlayMobileHomeHeader()
+                    NavPlayMobileHomeHeader(
+                        onSearchClick = onSearchClick,
+                        onLiveClick = onLiveClick,
+                    )
                 }
             } else if (maxWidth >= 600.dp) {
                 item(key = "navplay_home_top_header", contentType = "navplay_header") {
                     NavPlayHomeTopHeader(
                         horizontalPadding = homeSectionPadding,
+                        onSearchClick = onSearchClick,
                     )
                 }
             }
             if (showHeroSlot) {
                 item(key = "home_hero", contentType = "hero") {
-                    val homeHeroState = rememberHomeHeroState(effectiveHeroItems)
+                    val filteredHeroCandidates = remember(effectiveHeroItems, homeQuickFilter) {
+                        effectiveHeroItems.filter(matchesQuickFilter).ifEmpty { effectiveHeroItems }
+                    }
+                    val homeHeroState = rememberHomeHeroState(filteredHeroCandidates)
                     Crossfade(
                         targetState = showHeroSkeleton,
                         modifier = Modifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
@@ -1067,7 +1110,7 @@ fun HomeScreen(
                                 viewportHeight = maxHeight,
                             )
 
-                            effectiveHeroItems.isNotEmpty() -> HomeHeroSection(
+                            filteredHeroCandidates.isNotEmpty() -> HomeHeroSection(
                                 items = homeHeroState.items,
                                 modifier = Modifier,
                                 viewportHeight = maxHeight,
@@ -1075,7 +1118,28 @@ fun HomeScreen(
                                 stretchPx = { heroStretchState.stretchPx },
                                 showImdbRating = homeHeroState.showImdbRating,
                                 showMdbListRatings = homeHeroState.showMdbListRatings,
+                                isItemSaved = { item ->
+                                    libraryItemsState.items.any { it.id == item.id && it.type.equals(item.type, ignoreCase = true) }
+                                },
                                 onItemClick = onPosterClick,
+                                onAddClick = { item ->
+                                    val wasSaved = com.nuvio.app.features.library.LibraryRepository.isSaved(item.id, item.type)
+                                    val libItem = com.nuvio.app.features.library.LibraryItem(
+                                        id = item.id,
+                                        type = item.type,
+                                        name = item.name,
+                                        poster = item.poster,
+                                        banner = item.banner,
+                                        logo = item.logo,
+                                        releaseInfo = item.releaseInfo,
+                                        imdbRating = item.imdbRating,
+                                        savedAtEpochMs = WatchProgressClock.nowEpochMs(),
+                                    )
+                                    com.nuvio.app.features.library.LibraryRepository.toggleLocalSaved(libItem)
+                                    com.nuvio.app.core.ui.NuvioToastController.show(
+                                        if (!wasSaved) "Added to Watchlist" else "Removed from Watchlist",
+                                    )
+                                },
                             )
 
                             else -> HomeHeroReservedSpace(
@@ -1224,18 +1288,50 @@ fun HomeScreen(
                             layout = continueWatchingLayout,
                             continueWatchingListState = continueWatchingListState,
                             upcomingListState = upcomingListState,
+                            continueWatchingTitle = continueWatchingTitle,
                             onItemClick = onContinueWatchingClick,
                             onItemLongPress = onContinueWatchingLongPress,
                             disintegrationRequest = continueWatchingDisintegrationRequest,
                         )
                     }
 
+                    // JioHotstar-inspired Top 10 Ranked Section backed by real loaded catalog/hero items
+                    val top10Source = (
+                        regionalContent?.sections.orEmpty().flatMap { it.items } +
+                            effectiveHeroItems +
+                            homeUiState.sections.flatMap { it.items }
+                        )
+                        .filter(matchesQuickFilter)
+                        .distinctBy { it.stableKey() }
+                        .take(10)
+                    if (top10Source.size >= 3) {
+                        item(key = "navplay_top_10_ranked", contentType = "top10") {
+                            com.nuvio.app.features.home.components.HomeTop10Section(
+                                title = when (homeQuickFilter) {
+                                    com.nuvio.app.features.home.components.HomeQuickFilter.MOVIES -> "Top 10 Movies Today"
+                                    com.nuvio.app.features.home.components.HomeQuickFilter.SERIES -> "Top 10 Series Today"
+                                    com.nuvio.app.features.home.components.HomeQuickFilter.ALL -> "Top 10 Today"
+                                },
+                                items = top10Source,
+                                sectionPadding = homeSectionPadding,
+                                watchedKeys = watchedUiState.watchedKeys,
+                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                onPosterClick = onPosterClick,
+                                onPosterLongClick = onPosterLongClick,
+                                modifier = Modifier.padding(bottom = sectionBottomPadding),
+                            )
+                        }
+                    }
+
                     regionalContent?.sections.orEmpty().forEach { regionalSection ->
-                        if (regionalSection.items.isNotEmpty()) {
+                        val filteredRegional = regionalSection.items
+                            .filter(matchesQuickFilter)
+                            .take(HOME_CATALOG_PREVIEW_LIMIT)
+                        if (filteredRegional.isNotEmpty()) {
                             item(key = regionalSection.key, contentType = "catalog") {
                                 HomeCatalogRowSection(
                                     section = regionalSection,
-                                    entries = regionalSection.items.take(HOME_CATALOG_PREVIEW_LIMIT),
+                                    entries = filteredRegional,
                                     modifier = Modifier.padding(bottom = sectionBottomPadding),
                                     sectionPadding = homeSectionPadding,
                                     onViewAllClick = null,
@@ -1266,28 +1362,28 @@ fun HomeScreen(
                         } else {
                             val section = sectionsMap[settingsItem.key]
                             if (section != null && section.items.isNotEmpty()) {
-                                item(key = keyedSettingsItem.lazyKey, contentType = "catalog") {
-                                    val orderedEntries = remember(section.items, appearance.contentRegion) {
-                                        HomeRegionalTmdbService.prioritizeAddonItemsForRegion(
-                                            items = section.items,
-                                            region = appearance.contentRegion,
-                                        ).take(HOME_CATALOG_PREVIEW_LIMIT)
+                                val filteredEntries = HomeRegionalTmdbService.prioritizeAddonItemsForRegion(
+                                    items = section.items.filter(matchesQuickFilter),
+                                    region = appearance.contentRegion,
+                                ).take(HOME_CATALOG_PREVIEW_LIMIT)
+                                if (filteredEntries.isNotEmpty()) {
+                                    item(key = keyedSettingsItem.lazyKey, contentType = "catalog") {
+                                        HomeCatalogRowSection(
+                                            section = section,
+                                            entries = filteredEntries,
+                                            modifier = Modifier.padding(bottom = sectionBottomPadding),
+                                            sectionPadding = homeSectionPadding,
+                                            onViewAllClick = if (section.canOpenCatalog(HOME_CATALOG_PREVIEW_LIMIT)) {
+                                                onCatalogClick?.let { { it(section) } }
+                                            } else {
+                                                null
+                                            },
+                                            watchedKeys = watchedUiState.watchedKeys,
+                                            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                            onPosterClick = onPosterClick,
+                                            onPosterLongClick = onPosterLongClick,
+                                        )
                                     }
-                                    HomeCatalogRowSection(
-                                        section = section,
-                                        entries = orderedEntries,
-                                        modifier = Modifier.padding(bottom = sectionBottomPadding),
-                                        sectionPadding = homeSectionPadding,
-                                        onViewAllClick = if (section.canOpenCatalog(HOME_CATALOG_PREVIEW_LIMIT)) {
-                                            onCatalogClick?.let { { it(section) } }
-                                        } else {
-                                            null
-                                        },
-                                        watchedKeys = watchedUiState.watchedKeys,
-                                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                                        onPosterClick = onPosterClick,
-                                        onPosterLongClick = onPosterLongClick,
-                                    )
                                 }
                             }
                         }
@@ -1306,8 +1402,42 @@ fun HomeScreen(
                 modifier = Modifier.align(Alignment.TopCenter),
                 floatingOverHero = true,
                 scrolled = headerScrolled,
+                onSearchClick = onSearchClick,
+                onLiveClick = onLiveClick,
             )
         }
+
+        // JioHotstar-inspired floating category switcher pill above the curved bottom navigation bar
+        if (maxWidth < 600.dp) {
+            com.nuvio.app.features.home.components.HomeCategoryFloatingPill(
+                activeFilter = homeQuickFilter,
+                showLiveShortcut = onLiveClick != null,
+                onFilterSelected = { homeQuickFilter = it },
+                onLiveClick = { onLiveClick?.invoke() },
+                onOpenBrowseSheet = { showBrowseSheet = true },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = bottomNavOverlayPad + 14.dp),
+            )
+        }
+
+        com.nuvio.app.features.home.components.HomeBrowseSheet(
+            visible = showBrowseSheet,
+            activeFilter = homeQuickFilter,
+            activeRegion = appearance.contentRegion,
+            connectedAddons = addonsListState.addons.enabledAddons(),
+            availableGenres = discoveredGenres,
+            onDismiss = { showBrowseSheet = false },
+            onSelectFilter = { homeQuickFilter = it },
+            onSelectRegion = { region ->
+                com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository.update {
+                    it.copy(contentRegion = region)
+                }
+            },
+            onOpenSearch = { onSearchClick?.invoke() },
+            onOpenLive = { onLiveClick?.invoke() },
+            onOpenGenreSearch = { _ -> onSearchClick?.invoke() },
+        )
     }
 }
 
@@ -1320,6 +1450,7 @@ private fun LazyListScope.homeContinueWatchingSections(
     layout: ContinueWatchingLayout,
     continueWatchingListState: LazyListState,
     upcomingListState: LazyListState,
+    continueWatchingTitle: String? = null,
     onItemClick: ((ContinueWatchingItem) -> Unit)?,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
@@ -1335,6 +1466,7 @@ private fun LazyListScope.homeContinueWatchingSections(
                 useEpisodeThumbnails = preferences.useEpisodeThumbnails,
                 blurNextUp = preferences.blurNextUp,
                 modifier = Modifier.padding(bottom = HomeContinueWatchingSectionBottomPadding),
+                title = continueWatchingTitle,
                 sectionPadding = sectionPadding,
                 layout = layout,
                 listState = continueWatchingListState,

@@ -110,12 +110,12 @@ fun SkipIntroButton(
         exit = fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.8f),
         modifier = modifier,
     ) {
-        val shape = RoundedCornerShape(16.dp)
+        val shape = RoundedCornerShape(10.dp)
         Column(
             modifier = Modifier
                 .width(IntrinsicSize.Max)
                 .clip(shape)
-                .background(Color(0xFF1E1E1E).copy(alpha = 0.85f))
+                .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.BackgroundSecondary.copy(alpha = 0.92f))
                 .clickable(enabled = canSkip) { onSkip() },
         ) {
             Row(
@@ -147,9 +147,13 @@ fun SkipIntroButton(
                         .fillMaxWidth(progress.value)
                         .height(3.dp)
                         .background(
-                            Color(0xFF1E1E1E).copy(
-                                alpha = if (controlsVisible || autoHidden || dismissed) 0f else 0.85f,
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                listOf(
+                                    com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandBlue,
+                                    com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandCyan,
+                                ),
                             ),
+                            alpha = if (controlsVisible || autoHidden || dismissed) 0f else 1f,
                         ),
                 )
             }

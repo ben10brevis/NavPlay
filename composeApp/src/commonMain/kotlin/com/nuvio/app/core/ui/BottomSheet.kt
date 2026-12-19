@@ -35,7 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.glass.LocalGlassStyle
-import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.liquidGlassInteractive
 
 private val SheetShape = RoundedCornerShape(30.dp)
 
@@ -63,42 +63,42 @@ fun NuvioModalBottomSheet(
         )
     } else {
         val tokens = MaterialTheme.nuvio
-        val glassStyle = LocalGlassStyle.current
         val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-        val sheetAlpha = (glassStyle.tintOpacity + 0.44f).coerceIn(0.46f, 0.94f)
-        val sheetBg = if (glassStyle.enabled) {
-            (if (isDark) Color(0xFF0E1320) else Color(0xFFFCFDFF)).copy(alpha = sheetAlpha)
-        } else {
-            containerColor
+        val glassStyle = com.nuvio.app.core.ui.glass.LocalGlassStyle.current
+        val sheetBg = when {
+            !glassStyle.enabled -> if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.BackgroundSecondary else containerColor
+            isDark -> Color(0xFF0C1018).copy(alpha = (0.76f + (1f - glassStyle.transparency) * 0.20f).coerceIn(0.68f, 0.94f))
+            else -> containerColor.copy(alpha = 0.88f)
         }
-        val rimTopAlpha = if (glassStyle.enabled) {
-            ((if (isDark) 0.38f else 0.88f) * glassStyle.borderIntensity).coerceIn(0.04f, 0.90f)
-        } else {
-            0.12f
-        }
-        val rimBrush = Brush.verticalGradient(
+        val rimBrush = Brush.linearGradient(
             listOf(
-                Color.White.copy(alpha = rimTopAlpha),
-                Color.White.copy(alpha = rimTopAlpha * 0.25f),
+                if (isDark) Color.White.copy(alpha = (0.42f * glassStyle.borderIntensity).coerceIn(0.14f, 0.50f)) else Color(0xFFCBD5E1),
+                com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandCyan.copy(alpha = if (isDark) 0.12f else 0.06f),
+                if (isDark) Color.White.copy(alpha = (0.12f * glassStyle.borderIntensity).coerceIn(0.04f, 0.20f)) else Color(0xFFE2E8F0),
             ),
         )
-        val resolvedSheetShape = RoundedCornerShape(glassStyle.cornerRadius.coerceIn(18.dp, 32.dp))
+        val resolvedSheetShape = RoundedCornerShape(
+            topStart = com.nuvio.app.core.ui.ott.NavPlayOttDimens.SheetCornerRadius,
+            topEnd = com.nuvio.app.core.ui.ott.NavPlayOttDimens.SheetCornerRadius,
+            bottomStart = 20.dp,
+            bottomEnd = 20.dp,
+        )
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             sheetState = sheetState,
             shape = RectangleShape,
             containerColor = Color.Transparent,
             contentColor = contentColor,
-            scrimColor = Color.Black.copy(alpha = if (isDark) 0.52f else 0.26f),
+            scrimColor = Color.Black.copy(alpha = if (isDark) 0.72f else 0.30f),
             dragHandle = null,
         ) {
             CompositionLocalProvider(LocalBottomInsetsConsumed provides true) {
                 Column(
                     modifier = modifier
-                        .padding(horizontal = NuvioTokens.Space.s10, vertical = NuvioTokens.Space.s8)
+                        .padding(horizontal = NuvioTokens.Space.s6, vertical = NuvioTokens.Space.s6)
                         .clip(resolvedSheetShape)
                         .background(sheetBg)
-                        .border(0.85.dp, rimBrush, resolvedSheetShape),
+                        .border(0.75.dp, rimBrush, resolvedSheetShape),
                 ) {
                     if (showDragHandle) {
                         NuvioBottomSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
@@ -136,7 +136,7 @@ fun NuvioBottomSheetActionRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = NuvioTokens.Space.s10, vertical = NuvioTokens.Space.s2)
-            .colorOsFluidDragMotion(maxOffsetDp = 3f, pressScale = 0.97f, maxTiltDegrees = 1f)
+            .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.97f, maxTiltDegrees = 1f)
             .heightIn(min = NuvioTokens.Space.s56)
             .clip(RoundedCornerShape(18.dp))
             .background(if (selected) tokens.colors.accent.copy(alpha = 0.14f) else Color.Transparent)
