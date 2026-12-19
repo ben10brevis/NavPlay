@@ -73,47 +73,24 @@ fun GlassButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     variant: GlassButtonStyle = GlassButtonStyle.FROSTED,
-    shape: Shape = RoundedCornerShape(16.dp),
+    shape: Shape = RoundedCornerShape(LiquidTokens.Radii.ButtonPill),
     contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
     hazeState: HazeState? = LocalNavPlayHazeState.current,
     content: @Composable RowScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val style = LocalGlassStyle.current
-    val anim = LocalAnimationTokens.current
-    val haptics = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val animFactor = (0.25f + 0.75f * style.animationIntensity).coerceIn(0.25f, 1f)
-    val scaleX by animateFloatAsState(
-        targetValue = if (pressed) 1f + (anim.squishScaleX - 1f) * animFactor else 1f,
-        animationSpec = anim.liquidSquishSpring(),
-        label = "glassBtnScaleX",
-    )
-    val scaleY by animateFloatAsState(
-        targetValue = if (pressed) 1f - (1f - anim.squishScaleY) * animFactor else 1f,
-        animationSpec = anim.liquidSquishSpring(),
-        label = "glassBtnScaleY",
-    )
 
     val clickMod = Modifier
-        .liquidGlassInteractive(maxOffsetDp = 6f, pressScale = 0.94f, maxTiltDegrees = 2.5f)
         .graphicsLayer {
-            this.scaleX = scaleX
-            this.scaleY = scaleY
             alpha = if (enabled) 1f else 0.45f
         }
         .clip(shape)
-        .clickable(
-            interactionSource = interactionSource,
-            indication = null,
+        .liquidTouch(
             enabled = enabled,
-            onClick = {
-                if (anim.hapticsEnabled) {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-                onClick()
-            },
+            accent = LiquidTokens.Colors.AccentCyan,
+            secondaryAccent = LiquidTokens.Colors.AccentViolet,
+            onClick = onClick,
         )
 
     when (variant) {

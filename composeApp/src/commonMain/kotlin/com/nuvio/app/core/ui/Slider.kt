@@ -1,8 +1,9 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,8 +13,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderState
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,11 +71,23 @@ fun Slider(
         interactionSource = interactionSource,
         modifier = modifier,
         thumb = {
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val thumbScale by animateFloatAsState(
+                targetValue = if (isPressed) 1.24f else 1f,
+                animationSpec = com.nuvio.app.core.ui.glass.LiquidTokens.Motion.touchScaleSpring(),
+                label = "sliderThumbScale",
+            )
             Box(
                 Modifier
                     .size(20.dp)
-                    .background(thumbColor, CircleShape)
-                    .indication(interactionSource, ripple(bounded = false, radius = 20.dp)),
+                    .graphicsLayer {
+                        scaleX = thumbScale
+                        scaleY = thumbScale
+                    }
+                    .background(
+                        if (isPressed) com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentCyan else thumbColor,
+                        CircleShape,
+                    ),
             )
         },
         track = { sliderState ->

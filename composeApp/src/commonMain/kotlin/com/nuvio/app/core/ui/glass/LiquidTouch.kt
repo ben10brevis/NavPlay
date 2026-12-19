@@ -1,0 +1,239 @@
+package com.nuvio.app.core.ui.glass
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import kotlinx.coroutines.launch
+import kotlin.math.hypot
+
+/**
+ * Unified iOS 27 Liquid Glass touch modifier.
+ *
+ * Replaces Material ripple everywhere with:
+ * - Spring press scale (`0.94` -> overshoot `~1.04` on release -> `1.0`),
+ *   using `dampingRatio = 0.55f, stiffness = 380f`.
+ * - Subtle finger-following tilt and micro-translation toward the touch point.
+ * - Radial accent bloom originating at the exact touch point + soft outer glow.
+ * - Expanding cyan-to-violet wave that fades out over 450 ms.
+ * - Light haptic feedback on press.
+ * - Accessibility: `Role.Button`, optional 48dp minimum target, optional contentDescription.
+ * - Respects reduced-motion settings (`!appearance.animationsEnabled`): opacity change only.
+ */
+fun Modifier.liquidTouch(
+    enabled: Boolean = true,
+    accent: Color = LiquidTokens.Colors.AccentCyan,
+    secondaryAccent: Color = LiquidTokens.Colors.AccentViolet,
+    role: Role = Role.Button,
+    contentDescription: String? = null,
+    enforceMinTouchTarget: Boolean = false,
+    onClickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+    maxTiltDegrees: Float = 3.5f,
+    maxShiftPx: Float = 6f,
+    onClick: () -> Unit,
+): Modifier = composed {
+    val appearance = LocalAppearanceSettings.current
+    val animationsEnabled = appearance.animationsEnabled
+    val hapticsEnabled = appearance.hapticFeedbackEnabled
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    var touchPoint by remember { mutableStateOf(Offset.Zero) }
+    var componentCenter by remember { mutableStateOf(Offset.Zero) }
+    var hasTouchPoint by remember { mutableStateOf(false) }
+
+    val waveProgress = remember { Animatable(1f) }
+    val scaleTarget = if (isPressed && enabled) LiquidTokens.Motion.TouchPressScale else 1f
+    val pressScale by animateFloatAsState(
+        targetValue = scaleTarget,
+        animationSpec = if (animationsEnabled) LiquidTokens.Motion.touchScaleSpring() else tween(0),
+        label = "liquidTouchScale",
+    )
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (!animationsEnabled && isPressed && enabled) 0.72f else 1f,
+        animationSpec = tween(durationMillis = if (animationsEnabled) 0 else 100),
+        label = "liquidTouchAlpha",
+    )
+    val glowAlpha by animateFloatAsState(
+        targetValue = if (isPressed && enabled && animationsEnabled) 1f else 0f,
+        animationSpec = if (animationsEnabled) LiquidTokens.Motion.touchScaleSpring() else tween(0),
+        label = "liquidTouchGlow",
+    )
+
+    val semanticsModifier = if (contentDescription != null) {
+        Modifier.semantics { this.contentDescription = contentDescription }
+    } else {
+        Modifier
+    }
+
+    val minTargetModifier = if (enforceMinTouchTarget) {
+        Modifier.defaultMinSize(
+            minWidth = LiquidTokens.Motion.MinTouchTarget,
+            minHeight = LiquidTokens.Motion.MinTouchTarget,
+        )
+    } else {
+        Modifier
+    }
+
+    val clickModifier = if (onLongClick != null) {
+        Modifier.combinedClickable(
+            interactionSource = interactionSource,
+            indication = null,
+            enabled = enabled,
+            role = role,
+            onClickLabel = onClickLabel,
+            onLongClickLabel = onLongClickLabel,
+            onLongClick = {
+                if (hapticsEnabled) {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+                onLongClick()
+            },
+            onClick = {
+                if (hapticsEnabled) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            },
+        )
+    } else {
+        Modifier.clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            enabled = enabled,
+            role = role,
+            onClickLabel = onClickLabel,
+            onClick = {
+                if (hapticsEnabled) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            },
+        )
+    }
+
+    this
+        .then(minTargetModifier)
+        .then(semanticsModifier)
+        .pointerInput(enabled, animationsEnabled) {
+            if (!enabled) return@pointerInput
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull() ?: continue
+                    componentCenter = Offset(size.width * 0.5f, size.height * 0.5f)
+                    if (change.pressed) {
+                        val isNewDown = !hasTouchPoint || change.pressed != change.previousPressed
+                        touchPoint = change.position
+                        hasTouchPoint = true
+                        if (isNewDown && animationsEnabled) {
+                            scope.launch {
+                                waveProgress.snapTo(0f)
+                                waveProgress.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = tween(LiquidTokens.Motion.TouchWaveDurationMs),
+                                )
+                            }
+                        }
+                    } else {
+                        hasTouchPoint = false
+                    }
+                }
+            }
+        }
+        .graphicsLayer {
+            alpha = pressAlpha
+            if (animationsEnabled) {
+                scaleX = pressScale
+                scaleY = pressScale
+                if (isPressed && hasTouchPoint && componentCenter.x > 0f && componentCenter.y > 0f) {
+                    val nx = ((touchPoint.x - componentCenter.x) / componentCenter.x).coerceIn(-1f, 1f)
+                    val ny = ((touchPoint.y - componentCenter.y) / componentCenter.y).coerceIn(-1f, 1f)
+                    translationX = nx * maxShiftPx
+                    translationY = ny * maxShiftPx
+                    rotationY = nx * maxTiltDegrees
+                    rotationX = -ny * maxTiltDegrees
+                    cameraDistance = 12f * density
+                } else {
+                    translationX = 0f
+                    translationY = 0f
+                    rotationX = 0f
+                    rotationY = 0f
+                }
+            }
+        }
+        .drawWithContent {
+            drawContent()
+            if (!animationsEnabled || !enabled) return@drawWithContent
+            val center = if (hasTouchPoint) touchPoint else Offset(size.width * 0.5f, size.height * 0.5f)
+            val maxDim = hypot(size.width, size.height).coerceAtLeast(1f)
+
+            // 1. Soft radial accent glow blooming from touch point + subtle outer glow wash
+            if (glowAlpha > 0.01f) {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.24f * glowAlpha),
+                            accent.copy(alpha = 0.22f * glowAlpha),
+                            secondaryAccent.copy(alpha = 0.10f * glowAlpha),
+                            Color.Transparent,
+                        ),
+                        center = center,
+                        radius = maxDim * 0.75f,
+                    ),
+                )
+            }
+
+            // 2. Expanding cyan-to-violet wave that fades out over 450ms
+            val wp = waveProgress.value
+            if (wp < 0.995f) {
+                val waveRadius = (maxDim * 0.12f + maxDim * 0.95f * wp).coerceAtLeast(1f)
+                val waveFade = (1f - wp) * (1f - wp)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            accent.copy(alpha = 0.36f * waveFade),
+                            secondaryAccent.copy(alpha = 0.28f * waveFade),
+                            Color.Transparent,
+                        ),
+                        center = center,
+                        radius = waveRadius,
+                    ),
+                    radius = waveRadius,
+                    center = center,
+                )
+            }
+        }
+        .then(clickModifier)
+}
