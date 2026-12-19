@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -2215,7 +2216,7 @@ internal fun MainAppContent(
                                 },
                             ),
                             PosterZoomOverlayAction(
-                                icon = androidx.compose.material.icons.Icons.Rounded.Download,
+                                icon = Icons.Rounded.Download,
                                 label = "Download",
                                 onSelected = {
                                     onDownload(
