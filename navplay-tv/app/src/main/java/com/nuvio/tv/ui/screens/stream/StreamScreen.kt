@@ -94,6 +94,8 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.nuvio.tv.core.streams.StreamBadgePlacement
 import com.nuvio.tv.core.streams.StreamBadgeSettings
+import com.nuvio.tv.core.streams.StreamQuickFilter
+import com.nuvio.tv.core.streams.StreamSortMode
 import com.nuvio.tv.data.local.PlayerPreference
 import com.nuvio.tv.domain.model.Stream
 import com.nuvio.tv.ui.components.SourceChipItem
@@ -106,6 +108,7 @@ import com.nuvio.tv.ui.screens.player.LoadingOverlay
 import com.nuvio.tv.ui.screens.player.AddonFilterChips
 import com.nuvio.tv.ui.screens.player.focusChip
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.theme.liquidGlassCardSurface
 import com.nuvio.tv.ui.navigation.sourceSelectionRestoreTarget
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -502,11 +505,15 @@ fun StreamScreen(
                     availableAddons = uiState.availableAddons,
                     sourceChips = uiState.sourceChips,
                     selectedAddonFilter = uiState.selectedAddonFilter,
+                    sortMode = uiState.sortMode,
+                    quickFilter = uiState.quickFilter,
                     showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
                     showAddonLogo = streamBadgeSettings.showAddonLogo,
                     badgePlacement = streamBadgeSettings.badgePlacement,
                     hasBadgeRules = streamBadgeSettings.rules.hasImport,
                     onAddonFilterSelected = { viewModel.onEvent(StreamScreenEvent.OnAddonFilterSelected(it)) },
+                    onSortModeSelected = { viewModel.onEvent(StreamScreenEvent.OnSortModeSelected(it)) },
+                    onQuickFilterSelected = { viewModel.onEvent(StreamScreenEvent.OnQuickFilterSelected(it)) },
                     onRefresh = { viewModel.onEvent(StreamScreenEvent.OnRefresh) },
                     sharedStream = sharedStream,
                     partySource = partySource,
@@ -812,11 +819,15 @@ private fun RightStreamSection(
     availableAddons: List<String>,
     sourceChips: List<SourceChipItem>,
     selectedAddonFilter: String?,
+    sortMode: StreamSortMode,
+    quickFilter: StreamQuickFilter,
     showFileSizeBadges: Boolean,
     showAddonLogo: Boolean,
     badgePlacement: StreamBadgePlacement,
     hasBadgeRules: Boolean = false,
     onAddonFilterSelected: (String?) -> Unit,
+    onSortModeSelected: (StreamSortMode) -> Unit,
+    onQuickFilterSelected: (StreamQuickFilter) -> Unit,
     onRefresh: () -> Unit,
     sharedStream: SharedStream?,
     partySource: PartySource?,
@@ -998,6 +1009,20 @@ private fun RightStreamSection(
                             debugTag = "StreamScreen"
                         )
                     }
+                }
+
+                // Sort & quick filter chips
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !isLoading && (streams.isNotEmpty() || quickFilter != StreamQuickFilter.ALL),
+                    enter = fadeIn(animationSpec = tween(240)),
+                    exit = fadeOut(animationSpec = tween(240))
+                ) {
+                    StreamSortAndFilterBar(
+                        sortMode = sortMode,
+                        quickFilter = quickFilter,
+                        onSortModeSelected = onSortModeSelected,
+                        onQuickFilterSelected = onQuickFilterSelected
+                    )
                 }
 
                 // Streams / loading / error / empty
@@ -1450,10 +1475,22 @@ private fun StreamCard(
         }
     }
 
+    val glassAccent = NuvioTheme.colors.Secondary
+    val glassSecondary = NuvioTheme.palette.secondaryVariant
+    val glassBase = NuvioTheme.colors.BackgroundCard
+
     Card(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
+            .liquidGlassCardSurface(
+                focused = isFocused,
+                cornerRadius = NuvioTheme.radii.md,
+                accent = glassAccent,
+                secondaryAccent = glassSecondary,
+                baseTint = glassBase,
+                surfaceAlpha = if (isFocused) 0.92f else 0.78f
+            )
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
                 isFocused = it.isFocused
@@ -1465,22 +1502,12 @@ private fun StreamCard(
                 } else false
             } else Modifier),
         colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundElevated,
-            focusedContainerColor = NuvioTheme.colors.BackgroundElevated
+            containerColor = Color.Transparent,
+            focusedContainerColor = Color.Transparent
         ),
         shape = CardDefaults.shape(shape = cardShape),
-        border = if (hasGradientFocusRing) {
-            CardDefaults.border(
-                border = outlineBorder(outlined, cardShape),
-                focusedBorder = Border(
-                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
-                    shape = cardShape
-                )
-            )
-        } else {
-            CardDefaults.border(border = outlineBorder(outlined, cardShape))
-        },
-        scale = CardDefaults.scale(focusedScale = 1f)
+        border = CardDefaults.border(border = outlineBorder(outlined, cardShape)),
+        scale = CardDefaults.scale(focusedScale = 1.015f)
     ) {
         Row(
             modifier = Modifier
@@ -1704,5 +1731,104 @@ internal fun PlayerChoiceDialog(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun StreamSortAndFilterBar(
+    sortMode: StreamSortMode,
+    quickFilter: StreamQuickFilter,
+    onSortModeSelected: (StreamSortMode) -> Unit,
+    onQuickFilterSelected: (StreamQuickFilter) -> Unit
+) {
+    val sortEntries = StreamSortMode.entries
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = NuvioTheme.spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
+        contentPadding = PaddingValues(horizontal = 2.dp)
+    ) {
+        item(key = "sort_cycle") {
+            StreamLiquidChip(
+                text = "Sort: ${sortMode.label}",
+                selected = true,
+                onClick = {
+                    val next = sortEntries[(sortMode.ordinal + 1) % sortEntries.size]
+                    onSortModeSelected(next)
+                }
+            )
+        }
+        items(
+            items = StreamQuickFilter.entries,
+            key = { "qf_${it.name}" }
+        ) { filter ->
+            StreamLiquidChip(
+                text = filter.label,
+                selected = quickFilter == filter,
+                onClick = {
+                    val target = if (quickFilter == filter && filter != StreamQuickFilter.ALL) {
+                        StreamQuickFilter.ALL
+                    } else {
+                        filter
+                    }
+                    onQuickFilterSelected(target)
+                }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun StreamLiquidChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(50)
+    val accent = NuvioTheme.colors.Secondary
+    val secondary = NuvioTheme.palette.secondaryVariant
+    val bgBase = if (selected) accent.copy(alpha = 0.22f) else NuvioTheme.colors.BackgroundCard
+
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .liquidGlassCardSurface(
+                focused = focused,
+                cornerRadius = 24.dp,
+                accent = accent,
+                secondaryAccent = secondary,
+                baseTint = bgBase,
+                surfaceAlpha = if (focused) 0.95f else if (selected) 0.85f else 0.70f
+            )
+            .onFocusChanged { focused = it.isFocused },
+        colors = CardDefaults.colors(
+            containerColor = Color.Transparent,
+            focusedContainerColor = Color.Transparent
+        ),
+        shape = CardDefaults.shape(shape = shape),
+        border = CardDefaults.border(
+            border = Border(
+                border = BorderStroke(
+                    width = if (selected) 1.dp else 0.dp,
+                    color = if (selected) accent.copy(alpha = 0.7f) else Color.Transparent
+                ),
+                shape = shape
+            )
+        ),
+        scale = CardDefaults.scale(focusedScale = 1.04f)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Medium
+            ),
+            color = if (focused || selected) NuvioTheme.colors.TextPrimary else NuvioTheme.extendedColors.textSecondary,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            maxLines = 1
+        )
     }
 }

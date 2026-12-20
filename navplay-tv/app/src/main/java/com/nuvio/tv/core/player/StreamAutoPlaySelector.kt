@@ -1,6 +1,9 @@
 package com.nuvio.tv.core.player
 
 import com.nuvio.tv.core.build.AppFeaturePolicy
+import com.nuvio.tv.core.streams.StreamQuickFilter
+import com.nuvio.tv.core.streams.StreamSortMode
+import com.nuvio.tv.core.streams.StreamSourceSorter
 import com.nuvio.tv.core.usenet.BuiltInUsenetService
 import com.nuvio.tv.data.local.StreamAutoPlayMode
 import com.nuvio.tv.data.local.StreamAutoPlaySource
@@ -162,7 +165,14 @@ object StreamAutoPlaySelector {
 
         return when (mode) {
             StreamAutoPlayMode.MANUAL -> null
-            StreamAutoPlayMode.FIRST_STREAM -> candidateStreams.firstOrNull { isPlayable(it) }
+            StreamAutoPlayMode.FIRST_STREAM -> {
+                val playable = candidateStreams.filter { isPlayable(it) }
+                StreamSourceSorter.sortAndFilter(
+                    streams = playable,
+                    sortMode = StreamSortMode.SMART,
+                    quickFilter = StreamQuickFilter.ALL
+                ).firstOrNull()
+            }
             StreamAutoPlayMode.REGEX_MATCH -> {
                 val pattern = regexPattern.trim()
 
@@ -210,7 +220,11 @@ object StreamAutoPlaySelector {
                 }
 
                 if (matchingStreams.isEmpty()) return null
-                matchingStreams.firstOrNull { isPlayable(it) }
+                StreamSourceSorter.sortAndFilter(
+                    streams = matchingStreams,
+                    sortMode = StreamSortMode.SMART,
+                    quickFilter = StreamQuickFilter.ALL
+                ).firstOrNull { isPlayable(it) }
             }
 
         }

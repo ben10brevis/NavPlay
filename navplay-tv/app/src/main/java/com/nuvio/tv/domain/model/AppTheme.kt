@@ -8,6 +8,7 @@ enum class AppTheme(val displayName: String) {
     ARCTIC_BLUE("Arctic Blue"),
     GRAPHITE("Graphite"),
     CRIMSON("Crimson"),
+    LIQUID_GLASS("Liquid Glass"),
     OCEAN("Ocean"),
     VIOLET("Violet"),
     EMERALD("Emerald"),

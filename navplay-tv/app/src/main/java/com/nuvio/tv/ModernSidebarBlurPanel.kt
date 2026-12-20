@@ -109,19 +109,32 @@ internal fun ModernSidebarBlurPanel(
     val borderBase = colors.Border
     val isAmoledBlack = bgElevated == Color.Black
     val panelBackgroundBrush = remember(blurEnabled, isAmoledBlack, bgElevated, bgCard) {
-        val baseColor = if (isAmoledBlack) Color.Black else Color(0xFF161618)
+        val topColor = if (isAmoledBlack) Color.Black else bgElevated
+        val bottomColor = if (isAmoledBlack) Color.Black else bgCard
         val alpha = when {
-            blurEnabled -> 0.65f
+            blurEnabled -> 0.72f
             isAmoledBlack -> 1f
-            else -> 0.97f
+            else -> 0.94f
         }
-        Brush.verticalGradient(listOf(
-            baseColor.copy(alpha = alpha),
-            baseColor.copy(alpha = alpha)
-        ))
+        Brush.verticalGradient(
+            listOf(
+                topColor.copy(alpha = alpha),
+                bottomColor.copy(alpha = alpha)
+            )
+        )
     }
-    val panelBorderColor = remember(isAmoledBlack, blurEnabled, borderBase) {
-        if (!blurEnabled && isAmoledBlack) borderBase.copy(alpha = 0.9f) else Color.Transparent
+    val panelBorderBrush = remember(isAmoledBlack, blurEnabled, colors.Secondary, borderBase) {
+        if (isAmoledBlack && !blurEnabled) {
+            Brush.verticalGradient(listOf(borderBase.copy(alpha = 0.9f), borderBase.copy(alpha = 0.9f)))
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.24f),
+                    colors.Secondary.copy(alpha = 0.16f),
+                    Color.White.copy(alpha = 0.06f)
+                )
+            )
+        }
     }
 
     Column(
@@ -138,13 +151,7 @@ internal fun ModernSidebarBlurPanel(
             .clip(panelShape)
             .then(expandedPanelBlurModifier)
             .background(brush = panelBackgroundBrush, shape = panelShape)
-            .then(
-                if (panelBorderColor != Color.Transparent) {
-                    Modifier.border(width = NuvioStrokes.tokens.hairline, color = panelBorderColor, shape = panelShape)
-                } else {
-                    Modifier
-                }
-            )
+            .border(width = 1.dp, brush = panelBorderBrush, shape = panelShape)
             .padding(horizontal = NuvioTheme.spacing.md, vertical = NuvioTheme.spacing.lg - NuvioTheme.spacing.xxs)
     ) {
         if (showProfileSelector && activeProfileName.isNotEmpty()) {

@@ -35,6 +35,36 @@ object ThemeColors {
         backgroundCard = Color(0xFF241A1A)
     )
 
+    val LiquidGlass = ThemeColorPalette(
+        secondary = Color(0xFF00C2FF),
+        secondaryVariant = Color(0xFF7A3CFF),
+        onSecondary = Color(0xFF04101A),
+        onSecondaryVariant = NuvioPrimitives.white,
+        accentGradient = listOf(
+            Color(0xFF00C2FF),
+            Color(0xFF2979FF),
+            Color(0xFF7A3CFF)
+        ),
+        focusRing = Color(0xFF00C2FF),
+        focusRingGradient = listOf(
+            Color(0xE0FFFFFF),
+            Color(0xFF00C2FF),
+            Color(0xFF7A3CFF)
+        ),
+        focusBackground = Color(0xFF122338),
+        background = Color(0xFF08090D),
+        backgroundElevated = Color(0xFF10131C),
+        backgroundCard = Color(0xFF171920),
+        surface = Color(0xFF131621),
+        surfaceVariant = Color(0xFF1D2233),
+        panel = Color(0xFF0D1018),
+        overlay = Color(0xD905070C),
+        field = Color(0xFF141824),
+        menu = Color(0xFF121622),
+        modal = Color(0xFF10131C),
+        playerOverlay = Color(0xCC06080E)
+    )
+
     val Ocean = ThemeColorPalette(
         secondary = NuvioPrimitives.blue500,
         secondaryVariant = NuvioPrimitives.blue700,
@@ -103,6 +133,7 @@ object ThemeColors {
             AppTheme.ARCTIC_BLUE -> SupporterThemeColors.ArcticBlue
             AppTheme.GRAPHITE -> SupporterThemeColors.Graphite
             AppTheme.CRIMSON -> Crimson
+            AppTheme.LIQUID_GLASS -> LiquidGlass
             AppTheme.OCEAN -> Ocean
             AppTheme.VIOLET -> Violet
             AppTheme.EMERALD -> Emerald

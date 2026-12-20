@@ -41,7 +41,7 @@ class ExternalRepoParser @Inject constructor(
 ) {
     private val httpClient = OkHttpClient.Builder()
         .dns(IPv4FirstDns())
-        .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+        .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
@@ -83,17 +83,20 @@ class ExternalRepoParser @Inject constructor(
             }
         }
 
-        // Try as direct plugins array (has "internalName" or "tvTypes")
+        // Try as direct plugins array (has "internalName" or "tvTypes" or "url")
         if (trimmed.startsWith("[")) {
             try {
                 val plugins = pluginListAdapter.fromJson(trimmed)
-                if (!plugins.isNullOrEmpty() && plugins.first().internalName.isNotBlank()) {
-                    Log.d(TAG, "Parsed as direct plugins list: ${plugins.size} plugins")
+                if (!plugins.isNullOrEmpty() &&
+                    (plugins.first().internalName.isNotBlank() || plugins.first().url.isNotBlank())
+                ) {
+                    val resolvedPlugins = resolveEntryUrls(url, plugins)
+                    Log.d(TAG, "Parsed as direct plugins list: ${resolvedPlugins.size} plugins")
                     val repoName = inferRepoName(url)
                     return@withContext ExternalRepoParseResult(
                         name = repoName,
                         description = null,
-                        plugins = plugins
+                        plugins = resolvedPlugins
                     )
                 }
             } catch (e: Exception) {
@@ -107,10 +110,23 @@ class ExternalRepoParser @Inject constructor(
     private suspend fun fetchPluginList(url: String): List<ExternalPluginEntry>? = withContext(Dispatchers.IO) {
         val body = fetchBody(url) ?: return@withContext null
         try {
-            pluginListAdapter.fromJson(body.trim())
+            pluginListAdapter.fromJson(body.trim())?.let { resolveEntryUrls(url, it) }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to parse plugin list from $url: ${e.message}")
             null
+        }
+    }
+
+    private fun resolveEntryUrls(baseUrl: String, entries: List<ExternalPluginEntry>): List<ExternalPluginEntry> {
+        return entries.map { entry ->
+            val resolvedUrl = if (entry.url.isNotBlank()) resolveUrl(baseUrl, entry.url) else entry.url
+            val resolvedIcon = entry.iconUrl?.takeIf { it.isNotBlank() }?.let { resolveUrl(baseUrl, it) }
+            val resolvedInternalName = entry.internalName.ifBlank { entry.name }
+            entry.copy(
+                internalName = resolvedInternalName,
+                url = resolvedUrl,
+                iconUrl = resolvedIcon
+            )
         }
     }
 
@@ -135,11 +151,18 @@ class ExternalRepoParser @Inject constructor(
     }
 
     private fun resolveUrl(baseUrl: String, relativeUrl: String): String {
-        if (relativeUrl.startsWith("http://") || relativeUrl.startsWith("https://")) {
-            return relativeUrl
+        val trimmed = relativeUrl.trim()
+        if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+            return trimmed
         }
-        val base = baseUrl.substringBeforeLast("/")
-        return "$base/$relativeUrl"
+        val cleanBase = baseUrl.substringBefore("#").substringBefore("?")
+        if (trimmed.startsWith("/")) {
+            val scheme = cleanBase.substringBefore("://")
+            val host = cleanBase.substringAfter("://").substringBefore("/")
+            return "$scheme://$host$trimmed"
+        }
+        val base = cleanBase.substringBeforeLast("/")
+        return "$base/${trimmed.removePrefix("./").trimStart('/')}"
     }
 
     private fun inferRepoName(url: String): String {

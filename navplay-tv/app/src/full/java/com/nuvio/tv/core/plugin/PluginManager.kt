@@ -84,7 +84,7 @@ class PluginManager @Inject constructor(
     
     private val httpClient = OkHttpClient.Builder()
         .dns(com.nuvio.tv.core.network.IPv4FirstDns())
-        .connectTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
@@ -475,7 +475,7 @@ class PluginManager @Inject constructor(
 
         // Remove all scrapers from this repo
         scraperList.filter { it.repositoryId == repoId }.forEach { scraper ->
-            if (scraper.type == RepositoryType.EXTERNAL_DEX || repo?.type == RepositoryType.EXTERNAL_DEX) {
+            if (scraper.type == RepositoryType.EXTERNAL_DEX) {
                 externalExtensionLoader.deleteExtension(scraper.id)
             } else {
                 dataStore.deleteScraperCode(scraper.id)
@@ -1188,8 +1188,21 @@ class PluginManager @Inject constructor(
         dataStore.saveScrapers(existingScrapers)
     }
 
+    private fun fetchUrlText(url: String): String? {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", pluginUserAgent)
+            .build()
+        return httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@use null
+            val body = response.body ?: return@use null
+            if (body.contentLength() > MAX_RESPONSE_SIZE) return@use null
+            body.string()
+        }
+    }
+
     /**
-     * Download .cs3 DEX extensions in parallel and register them as scrapers.
+     * Download .cs3 DEX extensions (and .js/.mjs plugins in external/CncVerse repos) in parallel and register them as scrapers.
      * Uses a semaphore to limit concurrent downloads and avoid overwhelming
      * the network. Scrapers are saved incrementally in batches.
      */
@@ -1206,14 +1219,10 @@ class PluginManager @Inject constructor(
             async {
                 downloadSemaphore.withPermit {
                     try {
-                        val scraperId = "$repoId:${plugin.internalName}"
-
-                        val file = externalExtensionLoader.downloadExtension(scraperId, plugin.url)
-                        if (file == null) {
-                            Log.e(TAG, "Failed to download extension: ${plugin.name}")
-                            return@withPermit
-                        }
-                        externalExtensionLoader.evictCache(scraperId)
+                        val effectiveKey = plugin.internalName.ifBlank { plugin.name }.trim()
+                        val scraperId = "$repoId:$effectiveKey"
+                        val cleanUrlPath = plugin.url.substringBefore("?").substringBefore("#").lowercase()
+                        val isJsPlugin = cleanUrlPath.endsWith(".js") || cleanUrlPath.endsWith(".mjs")
 
                         val supportedTypes = plugin.tvTypes
                             ?.mapNotNull { tvTypeFromString(it) }
@@ -1221,6 +1230,27 @@ class PluginManager @Inject constructor(
                             ?.distinct()
                             ?.ifEmpty { listOf("movie", "tv") }
                             ?: listOf("movie", "tv")
+
+                        val resolvedType: RepositoryType
+                        if (isJsPlugin) {
+                            val code = fetchUrlText(plugin.url)
+                            if (code.isNullOrBlank()) {
+                                Log.e(TAG, "Failed to download JS plugin from CncVerse/external repo: ${plugin.name}")
+                                return@withPermit
+                            }
+                            dataStore.saveScraperCode(scraperId, code)
+                            resolvedType = RepositoryType.NUVIO_JS
+                            Log.d(TAG, "Downloaded JS plugin from external repo: ${plugin.name} (${code.length} chars)")
+                        } else {
+                            val file = externalExtensionLoader.downloadExtension(scraperId, plugin.url)
+                            if (file == null) {
+                                Log.e(TAG, "Failed to download extension: ${plugin.name}")
+                                return@withPermit
+                            }
+                            externalExtensionLoader.evictCache(scraperId)
+                            resolvedType = RepositoryType.EXTERNAL_DEX
+                            Log.d(TAG, "Downloaded DEX extension: ${plugin.name} (${file.length()} bytes)")
+                        }
 
                         val scraper = ScraperInfo(
                             id = scraperId,
@@ -1235,11 +1265,10 @@ class PluginManager @Inject constructor(
                             logo = plugin.iconUrl,
                             contentLanguage = emptyList(),
                             formats = null,
-                            type = RepositoryType.EXTERNAL_DEX
+                            type = resolvedType
                         )
 
                         newScrapers.add(scraper)
-                        Log.d(TAG, "Downloaded DEX extension: ${plugin.name} (${file.length()} bytes)")
                     } catch (e: Exception) {
                         Log.e(TAG, "Error downloading extension ${plugin.name}: ${e.message}", e)
                     }
