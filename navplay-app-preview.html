@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NavPlay — Real App UI × Liquid Glass Preview</title>
+  <style>
+    :root {
+      --bg: #070910;
+      --surface: #0f1422;
+      --card: rgba(20, 26, 42, 0.72);
+      --text: #f5f5f7;
+      --text-muted: #98a2b3;
+      --accent: #3291ff;
+      --accent-2: #a78bfa;
+      --cyan: #38bdf8;
+      --well: rgba(255, 255, 255, 0.07);
+      --border: rgba(255, 255, 255, 0.14);
+    }
+
+    html[data-theme="light"] {
+      --bg: #e7ebf2;
+      --surface: #f4f6fa;
+      --card: rgba(255, 255, 255, 0.78);
+      --text: #18191d;
+      --text-muted: #646b78;
+      --accent: #3291ff;
+      --accent-2: #7c3aed;
+      --cyan: #0284c7;
+      --well: rgba(0, 0, 0, 0.06);
+      --border: rgba(0, 0, 0, 0.1);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+      background: #03050a;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      gap: 14px;
+    }
+
+    /* Top Preview Bar (outside phone frame) */
+    .preview-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      max-width: 430px;
+      flex-wrap: wrap;
+      color: #e2e8f0;
+      font-size: 13px;
+    }
+
+    .preview-toolbar.wide { max-width: 980px; }
+
+    .toolbar-pills {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill-btn {
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .pill-btn.active, .pill-btn:hover {
+      background: rgba(50,145,255,0.28);
+      border-color: #3291ff;
+    }
+
+    /* Real App Device Frame */
+    .device-frame {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      height: 840px;
+      max-height: calc(100vh - 84px);
+      border-radius: 44px;
+      background: var(--bg);
+      border: 3px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255,255,255,0.06);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: max-width 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.35s ease;
+    }
+
+    .device-frame.tablet {
+      max-width: 980px;
+      height: 760px;
+      border-radius: 30px;
+    }
+
+    /* Ambient Aurora inside App */
+    .app-aurora {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .app-aurora::before, .app-aurora::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(65px);
+      opacity: 0.48;
+    }
+    .app-aurora::before {
+      width: 340px; height: 340px; top: -80px; left: -60px;
+      background: radial-gradient(circle, #3291ff, transparent 70%);
+    }
+    .app-aurora::after {
+      width: 320px; height: 320px; bottom: 80px; right: -80px;
+      background: radial-gradient(circle, #a78bfa, transparent 70%);
+    }
+
+    /* Status Bar / Dynamic Island */
+    .status-bar {
+      position: relative;
+      z-index: 15;
+      height: 40px;
+      padding: 10px 24px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .dynamic-island {
+      width: 96px;
+      height: 24px;
+      border-radius: 999px;
+      background: #000;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    /* Scrollable App Viewport */
+    .app-scroll {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 8px 16px 104px;
+      scrollbar-width: none;
+    }
+    .app-scroll::-webkit-scrollbar { display: none; }
+
+    .screen { display: none; flex-direction: column; gap: 20px; animation: screenIn 0.28s ease; }
+    .screen.active { display: flex; }
+    @keyframes screenIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* WebGL2 Glass Host */
+    [data-glass-host] {
+      position: relative;
+      isolation: isolate;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    [data-glass-host] > canvas.gl-canvas {
+      position: absolute;
+      pointer-events: none;
+      z-index: 0;
+    }
+    [data-glass-host] > *:not(canvas.gl-canvas) {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Glass Buttons */
+    .lg-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 13.5px;
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      outline: none;
+      white-space: nowrap;
+    }
+    .lg-btn.sm { height: 32px; padding: 0 12px; font-size: 12.5px; }
+    .lg-btn.lg { height: 44px; padding: 0 20px; font-size: 14.5px; }
+    .lg-btn.icon-only { width: 38px; padding: 0; }
+    .lg-btn.icon-only.sm { width: 32px; }
+    .lg-btn.icon-only.lg { width: 50px; height: 50px; }
+    .lg-btn.icon-only.xl { width: 62px; height: 62px; }
+    .lg-btn.tinted { color: #fff; }
+    .lg-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .lg-btn.lg svg { width: 19px; height: 19px; }
+    .lg-btn.xl svg { width: 26px; height: 26px; }
+
+    .swap-char {
+      display: inline-block;
+      animation: glassSwapIn 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes glassSwapIn {
+      0% { opacity: 0; filter: blur(5px); transform: translateY(2px) scale(0.92); }
+      100% { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+    }
+
+    /* Home Top Header */
+    .home-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px;
+    }
+    .profile-chip {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+    }
+    .avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: linear-gradient(135deg, #3291ff, #a78bfa);
+      display: grid; place-items: center;
+      color: #fff; font-weight: 800; font-size: 13px;
+      box-shadow: 0 4px 14px rgba(50,145,255,0.4);
+    }
+
+    /* Hero Billboard */
+    .billboard {
+      position: relative;
+      border-radius: 26px;
+      overflow: hidden;
+      min-height: 290px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 20px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background:
+        linear-gradient(180deg, rgba(7,9,16,0.08) 0%, rgba(7,9,16,0.52) 48%, rgba(7,9,16,0.92) 100%),
+        radial-gradient(circle at 70% 25%, #f59e0b 0%, #dc2626 38%, #1d4ed8 76%, #090d16 100%);
+      color: #fff;
+      cursor: pointer;
+    }
+    .billboard-badges { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .badge {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+      padding: 3px 8px; border-radius: 999px;
+      background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.22);
+    }
+    .billboard h2 { margin: 0 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+    .billboard p { margin: 0 0 14px; font-size: 12.5px; color: rgba(255,255,255,0.8); line-height: 1.4; }
+    .billboard-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Shelves & Posters */
+    .shelf-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .shelf-head h3 { margin: 0; font-size: 15.5px; font-weight: 700; }
+    .shelf-head span { font-size: 12px; color: var(--accent); font-weight: 600; cursor: pointer; }
+
+    .h-scroll {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .h-scroll::-webkit-scrollbar { display: none; }
+
+    .continue-card {
+      flex: 0 0 210px;
+      border-radius: 18px;
+      overflow: hidden;
+      background: var(--card);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.22s ease;
+    }
+    .continue-card:active { transform: scale(0.97); }
+    .continue-thumb {
+      height: 114px;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      padding: 10px;
+    }
+    .play-mini {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: rgba(255,255,255,0.22); backdrop-filter: blur(10px);
+      display: grid; place-items: center; color: #fff;
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+    .progress-track {
+      height: 3px; background: rgba(255,255,255,0.18);
+    }
+    .progress-fill { height: 100%; background: var(--accent); }
+    .continue-info { padding: 10px 12px; }
+    .continue-info strong { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .continue-info span { font-size: 11.5px; color: var(--text-muted); }
+
+    .poster-card {
+      flex: 0 0 118px;
+      cursor: pointer;
+      transition: transform 0.22s ease;
+    }
+    .poster-card:active { transform: scale(0.96); }
+    .poster-art {
+      height: 172px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.16);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #fff;
+      font-weight: 700;
+      font-size: 11px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.28);
+    }
+    .poster-title {
+      margin-top: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Search & Grid */
+    .lg-search-box {
+      height: 44px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 14px;
+    }
+    .lg-search-box input {
+      flex: 1; border: none; background: transparent;
+      color: var(--text); font-family: inherit; font-size: 14px; outline: none;
+    }
+    .lg-search-box input::placeholder { color: var(--text-muted); }
+
+    .poster-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(106px, 1fr));
+      gap: 12px;
+    }
+    .poster-grid .poster-card { flex: unset; }
+
+    /* Tabs */
+    .lg-tabs {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--well);
+      border: 1px solid var(--border);
+      width: 100%;
+    }
+    .lg-tab {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .lg-tab[aria-selected="true"] { color: var(--text); }
+
+    /* Settings / Downloads / Live Cards */
+    .glass-card {
+      border-radius: 22px;
+      padding: 14px 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .setting-row strong { display: block; font-size: 13.5px; }
+    .setting-row span { font-size: 11.5px; color: var(--text-muted); }
+
+    .lg-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .lg-slider-wrap {
+      position: relative;
+      width: 100%;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    /* iOS-style Clear <-> Tinted Liquid Glass Strength Preview */
+    .lg-preview-stage {
+      position: relative;
+      height: 185px;
+      border-radius: 24px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background:
+        linear-gradient(180deg, rgba(14, 165, 233, 0.25) 0%, rgba(15, 23, 42, 0.1) 50%, rgba(15, 23, 42, 0.65) 100%),
+        radial-gradient(circle at 25% 25%, #38bdf8 0%, #3b82f6 32%, #1e293b 70%, #0f172a 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 14px;
+      gap: 10px;
+    }
+    .lg-preview-bars {
+      position: absolute;
+      inset: 0;
+      opacity: 0.35;
+      background: repeating-linear-gradient(
+        -24deg,
+        rgba(255,255,255,0.22) 0px,
+        rgba(255,255,255,0.22) 14px,
+        transparent 14px,
+        transparent 44px
+      );
+      pointer-events: none;
+    }
+    .lg-preview-controls {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .lg-clarity-pill {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+    }
+    .lg-slider-ticks {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .tick-dots {
+      display: flex;
+      justify-content: space-between;
+      padding: 0 10px;
+      margin-top: -4px;
+      pointer-events: none;
+    }
+    .tick-dots i {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      opacity: 0.55;
+    }
+    .clarity-caption {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      padding: 0 4px;
+    }
+
+    .live-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: #ef4444;
+      box-shadow: 0 0 10px #ef4444;
+      animation: pulseDot 1.4s infinite;
+    }
+    @keyframes pulseDot { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    /* Floating Bottom Navigation Bar */
+    .floating-nav-wrap {
+      position: absolute;
+      left: 0; right: 0; bottom: 14px;
+      z-index: 30;
+      display: flex;
+      justify-content: center;
+      padding: 0 12px;
+      pointer-events: none;
+    }
+    .floating-nav {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      padding: 5px;
+      border-radius: 999px;
+      width: 100%;
+      max-width: 520px;
+      background: rgba(14, 18, 30, 0.55);
+      border: 1px solid rgba(255,255,255,0.16);
+      backdrop-filter: blur(22px);
+      box-shadow: 0 16px 36px rgba(0,0,0,0.45);
+    }
+    html[data-theme="light"] .floating-nav {
+      background: rgba(255,255,255,0.72);
+      border-color: rgba(0,0,0,0.1);
+    }
+    .nav-item {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      height: 46px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: color 0.2s, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .nav-item[aria-selected="true"] { color: var(--text); transform: scale(1.05); }
+    .nav-item svg { width: 18px; height: 18px; }
+    .nav-item span { font-size: 10px; font-weight: 600; }
+
+    /* Fullscreen In-App Player Overlay */
+    .player-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 45;
+      background:
+        radial-gradient(circle at 30% 35%, rgba(56, 189, 248, 0.45), transparent 55%),
+        radial-gradient(circle at 75% 65%, rgba(167, 139, 250, 0.48), transparent 55%),
+        linear-gradient(170deg, #060913 0%, #121735 52%, #05070e 100%);
+      color: #fff;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 46px 18px 24px;
+      animation: screenIn 0.25s ease;
+    }
+    .player-overlay.open { display: flex; }
+
+    .menu-anchor { position: relative; display: inline-block; }
+    .lg-menu {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 0;
+      min-width: 160px;
+      padding: 5px;
+      border-radius: 18px;
+      background: rgba(16, 20, 32, 0.92);
+      backdrop-filter: blur(22px);
+      border: 1px solid rgba(255,255,255,0.18);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 60;
+    }
+    .lg-menu.open { display: flex; animation: screenIn 0.18s ease; }
+    .lg-menu-item {
+      border: none; background: transparent; color: #fff;
+      font-family: inherit; font-size: 12.5px; font-weight: 500;
+      padding: 8px 10px; border-radius: 12px; text-align: left; cursor: pointer;
+    }
+    .lg-menu-item.active { background: rgba(50,145,255,0.3); color: #60a5fa; font-weight: 700; }
+
+    /* Stream Bottom Sheet inside Device */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0,0,0,0.52);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+    }
+    .sheet-backdrop.open { display: flex; }
+    .sheet-panel {
+      width: 100%;
+      border-radius: 28px 28px 0 0;
+      padding: 18px 18px 26px;
+      background: rgba(16, 21, 34, 0.94);
+      border-top: 1px solid rgba(255,255,255,0.18);
+      color: #fff;
+      animation: slideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .stream-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 13px; border-radius: 15px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+      margin-bottom: 8px; cursor: pointer;
+    }
+    .stream-item:hover { border-color: #3291ff; }
+
+    /* Toast */
+    .app-toast {
+      position: absolute;
+      top: 50px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 70;
+      padding: 8px 15px;
+      border-radius: 999px;
+      background: rgba(15, 20, 34, 0.88);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.4);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- Preview Controls -->
+  <div class="preview-toolbar" id="previewToolbar">
+    <div style="font-weight:700;">NavPlay Real App Preview</div>
+    <div class="toolbar-pills">
+      <button class="pill-btn active" id="modePhoneBtn" onclick="setViewport('phone')">Mobile</button>
+      <button class="pill-btn" id="modeTabletBtn" onclick="setViewport('tablet')">Tablet</button>
+      <button class="pill-btn" onclick="switchTab('settings')">Glass Tuner</button>
+      <button class="pill-btn" id="themeBtn" onclick="toggleTheme()">Dark / Light</button>
+    </div>
+  </div>
+
+  <!-- Real App Device Shell -->
+  <div class="device-frame" id="deviceFrame">
+    <div class="app-aurora"></div>
+    <div class="app-toast" id="appToast"></div>
+
+    <!-- Status Bar -->
+    <div class="status-bar">
+      <span>22:07</span>
+      <div class="dynamic-island"></div>
+      <span>5G • 94%</span>
+    </div>
+
+    <!-- Scrollable App Content -->
+    <div class="app-scroll" id="appScroll">
+
+      <!-- SCREEN: HOME -->
+      <section class="screen active" id="screen-home">
+        <div class="home-header">
+          <div class="profile-chip" onclick="toast('Switched Profile: Bala (4K)')">
+            <div class="avatar">B</div>
+            <div>
+              <div style="font-size:14px;font-weight:700;">NavPlay</div>
+              <div style="font-size:11px;color:var(--text-muted);">Bala • Trakt Synced</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="lg-btn sm icon-only" data-glass-btn data-material="clear" onclick="toast('Casting Ready')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/></svg>
+            </button>
+            <button class="lg-btn sm icon-only" data-glass-btn data-material="clear" onclick="toast('2 New Episodes Available')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Hero Billboard -->
+        <div class="billboard" onclick="openDetails('Dune: Part Two', '2024 • Sci-Fi • 2h 46m')">
+          <div class="billboard-badges">
+            <span class="badge">4K DOLBY VISION</span>
+            <span class="badge">ATMOS</span>
+            <span class="badge">★ 8.6</span>
+          </div>
+          <h2>Dune: Part Two</h2>
+          <p>Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators.</p>
+          <div class="billboard-actions" onclick="event.stopPropagation()">
+            <button class="lg-btn tinted" data-glass-btn data-material="tinted" data-color="#3291ff" onclick="openPlayer('Dune: Part Two')">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              <span>Resume</span>
+            </button>
+            <button class="lg-btn" id="homeWatchBtn" data-glass-btn data-material="clear" data-droplet="apart" onclick="toggleWatchlist(this)">
+              <span id="homeWatchLabel">Watchlist</span>
+              <span data-glass-drop style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+              </span>
+            </button>
+            <button class="lg-btn icon-only" data-glass-btn data-material="clear" onclick="openStreams()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Continue Watching -->
+        <div>
+          <div class="shelf-head">
+            <h3>Continue Watching</h3>
+            <span onclick="switchTab('library')">See All</span>
+          </div>
+          <div class="h-scroll">
+            <div class="continue-card" onclick="openPlayer('Severance • S2:E5')">
+              <div class="continue-thumb" style="background:linear-gradient(135deg,#0f172a,#1d4ed8);">
+                <div class="play-mini"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:68%;"></div></div>
+              <div class="continue-info">
+                <strong>Severance</strong>
+                <span>S2:E5 • 18m left</span>
+              </div>
+            </div>
+            <div class="continue-card" onclick="openPlayer('Blade Runner 2049')">
+              <div class="continue-thumb" style="background:linear-gradient(135deg,#7c2d12,#db2777);">
+                <div class="play-mini"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:42%;"></div></div>
+              <div class="continue-info">
+                <strong>Blade Runner 2049</strong>
+                <span>4K HDR • 1h 32m left</span>
+              </div>
+            </div>
+            <div class="continue-card" onclick="openPlayer('Andor • S1:E10')">
+              <div class="continue-thumb" style="background:linear-gradient(135deg,#064e3b,#0284c7);">
+                <div class="play-mini"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:85%;"></div></div>
+              <div class="continue-info">
+                <strong>Andor</strong>
+                <span>S1:E10 • 7m left</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trending Movies -->
+        <div>
+          <div class="shelf-head">
+            <h3>Trending Movies</h3>
+            <span onclick="switchTab('search')">Explore</span>
+          </div>
+          <div class="h-scroll">
+            <div class="poster-card" onclick="openDetails('Interstellar', '2014 • Sci-Fi • 2h 49m')">
+              <div class="poster-art" style="background:linear-gradient(155deg,#1e3a8a,#090d16);"><span class="badge" style="align-self:flex-start;">4K IMAX</span><span>★ 8.7</span></div>
+              <div class="poster-title">Interstellar</div>
+            </div>
+            <div class="poster-card" onclick="openDetails('Spider-Verse', '2023 • Animation • 2h 20m')">
+              <div class="poster-art" style="background:linear-gradient(155deg,#be185d,#4338ca);"><span class="badge" style="align-self:flex-start;">DOLBY</span><span>★ 8.6</span></div>
+              <div class="poster-title">Spider-Verse</div>
+            </div>
+            <div class="poster-card" onclick="openDetails('Oppenheimer', '2023 • Drama • 3h 00m')">
+              <div class="poster-art" style="background:linear-gradient(155deg,#b45309,#1c1917);"><span class="badge" style="align-self:flex-start;">4K HDR</span><span>★ 8.4</span></div>
+              <div class="poster-title">Oppenheimer</div>
+            </div>
+            <div class="poster-card" onclick="openDetails('Arrival', '2016 • Sci-Fi • 1h 56m')">
+              <div class="poster-art" style="background:linear-gradient(155deg,#0f766e,#1e293b);"><span class="badge" style="align-self:flex-start;">ATMOS</span><span>★ 7.9</span></div>
+              <div class="poster-title">Arrival</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: SEARCH -->
+      <section class="screen" id="screen-search">
+        <div class="lg-search-box" data-glass-btn data-material="clear" data-pull="false">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="text" placeholder="Search movies, series, addons…" oninput="toast('Searching: ' + this.value)" />
+        </div>
+
+        <div class="lg-tabs" data-glass-tabs>
+          <button class="lg-tab" data-tab="all" aria-selected="true">All</button>
+          <button class="lg-tab" data-tab="movies">Movies</button>
+          <button class="lg-tab" data-tab="series">Series</button>
+          <button class="lg-tab" data-tab="anime">Anime</button>
+        </div>
+
+        <div class="poster-grid">
+          <div class="poster-card" onclick="openDetails('Dune: Part Two', '2024 • Sci-Fi')">
+            <div class="poster-art" style="background:linear-gradient(155deg,#d97706,#1e1b4b);"><span class="badge" style="align-self:flex-start;">4K DV</span><span>Dune 2</span></div>
+          </div>
+          <div class="poster-card" onclick="openDetails('The Batman', '2022 • Action')">
+            <div class="poster-art" style="background:linear-gradient(155deg,#991b1b,#09090b);"><span class="badge" style="align-self:flex-start;">HDR10</span><span>Batman</span></div>
+          </div>
+          <div class="poster-card" onclick="openDetails('Arcane', '2024 • Animation')">
+            <div class="poster-art" style="background:linear-gradient(155deg,#0284c7,#701a75);"><span class="badge" style="align-self:flex-start;">SERIES</span><span>Arcane</span></div>
+          </div>
+          <div class="poster-card" onclick="openDetails('Dark', '2020 • Mystery')">
+            <div class="poster-art" style="background:linear-gradient(155deg,#334155,#020617);"><span class="badge" style="align-self:flex-start;">4K</span><span>Dark</span></div>
+          </div>
+          <div class="poster-card" onclick="openDetails('Shogun', '2024 • Drama')">
+            <div class="poster-art" style="background:linear-gradient(155deg,#78350f,#111827);"><span class="badge" style="align-self:flex-start;">ATMOS</span><span>Shogun</span></div>
+          </div>
+          <div class="poster-card" onclick="openDetails('Inception', '2010 • Sci-Fi')">
+            <div class="poster-art" style="background:linear-gradient(155deg,#1d4ed8,#0f172a);"><span class="badge" style="align-self:flex-start;">4K</span><span>Inception</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: DOWNLOADS -->
+      <section class="screen" id="screen-downloads">
+        <div class="shelf-head"><h3>Downloads</h3><span>14.2 GB Free</span></div>
+        <div class="glass-card">
+          <div class="setting-row">
+            <div>
+              <strong>Dune: Part Two (4K HDR10+)</strong>
+              <span>68% • 12.4 GB / 18.2 GB • 42 MB/s</span>
+            </div>
+            <button class="lg-btn sm icon-only" data-glass-btn data-material="clear" onclick="toast('Paused Download')">⏸</button>
+          </div>
+          <div class="progress-track" style="border-radius:99px;"><div class="progress-fill" style="width:68%;"></div></div>
+        </div>
+        <div class="glass-card">
+          <div class="setting-row">
+            <div>
+              <strong>Severance • S2:E5 (1080p)</strong>
+              <span>Completed • 1.8 GB • Offline Ready</span>
+            </div>
+            <button class="lg-btn sm tinted" data-glass-btn data-material="tinted" data-color="#3291ff" onclick="openPlayer('Severance • S2:E5')">Play</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: LIVE TV -->
+      <section class="screen" id="screen-live">
+        <div class="shelf-head"><h3>Live Channels</h3><span style="display:flex;align-items:center;gap:6px;"><i class="live-dot"></i> 24 Online</span></div>
+        <div class="glass-card" onclick="openPlayer('F1 TV Live • 4K60')" style="cursor:pointer;">
+          <div class="setting-row">
+            <div>
+              <strong>F1 TV Pro • 4K60 HDR</strong>
+              <span>LIVE • Qualifying Session</span>
+            </div>
+            <button class="lg-btn sm tinted" data-glass-btn data-material="tinted" data-color="#ef4444">Watch</button>
+          </div>
+        </div>
+        <div class="glass-card" onclick="openPlayer('NASA UHD • Live')" style="cursor:pointer;">
+          <div class="setting-row">
+            <div>
+              <strong>NASA UHD • Orbital Feed</strong>
+              <span>LIVE • ISS Earth View 4K</span>
+            </div>
+            <button class="lg-btn sm" data-glass-btn data-material="clear">Watch</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: LIBRARY -->
+      <section class="screen" id="screen-library">
+        <div class="shelf-head"><h3>My Library</h3><span>48 Items</span></div>
+        <div class="lg-tabs" data-glass-tabs>
+          <button class="lg-tab" data-tab="watchlist" aria-selected="true">Watchlist</button>
+          <button class="lg-tab" data-tab="history">History</button>
+          <button class="lg-tab" data-tab="cloud">Cloud</button>
+        </div>
+        <div class="poster-grid">
+          <div class="poster-card" onclick="openDetails('Dune: Part Two', '2024 • Sci-Fi')"><div class="poster-art" style="background:linear-gradient(155deg,#d97706,#1e1b4b);"><span>Dune 2</span></div></div>
+          <div class="poster-card" onclick="openDetails('Blade Runner 2049', '2017 • Sci-Fi')"><div class="poster-art" style="background:linear-gradient(155deg,#db2777,#312e81);"><span>BR 2049</span></div></div>
+          <div class="poster-card" onclick="openDetails('Andor', '2022 • Sci-Fi')"><div class="poster-art" style="background:linear-gradient(155deg,#059669,#0f172a);"><span>Andor</span></div></div>
+        </div>
+      </section>
+
+      <!-- SCREEN: SETTINGS -->
+      <section class="screen" id="screen-settings">
+        <div class="shelf-head"><h3>Liquid Glass Appearance</h3><span onclick="resetOptics()" style="cursor:pointer;">Reset</span></div>
+
+        <!-- Live Clear <-> Tinted Preview Card (matching iOS Liquid Glass customizer) -->
+        <div class="lg-preview-stage">
+          <div class="lg-preview-bars"></div>
+          <div style="position:relative;z-index:2;font-size:12px;font-weight:700;color:rgba(255,255,255,0.88);text-shadow:0 2px 8px rgba(0,0,0,0.4);">
+            NavPlay Live Glass Preview
+          </div>
+          <div class="lg-preview-controls">
+            <button class="lg-btn icon-only" data-glass-btn data-material="clear" onclick="toast('Menu Preview')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 7h16M4 12h12M4 17h8"/></svg>
+            </button>
+            <div class="lg-search-box" style="flex:1;height:40px;" data-glass-btn data-material="clear" data-pull="false">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input type="text" placeholder="Search NavPlay…" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Clear <-> Tinted Strength Slider Pill -->
+        <div>
+          <div class="lg-clarity-pill">
+            <!-- Clear Icon (overlapping transparent squares) -->
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.8" title="Clear">
+              <rect x="3" y="4" width="12" height="10" rx="2.5"/>
+              <rect x="9" y="10" width="12" height="10" rx="2.5" fill="var(--bg)" fill-opacity="0.35"/>
+            </svg>
+            <div class="lg-slider-ticks">
+              <div class="lg-slider-wrap" data-glass-slider data-value="25" id="claritySlider"></div>
+              <div class="tick-dots"><i></i><i></i><i></i></div>
+            </div>
+            <!-- Tinted Icon (overlapping solid squares) -->
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.8" title="Tinted">
+              <rect x="3" y="4" width="12" height="10" rx="2.5" fill="var(--text-muted)" fill-opacity="0.4"/>
+              <rect x="9" y="10" width="12" height="10" rx="2.5" fill="var(--text-muted)"/>
+            </svg>
+          </div>
+          <p class="clarity-caption">Clear is more transparent and tinted increases opacity, adding contrast to content and controls.</p>
+        </div>
+
+        <!-- Detailed Liquid Glass Optics & Physics Sliders -->
+        <div class="glass-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:13.5px;">Liquid Glass Optics</strong>
+            <span id="clarityModeBadge" class="badge" style="background:rgba(50,145,255,0.22);border-color:rgba(50,145,255,0.45);">Clear</span>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+              <strong>Refraction Strength</strong><span id="setRefractTxt" style="color:var(--text-muted);">100%</span>
+            </div>
+            <div class="lg-slider-wrap" data-glass-slider data-value="70" id="setRefractSlider"></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+              <strong>Chromatic Dispersion</strong><span id="setDispTxt" style="color:var(--text-muted);">50%</span>
+            </div>
+            <div class="lg-slider-wrap" data-glass-slider data-value="50" id="setDispSlider"></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+              <strong>Rim Specular Glow</strong><span id="setRimTxt" style="color:var(--text-muted);">75%</span>
+            </div>
+            <div class="lg-slider-wrap" data-glass-slider data-value="75" id="setRimSlider"></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+              <strong>Spring Bounce</strong><span id="setBounceTxt" style="color:var(--text-muted);">70%</span>
+            </div>
+            <div class="lg-slider-wrap" data-glass-slider data-value="70" id="setBounceSlider"></div>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="setting-row">
+            <div><strong>Liquid Glass Engine</strong><span>WebGL2 SDF refraction &amp; springs</span></div>
+            <div class="lg-switch" data-glass-switch data-checked="true"></div>
+          </div>
+          <div class="setting-row">
+            <div><strong>Hardware Decoding (MPV)</strong><span>Zero-copy 10-bit HDR</span></div>
+            <div class="lg-switch" data-glass-switch data-checked="true" data-color="#34c759"></div>
+          </div>
+          <div class="setting-row">
+            <div><strong>Auto-Play Next Episode</strong><span>Countdown overlay</span></div>
+            <div class="lg-switch" data-glass-switch data-checked="true"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: DETAILS -->
+      <section class="screen" id="screen-details">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button class="lg-btn sm icon-only" data-glass-btn data-material="clear" onclick="switchTab('home')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <strong id="detailsTitle" style="font-size:16px;">Dune: Part Two</strong>
+        </div>
+        <div class="billboard" style="min-height:220px;">
+          <div class="billboard-badges"><span class="badge">4K DV</span><span class="badge">ATMOS</span></div>
+          <h2 id="detailsHeroTitle">Dune: Part Two</h2>
+          <p id="detailsMeta">2024 • Sci-Fi • 2h 46m</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="lg-btn lg tinted" style="flex:1;" data-glass-btn data-material="tinted" data-color="#3291ff" onclick="openPlayer(document.getElementById('detailsTitle').textContent)">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <span>Play 4K</span>
+          </button>
+          <button class="lg-btn lg" data-glass-btn data-material="clear" onclick="openStreams()">Streams</button>
+          <button class="lg-btn lg" data-glass-btn data-material="clear" data-droplet="apart" onclick="toggleWatchlist(this)">
+            <span>Save</span>
+            <span data-glass-drop style="display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center;">+</span>
+          </button>
+        </div>
+        <div class="glass-card">
+          <div style="font-weight:700;font-size:13.5px;">Audio &amp; Streams</div>
+          <div style="font-size:12.5px;color:var(--text-muted);line-height:1.5;">
+            Tap <strong>Streams</strong> for the Debrid / Addon picker, or tap <strong>Play 4K</strong> to launch the Liquid Glass MPV Player HUD.
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Floating 6-Tab NavPlay Bottom Bar -->
+    <div class="floating-nav-wrap">
+      <nav class="floating-nav" id="mainNav" data-glass-tabs>
+        <button class="nav-item" data-tab="home" aria-selected="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span>Home</span>
+        </button>
+        <button class="nav-item" data-tab="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span>Search</span>
+        </button>
+        <button class="nav-item" data-tab="downloads">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>
+          <span>Downloads</span>
+        </button>
+        <button class="nav-item" data-tab="live">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M17 2 12 7 7 2"/></svg>
+          <span>Live</span>
+        </button>
+        <button class="nav-item" data-tab="library">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          <span>Library</span>
+        </button>
+        <button class="nav-item" data-tab="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Fullscreen Player HUD Overlay -->
+    <div class="player-overlay" id="playerOverlay">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button class="lg-btn sm icon-only" data-glass-btn data-material="clear" onclick="closePlayer()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <div>
+            <div id="playerTitle" style="font-weight:700;font-size:15px;">Dune: Part Two</div>
+            <div id="playerTime" style="font-size:11.5px;color:rgba(255,255,255,0.72);">01:14:22 / 02:46:10</div>
+          </div>
+        </div>
+        <button class="lg-btn sm icon-only" data-glass-btn data-material="clear" onclick="toast('PiP Enabled')">PiP</button>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:center;gap:18px;">
+        <button class="lg-btn lg icon-only" data-glass-btn data-material="clear" onclick="toast('Rewind -10s')">-10</button>
+        <button class="lg-btn xl icon-only tinted" id="pPlayBtn" data-glass-btn data-material="tinted" data-color="#3291ff" onclick="togglePlay()">
+          <svg id="pPlayIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+        </button>
+        <button class="lg-btn lg icon-only" data-glass-btn data-material="clear" onclick="toast('Forward +10s')">+10</button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="lg-slider-wrap" data-glass-slider data-value="44" id="playerSeek"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;">
+          <div class="menu-anchor">
+            <button class="lg-btn sm" data-glass-btn data-material="clear" onclick="toggleMenu('pSpeedMenu', event)">Speed: <strong id="pSpeedVal">1.0×</strong></button>
+            <div class="lg-menu" id="pSpeedMenu">
+              <button class="lg-menu-item active" onclick="pickSpeed('1.0×', this)">1.0× Normal</button>
+              <button class="lg-menu-item" onclick="pickSpeed('1.25×', this)">1.25× Fast</button>
+              <button class="lg-menu-item" onclick="pickSpeed('1.5×', this)">1.5× Faster</button>
+            </div>
+          </div>
+          <button class="lg-btn sm" data-glass-btn data-material="clear" onclick="toast('Subtitles: English SDH')">Subs: EN</button>
+          <button class="lg-btn sm" data-glass-btn data-material="clear" onclick="toast('Audio: Dolby Atmos')">Atmos</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stream Picker Sheet -->
+    <div class="sheet-backdrop" id="streamSheet" onclick="if(event.target===this) closeStreams()">
+      <div class="sheet-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <strong style="font-size:16px;">Select Stream Source</strong>
+          <button class="lg-btn sm icon-only" data-glass-btn data-material="clear" onclick="closeStreams()">✕</button>
+        </div>
+        <div class="stream-item" onclick="closeStreams();openPlayer('Dune: Part Two (4K Remux)')">
+          <div><div style="font-weight:700;font-size:13px;">2160p UHD BluRay REMUX</div><div style="font-size:11.5px;color:var(--text-muted);">Dolby Vision • TrueHD Atmos • 68.4 GB</div></div>
+          <span class="badge" style="background:rgba(50,145,255,0.3);">4K DV</span>
+        </div>
+        <div class="stream-item" onclick="closeStreams();openPlayer('Dune: Part Two (HDR10+)')">
+          <div><div style="font-weight:700;font-size:13px;">2160p WEB-DL HDR10+</div><div style="font-size:11.5px;color:var(--text-muted);">DDP 5.1 Atmos • Cached • 18.2 GB</div></div>
+          <span class="badge">HDR10+</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Spring Physics & Shared WebGL2 Liquid Glass Engine (bilalgursen/liquid-glass)
+    function stepSpring(s, target, omega, zeta, dt) {
+      const d = s.x - target;
+      if (zeta > 0.9995) {
+        const b = s.v + omega * d, e = Math.exp(-omega * dt);
+        s.x = target + (d + b * dt) * e;
+        s.v = (s.v - omega * b * dt) * e;
+      } else {
+        const wd = omega * Math.sqrt(1 - zeta * zeta);
+        const b = (s.v + zeta * omega * d) / wd, e = Math.exp(-zeta * omega * dt);
+        const cos = Math.cos(wd * dt), sin = Math.sin(wd * dt);
+        const x = (d * cos + b * sin) * e;
+        s.x = target + x;
+        s.v = e * wd * (b * cos - d * sin) - zeta * omega * x;
+      }
+      const settled = Math.abs(s.x - target) < 5e-4 * Math.max(1, Math.abs(target)) && Math.abs(s.v) < 0.005;
+      if (settled) { s.x = target; s.v = 0; }
+      return !settled;
+    }
+
+    const SPRINGS = {
+      press: { omega: 16, zeta: 0.6 },
+      hoverX: { omega: 17, zeta: 0.42 },
+      hoverY: { omega: 12, zeta: 0.34 },
+      pull: { omega: 18, zeta: 0.52 },
+      droplet: { omega: 15, zeta: 0.55 },
+      lensSlide: { omega: 16, zeta: 0.72 },
+    };
+
+    const optics = { clarity: 0.25, refraction: 1.0, dispersion: 0.5, rim: 0.75, bounce: 0.70 };
+
+    const VS = `#version 300 es
+      in vec2 a_pos; out vec2 v_uv;
+      void main(){ v_uv = a_pos * 0.5 + 0.5; gl_Position = vec4(a_pos, 0.0, 1.0); }`;
+    const FS = `#version 300 es
+      precision highp float; in vec2 v_uv; out vec4 outColor;
+      uniform vec2 u_res, u_center, u_half, u_cursor, u_dropCenter;
+      uniform float u_radius, u_bevel, u_refract, u_disp, u_frost, u_rim, u_tintAlpha, u_hasDrop, u_dropRadius, u_dropK, u_isDark;
+      uniform vec3 u_tint, u_bgA, u_bgB;
+      float sdRoundBox(vec2 p, vec2 b, float r){ vec2 q = abs(p)-b+r; return length(max(q,0.0))+min(max(q.x,q.y),0.0)-r; }
+      float smin(float a, float b, float k){ float h = clamp(0.5+0.5*(b-a)/max(k,0.001),0.0,1.0); return mix(b,a,h)-k*h*(1.0-h); }
+      float sceneSDF(vec2 p){
+        float d = sdRoundBox(p-u_center, u_half, u_radius);
+        if(u_hasDrop>0.5) d = smin(d, length(p-u_dropCenter)-u_dropRadius, u_dropK);
+        return d;
+      }
+      vec2 sdfNormal(vec2 p){
+        float e=1.5;
+        return normalize(vec2(sceneSDF(p+vec2(e,0.0))-sceneSDF(p-vec2(e,0.0)), sceneSDF(p+vec2(0.0,e))-sceneSDF(p-vec2(0.0,e)))+1e-5);
+      }
+      vec3 sampleBg(vec2 uv){
+        float w = sin(uv.x*6.0+uv.y*3.0)*0.5+0.5;
+        vec3 base = mix(u_bgA, u_bgB, clamp(uv.x*0.6+uv.y*0.4+w*0.15,0.0,1.0));
+        return base + vec3(0.08,0.12,0.22)*smoothstep(0.35,0.95,sin(uv.x*12.0-uv.y*9.0)*0.5+0.5)*(u_isDark>0.5?1.0:0.45);
+      }
+      void main(){
+        vec2 p = vec2(v_uv.x*u_res.x, (1.0-v_uv.y)*u_res.y);
+        float d = sceneSDF(p);
+        float sh = exp(-max(sceneSDF(p-vec2(0.0,5.0)),0.0)*0.09)*(u_isDark>0.5?0.4:0.16)*(1.0-u_frost*0.55);
+        if(d>1.5){ outColor = vec4(0.0,0.0,0.0, sh*smoothstep(24.0,0.0,d)); return; }
+        float aa = smoothstep(1.2,-1.2,d);
+        vec2 n = sdfNormal(p);
+        float edge = clamp(-d/max(u_bevel,1.0),0.0,1.0);
+        float bend = pow(1.0-edge, 1.85);
+        vec2 rOff = n*bend*u_refract/u_res;
+        vec2 dOff = n*bend*u_disp*0.018;
+        vec3 refr = vec3(sampleBg(v_uv-rOff-dOff).r, sampleBg(v_uv-rOff).g, sampleBg(v_uv-rOff+dOff).b);
+        vec3 glass = mix(refr, u_tint, u_tintAlpha*(0.45+0.55*u_frost));
+        vec2 ld = normalize(u_cursor-p+vec2(-0.4,-0.8)*120.0);
+        float rimSpot = pow(max(dot(n,ld),0.0),2.4) + pow(max(dot(n,-ld),0.0),3.0)*0.42;
+        float rimLine = smoothstep(3.0,0.0,abs(d));
+        float topRefl = smoothstep(0.55,0.0,(p.y-(u_center.y-u_half.y))/max(u_half.y*2.0,1.0))*0.15*(1.0-u_frost*0.5);
+        glass += vec3(1.0)*(rimLine*(0.28+0.72*rimSpot)*u_rim + pow(1.0-edge,2.2)*0.32*u_rim*0.4 + topRefl);
+        outColor = vec4(glass, aa*(0.72+0.28*u_tintAlpha));
+      }`;
+
+    class Engine {
+      constructor() {
+        this.c = document.createElement('canvas');
+        this.gl = this.c.getContext('webgl2', { alpha: true, premultipliedAlpha: false, antialias: true });
+        this.surfaces = new Set();
+        this.cursor = { x: 200, y: 200 };
+        this.raf = null;
+        if (this.gl) this.init();
+        window.addEventListener('pointermove', (e) => { this.cursor.x = e.clientX; this.cursor.y = e.clientY; this.kick(); }, { passive: true });
+      }
+      init() {
+        const gl = this.gl;
+        const comp = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+        this.prog = gl.createProgram();
+        gl.attachShader(this.prog, comp(gl.VERTEX_SHADER, VS));
+        gl.attachShader(this.prog, comp(gl.FRAGMENT_SHADER, FS));
+        gl.linkProgram(this.prog);
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(this.prog, 'a_pos');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        this.u = {};
+        ['u_res','u_center','u_half','u_radius','u_bevel','u_refract','u_disp','u_frost','u_rim','u_tint','u_tintAlpha','u_bgA','u_bgB','u_cursor','u_hasDrop','u_dropCenter','u_dropRadius','u_dropK','u_isDark']
+          .forEach(k => this.u[k] = gl.getUniformLocation(this.prog, k));
+      }
+      register(s) { this.surfaces.add(s); this.kick(); }
+      kick() {
+        if (!this.raf) {
+          this.last = performance.now();
+          this.raf = requestAnimationFrame((t) => this.loop(t));
+        }
+      }
+      loop(now) {
+        const dt = Math.min(0.032, Math.max(0.001, (now - this.last) / 1000));
+        this.last = now;
+        let active = false;
+        this.surfaces.forEach(s => { if (s.step(dt)) active = true; s.draw(this); });
+        this.raf = active ? requestAnimationFrame((t) => this.loop(t)) : null;
+      }
+      render(target, p) {
+        if (!this.gl) return;
+        const gl = this.gl, dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.round(p.w * dpr)), h = Math.max(1, Math.round(p.h * dpr));
+        if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; }
+        if (target.width !== w || target.height !== h) { target.width = w; target.height = h; }
+        gl.viewport(0, 0, w, h); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.useProgram(this.prog);
+        const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+        gl.uniform2f(this.u.u_res, p.w, p.h);
+        gl.uniform2f(this.u.u_center, p.cx, p.cy);
+        gl.uniform2f(this.u.u_half, p.hx, p.hy);
+        gl.uniform1f(this.u.u_radius, p.radius);
+        gl.uniform1f(this.u.u_bevel, p.bevel);
+        const clarity = optics.clarity;
+        const frost = Math.min(1, p.frost + clarity * 0.62);
+        const tintAlpha = Math.min(0.95, p.tintAlpha + clarity * 0.45);
+        gl.uniform1f(this.u.u_refract, p.refract * optics.refraction * (1.15 - clarity * 0.45));
+        gl.uniform1f(this.u.u_disp, p.disp * optics.dispersion);
+        gl.uniform1f(this.u.u_frost, frost);
+        gl.uniform1f(this.u.u_rim, p.rim * optics.rim);
+        gl.uniform3fv(this.u.u_tint, p.tint);
+        gl.uniform1f(this.u.u_tintAlpha, tintAlpha);
+        gl.uniform3fv(this.u.u_bgA, isDark ? [0.11,0.25,0.56] : [0.76,0.84,0.96]);
+        gl.uniform3fv(this.u.u_bgB, isDark ? [0.36,0.19,0.58] : [0.89,0.83,0.96]);
+        gl.uniform2f(this.u.u_cursor, p.cursorX, p.cursorY);
+        gl.uniform1f(this.u.u_hasDrop, p.drop ? 1 : 0);
+        if (p.drop) {
+          gl.uniform2f(this.u.u_dropCenter, p.drop.x, p.drop.y);
+          gl.uniform1f(this.u.u_dropRadius, p.drop.r);
+          gl.uniform1f(this.u.u_dropK, p.drop.k);
+        }
+        gl.uniform1f(this.u.u_isDark, isDark ? 1 : 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        const ctx = target.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(this.c, 0, 0);
+      }
+    }
+
+    const engine = new Engine();
+    const hexRgb = (hex) => { const n = parseInt(hex.replace('#',''), 16); return [((n>>16)&255)/255, ((n>>8)&255)/255, (n&255)/255]; };
+
+    function attachBtn(el) {
+      el.setAttribute('data-glass-host', '');
+      const c = document.createElement('canvas'); c.className = 'gl-canvas'; el.prepend(c);
+      const mat = el.dataset.material || 'clear';
+      const col = el.dataset.color ? hexRgb(el.dataset.color) : [0.2, 0.57, 1.0];
+      const canPull = el.dataset.pull !== 'false';
+      const s = { hx:{x:0,v:0}, hy:{x:0,v:0}, pr:{x:0,v:0}, px:{x:0,v:0}, py:{x:0,v:0}, dp:{x:el.dataset.droplet==='apart'?1:0,v:0}, h:false, p:false, ds:null, tx:0, ty:0 };
+      el.addEventListener('pointerenter', () => { s.h = true; engine.kick(); });
+      el.addEventListener('pointerleave', () => { s.h = false; engine.kick(); });
+      el.addEventListener('pointerdown', (e) => { s.p = true; if (canPull) { el.setPointerCapture(e.pointerId); s.ds = {x:e.clientX,y:e.clientY}; } engine.kick(); });
+      el.addEventListener('pointermove', (e) => { if (s.p && canPull && s.ds) { s.tx = Math.max(-18,Math.min(18,(e.clientX-s.ds.x)*0.32)); s.ty = Math.max(-10,Math.min(10,(e.clientY-s.ds.y)*0.28)); engine.kick(); } });
+      const rel = () => { s.p = false; s.ds = null; s.tx = 0; s.ty = 0; engine.kick(); };
+      el.addEventListener('pointerup', rel); el.addEventListener('pointercancel', rel);
+      engine.register({
+        step(dt) {
+          const a = stepSpring(s.hx, s.h?1:0, SPRINGS.hoverX.omega, SPRINGS.hoverX.zeta, dt);
+          const b = stepSpring(s.hy, s.h?1:0, SPRINGS.hoverY.omega, SPRINGS.hoverY.zeta, dt);
+          const p = stepSpring(s.pr, s.p?1:0, SPRINGS.press.omega, SPRINGS.press.zeta, dt);
+          const px = stepSpring(s.px, s.tx, SPRINGS.pull.omega, SPRINGS.pull.zeta, dt);
+          const py = stepSpring(s.py, s.ty, SPRINGS.pull.omega, SPRINGS.pull.zeta, dt);
+          const dp = stepSpring(s.dp, el.dataset.droplet==='merged'?0:1, SPRINGS.droplet.omega, SPRINGS.droplet.zeta, dt);
+          el.style.transform = `translate(${s.px.x.toFixed(2)}px,${s.py.x.toFixed(2)}px) scale(${(1+s.hx.x*0.03+s.pr.x*0.04).toFixed(4)},${(1+s.hy.x*0.035+s.pr.x*0.04).toFixed(4)})`;
+          return a||b||p||px||py||dp;
+        },
+        draw(eng) {
+          const r = el.getBoundingClientRect(); if (r.width < 2 || el.offsetParent === null) return;
+          const pad = 16, w = el.offsetWidth + pad*2, h = el.offsetHeight + pad*2;
+          c.style.left = `-${pad}px`; c.style.top = `-${pad}px`; c.style.width = `${w}px`; c.style.height = `${h}px`;
+          const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+          const hasDrop = el.hasAttribute('data-droplet');
+          eng.render(c, {
+            w, h, cx: w/2 - (hasDrop ? s.dp.x*10 : 0), cy: h/2,
+            hx: el.offsetWidth/2 - (hasDrop ? s.dp.x*8 : 0), hy: el.offsetHeight/2,
+            radius: Math.min(el.offsetHeight/2, 22), bevel: 16,
+            refract: 14 + s.pr.x*10 + s.hx.x*4, disp: 0.45 + s.pr.x*0.3,
+            frost: mat==='tinted' ? 0.22 : Math.max(0.05, 0.26 - s.pr.x*0.2),
+            rim: 0.65 + s.hx.x*0.25 + s.pr.x*0.2,
+            tint: mat==='tinted' ? col : (isDark ? [0.12,0.16,0.24] : [0.96,0.97,0.99]),
+            tintAlpha: mat==='tinted' ? 0.62 : (isDark ? 0.34 : 0.42),
+            cursorX: eng.cursor.x - r.left + pad, cursorY: eng.cursor.y - r.top + pad,
+            drop: hasDrop ? { x: w/2 + el.offsetWidth/2 - 12 + s.dp.x*12, y: h/2, r: 14 + s.dp.x*2, k: 14 - s.dp.x*9 } : null
+          });
+        }
+      });
+    }
+
+    function attachTabs(container) {
+      container.setAttribute('data-glass-host', '');
+      const c = document.createElement('canvas'); c.className = 'gl-canvas'; container.prepend(c);
+      const tabs = Array.from(container.querySelectorAll('[data-tab]'));
+      let idx = Math.max(0, tabs.findIndex(t => t.getAttribute('aria-selected') === 'true'));
+      const box = (i) => { const t = tabs[i]; return { cx: t.offsetLeft + t.offsetWidth/2, cy: t.offsetTop + t.offsetHeight/2, hx: t.offsetWidth/2, hy: t.offsetHeight/2 }; };
+      const init = box(idx);
+      const s = { cx: {x:init.cx,v:0}, hx: {x:init.hx,v:0}, tr: {x:0,v:0} };
+      tabs.forEach((t, i) => t.addEventListener('click', () => {
+        tabs.forEach(x => x.setAttribute('aria-selected', 'false'));
+        t.setAttribute('aria-selected', 'true');
+        idx = i;
+        if (container.id === 'mainNav') switchTab(t.dataset.tab);
+        engine.kick();
+      }));
+      engine.register({
+        step(dt) {
+          const tgt = box(idx);
+          if (tgt.hx < 1) return false;
+          const a = stepSpring(s.cx, tgt.cx, SPRINGS.lensSlide.omega, SPRINGS.lensSlide.zeta, dt);
+          const b = stepSpring(s.hx, tgt.hx, SPRINGS.lensSlide.omega, SPRINGS.lensSlide.zeta, dt);
+          const tr = stepSpring(s.tr, Math.abs(s.cx.x - tgt.cx) > 2 ? 1 : 0, SPRINGS.press.omega, SPRINGS.press.zeta, dt);
+          return a||b||tr;
+        },
+        draw(eng) {
+          const r = container.getBoundingClientRect(); if (r.width < 2 || container.offsetParent === null) return;
+          const w = container.offsetWidth, h = container.offsetHeight;
+          c.style.left = '0'; c.style.top = '0'; c.style.width = `${w}px`; c.style.height = `${h}px`;
+          const tgt = box(idx); if (tgt.hx < 1) return;
+          const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+          const sw = s.tr.x * 3.5;
+          eng.render(c, {
+            w, h, cx: s.cx.x, cy: tgt.cy, hx: s.hx.x + sw, hy: tgt.hy + sw*0.5,
+            radius: Math.min(tgt.hy + sw*0.5, 24), bevel: 15,
+            refract: 10 + s.tr.x*15, disp: 0.35 + s.tr.x*0.5,
+            frost: Math.max(0.06, 0.32 - s.tr.x*0.25), rim: 0.72 + s.tr.x*0.3,
+            tint: isDark ? [0.22,0.48,0.88] : [0.98,0.99,1.0],
+            tintAlpha: isDark ? 0.34 : 0.65,
+            cursorX: eng.cursor.x - r.left, cursorY: eng.cursor.y - r.top, drop: null
+          });
+        }
+      });
+    }
+
+    function attachSwitch(el) {
+      el.setAttribute('data-glass-host', '');
+      const c = document.createElement('canvas'); c.className = 'gl-canvas'; el.appendChild(c);
+      const W = 54, H = 26, PAD = 12;
+      el.style.width = `${W}px`; el.style.height = `${H}px`; el.style.borderRadius = '999px';
+      let on = el.dataset.checked === 'true';
+      const col = el.dataset.color || '#3291ff';
+      const s = { pos: {x:on?1:0,v:0}, pr: {x:0,v:0}, p: false };
+      el.addEventListener('pointerdown', (e) => { s.p = true; el.setPointerCapture(e.pointerId); engine.kick(); });
+      el.addEventListener('pointerup', () => { if (s.p) { on = !on; s.p = false; engine.kick(); } });
+      engine.register({
+        step(dt) {
+          const t = on ? 1 : 0;
+          const a = stepSpring(s.pos, t, 15, 0.7, dt);
+          const b = stepSpring(s.pr, (s.p || Math.abs(s.pos.x-t)>0.08)?1:0, SPRINGS.press.omega, SPRINGS.press.zeta, dt);
+          return a||b;
+        },
+        draw(eng) {
+          if (el.offsetParent === null) return;
+          const w = W+PAD*2, h = H+PAD*2, r = el.getBoundingClientRect();
+          c.style.left = `-${PAD}px`; c.style.top = `-${PAD}px`; c.style.width = `${w}px`; c.style.height = `${h}px`;
+          el.style.background = on ? col : (document.documentElement.getAttribute('data-theme')==='light' ? '#c6c5c9' : '#34353b');
+          const kw = 28 + s.pr.x*7, kh = 20 + s.pr.x*6;
+          eng.render(c, {
+            w, h, cx: PAD+3+14+s.pos.x*(W-34), cy: h/2, hx: kw/2, hy: kh/2, radius: kh/2, bevel: 13,
+            refract: 4+s.pr.x*20, disp: 0.2+s.pr.x*0.6, frost: 1-s.pr.x*0.88, rim: 0.4+s.pr.x*0.7,
+            tint: [1,1,1], tintAlpha: 0.92-s.pr.x*0.65,
+            cursorX: eng.cursor.x - r.left + PAD, cursorY: eng.cursor.y - r.top + PAD, drop: null
+          });
+        }
+      });
+    }
+
+    function attachSlider(el, onChange) {
+      el.setAttribute('data-glass-host', '');
+      const track = document.createElement('div');
+      track.style.cssText = 'position:relative;width:100%;height:6px;border-radius:999px;background:var(--well);overflow:hidden;';
+      const fill = document.createElement('div');
+      fill.style.cssText = 'height:100%;border-radius:999px;background:linear-gradient(90deg,#3291ff,#38bdf8);';
+      track.appendChild(fill); el.appendChild(track);
+      const c = document.createElement('canvas'); c.className = 'gl-canvas'; el.appendChild(c);
+      let val = Number(el.dataset.value || 50) / 100;
+      const s = { pos: {x:val,v:0}, pr: {x:0,v:0}, drag: false };
+      const upd = (x) => { const r = track.getBoundingClientRect(); val = Math.max(0,Math.min(1,(x-r.left)/r.width)); if (onChange) onChange(val); engine.kick(); };
+      el.addEventListener('pointerdown', (e) => { s.drag = true; el.setPointerCapture(e.pointerId); upd(e.clientX); });
+      el.addEventListener('pointermove', (e) => { if (s.drag) upd(e.clientX); });
+      const end = () => { s.drag = false; engine.kick(); };
+      el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+      engine.register({
+        step(dt) {
+          const a = stepSpring(s.pos, val, s.drag?42:20, s.drag?1:0.72, dt);
+          const b = stepSpring(s.pr, s.drag?1:0, SPRINGS.press.omega, SPRINGS.press.zeta, dt);
+          return a||b;
+        },
+        draw(eng) {
+          const r = el.getBoundingClientRect(); if (r.width < 10 || el.offsetParent === null) return;
+          const pad = 16, w = el.offsetWidth+pad*2, h = el.offsetHeight+pad*2;
+          c.style.left = `-${pad}px`; c.style.top = `-${pad}px`; c.style.width = `${w}px`; c.style.height = `${h}px`;
+          fill.style.width = `${(s.pos.x*100).toFixed(2)}%`;
+          const tw = 24+s.pr.x*12, th = 16+s.pr.x*9;
+          eng.render(c, {
+            w, h, cx: pad+12+s.pos.x*Math.max(1,el.offsetWidth-24), cy: h/2, hx: tw/2, hy: th/2, radius: th/2, bevel: 13,
+            refract: 5+s.pr.x*24, disp: 0.15+s.pr.x*0.7, frost: 1-s.pr.x*0.9, rim: 0.35+s.pr.x*0.75,
+            tint: [1,1,1], tintAlpha: 0.92-s.pr.x*0.68,
+            cursorX: eng.cursor.x - r.left + pad, cursorY: eng.cursor.y - r.top + pad, drop: null
+          });
+        }
+      });
+      return {
+        setValue(v) { val = v; engine.kick(); }
+      };
+    }
+
+    document.querySelectorAll('[data-glass-btn]').forEach(attachBtn);
+    document.querySelectorAll('[data-glass-tabs]').forEach(attachTabs);
+    document.querySelectorAll('[data-glass-switch]').forEach(attachSwitch);
+    attachSlider(document.getElementById('playerSeek'), () => {});
+
+    const clarityCtrl = attachSlider(document.getElementById('claritySlider'), (v) => {
+      optics.clarity = v;
+      const badge = document.getElementById('clarityModeBadge');
+      badge.textContent = v < 0.33 ? 'Clear' : (v < 0.67 ? 'Balanced' : 'Tinted');
+    });
+    const refractCtrl = attachSlider(document.getElementById('setRefractSlider'), (v) => {
+      optics.refraction = v * 1.45;
+      document.getElementById('setRefractTxt').textContent = `${Math.round(v * 145)}%`;
+    });
+    const dispCtrl = attachSlider(document.getElementById('setDispSlider'), (v) => {
+      optics.dispersion = v;
+      document.getElementById('setDispTxt').textContent = `${Math.round(v * 100)}%`;
+    });
+    const rimCtrl = attachSlider(document.getElementById('setRimSlider'), (v) => {
+      optics.rim = v;
+      document.getElementById('setRimTxt').textContent = `${Math.round(v * 100)}%`;
+    });
+    const bounceCtrl = attachSlider(document.getElementById('setBounceSlider'), (v) => {
+      optics.bounce = v;
+      const z = 0.85 - v * 0.45;
+      SPRINGS.press.zeta = z;
+      SPRINGS.hoverX.zeta = Math.max(0.22, z - 0.14);
+      SPRINGS.hoverY.zeta = Math.max(0.18, z - 0.2);
+      document.getElementById('setBounceTxt').textContent = `${Math.round(v * 100)}%`;
+    });
+
+    window.resetOptics = () => {
+      optics.clarity = 0.25;
+      optics.refraction = 1.0;
+      optics.dispersion = 0.5;
+      optics.rim = 0.75;
+      optics.bounce = 0.70;
+      SPRINGS.press.zeta = 0.6;
+      SPRINGS.hoverX.zeta = 0.42;
+      SPRINGS.hoverY.zeta = 0.34;
+      clarityCtrl.setValue(0.25);
+      refractCtrl.setValue(0.70);
+      dispCtrl.setValue(0.50);
+      rimCtrl.setValue(0.75);
+      bounceCtrl.setValue(0.70);
+      document.getElementById('clarityModeBadge').textContent = 'Clear';
+      document.getElementById('setRefractTxt').textContent = '100%';
+      document.getElementById('setDispTxt').textContent = '50%';
+      document.getElementById('setRimTxt').textContent = '75%';
+      document.getElementById('setBounceTxt').textContent = '70%';
+      toast('Reset Liquid Glass Defaults');
+    };
+
+    // App Navigation & Actions
+    window.switchTab = (name) => {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      const target = document.getElementById(`screen-${name}`);
+      if (target) target.classList.add('active');
+      document.getElementById('appScroll').scrollTop = 0;
+      const navBtn = document.querySelector(`#mainNav [data-tab="${name}"]`);
+      if (navBtn) {
+        document.querySelectorAll('#mainNav [data-tab]').forEach(b => b.setAttribute('aria-selected', 'false'));
+        navBtn.setAttribute('aria-selected', 'true');
+      }
+      setTimeout(() => engine.kick(), 20);
+    };
+
+    window.openDetails = (title, meta) => {
+      document.getElementById('detailsTitle').textContent = title;
+      document.getElementById('detailsHeroTitle').textContent = title;
+      document.getElementById('detailsMeta').textContent = meta;
+      switchTab('details');
+    };
+
+    window.openPlayer = (title) => {
+      document.getElementById('playerTitle').textContent = title;
+      document.getElementById('playerOverlay').classList.add('open');
+      setTimeout(() => engine.kick(), 20);
+    };
+    window.closePlayer = () => document.getElementById('playerOverlay').classList.remove('open');
+
+    let playing = true;
+    window.togglePlay = () => {
+      playing = !playing;
+      document.getElementById('pPlayIcon').innerHTML = playing
+        ? '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'
+        : '<path d="M8 5v14l11-7z"/>';
+    };
+
+    window.openStreams = () => { document.getElementById('streamSheet').classList.add('open'); setTimeout(() => engine.kick(), 20); };
+    window.closeStreams = () => document.getElementById('streamSheet').classList.remove('open');
+
+    window.toggleWatchlist = (btn) => {
+      const apart = btn.dataset.droplet === 'apart';
+      btn.dataset.droplet = apart ? 'merged' : 'apart';
+      const lbl = btn.querySelector('#homeWatchLabel');
+      if (lbl) lbl.textContent = apart ? 'Saved' : 'Watchlist';
+      toast(apart ? 'Added to Watchlist' : 'Removed from Watchlist');
+      engine.kick();
+    };
+
+    window.toggleMenu = (id, e) => { e.stopPropagation(); document.getElementById(id).classList.toggle('open'); };
+    document.addEventListener('click', () => document.querySelectorAll('.lg-menu').forEach(m => m.classList.remove('open')));
+    window.pickSpeed = (val, btn) => {
+      document.getElementById('pSpeedVal').textContent = val;
+      btn.parentElement.querySelectorAll('.lg-menu-item').forEach(x => x.classList.remove('active'));
+      btn.classList.add('active');
+      toast(`Playback Speed: ${val}`);
+    };
+
+    window.setViewport = (mode) => {
+      const f = document.getElementById('deviceFrame');
+      const tb = document.getElementById('previewToolbar');
+      f.classList.toggle('tablet', mode === 'tablet');
+      tb.classList.toggle('wide', mode === 'tablet');
+      document.getElementById('modePhoneBtn').classList.toggle('active', mode === 'phone');
+      document.getElementById('modeTabletBtn').classList.toggle('active', mode === 'tablet');
+      setTimeout(() => engine.kick(), 360);
+    };
+
+    window.toggleTheme = () => {
+      const root = document.documentElement;
+      root.setAttribute('data-theme', root.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+      engine.kick();
+    };
+
+    let toastTimer;
+    window.toast = (msg) => {
+      const el = document.getElementById('appToast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = 'none'; }, 1800);
+    };
+  </script>
+</body>
+</html>

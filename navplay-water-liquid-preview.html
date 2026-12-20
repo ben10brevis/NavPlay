@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NavPlay — Detailed Real Water Liquid App & Media Player Preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Inter, -apple-system, "SF Pro Display", sans-serif;
+    background: radial-gradient(circle at 20% 10%, #0d1626 0%, #03050a 55%, #000 100%);
+    color: #fff;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 24px 16px;
+  }
+
+  .phone {
+    width: 390px;
+    height: 844px;
+    border-radius: 52px;
+    background: #000;
+    position: relative;
+    overflow: hidden;
+    border: 3px solid rgba(255,255,255,0.16);
+    box-shadow: 0 32px 90px rgba(0,0,0,0.85), inset 0 0 0 1px rgba(255,255,255,0.08);
+    flex-shrink: 0;
+  }
+
+  .bg-mesh { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .orb { position: absolute; border-radius: 50%; filter: blur(65px); }
+  .o1 { width: 320px; height: 320px; left: -90px; top: 50px; background: #2667ff; opacity: .44; }
+  .o2 { width: 290px; height: 290px; right: -80px; top: 340px; background: #00d2ff; opacity: .28; }
+  .o3 { width: 260px; height: 260px; left: 40px; bottom: -40px; background: #ff4f8b; opacity: .30; }
+
+  .statusbar {
+    position: absolute; top: 14px; left: 28px; right: 28px; z-index: 60;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px; font-weight: 700; pointer-events: none;
+  }
+  .island { width: 118px; height: 32px; border-radius: 16px; background: #000; box-shadow: 0 0 0 1px rgba(255,255,255,0.08); }
+
+  /* Clear Water Glass Surface */
+  .water-glass {
+    background: linear-gradient(180deg, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.05) 100%);
+    backdrop-filter: blur(18px) saturate(1.75) contrast(1.06);
+    -webkit-backdrop-filter: blur(18px) saturate(1.75) contrast(1.06);
+    border: 1px solid rgba(255,255,255,0.24);
+    box-shadow:
+      inset 0 1.5px 1px rgba(255,255,255,0.48),
+      inset 0 -1px 2px rgba(255,255,255,0.12),
+      0 14px 34px rgba(0,0,0,0.42);
+  }
+
+  /* Clear Water Droplet Button */
+  .water-btn {
+    background: radial-gradient(circle at 35% 22%, rgba(255,255,255,0.26), rgba(255,255,255,0.07) 68%, rgba(255,255,255,0.12) 100%);
+    backdrop-filter: blur(16px) saturate(1.7) brightness(1.08);
+    -webkit-backdrop-filter: blur(16px) saturate(1.7) brightness(1.08);
+    border: 1px solid rgba(255,255,255,0.32);
+    box-shadow:
+      inset 0 2px 3px rgba(255,255,255,0.58),
+      inset 0 -2px 4px rgba(255,255,255,0.14),
+      0 8px 22px rgba(0,0,0,0.38);
+    color: #fff;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font: inherit; font-weight: 600;
+  }
+  .water-btn.primary {
+    background: radial-gradient(circle at 35% 22%, rgba(255,255,255,0.96), rgba(235,246,255,0.82) 72%, rgba(215,238,255,0.90) 100%);
+    color: #08101c;
+    border-color: rgba(255,255,255,0.9);
+    box-shadow: inset 0 2px 3px #fff, 0 10px 26px rgba(255,255,255,0.18);
+  }
+
+  /* Clear Water Touch Ripple */
+  .wt {
+    position: relative; overflow: hidden; cursor: pointer;
+    transition: transform .48s cubic-bezier(.22, 1.65, .36, 1);
+  }
+  .water-ring {
+    position: absolute; border-radius: 50%; pointer-events: none;
+    transform: translate(-50%, -50%) scale(0.1);
+    border: 1.5px solid rgba(255,255,255,0.72);
+    box-shadow: 0 0 12px rgba(255,255,255,0.38), inset 0 0 10px rgba(255,255,255,0.28);
+    background: radial-gradient(circle, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.05) 48%, transparent 72%);
+    animation: waterRipple .65s cubic-bezier(.16, .84, .44, 1) forwards;
+  }
+  .water-ring.r2 { animation-delay: .09s; border-color: rgba(255,255,255,0.42); }
+  @keyframes waterRipple {
+    0%   { transform: translate(-50%, -50%) scale(0.08); opacity: .95; }
+    60%  { opacity: .55; }
+    100% { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+  }
+
+  .screen {
+    position: absolute; inset: 60px 0 0 0; padding: 4px 20px 118px 20px;
+    overflow-y: auto; scrollbar-width: none; display: none; flex-direction: column; gap: 14px;
+  }
+  .screen::-webkit-scrollbar { display: none; }
+  .screen.active { display: flex; }
+
+  .hdr { display: flex; justify-content: space-between; align-items: center; }
+  .hdr h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.5px; }
+
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    height: 36px; padding: 0 15px; border-radius: 18px; font-size: 13px;
+  }
+  .chip.on {
+    background: radial-gradient(circle at 35% 20%, rgba(255,255,255,0.38), rgba(255,255,255,0.14) 75%);
+    border-color: rgba(255,255,255,0.65);
+    box-shadow: inset 0 1.5px 2px rgba(255,255,255,0.75), 0 0 16px rgba(255,255,255,0.18);
+  }
+
+  .hero {
+    height: 244px; border-radius: 34px; position: relative; overflow: hidden; flex-shrink: 0;
+    background: linear-gradient(155deg, #ff5f9e, #6938ef 50%, #072c6e);
+    border: 1px solid rgba(255,255,255,0.25);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 16px 36px rgba(0,0,0,0.45);
+  }
+  .hero-panel {
+    position: absolute; left: 12px; right: 12px; bottom: 12px; border-radius: 26px; padding: 14px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .cw-row { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+  .cw-row::-webkit-scrollbar { display: none; }
+  .cw-card { flex: none; width: 132px; }
+  .cw-poster {
+    height: 150px; border-radius: 24px; position: relative; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.22);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35);
+  }
+  .cw-prog { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.22); overflow: hidden; }
+  .cw-prog > div { height: 100%; border-radius: 3px; background: linear-gradient(90deg, rgba(255,255,255,.45), #fff); }
+
+  /* REAL WATER LIQUID FLOW SLIDER */
+  .water-track {
+    position: relative; height: 28px; display: flex; align-items: center; cursor: pointer; touch-action: none;
+  }
+  .water-channel {
+    position: relative; width: 100%; height: 10px; border-radius: 99px; overflow: hidden;
+    background: rgba(255,255,255,0.12);
+    box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.55), inset 0 -1px 0 rgba(255,255,255,0.20);
+  }
+  .water-fill {
+    position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.36), rgba(255,255,255,0.72));
+    box-shadow: inset 0 1px 1px rgba(255,255,255,0.92), 0 0 12px rgba(255,255,255,0.30);
+  }
+  .water-fill::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.8), transparent);
+    transform: translateX(-100%);
+    animation: waterFlow 2.1s linear infinite;
+  }
+  @keyframes waterFlow { 100% { transform: translateX(180%); } }
+  .water-drop-thumb {
+    position: absolute; top: 50%; width: 32px; height: 22px; transform: translate(-50%, -50%);
+    border-radius: 99px; pointer-events: none;
+    background: radial-gradient(circle at 35% 28%, rgba(255,255,255,0.78), rgba(255,255,255,0.18) 58%, rgba(255,255,255,0.06) 100%);
+    backdrop-filter: blur(4px) brightness(1.24) contrast(1.1);
+    -webkit-backdrop-filter: blur(4px) brightness(1.24) contrast(1.1);
+    border: 1px solid rgba(255,255,255,0.72);
+    box-shadow: inset 0 2px 3px rgba(255,255,255,0.88), inset 0 -2px 4px rgba(0,0,0,0.25), 0 6px 16px rgba(0,0,0,0.45);
+    transition: width .22s cubic-bezier(.22,1.6,.36,1), height .22s cubic-bezier(.22,1.6,.36,1);
+  }
+  .water-track.dragging .water-drop-thumb { width: 42px; height: 26px; }
+
+  /* REAL WATER LIQUID FLOW NAVBAR */
+  .nav-wrap {
+    position: absolute; left: 20px; right: 20px; bottom: 24px; height: 68px; z-index: 40;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .pill-bar {
+    position: relative; width: 266px; height: 68px; touch-action: none;
+    transition: transform .55s cubic-bezier(.24, 1.65, .36, 1);
+  }
+  .pill-bg {
+    position: absolute; inset: 0; border-radius: 34px;
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(22px) saturate(1.7);
+    -webkit-backdrop-filter: blur(22px) saturate(1.7);
+    border: 1px solid rgba(255,255,255,0.22);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.38), 0 14px 34px rgba(0,0,0,0.45);
+  }
+  .liquid-flow-layer {
+    position: absolute; inset: -14px; pointer-events: none; z-index: 3;
+    filter: url(#water-goo);
+  }
+  .water-blob {
+    position: absolute; background: rgba(255,255,255,0.24); border-radius: 999px;
+    will-change: left, top, width, height;
+  }
+  .water-lens {
+    position: absolute; z-index: 5; pointer-events: none; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 18%, rgba(255,255,255,0.30), rgba(255,255,255,0.06) 60%, rgba(255,255,255,0.12) 100%);
+    backdrop-filter: url(#water-refract) brightness(1.14) saturate(1.45);
+    -webkit-backdrop-filter: brightness(1.14) saturate(1.45);
+    box-shadow:
+      inset 0 2px 4px rgba(255,255,255,0.68),
+      inset 0 -3px 6px rgba(255,255,255,0.22),
+      inset 3px 0 8px rgba(175,230,255,0.35),
+      inset -3px 0 8px rgba(255,205,235,0.28),
+      0 0 0 1px rgba(255,255,255,0.34),
+      0 10px 24px rgba(0,0,0,0.42);
+  }
+  .lens-mag { position: absolute; width: 266px; height: 68px; transform: scale(1.26); pointer-events: none; }
+  .tab-btn {
+    position: absolute; top: 8px; width: 64px; height: 52px; z-index: 4;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 10px; font-weight: 600; background: none; border: 0; padding: 0; color: rgba(255,255,255,0.86); cursor: pointer;
+  }
+  .tab-btn.on { color: #ffffff; text-shadow: 0 0 10px rgba(255,255,255,0.45); }
+  .search-orb {
+    width: 68px; height: 68px; border-radius: 34px; border: 0; padding: 0;
+    background: radial-gradient(circle at 38% 22%, rgba(255,255,255,0.26), rgba(255,255,255,0.08) 65%);
+    backdrop-filter: blur(22px) saturate(1.7);
+    -webkit-backdrop-filter: blur(22px) saturate(1.7);
+    border: 1px solid rgba(255,255,255,0.25);
+    box-shadow: inset 0 1.5px 1px rgba(255,255,255,0.52), 0 12px 32px rgba(0,0,0,0.42);
+    color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: transform .48s cubic-bezier(.22,1.65,.36,1);
+  }
+  .search-orb.down { transform: scale(1.14); }
+
+  /* FULL WATER MEDIA PLAYER */
+  .player-ov {
+    position: absolute; inset: 0; z-index: 50;
+    background: linear-gradient(165deg, #0b2452 0%, #3a1c71 45%, #b83b6f 100%);
+    display: none; flex-direction: column; justify-content: space-between;
+    padding: 58px 20px 30px 20px; color: #fff;
+  }
+  .player-ov.open { display: flex; }
+  .player-orb-pause {
+    width: 90px; height: 90px; border-radius: 45px;
+    background: radial-gradient(circle at 34% 20%, rgba(255,255,255,0.38), rgba(255,255,255,0.08) 65%, rgba(255,255,255,0.16) 100%);
+    backdrop-filter: url(#water-refract) blur(12px) brightness(1.18);
+    -webkit-backdrop-filter: blur(12px) brightness(1.18);
+    border: 1.2px solid rgba(255,255,255,0.48);
+    box-shadow: inset 0 2.5px 5px rgba(255,255,255,0.75), inset 0 -3px 6px rgba(255,255,255,0.18), 0 16px 38px rgba(0,0,0,0.48);
+  }
+  .player-modal {
+    position: absolute; left: 20px; right: 20px; bottom: 186px; z-index: 55;
+    border-radius: 28px; padding: 16px; display: none; flex-direction: column; gap: 8px;
+    animation: popIn .28s cubic-bezier(.22,1.5,.36,1);
+  }
+  .player-modal.open { display: flex; }
+  @keyframes popIn {
+    0% { opacity: 0; transform: scale(0.92) translateY(12px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .info-panel {
+    width: 340px; border-radius: 28px; padding: 22px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
+    backdrop-filter: blur(20px); display: flex; flex-direction: column; gap: 12px;
+  }
+  .info-panel h2 { margin: 0; font-size: 18px; font-weight: 800; }
+  .info-panel p { margin: 0; font-size: 13px; color: rgba(255,255,255,0.78); line-height: 1.5; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <filter id="water-goo">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur" />
+      <feColorMatrix in="blur" mode="matrix"
+        values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="goo" />
+      <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+    </filter>
+    <filter id="water-refract">
+      <feTurbulence type="fractalNoise" baseFrequency="0.018 0.032" numOctaves="2" seed="3" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="11" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
+
+<!-- PHONE 1: APP SCREENS + WATER BUTTONS + WATER NAVBAR -->
+<div class="phone">
+  <div class="bg-mesh"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div></div>
+  <div class="statusbar"><span>9:41</span><div class="island"></div><span>5G 100%</span></div>
+
+  <!-- HOME -->
+  <section class="screen active" id="scr-0">
+    <div class="hdr">
+      <h1>NavPlay</h1>
+      <div style="display:flex;gap:8px">
+        <button class="water-btn wt" style="width:44px;height:44px;border-radius:22px" onclick="openPlayer(true)" title="Open Player">
+          <svg width="19" height="19" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        </button>
+        <button class="water-btn wt" style="width:44px;height:44px;border-radius:22px" onclick="selectTab(1)">
+          <svg width="19" height="19" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="chips">
+      <button class="water-btn chip wt on" onclick="pickChip(this)">For you</button>
+      <button class="water-btn chip wt" onclick="pickChip(this)">Movies</button>
+      <button class="water-btn chip wt" onclick="pickChip(this)">Series</button>
+      <button class="water-btn chip wt" onclick="pickChip(this)">Live</button>
+    </div>
+
+    <div class="hero wt" onclick="openPlayer(true)">
+      <div class="water-glass hero-panel">
+        <div>
+          <div style="font-size:19px;font-weight:800">Neon Harbor</div>
+          <div style="font-size:12px;opacity:.82;margin-top:2px">Thriller · 2026 · 4K HDR</div>
+        </div>
+        <button class="water-btn primary wt" style="height:42px;padding:0 20px;border-radius:21px;font-size:14px" onclick="event.stopPropagation();openPlayer(true)">Play</button>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:16px;font-weight:700">Continue watching</span>
+      <button class="water-btn wt" style="height:30px;padding:0 12px;border-radius:15px;font-size:11px" onclick="openPlayer(true)">Resume</button>
+    </div>
+
+    <div class="cw-row">
+      <div class="cw-card wt" onclick="openPlayer(true)">
+        <div class="cw-poster" style="background:linear-gradient(160deg,#ffb347,#c2185b)">
+          <div class="cw-prog"><div style="width:62%"></div></div>
+        </div>
+        <div style="font-size:13px;font-weight:700;margin-top:8px">Midnight Run</div>
+        <div style="font-size:11px;opacity:.72">Ep 4 · 32m left</div>
+      </div>
+      <div class="cw-card wt" onclick="openPlayer(true)">
+        <div class="cw-poster" style="background:linear-gradient(160deg,#00e5c3,#0a3d91)">
+          <div class="cw-prog"><div style="width:36%"></div></div>
+        </div>
+        <div style="font-size:13px;font-weight:700;margin-top:8px">Skyline</div>
+        <div style="font-size:11px;opacity:.72">1h 10m left</div>
+      </div>
+      <div class="cw-card wt" onclick="openPlayer(true)">
+        <div class="cw-poster" style="background:linear-gradient(160deg,#9b6bff,#1a1a4a)">
+          <div class="cw-prog"><div style="width:82%"></div></div>
+        </div>
+        <div style="font-size:13px;font-weight:700;margin-top:8px">Echoes</div>
+        <div style="font-size:11px;opacity:.72">Ep 2 · 12m left</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXPLORE -->
+  <section class="screen" id="scr-1">
+    <div class="hdr"><h1>Explore</h1></div>
+    <div class="chips">
+      <button class="water-btn chip wt on" onclick="pickChip(this)">Trending</button>
+      <button class="water-btn chip wt" onclick="pickChip(this)">4K Dolby</button>
+      <button class="water-btn chip wt" onclick="pickChip(this)">Anime</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <button class="water-glass wt" style="height:122px;border-radius:26px;padding:16px;text-align:left;color:#fff;display:flex;flex-direction:column;justify-content:flex-end" onclick="openPlayer(true)">
+        <div style="font-weight:800;font-size:16px">Sci-Fi</div><div style="font-size:12px;opacity:.72">42 titles</div>
+      </button>
+      <button class="water-glass wt" style="height:122px;border-radius:26px;padding:16px;text-align:left;color:#fff;display:flex;flex-direction:column;justify-content:flex-end" onclick="openPlayer(true)">
+        <div style="font-weight:800;font-size:16px">Thrillers</div><div style="font-size:12px;opacity:.72">28 titles</div>
+      </button>
+    </div>
+  </section>
+
+  <!-- LIBRARY -->
+  <section class="screen" id="scr-2">
+    <div class="hdr"><h1>Library</h1></div>
+    <button class="water-glass wt" style="border-radius:26px;padding:16px;text-align:left;color:#fff" onclick="openPlayer(true)">
+      <div style="font-size:15px;font-weight:700">Watchlist</div>
+      <div style="font-size:12px;opacity:.72;margin-top:4px">14 saved · Tap to play</div>
+    </button>
+    <button class="water-glass wt" style="border-radius:26px;padding:16px;text-align:left;color:#fff">
+      <div style="font-size:15px;font-weight:700">Downloads</div>
+      <div style="font-size:12px;opacity:.72;margin-top:4px">2 offline episodes · 3.4 GB</div>
+    </button>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="screen" id="scr-3">
+    <div class="hdr"><h1>Settings</h1></div>
+    <div class="water-glass" style="border-radius:28px;padding:18px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700"><span>Water Refraction</span><span id="refPct">72%</span></div>
+      <div class="water-track" data-slider="refPct"><div class="water-channel"><div class="water-fill" style="width:72%"></div></div><div class="water-drop-thumb" style="left:72%"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700"><span>Surface Tension</span><span id="tenPct">64%</span></div>
+      <div class="water-track" data-slider="tenPct"><div class="water-channel"><div class="water-fill" style="width:64%"></div></div><div class="water-drop-thumb" style="left:64%"></div></div>
+      <button class="water-btn primary wt" style="height:44px;border-radius:22px;margin-top:4px" onclick="openPlayer(true)">Preview Media Player UI</button>
+    </div>
+  </section>
+
+  <!-- REAL WATER LIQUID FLOW NAVBAR -->
+  <div class="nav-wrap">
+    <div class="pill-bar" id="pillBar">
+      <div class="pill-bg"></div>
+      <div class="liquid-flow-layer">
+        <div class="water-blob" id="blobMain" style="left:19px;top:22px;width:64px;height:52px"></div>
+        <div class="water-blob" id="blobTrail" style="left:19px;top:22px;width:64px;height:52px;opacity:.85"></div>
+      </div>
+      <div id="baseTabs"></div>
+      <div class="water-lens" id="waterLens" style="left:2px;top:2px;width:70px;height:64px;border-radius:32px">
+        <div class="lens-mag" id="lensMag"></div>
+      </div>
+    </div>
+    <button class="search-orb wt" id="searchOrb" aria-label="Search">
+      <svg width="26" height="26" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    </button>
+  </div>
+
+  <!-- DETAILED WATER LIQUID MEDIA UI PLAYER -->
+  <div class="player-ov" id="playerOv">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <button class="water-btn wt" style="width:44px;height:44px;border-radius:22px" onclick="openPlayer(false)" aria-label="Back">
+        <svg width="20" height="20" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="water-glass wt" style="height:44px;padding:0 16px;border-radius:22px;display:flex;align-items:center;font-size:13px;font-weight:700">
+        Neon Harbor · 4K DV
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="water-btn wt" style="width:44px;height:44px;border-radius:22px" aria-label="Lock" onclick="toggleModal('lock')">
+          <svg width="18" height="18" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+        </button>
+        <button class="water-btn wt" style="width:44px;height:44px;border-radius:22px" aria-label="Cast">
+          <svg width="18" height="18" viewBox="0 0 24 24"><path d="M3 8V6h18v12h-7M3 12a6 6 0 016 6M3 16a2 2 0 012 2"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Center Playback Water Orbs -->
+    <div style="display:flex;justify-content:center;align-items:center;gap:26px">
+      <button class="water-btn wt" style="width:58px;height:58px;border-radius:29px" onclick="nudgeSeek(-8)" aria-label="Back 10s">
+        <svg width="24" height="24" viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8M8 1L4 4l4 3"/></svg>
+      </button>
+      <button class="player-orb-pause wt" id="playPauseBtn" onclick="togglePlayState()" aria-label="Play or Pause">
+        <svg id="pauseIcon" width="34" height="34" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" stroke-width="3"/></svg>
+      </button>
+      <button class="water-btn wt" style="width:58px;height:58px;border-radius:29px" onclick="nudgeSeek(8)" aria-label="Forward 10s">
+        <svg width="24" height="24" viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-8-8h4M16 1l4 3-4 3"/></svg>
+      </button>
+    </div>
+
+    <!-- Player Popup Water Glass Modal (Subtitles / Audio / Speed) -->
+    <div class="water-glass player-modal" id="playerModal">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span id="modalTitle" style="font-size:13px;font-weight:800">Subtitles</span>
+        <button class="water-btn wt" style="height:28px;padding:0 10px;border-radius:14px;font-size:11px" onclick="closeModal()">Close</button>
+      </div>
+      <div id="modalOptions" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px"></div>
+    </div>
+
+    <!-- Bottom Glass Player Dock -->
+    <div class="water-glass" style="border-radius:32px;padding:18px 20px">
+      <div class="water-track" data-slider="playerTime" id="playerSeekTrack">
+        <div class="water-channel">
+          <div class="water-fill" id="playerFill" style="width:42%"></div>
+        </div>
+        <div class="water-drop-thumb" id="playerThumb" style="left:42%"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px;opacity:.88">
+        <span id="playerTime">52:18</span>
+        <span>-1:11:42</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-top:14px;gap:8px">
+        <button class="water-btn wt" style="height:44px;flex:1;border-radius:22px" onclick="toggleModal('subs')" aria-label="Subtitles">
+          <svg width="20" height="20" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h3M13 12h4M7 15h6"/></svg>
+        </button>
+        <button class="water-btn wt" style="height:44px;flex:1;border-radius:22px" onclick="toggleModal('audio')" aria-label="Audio">
+          <svg width="20" height="20" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>
+        </button>
+        <button class="water-btn wt" style="height:44px;flex:1;border-radius:22px" onclick="toggleModal('sources')" aria-label="Sources">
+          <svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>
+        </button>
+        <button class="water-btn wt" id="speedBtn" style="height:44px;flex:1;border-radius:22px;font-size:13px" onclick="toggleModal('speed')">1.0x</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SIDE GUIDE PANEL -->
+<div class="info-panel">
+  <h2>Water Liquid App + Media Player</h2>
+  <p>Every button, chip, navbar droplet, and media player control uses <strong>clear refractive water glass</strong> + <strong>double concentric caustic ripples</strong>.</p>
+  <button class="water-btn primary wt" style="height:44px;border-radius:22px" onclick="openPlayer(true)">Open Media UI Player</button>
+  <button class="water-btn wt" style="height:44px;border-radius:22px" onclick="openPlayer(false)">Back to App Shell</button>
+  <p style="font-size:12px;opacity:.7">Inside the player, tap <strong>Play/Pause</strong>, drag the <strong>Water Flow Seek Bar</strong>, and open <strong>Subtitles / Audio / Sources / Speed</strong> water modals.</p>
+</div>
+
+<script>
+const TABS = [
+  { name: 'Home', svg: '<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>' },
+  { name: 'Explore', svg: '<circle cx="12" cy="12" r="9"/><path d="M16 8l-2 6-6 2 2-6z"/>' },
+  { name: 'Library', svg: '<path d="M4 4h4v16H4zM10 4h4v16h-4zM17 5l3 1-4 14-3-1z"/>' },
+  { name: 'Settings', svg: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>' },
+];
+let curTab = 0, draggingNav = false, posX = 5, velX = 0, targetX = 5, trailX = 5, trailVel = 0, activePress = 0;
+
+function renderTabs(el) {
+  el.innerHTML = TABS.map((t, i) => `
+    <button class="tab-btn ${i === curTab ? 'on' : ''}" style="left:${5 + i * 64}px">
+      <svg width="22" height="22" viewBox="0 0 24 24">${t.svg}</svg>${t.name}
+    </button>
+  `).join('');
+}
+function tickWaterPhysics() {
+  const f = (targetX - posX) * 0.16;
+  velX = (velX + f) * 0.72;
+  posX += velX;
+  trailVel = (trailVel + (posX - trailX) * 0.085) * 0.76;
+  trailX += trailVel;
+
+  const speed = Math.min(24, Math.abs(velX));
+  const stretch = speed * 1.15;
+  const squeezeY = Math.max(-8, -speed * 0.35);
+  const pad = activePress ? 6 : 0;
+  const w = 64 + stretch + pad * 2;
+  const h = (activePress ? 72 : 56) + squeezeY;
+  const left = posX - stretch * 0.5 - pad;
+  const top = (68 - h) / 2;
+
+  const lens = document.getElementById('waterLens');
+  const mag = document.getElementById('lensMag');
+  lens.style.left = left + 'px'; lens.style.top = top + 'px';
+  lens.style.width = w + 'px'; lens.style.height = h + 'px';
+  lens.style.borderRadius = (h / 2) + 'px';
+  mag.style.left = (-left) + 'px'; mag.style.top = (-top) + 'px';
+  mag.style.transformOrigin = `${left + w / 2}px 34px`;
+
+  document.getElementById('blobMain').style.left = (14 + posX - pad * 0.5) + 'px';
+  document.getElementById('blobMain').style.width = (64 + stretch * 0.6) + 'px';
+  document.getElementById('blobTrail').style.left = (14 + trailX) + 'px';
+  document.getElementById('blobTrail').style.width = (58 + Math.abs(posX - trailX) * 0.45) + 'px';
+  requestAnimationFrame(tickWaterPhysics);
+}
+function selectTab(idx) {
+  if (idx !== curTab) {
+    curTab = idx;
+    renderTabs(document.getElementById('baseTabs'));
+    renderTabs(document.getElementById('lensMag'));
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('scr-' + idx).classList.add('active');
+  }
+  targetX = 5 + idx * 64;
+}
+const pillBar = document.getElementById('pillBar');
+pillBar.addEventListener('pointerdown', e => {
+  draggingNav = true; activePress = 1; pillBar.style.transform = 'scale(1.05)';
+  try { pillBar.setPointerCapture(e.pointerId); } catch {}
+  const r = pillBar.getBoundingClientRect();
+  const x = ((e.clientX - r.left) / r.width) * 266;
+  selectTab(Math.max(0, Math.min(3, Math.floor((x - 5) / 64))));
+});
+pillBar.addEventListener('pointermove', e => {
+  if (!draggingNav) return;
+  const r = pillBar.getBoundingClientRect();
+  const x = ((e.clientX - r.left) / r.width) * 266;
+  targetX = Math.max(5, Math.min(5 + 3 * 64, x - 32));
+  const idx = Math.max(0, Math.min(3, Math.floor((x - 5) / 64)));
+  if (idx !== curTab) selectTab(idx);
+});
+const releaseNav = () => {
+  draggingNav = false; activePress = 0; pillBar.style.transform = 'scale(1)'; targetX = 5 + curTab * 64;
+};
+pillBar.addEventListener('pointerup', releaseNav);
+pillBar.addEventListener('pointercancel', releaseNav);
+
+const searchOrb = document.getElementById('searchOrb');
+searchOrb.addEventListener('pointerdown', () => searchOrb.classList.add('down'));
+searchOrb.addEventListener('pointerup', () => { searchOrb.classList.remove('down'); selectTab(1); });
+searchOrb.addEventListener('pointercancel', () => searchOrb.classList.remove('down'));
+
+function pickChip(btn) {
+  btn.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+  btn.classList.add('on');
+}
+function openPlayer(open) { document.getElementById('playerOv').classList.toggle('open', open); }
+
+let isPlaying = true, seekPct = 42;
+function togglePlayState() {
+  isPlaying = !isPlaying;
+  document.getElementById('pauseIcon').innerHTML = isPlaying
+    ? '<path d="M9 6v12M15 6v12" stroke-width="3"/>'
+    : '<polygon points="8 5 19 12 8 19 8 5" fill="currentColor" stroke="none"/>';
+}
+function setSeek(pct) {
+  seekPct = Math.max(0, Math.min(100, pct));
+  document.getElementById('playerFill').style.width = seekPct + '%';
+  document.getElementById('playerThumb').style.left = seekPct + '%';
+  const totalSec = Math.round((seekPct / 100) * 7440);
+  const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+  const s = String(totalSec % 60).padStart(2, '0');
+  document.getElementById('playerTime').textContent = `${m}:${s}`;
+}
+function nudgeSeek(d) { setSeek(seekPct + d); }
+
+const MODALS = {
+  subs: { title: 'Subtitles', opts: ['Off', 'English (ASS)', 'English SDH', 'Spanish'] },
+  audio: { title: 'Audio Track', opts: ['English Atmos 5.1', 'Hindi DD+', 'Japanese Original'] },
+  sources: { title: 'Sources', opts: ['4K Remux · 24.8 GB', '1080p HDR · 4.2 GB', '720p Stream'] },
+  speed: { title: 'Playback Speed', opts: ['0.75x', '1.0x', '1.25x', '1.5x', '2.0x'] },
+  lock: { title: 'Screen Lock', opts: ['Lock Controls', 'Keep Unlocked'] },
+};
+let activeModal = null;
+function toggleModal(key) {
+  const modal = document.getElementById('playerModal');
+  if (activeModal === key) { closeModal(); return; }
+  activeModal = key;
+  const cfg = MODALS[key];
+  document.getElementById('modalTitle').textContent = cfg.title;
+  document.getElementById('modalOptions').innerHTML = cfg.opts.map((o, i) => `
+    <button class="water-btn chip wt ${i === 1 ? 'on' : ''}" onclick="pickModalOpt('${key}','${o}',this)">${o}</button>
+  `).join('');
+  modal.classList.add('open');
+}
+function closeModal() { activeModal = null; document.getElementById('playerModal').classList.remove('open'); }
+function pickModalOpt(key, val, btn) {
+  pickChip(btn);
+  if (key === 'speed') document.getElementById('speedBtn').textContent = val;
+}
+
+/* Water Flow Sliders */
+document.querySelectorAll('.water-track').forEach(track => {
+  let dragging = false;
+  const labelId = track.dataset.slider;
+  const fill = track.querySelector('.water-fill');
+  const thumb = track.querySelector('.water-drop-thumb');
+  function update(e) {
+    const r = track.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(100, Math.round(((e.clientX - r.left) / r.width) * 100)));
+    if (labelId === 'playerTime') { setSeek(pct); return; }
+    fill.style.width = pct + '%'; thumb.style.left = pct + '%';
+    document.getElementById(labelId).textContent = pct + '%';
+  }
+  track.addEventListener('pointerdown', e => {
+    dragging = true; track.classList.add('dragging');
+    try { track.setPointerCapture(e.pointerId); } catch {}
+    update(e);
+  });
+  track.addEventListener('pointermove', e => { if (dragging) update(e); });
+  const stop = () => { dragging = false; track.classList.remove('dragging'); };
+  track.addEventListener('pointerup', stop);
+  track.addEventListener('pointercancel', stop);
+});
+
+/* Clear Water Caustic Touch Ripple on every .wt */
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.wt');
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  el.style.transform = 'scale(0.94)';
+  const sz = Math.max(r.width, r.height);
+  for (let n = 0; n < 2; n++) {
+    const ring = document.createElement('span');
+    ring.className = 'water-ring' + (n === 1 ? ' r2' : '');
+    ring.style.width = ring.style.height = sz + 'px';
+    ring.style.left = (e.clientX - r.left) + 'px';
+    ring.style.top = (e.clientY - r.top) + 'px';
+    el.appendChild(ring);
+    setTimeout(() => ring.remove(), 750);
+  }
+});
+document.addEventListener('pointerup', () => {
+  document.querySelectorAll('.wt').forEach(el => el.style.transform = '');
+});
+
+renderTabs(document.getElementById('baseTabs'));
+renderTabs(document.getElementById('lensMag'));
+tickWaterPhysics();
+</script>
+</body>
+</html>

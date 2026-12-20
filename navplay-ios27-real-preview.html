@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en" data-mode="amoled">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NavPlay — iOS 27 Liquid Glass Real App Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+  :root {
+    --bg: #000000;
+    --text: #ffffff;
+    --muted: rgba(255,255,255,0.72);
+    --glass-bg: rgba(38,38,42,0.52);
+    --glass-rim: rgba(255,255,255,0.18);
+    --glass-hi: rgba(255,255,255,0.35);
+    --blur: 24px;
+    --opacity: 0.66;
+    --radius: 28px;
+    --accent-blue: #2F9BFF;
+    --cyan: #00C2FF;
+    --violet: #7A3CFF;
+  }
+  html[data-mode="dark"] {
+    --bg: #090C14;
+    --glass-bg: rgba(28,32,44,0.58);
+  }
+  html[data-mode="lavender"] {
+    --bg: #F1EEF9;
+    --text: #171326;
+    --muted: #5A5274;
+    --glass-bg: rgba(250,248,255,0.72);
+    --glass-rim: rgba(122,60,255,0.18);
+    --glass-hi: rgba(255,255,255,0.85);
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Inter, -apple-system, "SF Pro Display", sans-serif;
+    background: radial-gradient(circle at 20% 15%, #161038 0%, #05060b 55%, #000 100%);
+    color: #fff;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 32px;
+    padding: 28px 16px;
+  }
+  /* Phone Frame */
+  .phone {
+    width: 390px;
+    height: 844px;
+    border-radius: 52px;
+    background: var(--bg);
+    color: var(--text);
+    position: relative;
+    overflow: hidden;
+    border: 3px solid rgba(255,255,255,0.16);
+    box-shadow: 0 32px 90px rgba(0,0,0,0.75), inset 0 0 0 1px rgba(255,255,255,0.08);
+    transition: background .3s ease, color .3s ease;
+  }
+  .ambient {
+    position: absolute; border-radius: 50%; filter: blur(75px); pointer-events: none;
+  }
+  .a1 { width: 320px; height: 320px; left: -90px; top: 60px; background: #5b3df5; opacity: .52; }
+  .a2 { width: 280px; height: 280px; right: -95px; top: 370px; background: #00c2ff; opacity: .34; }
+  html[data-mode="lavender"] .a1 { background: #b99cff; opacity: .45; }
+  html[data-mode="lavender"] .a2 { background: #7de2ff; opacity: .35; }
+
+  /* Status bar & Dynamic Island */
+  .statusbar {
+    position: absolute; top: 14px; left: 28px; right: 28px; z-index: 30;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 14px; font-weight: 700; pointer-events: none;
+  }
+  .island {
+    width: 118px; height: 32px; border-radius: 16px; background: #000;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.08);
+  }
+
+  /* Glass Surface */
+  .glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(var(--blur)) saturate(1.6);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(1.6);
+    border: 1px solid var(--glass-rim);
+    box-shadow: inset 0 1px 0 var(--glass-hi), 0 12px 32px rgba(0,0,0,0.34);
+  }
+
+  /* Liquid Touch */
+  .lt {
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform .42s cubic-bezier(.3,1.6,.45,1);
+    will-change: transform;
+  }
+  .lt .wave {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(0);
+    background: radial-gradient(circle, rgba(255,255,255,.35) 0%, rgba(0,194,255,.45) 38%, rgba(122,60,255,.35) 68%, transparent 100%);
+    animation: ltWave .45s ease-out forwards;
+  }
+  @keyframes ltWave {
+    0%   { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; }
+  }
+
+  /* Scrollable Screen Container */
+  .screen {
+    position: absolute;
+    inset: 60px 0 0 0;
+    padding: 4px 20px 128px 20px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    display: none;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .screen::-webkit-scrollbar { display: none; }
+  .screen.active { display: flex; }
+
+  .hdr { display: flex; justify-content: space-between; align-items: center; }
+  .hdr h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.5px; }
+  .ib {
+    width: 44px; height: 44px; border-radius: 22px; border: 0; color: inherit;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    height: 36px; padding: 0 16px; border-radius: 18px; font-size: 13px; font-weight: 600;
+    border: 1px solid var(--glass-rim); color: inherit; background: rgba(255,255,255,0.06);
+  }
+  html[data-mode="lavender"] .chip { background: rgba(122,60,255,0.08); }
+  .chip.on {
+    background: linear-gradient(90deg, rgba(0,194,255,.32), rgba(122,60,255,.32));
+    border-color: rgba(0,194,255,.55);
+  }
+
+  .hero {
+    height: 286px; border-radius: 34px; position: relative; overflow: hidden;
+    background: linear-gradient(155deg, #ff5f9e, #7a3cff 52%, #0b1d6b);
+    border: 1px solid rgba(255,255,255,0.22);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.42), 0 18px 40px rgba(0,0,0,0.45);
+    flex-shrink: 0;
+  }
+  .hero-panel {
+    position: absolute; left: 12px; right: 12px; bottom: 12px;
+    border-radius: 26px; padding: 15px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    color: #fff;
+  }
+  .play-pill {
+    height: 44px; padding: 0 20px; border-radius: 22px; border: 0;
+    background: #fff; color: #000; font-weight: 700; font-size: 14px;
+  }
+  .cw-row { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+  .cw-row::-webkit-scrollbar { display: none; }
+  .cw-card { flex: none; width: 132px; }
+  .cw-poster {
+    height: 154px; border-radius: 24px; position: relative; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.18);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.32);
+  }
+  .cw-prog { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.25); }
+  .cw-prog > div { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #00C2FF, #7A3CFF); }
+
+  /* Card */
+  .card { border-radius: var(--radius); padding: 18px; }
+
+  /* Exact Main.dc.html Liquid Lens Navbar (266x68 + 68x68 Search) */
+  .nav-wrap {
+    position: absolute; left: 20px; right: 20px; bottom: 24px; height: 68px; z-index: 40;
+    display: flex; align-items: center; justify-content: space-between;
+    transition: transform .35s cubic-bezier(.3,1.6,.45,1), opacity .25s ease;
+  }
+  .nav-wrap.hidden { transform: translateY(110px); opacity: 0; pointer-events: none; }
+  .pill-bar {
+    position: relative; width: 266px; height: 68px; touch-action: none;
+    transition: transform .55s cubic-bezier(.3,1.6,.45,1);
+  }
+  .pill-bg {
+    position: absolute; inset: 0; border-radius: 34px;
+    background: rgba(38,38,42,var(--opacity));
+    backdrop-filter: blur(var(--blur)) saturate(1.6);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(1.6);
+    border: 1px solid rgba(255,255,255,0.18);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 12px 32px rgba(0,0,0,0.42);
+  }
+  .cap {
+    position: absolute; top: 8px; width: 64px; height: 52px; border-radius: 26px;
+    background: rgba(0,0,0,0.50);
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06);
+    transition: left .55s cubic-bezier(.3,1.6,.45,1), opacity .25s;
+  }
+  .tab-btn {
+    position: absolute; top: 8px; width: 64px; height: 52px; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 10px; font-weight: 600; background: none; border: 0; padding: 0; color: #fff; cursor: pointer;
+  }
+  .lens {
+    position: absolute; z-index: 4; pointer-events: none; overflow: hidden;
+    background: #1c1c1f;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.7), 0 10px 22px rgba(0,0,0,0.55);
+    transition: left .55s cubic-bezier(.3,1.6,.45,1), width .55s cubic-bezier(.3,1.6,.45,1),
+                height .55s cubic-bezier(.3,1.6,.45,1), top .55s cubic-bezier(.3,1.6,.45,1),
+                border-radius .55s cubic-bezier(.3,1.6,.45,1), transform .55s cubic-bezier(.3,1.6,.45,1),
+                opacity .2s;
+  }
+  .lens-mag {
+    position: absolute; width: 266px; height: 68px;
+    transform: scale(1.3);
+    transition: left .55s cubic-bezier(.3,1.6,.45,1), top .55s cubic-bezier(.3,1.6,.45,1),
+                transform-origin .55s cubic-bezier(.3,1.6,.45,1);
+  }
+  .lens-rim {
+    position: absolute; inset: 0; border-radius: inherit;
+    box-shadow:
+      inset 0 0 0 1.2px rgba(255,255,255,.28),
+      inset 3px 1px 7px rgba(70,160,255,.55),
+      inset -3px -1px 7px rgba(255,80,130,.45),
+      inset 0 4px 8px rgba(255,255,255,.28),
+      inset 0 -4px 8px rgba(110,255,190,.30);
+    background: radial-gradient(ellipse at 50% -10%, rgba(255,255,255,.2), transparent 55%);
+  }
+  .search-orb {
+    width: 68px; height: 68px; border-radius: 34px; border: 0; padding: 0;
+    background: rgba(38,38,42,var(--opacity));
+    backdrop-filter: blur(var(--blur)) saturate(1.6);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(1.6);
+    border: 1px solid rgba(255,255,255,0.18);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 12px 32px rgba(0,0,0,0.42);
+    color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: transform .55s cubic-bezier(.3,1.6,.45,1);
+  }
+  .search-orb.down { transform: scale(1.12); color: var(--accent-blue); }
+
+  /* Search capsule + Keyboard */
+  .search-cap {
+    height: 48px; border-radius: 28px; padding: 0 16px;
+    display: flex; align-items: center; gap: 10px;
+    transition: height .35s cubic-bezier(.3,1.4,.45,1), box-shadow .25s ease, border-color .25s ease;
+  }
+  .search-cap.focused {
+    height: 54px;
+    border-color: rgba(0,194,255,0.85);
+    box-shadow: 0 0 0 2px rgba(122,60,255,0.45), 0 0 22px rgba(0,194,255,0.35);
+  }
+  .search-cap input {
+    flex: 1; background: none; border: 0; outline: none; color: inherit;
+    font: inherit; font-size: 15px; caret-color: var(--accent-blue);
+  }
+  .kb-sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 45;
+    transform: translateY(100%);
+    transition: transform .35s cubic-bezier(.25,1,.35,1);
+  }
+  .kb-sheet.open { transform: translateY(0); }
+  .kb-acc {
+    margin: 0 16px 10px 16px; height: 48px; border-radius: 22px; padding: 0 12px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .kb-keys {
+    height: 220px; background: rgba(20,22,28,0.92); backdrop-filter: blur(24px);
+    border-top: 1px solid rgba(255,255,255,0.12); padding: 12px 8px;
+    display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; align-content: start;
+  }
+  .kb-key {
+    height: 40px; border-radius: 8px; background: rgba(255,255,255,0.14);
+    display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500;
+    color: #fff;
+  }
+
+  /* Player Overlay */
+  .player-ov {
+    position: absolute; inset: 0; z-index: 50;
+    background: linear-gradient(170deg, #12306e, #6a2cff 50%, #ff5f9e);
+    display: none; flex-direction: column; justify-content: space-between;
+    padding: 58px 20px 36px 20px; color: #fff;
+  }
+  .player-ov.open { display: flex; }
+
+  /* Side Control Panel */
+  .panel {
+    width: 340px; border-radius: 28px; padding: 22px;
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.14);
+    backdrop-filter: blur(20px);
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .panel h2 { margin: 0; font-size: 18px; font-weight: 800; }
+  .panel p { margin: 0; font-size: 13px; color: rgba(255,255,255,0.72); line-height: 1.5; }
+  .seg { display: flex; gap: 4px; padding: 4px; border-radius: 18px; background: rgba(255,255,255,0.08); }
+  .seg button {
+    flex: 1; border: 0; background: none; color: #fff; padding: 9px 4px;
+    border-radius: 14px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .seg button.on { background: rgba(255,255,255,0.2); }
+  .sl-row { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; }
+  .sl-row input[type=range] { width: 100%; accent-color: #00C2FF; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+
+<div class="phone" id="phone">
+  <div class="ambient a1"></div>
+  <div class="ambient a2"></div>
+
+  <div class="statusbar">
+    <span>9:41</span>
+    <div class="island"></div>
+    <span>5G 100%</span>
+  </div>
+
+  <!-- HOME -->
+  <section class="screen active" id="scr-0">
+    <div class="hdr">
+      <h1>NavPlay</h1>
+      <button class="glass ib lt" aria-label="Search" onclick="openSearch()">
+        <svg width="20" height="20" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      </button>
+    </div>
+    <div class="chips">
+      <button class="chip lt on" onclick="pickChip(this)">For you</button>
+      <button class="chip lt" onclick="pickChip(this)">Movies</button>
+      <button class="chip lt" onclick="pickChip(this)">Series</button>
+      <button class="chip lt" onclick="pickChip(this)">Live</button>
+    </div>
+    <div class="hero">
+      <div class="glass hero-panel">
+        <div>
+          <div style="font-size:20px;font-weight:800">Neon Harbor</div>
+          <div style="font-size:12px;opacity:.82;margin-top:2px">Thriller · 2026 · 2h 04m</div>
+        </div>
+        <button class="play-pill lt" onclick="togglePlayer(true)">Play</button>
+      </div>
+    </div>
+    <div style="font-size:17px;font-weight:700">Continue watching</div>
+    <div class="cw-row">
+      <div class="cw-card lt" onclick="togglePlayer(true)">
+        <div class="cw-poster" style="background:linear-gradient(160deg,#ffb347,#c2185b)">
+          <div class="cw-prog"><div style="width:62%"></div></div>
+        </div>
+        <div style="font-size:13px;font-weight:700;margin-top:8px">Midnight Run</div>
+        <div style="font-size:11px;color:var(--muted)">Ep 4 · 32m left</div>
+      </div>
+      <div class="cw-card lt" onclick="togglePlayer(true)">
+        <div class="cw-poster" style="background:linear-gradient(160deg,#00e5c3,#0a3d91)">
+          <div class="cw-prog"><div style="width:36%"></div></div>
+        </div>
+        <div style="font-size:13px;font-weight:700;margin-top:8px">Skyline</div>
+        <div style="font-size:11px;color:var(--muted)">1h 10m left</div>
+      </div>
+      <div class="cw-card lt" onclick="togglePlayer(true)">
+        <div class="cw-poster" style="background:linear-gradient(160deg,#9b6bff,#1a1a4a)">
+          <div class="cw-prog"><div style="width:82%"></div></div>
+        </div>
+        <div style="font-size:13px;font-weight:700;margin-top:8px">Echoes</div>
+        <div style="font-size:11px;color:var(--muted)">Ep 2 · 12m left</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXPLORE -->
+  <section class="screen" id="scr-1">
+    <div class="hdr"><h1>Explore</h1></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="glass card lt" style="height:124px;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(150deg,rgba(0,194,255,.32),rgba(122,60,255,.28))">
+        <div style="font-weight:800;font-size:16px">Sci-Fi &amp; Cyber</div>
+        <div style="font-size:12px;color:var(--muted)">42 titles</div>
+      </div>
+      <div class="glass card lt" style="height:124px;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(150deg,rgba(255,95,158,.32),rgba(255,179,71,.24))">
+        <div style="font-weight:800;font-size:16px">Top Thrillers</div>
+        <div style="font-size:12px;color:var(--muted)">28 titles</div>
+      </div>
+      <div class="glass card lt" style="height:124px;display:flex;flex-direction:column;justify-content:flex-end">
+        <div style="font-weight:800;font-size:16px">4K HDR</div>
+        <div style="font-size:12px;color:var(--muted)">Dolby Vision</div>
+      </div>
+      <div class="glass card lt" style="height:124px;display:flex;flex-direction:column;justify-content:flex-end">
+        <div style="font-weight:800;font-size:16px">Anime</div>
+        <div style="font-size:12px;color:var(--muted)">Sub &amp; Dub</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIBRARY -->
+  <section class="screen" id="scr-2">
+    <div class="hdr"><h1>Library</h1></div>
+    <div class="glass card lt" onclick="togglePlayer(true)">
+      <div style="font-size:15px;font-weight:700">Watchlist</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">14 saved movies &amp; series · Synced with Trakt</div>
+    </div>
+    <div class="glass card lt">
+      <div style="font-size:15px;font-weight:700">Downloads</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">2 offline episodes · 3.4 GB</div>
+    </div>
+    <div class="glass card lt">
+      <div style="font-size:15px;font-weight:700">Collections</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">Weekend Binge, 4K Demo, Favorites</div>
+    </div>
+  </section>
+
+  <!-- SETTINGS (Appearance Studio) -->
+  <section class="screen" id="scr-3">
+    <div class="hdr"><h1>Appearance Studio</h1></div>
+    <div class="glass card" style="padding:14px">
+      <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:10px">THEME MODE</div>
+      <div class="chips">
+        <button class="chip lt on" onclick="setMode('amoled', this)">AMOLED</button>
+        <button class="chip lt" onclick="setMode('dark', this)">Dark</button>
+        <button class="chip lt" onclick="setMode('lavender', this)">Lavender Light</button>
+      </div>
+    </div>
+    <div class="glass card">
+      <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:10px">LIQUID GLASS</div>
+      <div class="sl-row"><span>Blur <span id="vBlur">24dp</span></span><input type="range" min="0" max="32" value="24" oninput="setBlur(this.value)"></div>
+      <div class="sl-row" style="margin-top:10px"><span>Pill Opacity <span id="vOp">66%</span></span><input type="range" min="25" max="90" value="66" oninput="setOpacity(this.value)"></div>
+      <div class="sl-row" style="margin-top:10px"><span>Corner Radius <span id="vRad">28dp</span></span><input type="range" min="18" max="34" value="28" oninput="setRadius(this.value)"></div>
+    </div>
+  </section>
+
+  <!-- SEARCH -->
+  <section class="screen" id="scr-4">
+    <div class="hdr"><h1>Search</h1></div>
+    <div class="glass search-cap" id="searchCap">
+      <svg width="20" height="20" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="searchInput" placeholder="Search movies, shows, addons..." onfocus="setKb(true)" />
+    </div>
+    <div class="glass card lt" onclick="togglePlayer(true)">
+      <div style="font-size:14px;font-weight:700">Neon Harbor (2026)</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:3px">Tap to preview Player glass overlay</div>
+    </div>
+  </section>
+
+  <!-- Keyboard + Floating Glass Clear/Done Bar -->
+  <div class="kb-sheet" id="kbSheet">
+    <div class="glass kb-acc">
+      <button class="lt" style="border:0;background:none;color:var(--text);font-weight:600;padding:6px 14px;border-radius:14px" onclick="clearSearch()">Clear</button>
+      <button class="lt" style="border:1px solid rgba(47,155,255,.55);background:rgba(47,155,255,.22);color:#2F9BFF;font-weight:700;padding:6px 16px;border-radius:14px" onclick="setKb(false)">Done</button>
+    </div>
+    <div class="kb-keys" id="kbKeys"></div>
+  </div>
+
+  <!-- Player Overlay -->
+  <div class="player-ov" id="playerOv">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <button class="glass ib lt" onclick="togglePlayer(false)"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="glass" style="height:44px;padding:0 18px;border-radius:22px;display:flex;align-items:center;font-size:13px;font-weight:700">Neon Harbor</div>
+      <button class="glass ib lt"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 8V6h18v12h-7M3 12a6 6 0 016 6M3 16a2 2 0 012 2"/></svg></button>
+    </div>
+    <div style="display:flex;justify-content:center;align-items:center;gap:28px">
+      <button class="glass ib lt" style="width:56px;height:56px;border-radius:28px"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H8M8 1L4 4l4 3"/></svg></button>
+      <button class="glass ib lt" style="width:88px;height:88px;border-radius:44px"><svg width="34" height="34" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" stroke-width="3"/></svg></button>
+      <button class="glass ib lt" style="width:56px;height:56px;border-radius:28px"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-8-8h4M16 1l4 3-4 3"/></svg></button>
+    </div>
+    <div class="glass" style="border-radius:32px;padding:20px">
+      <div style="height:6px;border-radius:3px;background:rgba(255,255,255,.22);position:relative">
+        <div style="width:42%;height:100%;border-radius:3px;background:linear-gradient(90deg,#00C2FF,#7A3CFF)"></div>
+        <div style="position:absolute;left:calc(42% - 9px);top:-6px;width:18px;height:18px;border-radius:9px;background:#fff"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:12px;opacity:.85"><span>52:18</span><span>-1:11:42</span></div>
+    </div>
+  </div>
+
+  <!-- Exact Liquid Lens Navigation Bar (266x68 + 68x68 Search) -->
+  <div class="nav-wrap" id="navWrap">
+    <div class="pill-bar" id="pillBar">
+      <div class="pill-bg"></div>
+      <div class="cap" id="cap" style="left:5px"></div>
+      <div id="baseTabs"></div>
+      <div class="lens" id="lens" style="opacity:0;left:-5px;top:-8px;width:84px;height:84px;border-radius:42px;transform:scale(.85)">
+        <div class="lens-mag" id="lensMag"></div>
+        <div class="lens-rim"></div>
+      </div>
+    </div>
+    <button class="search-orb" id="searchOrb" aria-label="Search">
+      <svg width="26" height="26" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>NavPlay iOS 27 Liquid Glass</h2>
+  <p>Drag across the bottom glass pill to test the <strong>84×84</strong> magnifying chromatic lens (<strong>1.3×</strong> zoom, blue/pink/mint/white rim, <strong>1.05×</strong> bar scale) and tap any card, chip, or button for <strong>Modifier.liquidTouch</strong>.</p>
+  <div class="seg">
+    <button class="on" onclick="setMode('amoled',null,this)">AMOLED</button>
+    <button onclick="setMode('dark',null,this)">Dark</button>
+    <button onclick="setMode('lavender',null,this)">Lavender</button>
+  </div>
+  <div class="sl-row"><span>Blur Radius</span><input type="range" min="0" max="32" value="24" oninput="setBlur(this.value)"></div>
+  <div class="sl-row"><span>Nav Pill Opacity</span><input type="range" min="25" max="90" value="66" oninput="setOpacity(this.value)"></div>
+  <div class="sl-row"><span>Card Radius</span><input type="range" min="18" max="34" value="28" oninput="setRadius(this.value)"></div>
+  <button class="chip lt on" style="height:44px;border-radius:22px" onclick="openSearch();setTimeout(()=>setKb(true),120)">Test Keyboard Glass Bar</button>
+  <button class="chip lt" style="height:44px;border-radius:22px" onclick="togglePlayer(true)">Open Glass Player</button>
+</div>
+
+<script>
+const TABS = [
+  { name: 'Home', svg: '<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>' },
+  { name: 'Explore', svg: '<circle cx="12" cy="12" r="9"/><path d="M16 8l-2 6-6 2 2-6z"/>' },
+  { name: 'Library', svg: '<path d="M4 4h4v16H4zM10 4h4v16h-4zM17 5l3 1-4 14-3-1z"/>' },
+  { name: 'Settings', svg: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>' },
+];
+let curTab = 0, lensOn = false, dragging = false, tSettle, tHide;
+
+function renderTabs(target, interactive) {
+  target.innerHTML = TABS.map((t, i) => `
+    <button class="tab-btn" style="left:${5 + i * 64}px;color:${i === curTab ? '#2F9BFF' : '#fff'}"
+      ${interactive ? `data-tab="${i}"` : ''}>
+      <svg width="22" height="22" viewBox="0 0 24 24">${t.svg}</svg>${t.name}
+    </button>
+  `).join('');
+}
+function syncScreens(idx) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('scr-' + idx).classList.add('active');
+}
+function setLens(ll, lw, lh, on) {
+  const lens = document.getElementById('lens');
+  const mag = document.getElementById('lensMag');
+  const cap = document.getElementById('cap');
+  const pill = document.getElementById('pillBar');
+  const top = (68 - lh) / 2;
+  lens.style.left = ll + 'px';
+  lens.style.top = top + 'px';
+  lens.style.width = lw + 'px';
+  lens.style.height = lh + 'px';
+  lens.style.borderRadius = (lh / 2) + 'px';
+  lens.style.opacity = on ? '1' : '0';
+  lens.style.transform = `scale(${on ? 1 : 0.85})`;
+  mag.style.left = (-ll) + 'px';
+  mag.style.top = (-top) + 'px';
+  mag.style.transformOrigin = `${ll + lw / 2}px 34px`;
+  cap.style.left = (5 + curTab * 64) + 'px';
+  cap.style.opacity = on ? '0' : '1';
+  pill.style.transform = `scale(${on ? 1.05 : 1})`;
+}
+function pickTab(i) {
+  const old = curTab;
+  curTab = i;
+  renderTabs(document.getElementById('baseTabs'), true);
+  renderTabs(document.getElementById('lensMag'), false);
+  syncScreens(i);
+  if (i === old) {
+    setLens(i * 64 - 5, 84, 84, true);
+    return;
+  }
+  const a = Math.min(old, i) * 64 - 5;
+  const b = Math.max(old, i) * 64 - 5 + 84;
+  setLens(a, b - a, 76, true);
+  clearTimeout(tSettle);
+  tSettle = setTimeout(() => setLens(i * 64 - 5, 84, 84, lensOn), 200);
+}
+const pillBar = document.getElementById('pillBar');
+function tabAt(e) {
+  const r = pillBar.getBoundingClientRect();
+  const x = ((e.clientX - r.left) / r.width) * 266;
+  return Math.max(0, Math.min(3, Math.floor((x - 5) / 64)));
+}
+pillBar.addEventListener('pointerdown', e => {
+  dragging = true; lensOn = true; clearTimeout(tHide);
+  try { pillBar.setPointerCapture(e.pointerId); } catch {}
+  pickTab(tabAt(e));
+});
+pillBar.addEventListener('pointermove', e => { if (dragging) pickTab(tabAt(e)); });
+const endDrag = () => {
+  dragging = false; clearTimeout(tHide);
+  tHide = setTimeout(() => { lensOn = false; setLens(curTab * 64 - 5, 84, 84, false); }, 380);
+};
+pillBar.addEventListener('pointerup', endDrag);
+pillBar.addEventListener('pointercancel', endDrag);
+
+const searchOrb = document.getElementById('searchOrb');
+searchOrb.addEventListener('pointerdown', () => searchOrb.classList.add('down'));
+searchOrb.addEventListener('pointerup', () => { searchOrb.classList.remove('down'); openSearch(); });
+searchOrb.addEventListener('pointercancel', () => searchOrb.classList.remove('down'));
+
+function openSearch() { syncScreens(4); }
+function setKb(open) {
+  document.getElementById('kbSheet').classList.toggle('open', open);
+  document.getElementById('searchCap').classList.toggle('focused', open);
+  document.getElementById('navWrap').classList.toggle('hidden', open);
+  if (open) document.getElementById('searchInput').focus();
+}
+function clearSearch() { document.getElementById('searchInput').value = ''; }
+function togglePlayer(open) { document.getElementById('playerOv').classList.toggle('open', open); }
+function pickChip(btn) {
+  btn.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+  btn.classList.add('on');
+}
+function setMode(mode, chipBtn, segBtn) {
+  document.documentElement.setAttribute('data-mode', mode);
+  if (chipBtn) pickChip(chipBtn);
+  if (segBtn) {
+    segBtn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('on'));
+    segBtn.classList.add('on');
+  }
+}
+function setBlur(v) {
+  document.documentElement.style.setProperty('--blur', v + 'px');
+  document.getElementById('vBlur').textContent = v + 'dp';
+}
+function setOpacity(v) {
+  document.documentElement.style.setProperty('--opacity', (v / 100).toFixed(2));
+  document.getElementById('vOp').textContent = v + '%';
+}
+function setRadius(v) {
+  document.documentElement.style.setProperty('--radius', v + 'px');
+  document.getElementById('vRad').textContent = v + 'dp';
+}
+
+/* LiquidTouch wave + spring scale on all .lt elements */
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('.lt');
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  el.style.transform = 'scale(0.94)';
+  const w = document.createElement('span');
+  w.className = 'wave';
+  const sz = Math.max(r.width, r.height);
+  w.style.width = w.style.height = sz + 'px';
+  w.style.left = (e.clientX - r.left) + 'px';
+  w.style.top = (e.clientY - r.top) + 'px';
+  el.appendChild(w);
+  setTimeout(() => w.remove(), 460);
+});
+document.addEventListener('pointerup', () => {
+  document.querySelectorAll('.lt').forEach(el => { el.style.transform = ''; });
+});
+
+/* Keyboard keys */
+document.getElementById('kbKeys').innerHTML = 'QWERTYUIOPASDFGHJKLZXCVBNM'.split('')
+  .map(k => `<div class="kb-key">${k}</div>`).join('');
+
+renderTabs(document.getElementById('baseTabs'), true);
+renderTabs(document.getElementById('lensMag'), false);
+</script>
+</body>
+</html>
