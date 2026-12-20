@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -54,6 +55,7 @@ fun GlassSurface(
     elevation: Dp = style.shadowElevation,
     useBackdropBlur: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
@@ -118,6 +120,7 @@ fun GlassSurface(
 
     Box(
         modifier = modifier.clip(shape),
+        contentAlignment = contentAlignment,
     ) {
         if (useOpticalGlass) {
             TrueLiquidGlassSurface(
@@ -185,6 +188,7 @@ fun GlassSurface(
 
         Box(
             modifier = Modifier.padding(contentPadding),
+            contentAlignment = contentAlignment,
             content = content,
         )
     }

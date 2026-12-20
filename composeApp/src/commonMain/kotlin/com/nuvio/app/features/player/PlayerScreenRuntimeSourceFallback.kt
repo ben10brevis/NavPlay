@@ -15,8 +15,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val SOURCE_FALLBACK_POLL_COUNT = 30
-private const val SOURCE_FALLBACK_POLL_INTERVAL_MS = 500L
+private const val SOURCE_FALLBACK_POLL_COUNT = 50
+private const val SOURCE_FALLBACK_POLL_INTERVAL_MS = 200L
 
 private val log = Logger.withTag("PlayerSourceFallback")
 

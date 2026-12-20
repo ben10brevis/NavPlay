@@ -36,39 +36,42 @@ internal fun playerLoadingProgressFraction(
     controllerReady: Boolean,
     snapshot: PlayerPlaybackSnapshot,
     elapsedMs: Long = 0L,
+    targetBufferMs: Long = 1_200L,
 ): Float {
     val elapsedSec = (elapsedMs.coerceAtLeast(0L) / 1000f)
+    val safeTargetMs = targetBufferMs.coerceAtLeast(500L).toFloat()
+    val bufferedAheadMs = (snapshot.bufferedPositionMs - snapshot.positionMs)
+        .coerceAtLeast(if (snapshot.positionMs <= 0L) snapshot.bufferedPositionMs else 0L)
+        .coerceAtLeast(0L)
     return when {
         !controllerReady -> {
             if (elapsedMs > 0L) {
-                (0.04f + 0.14f * (1f - exp(-elapsedSec / 0.85f))).coerceIn(0.04f, 0.18f)
+                (0.04f + 0.14f * (1f - exp(-elapsedSec / 0.6f))).coerceIn(0.04f, 0.18f)
             } else {
-                0.18f
+                0.12f
             }
         }
         snapshot.isLoading && snapshot.isOpening -> {
-            val timeCurve = if (elapsedMs > 0L) {
-                0.18f + 0.38f * (1f - exp(-elapsedSec / 2.2f))
+            val baseOpen = if (elapsedMs > 0L) {
+                0.18f + 0.28f * (1f - exp(-elapsedSec / 1.4f))
             } else {
-                0.45f
+                0.32f
             }
-            val bufferBoost = if (snapshot.durationMs > 0L && snapshot.bufferedPositionMs > 0L) {
-                0.42f + (snapshot.bufferedPositionMs.toFloat() / snapshot.durationMs).coerceIn(0f, 0.52f)
+            val realBufferRatio = if (bufferedAheadMs > 0L) {
+                0.42f + 0.57f * (bufferedAheadMs.toFloat() / safeTargetMs).coerceIn(0f, 1f)
             } else {
                 0f
             }
-            maxOf(timeCurve, bufferBoost).coerceIn(0.18f, 0.94f)
+            maxOf(baseOpen, realBufferRatio).coerceIn(0.18f, 0.99f)
         }
         snapshot.isLoading -> {
-            val bufferedAheadMs = (snapshot.bufferedPositionMs - snapshot.positionMs).coerceAtLeast(0L)
-            val bufferFraction = when {
-                bufferedAheadMs > 0L -> (0.58f + 0.41f * (bufferedAheadMs.toFloat() / 5_000f)).coerceIn(0.58f, 0.99f)
-                snapshot.durationMs > 0L && snapshot.bufferedPositionMs > 0L ->
-                    (0.52f + 0.47f * (snapshot.bufferedPositionMs.toFloat() / snapshot.durationMs)).coerceIn(0.52f, 0.99f)
-                elapsedMs > 0L -> (0.58f + 0.39f * (1f - exp(-elapsedSec / 3.0f))).coerceIn(0.58f, 0.97f)
-                else -> 0.72f
+            if (bufferedAheadMs > 0L) {
+                (0.20f + 0.79f * (bufferedAheadMs.toFloat() / safeTargetMs)).coerceIn(0.20f, 0.99f)
+            } else if (elapsedMs > 0L) {
+                (0.20f + 0.45f * (1f - exp(-elapsedSec / 2.0f))).coerceIn(0.20f, 0.65f)
+            } else {
+                0.25f
             }
-            bufferFraction
         }
         else -> 1f
     }

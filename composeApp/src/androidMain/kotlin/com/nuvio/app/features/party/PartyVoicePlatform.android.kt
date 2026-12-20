@@ -13,6 +13,8 @@ import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import androidx.core.content.ContextCompat
 import co.touchlab.kermit.Logger
@@ -68,7 +70,11 @@ internal actual object PartyVoicePlatform {
             return
         }
         pendingCallback = onResult
-        requester()
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            requester()
+        } else {
+            Handler(Looper.getMainLooper()).post { requester() }
+        }
     }
 
     @SuppressLint("MissingPermission")

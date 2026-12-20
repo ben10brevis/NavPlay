@@ -183,14 +183,20 @@ fun DialogButton(
     GlassSurface(
         modifier = modifier
             .heightIn(min = NuvioTokens.Space.s48)
-            .liquidTouch(enabled = enabled && !loading, onClick = onClick),
+            .liquidTouch(
+                enabled = enabled && !loading,
+                clipShape = CircleShape,
+                onClick = onClick,
+            ),
         shape = CircleShape,
         tintColor = containerColor,
         tintAlpha = tintAlpha,
         useBackdropBlur = false,
         contentPadding = PaddingValues(horizontal = NuvioTokens.Space.s16),
+        contentAlignment = Alignment.Center,
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {

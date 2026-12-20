@@ -173,13 +173,7 @@ fun HomeHeroSection(
     val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .homeHeroPagerGesture(
-                pagerState = pagerState,
-                itemCount = items.size,
-                coroutineScope = coroutineScope,
-            ),
+        modifier = modifier.fillMaxWidth(),
     ) {
         val containerMaxWidth = maxWidth
         val layout = homeHeroLayout(
@@ -214,15 +208,18 @@ fun HomeHeroSection(
             .sortedBy(HeroPageLayer::visibility)
         val currentItem = visiblePages.lastOrNull()?.itemIndex?.let(items::get) ?: items[currentPage % items.size]
 
-        // Hidden pager backing gesture state cleanly
-        HorizontalPager(
-            state = pagerState,
-            userScrollEnabled = false,
-            modifier = Modifier
-                .size(1.dp)
-                .graphicsLayer { alpha = 0f },
-        ) {
-            Box(Modifier.fillMaxSize())
+        if (layout.isTablet) {
+            // Hidden pager backing tablet gesture state cleanly
+            HorizontalPager(
+                state = pagerState,
+                userScrollEnabled = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .graphicsLayer { alpha = 0f },
+            ) {
+                Box(Modifier.fillMaxSize())
+            }
         }
 
         if (!layout.isTablet) {
@@ -280,44 +277,52 @@ fun HomeHeroSection(
                             .padding(start = 14.dp, end = 8.dp)
                             .height(cardHeight),
                     ) {
-                        val deckOffsets = listOf(2, 1, 0)
-                        deckOffsets.forEach { depthIndex ->
-                            val targetPage = (currentPage + depthIndex).coerceIn(0, pagerState.pageCount - 1)
-                            val item = items[targetPage % items.size]
-                            val pageOffset = heroPageOffset(pagerState, currentPage)
-                            val cardShape = RoundedCornerShape(NavPlayOttDimens.HeroCornerRadius)
-                            val cardScaleY = when (depthIndex) {
-                                0 -> 1f - (abs(pageOffset) * 0.04f).coerceAtMost(0.06f)
-                                1 -> 0.92f
-                                else -> 0.84f
-                            }
-                            val peekShiftDp = when (depthIndex) {
-                                0 -> 0.dp
-                                1 -> 16.dp
-                                else -> 29.dp
-                            }
-                            val cardAlpha = when (depthIndex) {
-                                0 -> 1f
-                                1 -> 0.82f
-                                else -> 0.52f
-                            }
-                            val artworkUrl = item.poster ?: item.banner
-                            val isSaved = isItemSaved(item)
-                            val isFront = depthIndex == 0
+                        val anchorPage = pagerState.currentPage
+                        val offsetFraction = pagerState.currentPageOffsetFraction
+                        val maxPage = (pagerState.pageCount - 1).coerceAtLeast(0)
+                        val visibleDeckPages = (2 downTo -1)
+                            .map { delta -> (anchorPage + delta).coerceIn(0, maxPage) }
+                            .distinct()
 
-                            Box(
-                                modifier = Modifier
-                                    .width(primaryCardWidth)
-                                    .height(cardHeight)
-                                    .align(Alignment.CenterStart)
-                                    .zIndex((3 - depthIndex).toFloat())
-                                    .graphicsLayer {
-                                        val swipeShift = if (isFront) -pageOffset * heroWidthPx * 0.35f else 0f
-                                        translationX = peekShiftDp.toPx() + swipeShift
-                                        scaleY = cardScaleY
-                                        alpha = cardAlpha
-                                    }
-                                    .clip(cardShape)
+                        visibleDeckPages.forEach { targetPage ->
+                            key(targetPage) {
+                                val item = items[targetPage % items.size]
+                                val rel = (targetPage - anchorPage).toFloat() - offsetFraction
+                                val cardShape = RoundedCornerShape(NavPlayOttDimens.HeroCornerRadius)
+                                val cardScaleY = if (rel <= 0f) {
+                                    (1f + rel * 0.06f).coerceIn(0.90f, 1f)
+                                } else {
+                                    (1f - rel * 0.08f).coerceIn(0.80f, 1f)
+                                }
+                                val shiftPx = if (rel <= 0f) {
+                                    rel * heroWidthPx * 0.85f
+                                } else {
+                                    with(density) { (rel * 15f).dp.toPx() }
+                                }
+                                val cardAlpha = if (rel <= 0f) {
+                                    (1f + rel * 0.9f).coerceIn(0f, 1f)
+                                } else {
+                                    (1f - rel * 0.22f).coerceIn(0f, 1f)
+                                }
+                                val cardRotation = if (rel < 0f) (rel * 2.5f).coerceIn(-3f, 0f) else 0f
+                                val artworkUrl = item.poster ?: item.banner
+                                val isSaved = isItemSaved(item)
+                                val isFront = abs(rel) < 0.45f
+                                val zOrder = if (rel < 0f) 4f else (3f - rel.coerceIn(0f, 3f))
+
+                                Box(
+                                    modifier = Modifier
+                                        .width(primaryCardWidth)
+                                        .height(cardHeight)
+                                        .align(Alignment.CenterStart)
+                                        .zIndex(zOrder)
+                                        .graphicsLayer {
+                                            translationX = shiftPx
+                                            scaleY = cardScaleY
+                                            alpha = cardAlpha
+                                            rotationZ = cardRotation
+                                        }
+                                        .clip(cardShape)
                                     .background(NavPlayOttColors.Card)
                                     .border(
                                         BorderStroke(
@@ -325,10 +330,7 @@ fun HomeHeroSection(
                                             color = Color.White.copy(alpha = if (isFront) 0.16f else 0.08f),
                                         ),
                                         cardShape,
-                                    )
-                                    .liquidTouch(enabled = isFront && onItemClick != null) {
-                                        onItemClick?.invoke(item)
-                                    },
+                                    ),
                             ) {
                                 AsyncImage(
                                     model = artworkUrl,
@@ -506,6 +508,60 @@ fun HomeHeroSection(
                                 }
                             }
                         }
+                        }
+
+                        // Native HorizontalPager overlay for reliable swipe + tap + button handling
+                        HorizontalPager(
+                            state = pagerState,
+                            userScrollEnabled = items.size > 1,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .zIndex(10f),
+                        ) { page ->
+                            val pageItem = items[page % items.size]
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(primaryCardWidth)
+                                        .height(cardHeight)
+                                        .align(Alignment.CenterStart)
+                                        .liquidTouch(
+                                            enabled = onItemClick != null,
+                                            maxTiltDegrees = 0f,
+                                            maxShiftPx = 0f,
+                                            showWave = false,
+                                        ) {
+                                            onItemClick?.invoke(pageItem)
+                                        },
+                                ) {
+                                    // Transparent tap hitboxes for Watchlist + Play aligned to front card
+                                    Column(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(end = 16.dp, bottom = 16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .clip(CircleShape)
+                                                .liquidTouch(enabled = onAddClick != null || onItemClick != null) {
+                                                    (onAddClick ?: onItemClick)?.invoke(pageItem)
+                                                },
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(52.dp)
+                                                .clip(CircleShape)
+                                                .liquidTouch(enabled = onItemClick != null) {
+                                                    onItemClick?.invoke(pageItem)
+                                                },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // Subtle indicator pills below card deck
@@ -547,6 +603,11 @@ fun HomeHeroSection(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .homeHeroPagerGesture(
+                    pagerState = pagerState,
+                    itemCount = items.size,
+                    coroutineScope = coroutineScope,
+                )
                 .heroStretchHeight(layout.heroHeight, stretchPx)
                 .clipToBounds(),
         ) {

@@ -157,7 +157,7 @@ internal fun OpeningOverlay(
         val animatedProgress by animateFloatAsState(
             targetValue = targetProgress ?: 0f,
             animationSpec = tween(
-                durationMillis = if ((targetProgress ?: 0f) >= 0.999f) 160 else 400,
+                durationMillis = 120,
                 easing = LinearEasing,
             ),
             label = "openingOverlayP2pProgress",
@@ -234,7 +234,7 @@ internal fun OpeningOverlay(
                     modifier = Modifier.padding(horizontal = 24.dp),
                 ) {
                     Spacer(modifier = Modifier.height(20.dp))
-                    val displayPercent = (animatedProgress * 100f).roundToInt().coerceIn(1, 99)
+                    val displayPercent = (animatedProgress * 100f).roundToInt().coerceIn(0, 100)
                     val statusLabel = message?.takeIf { it.isNotBlank() }
                     if (progressActive || statusLabel != null) {
                         Box(

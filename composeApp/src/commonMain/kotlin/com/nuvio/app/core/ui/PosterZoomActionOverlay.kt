@@ -1,12 +1,14 @@
 package com.nuvio.app.core.ui
-import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,6 +47,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -48,24 +55,32 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.glass.GlassSurface
+import com.nuvio.app.core.ui.glass.LiquidGlassPhysics
 import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /**
  * Geometry of the shelf card that was long-pressed, captured in root coordinates
@@ -324,47 +339,14 @@ fun NuvioPosterZoomActionOverlay(
 
             Spacer(modifier = Modifier.height(NuvioTokens.Space.s14))
 
-            Column(
-                modifier = Modifier
-                    .width(menuWidth)
-                    .graphicsLayer {
-                        val progress = menu.value
-                        val clamped = progress.coerceIn(0f, 1f)
-                        alpha = clamped
-                        val scale = 0.62f + 0.38f * progress
-                        scaleX = scale
-                        scaleY = scale
-                        transformOrigin = TransformOrigin(0.5f, 0f)
-                    }
-                    .graphicsLayer {
-                        shape = RoundedCornerShape(NuvioTokens.Space.s20.toPx())
-                        clip = true
-                    }
-                    .background(tokens.colors.surfaceElevated),
-            ) {
-                frozenActions.forEachIndexed { index, action ->
-                    if (index > 0) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(NuvioTokens.Space.hairline)
-                                .background(tokens.colors.textPrimary.copy(alpha = 0.08f)),
-                        )
-                    }
-                    PosterZoomMenuRow(
-                        action = action,
-                        enabled = phase == PosterZoomPhase.Open,
-                        onSelected = { select(action) },
-                        modifier = Modifier.graphicsLayer {
-                            val stagger = index * 0.07f
-                            val progress = ((menu.value.coerceIn(0f, 1f) - stagger) / (1f - stagger))
-                                .coerceIn(0f, 1f)
-                            alpha = progress
-                            translationY = (1f - progress) * NuvioTokens.Space.s8.toPx()
-                        },
-                    )
-                }
-            }
+            PosterZoomLiquidGlassMenu(
+                actions = frozenActions,
+                menuProgress = menu.value,
+                enabled = phase == PosterZoomPhase.Open,
+                menuWidth = menuWidth,
+                hazeState = hazeState,
+                onSelectAction = { select(it) },
+            )
         }
 
         // The travelling poster itself, drawn above the slot column.
@@ -490,18 +472,289 @@ fun NuvioPosterZoomActionOverlay(
 }
 
 @Composable
+private fun PosterZoomLiquidGlassMenu(
+    actions: List<PosterZoomOverlayAction>,
+    menuProgress: Float,
+    enabled: Boolean,
+    menuWidth: Dp,
+    hazeState: HazeState,
+    onSelectAction: (PosterZoomOverlayAction) -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val menuShape = RoundedCornerShape(22.dp)
+    val pillShape = RoundedCornerShape(16.dp)
+
+    val rowRects = remember(actions.size) {
+        mutableStateListOf<Rect?>().apply { repeat(actions.size) { add(null) } }
+    }
+    var hoveredIndex by remember { mutableIntStateOf(-1) }
+    var isDragging by remember { mutableStateOf(false) }
+
+    // Rubber-band drag physics state
+    val dragOffsetX = remember { Animatable(0f) }
+    val dragOffsetY = remember { Animatable(0f) }
+    val dragStretchY = remember { Animatable(1f) }
+    var menuWidthPx by remember { mutableFloatStateOf(1f) }
+    var menuHeightPx by remember { mutableFloatStateOf(1f) }
+
+    // Sliding liquid glass pill geometry
+    val targetRect = rowRects.getOrNull(hoveredIndex)
+    val pillTop by animateFloatAsState(
+        targetValue = targetRect?.top ?: 0f,
+        animationSpec = spring(
+            dampingRatio = 0.68f,
+            stiffness = 480f,
+        ),
+        label = "menuPillTop",
+    )
+    val pillHeight by animateFloatAsState(
+        targetValue = targetRect?.height ?: 0f,
+        animationSpec = spring(
+            dampingRatio = 0.72f,
+            stiffness = 480f,
+        ),
+        label = "menuPillHeight",
+    )
+    val pillAlpha by animateFloatAsState(
+        targetValue = if (hoveredIndex in actions.indices) 1f else 0f,
+        animationSpec = tween(durationMillis = 120),
+        label = "menuPillAlpha",
+    )
+    val hoveredAction = actions.getOrNull(hoveredIndex)
+    val isDestructiveHover = hoveredAction?.isDestructive == true
+
+    fun findRowAt(y: Float): Int {
+        rowRects.forEachIndexed { index, rect ->
+            if (rect != null && y >= rect.top && y <= rect.bottom) return index
+        }
+        return -1
+    }
+
+    fun rubberBand(delta: Float, maxPullPx: Float): Float {
+        val absDelta = abs(delta)
+        val damped = maxPullPx * (1f - 1f / (1f + absDelta / (maxPullPx * 1.6f)))
+        return sign(delta) * damped
+    }
+
+    val maxPullY = with(density) { 18.dp.toPx() }
+    val maxPullX = with(density) { 10.dp.toPx() }
+    val outsideTolerancePx = with(density) { 28.dp.toPx() }
+
+    GlassSurface(
+        modifier = Modifier
+            .width(menuWidth)
+            .onGloballyPositioned { coords ->
+                menuWidthPx = coords.size.width.toFloat().coerceAtLeast(1f)
+                menuHeightPx = coords.size.height.toFloat().coerceAtLeast(1f)
+            }
+            .graphicsLayer {
+                val clamped = menuProgress.coerceIn(0f, 1f)
+                alpha = clamped
+                val enterScale = 0.62f + 0.38f * menuProgress
+                val stretch = dragStretchY.value
+                scaleX = enterScale * (1f - (stretch - 1f) * 0.35f)
+                scaleY = enterScale * stretch
+                translationX = dragOffsetX.value
+                translationY = dragOffsetY.value
+                // Subtle 3D water-lens tilt following drag displacement
+                rotationX = (-dragOffsetY.value / maxPullY) * 3.5f
+                rotationY = (dragOffsetX.value / maxPullX) * 3.5f
+                cameraDistance = 14f * this.density
+                transformOrigin = TransformOrigin(0.5f, 0f)
+            }
+            .pointerInput(actions, enabled) {
+                if (!enabled) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    isDragging = true
+                    val startPos = down.position
+                    val initialRow = findRowAt(startPos.y)
+                    if (initialRow != hoveredIndex) {
+                        hoveredIndex = initialRow
+                        if (initialRow >= 0) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    }
+
+                    var lastPos = startPos
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            change.consume()
+                            val releasedInBounds =
+                                lastPos.x >= -outsideTolerancePx &&
+                                    lastPos.x <= menuWidthPx + outsideTolerancePx &&
+                                    lastPos.y >= -outsideTolerancePx &&
+                                    lastPos.y <= menuHeightPx + outsideTolerancePx
+                            val selectedIdx = if (releasedInBounds) hoveredIndex else -1
+                            hoveredIndex = -1
+                            isDragging = false
+                            scope.launch {
+                                dragOffsetX.animateTo(0f, LiquidGlassPhysics.Springs.Press.toFloatSpec())
+                            }
+                            scope.launch {
+                                dragOffsetY.animateTo(0f, LiquidGlassPhysics.Springs.Press.toFloatSpec())
+                            }
+                            scope.launch {
+                                dragStretchY.animateTo(1f, LiquidGlassPhysics.Springs.Press.toFloatSpec())
+                            }
+                            if (selectedIdx in actions.indices) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectAction(actions[selectedIdx])
+                            }
+                            break
+                        }
+
+                        change.consume()
+                        lastPos = change.position
+                        val deltaX = lastPos.x - startPos.x
+                        val deltaY = lastPos.y - startPos.y
+
+                        val inX = lastPos.x >= -outsideTolerancePx && lastPos.x <= menuWidthPx + outsideTolerancePx
+                        val nextRow = if (inX) findRowAt(lastPos.y) else -1
+                        if (nextRow != hoveredIndex) {
+                            hoveredIndex = nextRow
+                            if (nextRow >= 0) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        }
+
+                        // Rubber-band translation & subtle vertical stretch while dragging
+                        val pulledX = rubberBand(deltaX, maxPullX)
+                        val pulledY = rubberBand(deltaY, maxPullY)
+                        val stretch = 1f + (abs(pulledY) / maxPullY) * 0.035f
+                        scope.launch {
+                            dragOffsetX.snapTo(pulledX)
+                            dragOffsetY.snapTo(pulledY)
+                            dragStretchY.snapTo(stretch)
+                        }
+                    }
+                }
+            },
+        shape = menuShape,
+        hazeState = hazeState,
+        tintAlpha = 0.54f,
+        elevation = 20.dp,
+        useBackdropBlur = true,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF141A29).copy(alpha = 0.48f),
+                            Color(0xFF0B0E17).copy(alpha = 0.62f),
+                        ),
+                    ),
+                )
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.09f),
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.14f),
+                        ),
+                    ),
+                ),
+        ) {
+            // Sliding concentric Liquid Glass highlight pill (no sharp rectangular edge gaps)
+            if (pillAlpha > 0.01f && pillHeight > 0f) {
+                val pillTopColor = if (isDestructiveHover) {
+                    tokens.colors.danger.copy(alpha = 0.26f * pillAlpha)
+                } else {
+                    Color.White.copy(alpha = 0.20f * pillAlpha)
+                }
+                val pillBottomColor = if (isDestructiveHover) {
+                    tokens.colors.danger.copy(alpha = 0.12f * pillAlpha)
+                } else {
+                    Color.White.copy(alpha = 0.08f * pillAlpha)
+                }
+                val pillBorderTop = if (isDestructiveHover) {
+                    tokens.colors.danger.copy(alpha = 0.50f * pillAlpha)
+                } else {
+                    Color.White.copy(alpha = 0.36f * pillAlpha)
+                }
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(0, pillTop.roundToInt()) }
+                        .fillMaxWidth()
+                        .height(with(density) { pillHeight.toDp() })
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                        .background(
+                            brush = Brush.verticalGradient(listOf(pillTopColor, pillBottomColor)),
+                            shape = pillShape,
+                        )
+                        .border(
+                            width = 0.8.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    pillBorderTop,
+                                    Color.White.copy(alpha = 0.05f * pillAlpha),
+                                ),
+                            ),
+                            shape = pillShape,
+                        ),
+                )
+            }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                actions.forEachIndexed { index, action ->
+                    if (index > 0) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = NuvioTokens.Space.s16)
+                                .height(NuvioTokens.Space.hairline)
+                                .background(Color.White.copy(alpha = 0.10f)),
+                        )
+                    }
+                    PosterZoomMenuRow(
+                        action = action,
+                        isHovered = index == hoveredIndex,
+                        modifier = Modifier
+                            .onGloballyPositioned { coords ->
+                                rowRects[index] = coords.boundsInParent()
+                            }
+                            .graphicsLayer {
+                                val stagger = index * 0.07f
+                                val progress = ((menuProgress.coerceIn(0f, 1f) - stagger) / (1f - stagger))
+                                    .coerceIn(0f, 1f)
+                                alpha = progress
+                                translationY = (1f - progress) * NuvioTokens.Space.s8.toPx()
+                            },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun PosterZoomMenuRow(
     action: PosterZoomOverlayAction,
-    enabled: Boolean,
-    onSelected: () -> Unit,
+    isHovered: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
+    val rowScale by animateFloatAsState(
+        targetValue = if (isHovered) 1.02f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
+        label = "menuRowScale",
+    )
     val contentColor = if (action.isDestructive) tokens.colors.danger else tokens.colors.textPrimary
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .liquidTouch(enabled = enabled, onClick = onSelected)
+            .graphicsLayer {
+                scaleX = rowScale
+                scaleY = rowScale
+            }
             .padding(horizontal = NuvioTokens.Space.s18, vertical = NuvioTokens.Space.s16),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         verticalAlignment = Alignment.CenterVertically,
@@ -510,7 +763,7 @@ private fun PosterZoomMenuRow(
             text = action.label,
             style = MaterialTheme.typography.bodyLarge,
             color = contentColor,
-            fontWeight = FontWeight.Medium,
+            fontWeight = if (isHovered) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),

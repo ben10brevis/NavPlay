@@ -157,19 +157,10 @@ internal fun PartyPanel(
                         }
                         Spacer(Modifier.height(20.dp))
                         if (party != null) {
-                            val voiceState by PartyVoice.state.collectAsStateWithLifecycle()
-                            val videoState by PartyVideo.state.collectAsStateWithLifecycle()
                             PartyTabs(
                                 chatSelected = showChat,
                                 unread = unread,
                                 onSelect = onShowChatChange,
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            PartyVoiceBar(
-                                voiceState = voiceState,
-                                videoState = videoState,
-                                selfMemberId = party.memberId,
-                                showVideoOptions = true,
                             )
                             Spacer(Modifier.height(14.dp))
                         }
@@ -196,20 +187,35 @@ internal fun PartyPanel(
                             members = current.members,
                             modifier = Modifier.fillMaxSize(),
                         )
-                        else -> PartyContent(
-                            party = current,
-                            playerMedia = playerMedia,
-                            behindMs = behindMs,
-                            onCatchUp = onCatchUp,
-                            onSwitchParty = onSwitchParty,
-                            onWatchWithParty = onWatchWithParty,
-                            onLeave = onLeave,
-                            onEnd = onEnd,
-                            onRemove = onRemove,
-                            onHostOnlyChange = onHostOnlyChange,
-                            canShareStream = canShareStream,
-                            onSharingChange = onSharingChange,
-                        )
+                        else -> {
+                            val voiceState by PartyVoice.state.collectAsStateWithLifecycle()
+                            val videoState by PartyVideo.state.collectAsStateWithLifecycle()
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                if (voiceState.supported || videoState.supported) {
+                                    PartyVoiceBar(
+                                        voiceState = voiceState,
+                                        videoState = videoState,
+                                        selfMemberId = current.memberId,
+                                        showVideoOptions = true,
+                                        modifier = Modifier.padding(bottom = 14.dp),
+                                    )
+                                }
+                                PartyContent(
+                                    party = current,
+                                    playerMedia = playerMedia,
+                                    behindMs = behindMs,
+                                    onCatchUp = onCatchUp,
+                                    onSwitchParty = onSwitchParty,
+                                    onWatchWithParty = onWatchWithParty,
+                                    onLeave = onLeave,
+                                    onEnd = onEnd,
+                                    onRemove = onRemove,
+                                    onHostOnlyChange = onHostOnlyChange,
+                                    canShareStream = canShareStream,
+                                    onSharingChange = onSharingChange,
+                                )
+                            }
+                        }
                     }
                 }
             }

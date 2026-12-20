@@ -162,16 +162,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         PlayerStreamsRepository.clearEpisodeStreams()
         resetAddonSubtitlesIfSourceChanged()
         WatchProgressRepository.ensureLoaded()
-
-        // A source that does not finish loading within the configured time counts as failed when
-        // falling back to the next source. It has an effect only where that fallback applies.
-        val startupTimeoutSeconds = playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds
-        delay(startupTimeoutSeconds * 1_000L)
-        if (!initialLoadCompleted && errorMessage == null) {
-            tryFallbackToNextSourceAfterError(
-                getString(Res.string.player_error_source_startup_timeout, startupTimeoutSeconds),
-            )
-        }
+        // Only switch servers when the active source actually fails (via player error callbacks
+        // or engine watchdog), never on an arbitrary 15s wall-clock timer while still loading.
     }
 
     LaunchedEffect(

@@ -248,17 +248,8 @@ private fun PartyRoom(
             chatSelected = showChat,
             unread = unread,
             onSelect = { showChat = it },
-            modifier = Modifier.padding(top = 8.dp, bottom = if (voiceState.supported || videoState.supported) 10.dp else 16.dp),
+            modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
         )
-        if (voiceState.supported || videoState.supported) {
-            PartyVoiceBar(
-                voiceState = voiceState,
-                videoState = videoState,
-                selfMemberId = party.memberId,
-                showVideoOptions = true,
-                modifier = Modifier.padding(bottom = 14.dp),
-            )
-        }
         AnimatedContent(
             targetState = showChat,
             transitionSpec = { fadeIn(tween(200, delayMillis = 90)) togetherWith fadeOut(tween(90)) },
@@ -278,6 +269,15 @@ private fun PartyRoom(
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = nuvioSafeBottomPadding(tokens.spacing.screenBottom)),
                 ) {
+                    if (voiceState.supported || videoState.supported) {
+                        PartyVoiceBar(
+                            voiceState = voiceState,
+                            videoState = videoState,
+                            selfMemberId = party.memberId,
+                            showVideoOptions = true,
+                            modifier = Modifier.padding(bottom = 14.dp),
+                        )
+                    }
                     PartyContent(
                         party = party,
                         onWatch = onWatch,

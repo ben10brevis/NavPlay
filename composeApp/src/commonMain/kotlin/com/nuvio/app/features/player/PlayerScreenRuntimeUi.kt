@@ -608,10 +608,16 @@ private fun BoxScope.RenderPlaybackOverlays(
             }
         }
         val computedLoadingProgress = if (playerSettingsUiState.showPlayerLoadingStatus) {
+            val targetBufferMs = if (playerSettingsUiState.bufferEngineEnabled) {
+                playerSettingsUiState.bufferForPlaybackMs.toLong()
+            } else {
+                1_200L
+            }
             val raw = playerLoadingProgressFraction(
                 controllerReady = playerController != null,
                 snapshot = playbackSnapshot,
                 elapsedMs = openingElapsedMs.value,
+                targetBufferMs = targetBufferMs,
             )
             maxOf(maxOpeningProgress.value, raw).also { maxOpeningProgress.value = it }
         } else null

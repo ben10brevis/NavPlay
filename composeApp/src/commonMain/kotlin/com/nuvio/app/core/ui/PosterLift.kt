@@ -103,7 +103,9 @@ internal fun Modifier.posterCardClickable(
         .then(this)
     if (onClick == null && onLongClick == null) return posterModifier
     return posterModifier
-        .liquidTouch(onClick = {
+        .liquidTouch(
+            showWave = false,
+            onClick = {
                 if (onClick != null) {
                     if (anim.hapticsEnabled) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)

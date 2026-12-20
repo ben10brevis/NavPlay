@@ -44,7 +44,7 @@ internal fun jellyLensVerticalOutsetDp(
 ): Float {
     if (!glassEnabled) return 0f
     val clamped = lensIntensity.coerceIn(0f, 1f)
-    return (1.6f * clamped) + (frame.lensLift * 3.4f * clamped) + (abs(frame.travelSpeed) * 1.6f)
+    return (3.2f * clamped) + (frame.lensLift * 3.8f * clamped) + (abs(frame.travelSpeed) * 1.8f)
 }
 
 internal fun DrawScope.jellyPillRect(
@@ -184,38 +184,38 @@ internal fun DrawScope.drawJellyPill(
     val lift = frame.lensLift.coerceIn(0f, 1f)
     val li = lensIntensity.coerceIn(0f, 1f)
 
-    // 1. Subtle drop shadow beneath the clear water droplet (even at rest)
+    // 1. Soft drop shadow beneath the 3D water droplet (visible at rest & deeper on lift)
     drawRoundRect(
-        color = Color.Black.copy(alpha = 0.22f + 0.20f * lift),
-        topLeft = Offset(lensRect.left, lensRect.top + (1.5f + 1.5f * lift).dp.toPx()),
+        color = Color.Black.copy(alpha = 0.28f + 0.22f * lift),
+        topLeft = Offset(lensRect.left, lensRect.top + (2f + 1.5f * lift).dp.toPx()),
         size = lensRect.size,
         cornerRadius = CornerRadius(r, r),
     )
 
-    // 2. Crystal-clear optical water droplet (visible at rest AND lifted on touch/drag, NO dark fill)
+    // 2. True crystal-clear water droplet (transparent center so content & background stay sharp;
+    //    optical water look comes purely from edge Fresnel refraction & chromatic meniscus)
     clipPath(lensPath) {
-        // Ultra-clear center so original icon color & artwork stay crisp and bright
+        // Pure transparent center with only a subtle edge-hugging Fresnel rim
         drawRect(
             brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.Transparent,
-                    Color.White.copy(alpha = 0.05f * li),
-                    Color.White.copy(alpha = 0.14f * li),
-                ),
+                0f to Color.Transparent,
+                0.70f to Color.Transparent,
+                0.90f to Color.White.copy(alpha = (0.06f + 0.04f * lift) * li),
+                1f to Color.White.copy(alpha = (0.16f + 0.06f * lift) * li),
                 center = lensRect.center,
-                radius = (max(lensRect.width, lensRect.height) * 0.58f).coerceAtLeast(1f),
+                radius = (max(lensRect.width, lensRect.height) * 0.54f).coerceAtLeast(1f),
             ),
             topLeft = lensRect.topLeft,
             size = lensRect.size,
         )
 
-        // Top & bottom optical water meniscus + chromatic prism bevel (stronger when lifted, clean at rest)
-        val bevelH = (lensRect.height * (0.20f + 0.06f * lift)).coerceAtLeast(5.dp.toPx())
+        // Thin edge-only top & bottom optical water meniscus + chromatic prism dispersion
+        val bevelH = (lensRect.height * (0.16f + 0.04f * lift)).coerceAtLeast(4.dp.toPx())
         drawRect(
             brush = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = (0.38f + 0.22f * lift) * li),
-                0.38f to Color(0xFF38BDF8).copy(alpha = (0.08f + 0.26f * lift) * li),
-                0.72f to Color(0xFFFF6B9E).copy(alpha = (0.16f * lift) * li),
+                0f to Color.White.copy(alpha = (0.48f + 0.20f * lift) * li),
+                0.32f to Color(0xFF4BE2FF).copy(alpha = (0.20f + 0.22f * lift) * li),
+                0.65f to Color(0xFFFF75B5).copy(alpha = (0.08f + 0.14f * lift) * li),
                 1f to Color.Transparent,
                 startY = lensRect.top,
                 endY = lensRect.top + bevelH,
@@ -226,9 +226,9 @@ internal fun DrawScope.drawJellyPill(
         drawRect(
             brush = Brush.verticalGradient(
                 0f to Color.Transparent,
-                0.42f to Color(0xFF2F9BFF).copy(alpha = (0.06f + 0.18f * lift) * li),
-                0.76f to Color(0xFF6EFFBE).copy(alpha = (0.06f + 0.18f * lift) * li),
-                1f to Color.White.copy(alpha = (0.24f + 0.20f * lift) * li),
+                0.35f to Color(0xFF2F9BFF).copy(alpha = (0.08f + 0.14f * lift) * li),
+                0.70f to Color(0xFF6EFFBE).copy(alpha = (0.10f + 0.16f * lift) * li),
+                1f to Color.White.copy(alpha = (0.34f + 0.18f * lift) * li),
                 startY = lensRect.bottom - bevelH,
                 endY = lensRect.bottom,
             ),

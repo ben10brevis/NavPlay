@@ -20,6 +20,7 @@ import android.media.Image
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.SystemClock
 import android.view.Display
 import android.view.Surface
@@ -88,7 +89,11 @@ internal actual object PartyVideoPlatform {
             return
         }
         pendingCallback = onResult
-        requester()
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            requester()
+        } else {
+            Handler(Looper.getMainLooper()).post { requester() }
+        }
     }
 
     @SuppressLint("MissingPermission")

@@ -1360,7 +1360,7 @@ private fun ExoPlayerSurface(
     LaunchedEffect(exoPlayer) {
         while (isActive) {
             dispatchExoPlayerSnapshot()
-            delay(250L)
+            delay(if (exoPlayer.isLoading) 100L else 250L)
         }
     }
 
@@ -1780,7 +1780,7 @@ private fun LibmpvPlayerSurface(
             latestOnSnapshot.value(snapshot)
             nowPlayingController?.syncPlayback(snapshot)
             view.keepScreenOn = snapshot.isPlaying || snapshot.isLoading
-            delay(250L)
+            delay(if (snapshot.isLoading) 100L else 250L)
         }
     }
 

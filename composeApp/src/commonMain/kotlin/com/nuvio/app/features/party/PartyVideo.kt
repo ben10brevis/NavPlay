@@ -29,7 +29,7 @@ import kotlin.time.TimeSource
 data class PartyVideoUiState(
     val supported: Boolean = PartyVideoPlatform.supported,
     val camEnabled: Boolean = false,
-    val showSelfOnScreen: Boolean = false,
+    val showSelfOnScreen: Boolean = true,
     val cinemaAutoFade: Boolean = true,
     val permissionDenied: Boolean = false,
     val selfFrame: ImageBitmap? = null,

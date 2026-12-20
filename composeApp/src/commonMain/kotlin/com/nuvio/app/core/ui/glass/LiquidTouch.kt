@@ -19,6 +19,12 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -58,6 +64,9 @@ fun Modifier.liquidTouch(
     onLongClickLabel: String? = null,
     maxTiltDegrees: Float = 3.5f,
     maxShiftPx: Float = 6f,
+    pressScale: Float = LiquidTokens.Motion.TouchPressScale,
+    clipShape: Shape? = null,
+    showWave: Boolean = true,
     onClick: () -> Unit,
 ): Modifier = composed {
     val appearance = LocalAppearanceSettings.current
@@ -71,10 +80,11 @@ fun Modifier.liquidTouch(
     var touchPoint by remember { mutableStateOf(Offset.Zero) }
     var componentCenter by remember { mutableStateOf(Offset.Zero) }
     var hasTouchPoint by remember { mutableStateOf(false) }
+    var lastNormalizedTouch by remember { mutableStateOf(Offset.Zero) }
 
     val waveProgress = remember { Animatable(1f) }
-    val scaleTarget = if (isPressed && enabled) LiquidTokens.Motion.TouchPressScale else 1f
-    val pressScale by animateFloatAsState(
+    val scaleTarget = if (isPressed && enabled) pressScale else 1f
+    val animatedPressScale by animateFloatAsState(
         targetValue = scaleTarget,
         animationSpec = if (animationsEnabled) LiquidTokens.Motion.touchScaleSpring() else tween(0),
         label = "liquidTouchScale",
@@ -89,6 +99,16 @@ fun Modifier.liquidTouch(
         animationSpec = if (animationsEnabled) LiquidTokens.Motion.touchScaleSpring() else tween(0),
         label = "liquidTouchGlow",
     )
+
+    androidx.compose.runtime.LaunchedEffect(isPressed, enabled, animationsEnabled, showWave) {
+        if (isPressed && enabled && animationsEnabled && showWave) {
+            waveProgress.snapTo(0f)
+            waveProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(LiquidTokens.Motion.TouchWaveDurationMs),
+            )
+        }
+    }
 
     val semanticsModifier = if (contentDescription != null) {
         Modifier.semantics { this.contentDescription = contentDescription }
@@ -153,17 +173,13 @@ fun Modifier.liquidTouch(
                     val change = event.changes.firstOrNull() ?: continue
                     componentCenter = Offset(size.width * 0.5f, size.height * 0.5f)
                     if (change.pressed) {
-                        val isNewDown = !hasTouchPoint || change.pressed != change.previousPressed
                         touchPoint = change.position
                         hasTouchPoint = true
-                        if (isNewDown && animationsEnabled) {
-                            scope.launch {
-                                waveProgress.snapTo(0f)
-                                waveProgress.animateTo(
-                                    targetValue = 1f,
-                                    animationSpec = tween(LiquidTokens.Motion.TouchWaveDurationMs),
-                                )
-                            }
+                        if (componentCenter.x > 0f && componentCenter.y > 0f) {
+                            lastNormalizedTouch = Offset(
+                                x = ((change.position.x - componentCenter.x) / componentCenter.x).coerceIn(-1f, 1f),
+                                y = ((change.position.y - componentCenter.y) / componentCenter.y).coerceIn(-1f, 1f),
+                            )
                         }
                     } else {
                         hasTouchPoint = false
@@ -174,15 +190,16 @@ fun Modifier.liquidTouch(
         .graphicsLayer {
             alpha = pressAlpha
             if (animationsEnabled) {
-                scaleX = pressScale
-                scaleY = pressScale
-                if (isPressed && hasTouchPoint && componentCenter.x > 0f && componentCenter.y > 0f) {
-                    val nx = ((touchPoint.x - componentCenter.x) / componentCenter.x).coerceIn(-1f, 1f)
-                    val ny = ((touchPoint.y - componentCenter.y) / componentCenter.y).coerceIn(-1f, 1f)
-                    translationX = nx * maxShiftPx
-                    translationY = ny * maxShiftPx
-                    rotationY = nx * maxTiltDegrees
-                    rotationX = -ny * maxTiltDegrees
+                scaleX = animatedPressScale
+                scaleY = animatedPressScale
+                val tiltFactor = glowAlpha.coerceIn(0f, 1.25f)
+                if (tiltFactor > 0.005f) {
+                    val nx = lastNormalizedTouch.x
+                    val ny = lastNormalizedTouch.y
+                    translationX = nx * maxShiftPx * tiltFactor
+                    translationY = ny * maxShiftPx * tiltFactor
+                    rotationY = nx * maxTiltDegrees * tiltFactor
+                    rotationX = -ny * maxTiltDegrees * tiltFactor
                     cameraDistance = 12f * density
                 } else {
                     translationX = 0f
@@ -198,56 +215,70 @@ fun Modifier.liquidTouch(
             val center = if (hasTouchPoint) touchPoint else Offset(size.width * 0.5f, size.height * 0.5f)
             val maxDim = hypot(size.width, size.height).coerceAtLeast(1f)
 
-            // 1. Clear optical water droplet sheen blooming from touch point
-            if (glowAlpha > 0.01f) {
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.24f * glowAlpha),
-                            Color.White.copy(alpha = 0.08f * glowAlpha),
-                            Color.Transparent,
-                        ),
-                        center = center,
-                        radius = maxDim * 0.72f,
-                    ),
-                )
-            }
-
-            // 2. Double concentric clear water caustic ripples fading out over 450ms
-            val wp = waveProgress.value
-            if (wp < 0.995f) {
-                val r1 = (maxDim * 0.08f + maxDim * 0.92f * wp).coerceAtLeast(1f)
-                val fade1 = (1f - wp) * (1f - wp)
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.58f * fade1),
-                    radius = r1,
-                    center = center,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2.2f - 1.2f * wp).coerceAtLeast(0.8f).dp.toPx()),
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.16f * fade1),
-                            Color.Transparent,
-                        ),
-                        center = center,
-                        radius = r1,
-                    ),
-                    radius = r1,
-                    center = center,
-                )
-
-                val wp2 = ((wp - 0.14f) / 0.86f).coerceIn(0f, 1f)
-                if (wp2 > 0.01f && wp2 < 0.99f) {
-                    val r2 = (maxDim * 0.06f + maxDim * 0.82f * wp2).coerceAtLeast(1f)
-                    val fade2 = (1f - wp2) * (1f - wp2)
+            val drawWaterEffects: DrawScope.() -> Unit = {
+                // 1. Soft optical water droplet sheen blooming from touch point (circular, fades cleanly to transparent)
+                if (glowAlpha > 0.01f) {
+                    val sheenRadius = (maxDim * 0.55f).coerceAtLeast(1f)
                     drawCircle(
-                        color = Color.White.copy(alpha = 0.36f * fade2),
-                        radius = r2,
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color.White.copy(alpha = 0.20f * glowAlpha),
+                                0.45f to Color.White.copy(alpha = 0.07f * glowAlpha),
+                                1.0f to Color.Transparent,
+                            ),
+                            center = center,
+                            radius = sheenRadius,
+                        ),
+                        radius = sheenRadius,
                         center = center,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1.dp.toPx()),
                     )
                 }
+
+                // 2. Double concentric clear water caustic ripples fading out over 450ms
+                val wp = waveProgress.value
+                if (wp < 0.995f) {
+                    val r1 = (maxDim * 0.08f + maxDim * 0.78f * wp).coerceAtLeast(1f)
+                    val fade1 = (1f - wp) * (1f - wp)
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.48f * fade1),
+                        radius = r1,
+                        center = center,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2.0f - 1.0f * wp).coerceAtLeast(0.8f).dp.toPx()),
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.14f * fade1),
+                                Color.Transparent,
+                            ),
+                            center = center,
+                            radius = r1,
+                        ),
+                        radius = r1,
+                        center = center,
+                    )
+
+                    val wp2 = ((wp - 0.14f) / 0.86f).coerceIn(0f, 1f)
+                    if (wp2 > 0.01f && wp2 < 0.99f) {
+                        val r2 = (maxDim * 0.06f + maxDim * 0.68f * wp2).coerceAtLeast(1f)
+                        val fade2 = (1f - wp2) * (1f - wp2)
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.32f * fade2),
+                            radius = r2,
+                            center = center,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1.dp.toPx()),
+                        )
+                    }
+                }
+            }
+
+            if (clipShape != null) {
+                val path = Path().apply {
+                    addOutline(clipShape.createOutline(size, layoutDirection, this@drawWithContent))
+                }
+                clipPath(path) { drawWaterEffects() }
+            } else {
+                clipRect { drawWaterEffects() }
             }
         }
         .then(clickModifier)

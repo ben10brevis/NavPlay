@@ -590,9 +590,20 @@ object PartyRepository {
                     return
                 }
                 val updatedMembers = party.members.filterNot { it.id == joining.id } + joining
-                updateParty { it.copy(members = updatedMembers) }
+                val updatedPresence = party.presence.toMutableMap().apply {
+                    if (joining.id !in this) {
+                        this[joining.id] = PartyPresence(
+                            memberId = joining.id,
+                            status = PartyMemberStatus.Browsing,
+                            mediaKey = party.media.key,
+                        )
+                    }
+                }
+                updateParty { it.copy(members = updatedMembers, presence = updatedPresence) }
                 broadcastRoomState()
-                runCatching { channel?.send("status", encodePresence(ownPresence(party))) }
+                val hostPresence = encodePresence(ownPresence(party))
+                runCatching { channel?.track(hostPresence) }
+                runCatching { channel?.send("status", hostPresence) }
                 if (!existing) _events.tryEmit(PartyEvent.MemberJoined(joining.displayName))
             }
             "preview_request" -> {
@@ -602,6 +613,21 @@ object PartyRepository {
                 if (!sessionRealtimeDirect || party.isHost) return
                 val snapshot = payload["snapshot"]?.let { decode(it, PartySnapshot.serializer()) } ?: return
                 applySnapshot(snapshot)
+                val remotePresence = payload["presence"]
+                    ?.takeIf { it !is JsonNull }
+                    ?.let { decode(it, kotlinx.serialization.builtins.MapSerializer(kotlinx.serialization.serializer<String>(), PartyPresence.serializer())) }
+                    .orEmpty()
+                if (remotePresence.isNotEmpty()) {
+                    updateParty { current ->
+                        val merged = remotePresence.toMutableMap()
+                        current.presence.forEach { (id, existing) ->
+                            if (id == current.memberId || id !in merged) {
+                                merged[id] = existing
+                            }
+                        }
+                        current.copy(presence = merged)
+                    }
+                }
                 val stream = payload["stream"]
                     ?.takeIf { it !is JsonNull }
                     ?.let { decode(it, PartyStream.serializer()) }
@@ -1147,8 +1173,19 @@ object PartyRepository {
             members = party.members,
             serverTimeMs = clock.nowMs(),
         )
+        val presenceSnapshot = party.presence + (party.memberId to ownPresence(party))
         val payload = buildJsonObject {
             put("snapshot", PartyApi.json.encodeToJsonElement(PartySnapshot.serializer(), snapshot))
+            put(
+                "presence",
+                PartyApi.json.encodeToJsonElement(
+                    kotlinx.serialization.builtins.MapSerializer(
+                        kotlinx.serialization.serializer<String>(),
+                        PartyPresence.serializer(),
+                    ),
+                    presenceSnapshot,
+                ),
+            )
             if (party.sharing) {
                 _sharedStream.value
                     ?.takeIf { it.mediaKey == party.media.key && isShareableStreamUrl(it.url) }

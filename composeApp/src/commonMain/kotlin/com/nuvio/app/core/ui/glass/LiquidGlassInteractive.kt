@@ -9,10 +9,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -215,6 +217,7 @@ fun ConnectedLiquidGlassGroup(
     tintAlpha: Float = LocalGlassStyle.current.tintOpacity,
     useBackdropBlur: Boolean = true,
     hazeState: HazeState? = LocalNavPlayHazeState.current,
+    equalWidth: Boolean = false,
     itemContent: @Composable (index: Int, shape: Shape) -> Unit,
 ) {
     if (itemCount <= 0) return
@@ -234,6 +237,7 @@ fun ConnectedLiquidGlassGroup(
 
     val rowContent: @Composable () -> Unit = {
         Row(
+            modifier = if (equalWidth) Modifier.fillMaxWidth() else Modifier,
             horizontalArrangement = Arrangement.spacedBy(gapDp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -254,7 +258,16 @@ fun ConnectedLiquidGlassGroup(
                     )
                     else -> RoundedCornerShape(innerCorner)
                 }
-                itemContent(index, itemShape)
+                if (equalWidth) {
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        itemContent(index, itemShape)
+                    }
+                } else {
+                    itemContent(index, itemShape)
+                }
             }
         }
     }
@@ -291,59 +304,69 @@ fun LiquidGlassSegmentedControl(
 ) {
     val tokens = MaterialTheme.nuvio
     val haptics = LocalHapticFeedback.current
-    ConnectedLiquidGlassGroup(
-        itemCount = options.size,
-        modifier = modifier,
-        connected = true,
-        outerRadius = height / 2,
-        hazeState = hazeState,
-    ) { index, shape ->
-        val selected = index == selectedIndex
-        Box(
-            modifier = Modifier
-                .height(height)
-                .clip(shape)
-                .then(
-                    if (selected) {
-                        Modifier
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        tokens.colors.accent.copy(alpha = 0.34f),
-                                        tokens.colors.accentStrong.copy(alpha = 0.24f),
+    BoxWithConstraints(modifier = modifier) {
+        val equalWidth = constraints.hasBoundedWidth
+        ConnectedLiquidGlassGroup(
+            itemCount = options.size,
+            modifier = if (equalWidth) Modifier.fillMaxWidth() else Modifier,
+            connected = true,
+            outerRadius = height / 2,
+            hazeState = hazeState,
+            equalWidth = equalWidth,
+        ) { index, shape ->
+            val selected = index == selectedIndex
+            Box(
+                modifier = Modifier
+                    .then(if (equalWidth) Modifier.fillMaxWidth() else Modifier)
+                    .height(height)
+                    .clip(shape)
+                    .then(
+                        if (selected) {
+                            Modifier
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            tokens.colors.accent.copy(alpha = 0.34f),
+                                            tokens.colors.accentStrong.copy(alpha = 0.24f),
+                                        ),
                                     ),
-                                ),
-                            )
-                            .border(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.65f),
-                                        tokens.colors.accent.copy(alpha = 0.35f),
+                                )
+                                .border(
+                                    1.dp,
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.65f),
+                                            tokens.colors.accent.copy(alpha = 0.35f),
+                                        ),
                                     ),
-                                ),
-                                shape,
-                            )
-                    } else {
-                        Modifier
-                    },
+                                    shape,
+                                )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .liquidTouch(
+                        clipShape = shape,
+                        pressScale = if (equalWidth) 1f else 0.96f,
+                        maxTiltDegrees = if (equalWidth) 0f else 2f,
+                        maxShiftPx = if (equalWidth) 0f else 3f,
+                    ) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelect(index)
+                    }
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = options[index],
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        color = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                .liquidTouch{
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onSelect(index)
-                }
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = options[index],
-                style = MaterialTheme.typography.labelLarge.copy(
-                    color = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            }
         }
     }
 }
