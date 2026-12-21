@@ -70,7 +70,8 @@ class NavTunePlaybackService : MediaSessionService() {
         NavTuneDownloadManager.init(applicationContext)
 
         val okHttpFactory = OkHttpDataSource.Factory(NavTuneInnertubeClient.okHttpClient)
-        val upstreamFactory = DefaultDataSource.Factory(applicationContext, okHttpFactory)
+        val chunkedFactory = NavTuneChunkedDataSource.Factory(okHttpFactory)
+        val upstreamFactory = DefaultDataSource.Factory(applicationContext, chunkedFactory)
         val resolvingFactory = ResolvingDataSource.Factory(upstreamFactory) { dataSpec ->
             val uri = dataSpec.uri
             if (uri.scheme == "navtune") {

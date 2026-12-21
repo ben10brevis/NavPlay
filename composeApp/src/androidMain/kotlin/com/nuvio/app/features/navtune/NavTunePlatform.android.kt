@@ -139,29 +139,50 @@ internal actual fun NavTuneVideoSurface(
     var resolvedStream by androidx.compose.runtime.remember(videoId) {
         androidx.compose.runtime.mutableStateOf<com.nuvio.app.features.navtune.engine.ResolvedAudioStream?>(null)
     }
+    var excludedClients by androidx.compose.runtime.remember(videoId) {
+        androidx.compose.runtime.mutableStateOf<Set<String>>(emptySet())
+    }
 
-    androidx.compose.runtime.LaunchedEffect(videoId) {
+    androidx.compose.runtime.LaunchedEffect(videoId, excludedClients) {
         resolvedStream = null
-        NavTuneInnertubeClient.resolveVideoStream(videoId)
+        NavTuneInnertubeClient.resolveVideoStream(videoId, excludedClients)
             .onSuccess { resolvedStream = it }
-            .onFailure { onVideoUnavailable() }
+            .onFailure { err ->
+                android.util.Log.w("NavTuneVideo", "resolveVideoStream failed for $videoId (excluded=$excludedClients): ${err.message}")
+                onVideoUnavailable()
+            }
     }
 
     val stream = resolvedStream ?: return
     val exoPlayer = androidx.compose.runtime.remember(stream.url) {
         val okHttpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(NavTuneInnertubeClient.okHttpClient)
             .setDefaultRequestProperties(stream.headers)
+        val chunkedFactory = com.nuvio.app.features.navtune.engine.NavTuneChunkedDataSource.Factory(okHttpFactory)
         androidx.media3.exoplayer.ExoPlayer.Builder(context)
-            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(okHttpFactory))
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(chunkedFactory))
             .build()
             .apply {
                 volume = 0f
                 addListener(object : androidx.media3.common.Player.Listener {
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                        onVideoUnavailable()
+                        val failedClient = android.net.Uri.parse(stream.url).getQueryParameter("c")
+                        android.util.Log.w("NavTuneVideo", "onPlayerError for $videoId client=$failedClient: ${error.message}")
+                        if (!failedClient.isNullOrBlank() && failedClient !in excludedClients && excludedClients.size < 3) {
+                            excludedClients = excludedClients + failedClient
+                        } else {
+                            onVideoUnavailable()
+                        }
                     }
                 })
-                setMediaItem(androidx.media3.common.MediaItem.fromUri(android.net.Uri.parse(stream.url)))
+                val mediaItem = androidx.media3.common.MediaItem.Builder()
+                    .setUri(android.net.Uri.parse(stream.url))
+                    .apply {
+                        if (stream.mimeType == "application/x-mpegURL") {
+                            setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+                        }
+                    }
+                    .build()
+                setMediaItem(mediaItem)
                 prepare()
                 seekTo(audioPositionMs.coerceAtLeast(0L))
                 playWhenReady = isPlaying

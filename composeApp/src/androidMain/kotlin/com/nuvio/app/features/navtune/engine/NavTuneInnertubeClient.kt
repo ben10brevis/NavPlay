@@ -183,11 +183,20 @@ internal object NavTuneInnertubeClient {
     private val innerTube by lazy { InnerTube(httpClient, logger = logger) }
     private val remoteStore by lazy { RemotePlayerConfigStore(httpClient, configRepository, logger) }
     private val cipherService by lazy { YouTubeCipherService(httpClient, remoteStore, logger) }
-    private val tokenProvider = object : TokenProvider {
-        override val capabilities = TokenProviderCapabilities(providers = emptySet(), usesWebView = false)
-        override suspend fun getPoToken(videoId: String, visitorData: String, cookie: String?): PoTokenResult? = null
-        override suspend fun close() {}
+    private val webViewSupported by lazy {
+        runCatching { android.webkit.CookieManager.getInstance() }.isSuccess
     }
+    private val poTokenGenerator by lazy {
+        com.nuvio.app.features.navtune.engine.potoken.PoTokenGenerator(
+            createMinter = {
+                com.nuvio.app.features.navtune.engine.potoken.PoTokenWebView.getNewPoTokenGenerator(
+                    requireNotNull(appContext) { "NavTuneInnertubeClient.init must be called first" },
+                )
+            },
+            available = { appContext != null && webViewSupported },
+        )
+    }
+    private val tokenProvider: TokenProvider by lazy { poTokenGenerator.asTokenProvider() }
     private val extractor by lazy {
         InnerTubeExtractor(
             configParser = YtConfigParserImpl(httpClient, innerTube, remoteStore, logger),
@@ -219,6 +228,15 @@ internal object NavTuneInnertubeClient {
                     else File(dir, "$key.tmp").apply { writeText(value) }.renameTo(file)
                 },
             )
+            runCatching {
+                val (gl, hl) = currentLocale()
+                innerTube.cookie = cookie
+                innerTube.visitorData = visitorData
+                innerTube.locale = YouTubeLocale(gl = gl, hl = hl)
+                extractor.prewarm()
+            }.onFailure { err ->
+                Log.w(TAG, "InnerTubeX prewarm failed: ${err.message}")
+            }
         }
     }
 
@@ -454,13 +472,13 @@ internal object NavTuneInnertubeClient {
         now: Long,
     ): ResolvedAudioStream {
         val (gl, hl) = currentLocale()
-        val iosUserAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+        val iosUserAgent = "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
         val response = httpClient.post("https://www.youtube.com/youtubei/v1/player") {
             parameter("prettyPrint", "false")
             contentType(ContentType.Application.Json)
             header("User-Agent", iosUserAgent)
             header("X-YouTube-Client-Name", "5")
-            header("X-YouTube-Client-Version", "20.10.4")
+            header("X-YouTube-Client-Version", "21.26.4")
             setBody(
                 buildJsonObject {
                     put("videoId", videoId)
@@ -469,7 +487,7 @@ internal object NavTuneInnertubeClient {
                     putJsonObject("context") {
                         putJsonObject("client") {
                             put("clientName", "IOS")
-                            put("clientVersion", "20.10.4")
+                            put("clientVersion", "21.26.4")
                             put("deviceMake", "Apple")
                             put("deviceModel", "iPhone16,2")
                             put("osName", "iPhone")
@@ -512,92 +530,175 @@ internal object NavTuneInnertubeClient {
         return resolved
     }
 
-    suspend fun resolveVideoStream(videoId: String): Result<ResolvedAudioStream> =
+    suspend fun resolveVideoStream(
+        videoId: String,
+        excludedClients: Set<String> = emptySet(),
+    ): Result<ResolvedAudioStream> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val (gl, hl) = currentLocale()
                 innerTube.cookie = cookie
                 innerTube.visitorData = visitorData
                 innerTube.locale = YouTubeLocale(gl = gl, hl = hl)
-                val hints = ContentHints()
-                    .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
-                val extracted = extractor.extract(
-                    videoId = videoId,
-                    hints = hints,
-                    excludedClients = emptySet(),
-                    audioQuality = AudioQuality.AUTO,
-                    clientPlaybackNonce = generateClientPlaybackNonce(),
-                )
+                val hints = ContentHints(
+                    wantVideo = true,
+                    maxVideoHeight = 1080,
+                ).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
+                val extracted = runCatching {
+                    extractor.extract(
+                        videoId = videoId,
+                        hints = hints,
+                        excludedClients = excludedClients,
+                        audioQuality = AudioQuality.LOW,
+                        clientPlaybackNonce = generateClientPlaybackNonce(),
+                    )
+                }.onFailure { err ->
+                    Log.w(TAG, "InnerTubeX video extract failed for $videoId (excluded=$excludedClients): ${err.message}")
+                }.getOrNull()
                 val vidUrl = extracted?.videoUrl
                 if (!vidUrl.isNullOrBlank()) {
+                    Log.d(TAG, "resolveVideoStream($videoId): profile=${extracted.profileId}, client=${android.net.Uri.parse(vidUrl).getQueryParameter("c")}")
                     return@runCatching ResolvedAudioStream(
                         videoId = videoId,
                         url = vidUrl,
-                        kbps = 720,
-                        mimeType = "video/mp4",
+                        kbps = extracted.videoHeight ?: 720,
+                        mimeType = extracted.videoMimeType ?: "video/mp4",
                         headers = extracted.headers,
                         expiresAtMs = System.currentTimeMillis() + 4 * 60 * 60 * 1000L,
                     )
                 }
 
-                val iosUserAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
-                val response = httpClient.post("https://www.youtube.com/youtubei/v1/player") {
-                    parameter("prettyPrint", "false")
-                    contentType(ContentType.Application.Json)
-                    header("User-Agent", iosUserAgent)
-                    header("X-YouTube-Client-Name", "5")
-                    header("X-YouTube-Client-Version", "20.10.4")
-                    setBody(
-                        buildJsonObject {
-                            put("videoId", videoId)
-                            put("contentCheckOk", true)
-                            put("racyCheckOk", true)
-                            putJsonObject("context") {
-                                putJsonObject("client") {
-                                    put("clientName", "IOS")
-                                    put("clientVersion", "20.10.4")
-                                    put("deviceMake", "Apple")
-                                    put("deviceModel", "iPhone16,2")
-                                    put("osName", "iPhone")
-                                    put("osVersion", "18.3.2.22D82")
-                                    put("gl", gl)
-                                    put("hl", hl)
-                                    visitorData?.takeIf { it.isNotBlank() }?.let { put("visitorData", it) }
-                                }
-                            }
+                if ("ANDROID_VR" !in excludedClients) {
+                    val vrStream = resolveDirectPlayerVideo(
+                        videoId = videoId,
+                        clientName = "ANDROID_VR",
+                        clientVersion = "1.65.10",
+                        clientId = "28",
+                        userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+                        extraClientFields = {
+                            put("deviceMake", "Oculus")
+                            put("deviceModel", "Quest 3")
+                            put("osName", "Android")
+                            put("osVersion", "12L")
+                        },
+                    ) ?: resolveDirectPlayerVideo(
+                        videoId = videoId,
+                        clientName = "ANDROID_VR",
+                        clientVersion = "1.43.32",
+                        clientId = "28",
+                        userAgent = "com.google.android.apps.youtube.vr.oculus/1.43.32 (Linux; U; Android 12; en_US; Quest 3; Build/SQ3A.220605.009.A1; Cronet/107.0.5284.2)",
+                        extraClientFields = {
+                            put("deviceMake", "Oculus")
+                            put("deviceModel", "Quest 3")
+                            put("osName", "Android")
+                            put("osVersion", "12")
                         },
                     )
+                    if (vrStream != null) return@runCatching vrStream
                 }
-                val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
-                val streamingData = root["streamingData"]?.jsonObject
-                    ?: throw IllegalStateException("No streamingData for video $videoId")
-                val combined = streamingData["formats"]?.jsonArray.orEmpty() +
-                    streamingData["adaptiveFormats"]?.jsonArray.orEmpty()
-                val videoFormats = combined.mapNotNull { el ->
-                    val f = el.jsonObject
-                    val mime = f["mimeType"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                    if (!mime.startsWith("video/mp4")) return@mapNotNull null
-                    val url = f["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                    val height = f["height"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
-                    val bitrate = f["bitrate"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
-                    Triple(url, height.coerceAtLeast(bitrate / 1000), mime)
-                }
-                val picked = videoFormats
-                    .filter { it.second <= 1080 }
-                    .maxByOrNull { it.second }
-                    ?: videoFormats.firstOrNull()
-                    ?: throw IllegalStateException("No playable MP4 video stream for $videoId")
 
-                ResolvedAudioStream(
-                    videoId = videoId,
-                    url = picked.first,
-                    kbps = picked.second,
-                    mimeType = picked.third,
-                    headers = mapOf("User-Agent" to iosUserAgent),
-                    expiresAtMs = System.currentTimeMillis() + 4 * 60 * 60 * 1000L,
-                )
+                if ("IOS" !in excludedClients) {
+                    resolveDirectPlayerVideo(
+                        videoId = videoId,
+                        clientName = "IOS",
+                        clientVersion = "20.10.4",
+                        clientId = "5",
+                        userAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                        extraClientFields = {
+                            put("deviceMake", "Apple")
+                            put("deviceModel", "iPhone16,2")
+                            put("osName", "iPhone")
+                            put("osVersion", "18.3.2.22D82")
+                        },
+                    )?.let { return@runCatching it }
+                }
+
+                throw IllegalStateException("No playable MP4 video stream for $videoId")
             }
         }
+
+    private suspend fun resolveDirectPlayerVideo(
+        videoId: String,
+        clientName: String,
+        clientVersion: String,
+        clientId: String,
+        userAgent: String,
+        extraClientFields: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit,
+    ): ResolvedAudioStream? = runCatching {
+        val (gl, hl) = currentLocale()
+        val response = httpClient.post("https://www.youtube.com/youtubei/v1/player") {
+            parameter("prettyPrint", "false")
+            contentType(ContentType.Application.Json)
+            header("User-Agent", userAgent)
+            header("X-YouTube-Client-Name", clientId)
+            header("X-YouTube-Client-Version", clientVersion)
+            setBody(
+                buildJsonObject {
+                    put("videoId", videoId)
+                    put("contentCheckOk", true)
+                    put("racyCheckOk", true)
+                    putJsonObject("context") {
+                        putJsonObject("client") {
+                            put("clientName", clientName)
+                            put("clientVersion", clientVersion)
+                            put("gl", gl)
+                            put("hl", hl)
+                            visitorData?.takeIf { it.isNotBlank() }?.let { put("visitorData", it) }
+                            extraClientFields()
+                        }
+                    }
+                },
+            )
+        }
+        val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
+        val status = root["playabilityStatus"]?.jsonObject?.get("status")?.jsonPrimitive?.contentOrNull
+        val streamingData = root["streamingData"]?.jsonObject
+        if (streamingData == null) {
+            Log.w(TAG, "resolveDirectPlayerVideo($videoId, $clientName): no streamingData, status=$status")
+            return@runCatching null
+        }
+        val hlsUrl = streamingData["hlsManifestUrl"]?.jsonPrimitive?.contentOrNull
+        if (!hlsUrl.isNullOrBlank()) {
+            Log.d(TAG, "resolveDirectPlayerVideo($videoId, $clientName): picked HLS manifest")
+            return@runCatching ResolvedAudioStream(
+                videoId = videoId,
+                url = hlsUrl,
+                kbps = 720,
+                mimeType = "application/x-mpegURL",
+                headers = mapOf("User-Agent" to userAgent),
+                expiresAtMs = System.currentTimeMillis() + 4 * 60 * 60 * 1000L,
+            )
+        }
+        val combined = streamingData["adaptiveFormats"]?.jsonArray.orEmpty() +
+            streamingData["formats"]?.jsonArray.orEmpty()
+        val videoFormats = combined.mapNotNull { el ->
+            val f = el.jsonObject
+            val mime = f["mimeType"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            if (!mime.startsWith("video/mp4")) return@mapNotNull null
+            val url = f["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val height = f["height"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+            val bitrate = f["bitrate"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+            Triple(url, height.coerceAtLeast(bitrate / 1000), mime)
+        }
+        val picked = videoFormats
+            .filter { it.second <= 720 }
+            .maxByOrNull { it.second }
+            ?: videoFormats.firstOrNull()
+        if (picked == null) {
+            Log.w(TAG, "resolveDirectPlayerVideo($videoId, $clientName): 0 direct mp4 formats (total=${combined.size}), status=$status")
+            return@runCatching null
+        }
+        Log.d(TAG, "resolveDirectPlayerVideo($videoId, $clientName): picked ${picked.second}p ${picked.third}")
+
+        ResolvedAudioStream(
+            videoId = videoId,
+            url = picked.first,
+            kbps = picked.second,
+            mimeType = picked.third,
+            headers = mapOf("User-Agent" to userAgent),
+            expiresAtMs = System.currentTimeMillis() + 4 * 60 * 60 * 1000L,
+        )
+    }.getOrNull()
 
     fun clearStreamCache() {
         streamCache.clear()
