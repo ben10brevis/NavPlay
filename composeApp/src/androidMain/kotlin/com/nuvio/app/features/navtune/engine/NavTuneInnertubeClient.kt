@@ -403,7 +403,7 @@ internal object NavTuneInnertubeClient {
                     if (songs.isNotEmpty()) {
                         shelves += NavTuneHomeShelf(
                             title = "Your Liked Songs",
-                            items = songs.take(30).map(NavTuneShelfItem::SongItem),
+                            items = songs.take(30).map { NavTuneShelfItem.SongItem(it) },
                         )
                     }
                 }
@@ -414,7 +414,7 @@ internal object NavTuneInnertubeClient {
                     if (songs.isNotEmpty()) {
                         shelves += NavTuneHomeShelf(
                             title = "Your YouTube Music History",
-                            items = songs.take(20).map(NavTuneShelfItem::SongItem),
+                            items = songs.take(20).map { NavTuneShelfItem.SongItem(it) },
                         )
                     }
                 }
@@ -426,7 +426,7 @@ internal object NavTuneInnertubeClient {
                     if (playlists.isNotEmpty()) {
                         shelves += NavTuneHomeShelf(
                             title = "Your Playlists",
-                            items = playlists.take(20).map(NavTuneShelfItem::PlaylistItem),
+                            items = playlists.take(20).map { NavTuneShelfItem.PlaylistItem(it) },
                         )
                     }
                 }
@@ -438,7 +438,7 @@ internal object NavTuneInnertubeClient {
                     if (albums.isNotEmpty()) {
                         shelves += NavTuneHomeShelf(
                             title = "Your Saved Albums",
-                            items = albums.take(20).map(NavTuneShelfItem::AlbumItem),
+                            items = albums.take(20).map { NavTuneShelfItem.AlbumItem(it) },
                         )
                     }
                 }
@@ -450,7 +450,7 @@ internal object NavTuneInnertubeClient {
                     if (artists.isNotEmpty()) {
                         shelves += NavTuneHomeShelf(
                             title = "Your Artists",
-                            items = artists.take(20).map(NavTuneShelfItem::ArtistItem),
+                            items = artists.take(20).map { NavTuneShelfItem.ArtistItem(it) },
                         )
                     }
                 }
