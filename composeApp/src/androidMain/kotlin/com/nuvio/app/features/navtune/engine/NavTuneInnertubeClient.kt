@@ -372,6 +372,14 @@ internal object NavTuneInnertubeClient {
 
             runCatching {
                 val (gl, hl) = currentLocale()
+                if (visitorData.isNullOrBlank()) {
+                    runCatching {
+                        val vResp = postWebRemix("visitor_id", buildJsonObject {})
+                        vResp["responseContext"]?.jsonObject?.get("visitorData")?.jsonPrimitive?.contentOrNull?.let {
+                            visitorData = it
+                        }
+                    }
+                }
                 innerTube.cookie = cookie
                 innerTube.visitorData = visitorData
                 innerTube.locale = YouTubeLocale(gl = gl, hl = hl)
@@ -405,11 +413,79 @@ internal object NavTuneInnertubeClient {
                 )
                 streamCache[videoId] = resolved
                 resolved
+            }.recoverCatching { primaryErr ->
+                if (primaryErr is CancellationException) throw primaryErr
+                Log.w(TAG, "InnerTubeX primary failed for $videoId (${primaryErr.message}), trying direct IOS player fallback")
+                resolveViaDirectIosPlayer(videoId, maxKbps, now)
             }.onFailure { err ->
                 if (err is CancellationException) throw err
                 Log.w(TAG, "Stream resolution failed for $videoId: ${err.message}")
             }
         }
+
+    private suspend fun resolveViaDirectIosPlayer(
+        videoId: String,
+        maxKbps: Int,
+        now: Long,
+    ): ResolvedAudioStream {
+        val (gl, hl) = currentLocale()
+        val iosUserAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+        val response = httpClient.post("https://www.youtube.com/youtubei/v1/player") {
+            parameter("prettyPrint", "false")
+            contentType(ContentType.Application.Json)
+            header("User-Agent", iosUserAgent)
+            header("X-YouTube-Client-Name", "5")
+            header("X-YouTube-Client-Version", "20.10.4")
+            setBody(
+                buildJsonObject {
+                    put("videoId", videoId)
+                    put("contentCheckOk", true)
+                    put("racyCheckOk", true)
+                    putJsonObject("context") {
+                        putJsonObject("client") {
+                            put("clientName", "IOS")
+                            put("clientVersion", "20.10.4")
+                            put("deviceMake", "Apple")
+                            put("deviceModel", "iPhone16,2")
+                            put("osName", "iPhone")
+                            put("osVersion", "18.3.2.22D82")
+                            put("gl", gl)
+                            put("hl", hl)
+                            visitorData?.takeIf { it.isNotBlank() }?.let { put("visitorData", it) }
+                        }
+                    }
+                },
+            )
+        }
+        val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
+        val streamingData = root["streamingData"]?.jsonObject
+            ?: throw IllegalStateException("No streamingData for $videoId")
+        val adaptive = streamingData["adaptiveFormats"]?.jsonArray.orEmpty()
+        val audioFormats = adaptive.mapNotNull { el ->
+            val f = el.jsonObject
+            val mime = f["mimeType"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            if (!mime.startsWith("audio/")) return@mapNotNull null
+            val url = f["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val bitrate = f["bitrate"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+            Triple(url, bitrate / 1000, mime)
+        }
+        val picked = audioFormats
+            .filter { it.second <= maxKbps }
+            .maxByOrNull { it.second }
+            ?: audioFormats.minByOrNull { it.second }
+            ?: throw IllegalStateException("No direct audio format URLs for $videoId")
+
+        val resolved = ResolvedAudioStream(
+            videoId = videoId,
+            url = picked.first,
+            kbps = picked.second,
+            mimeType = picked.third,
+            headers = mapOf("User-Agent" to iosUserAgent),
+            expiresAtMs = now + 4 * 60 * 60 * 1000L,
+        )
+        streamCache[videoId] = resolved
+        return resolved
+    }
 
     fun clearStreamCache() {
         streamCache.clear()

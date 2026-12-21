@@ -34,7 +34,7 @@ internal actual object NavTunePlatform {
         NavTuneInnertubeClient.init(ctx)
         YtMusicSessionStore.init(ctx)
         NavTuneDownloadManager.init(ctx)
-        NavTunePlaybackService.ensureStarted(ctx)
+        NavTunePlaybackService.registerCoordinator()
     }
 
     actual suspend fun fetchHomeFeed(chipParams: String?): Result<NavTuneHomeFeed> =

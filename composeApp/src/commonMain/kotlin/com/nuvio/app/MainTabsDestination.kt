@@ -26,7 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -118,62 +120,99 @@ internal fun MainTabsDestination(
         val libraryLabel = stringResource(Res.string.compose_nav_library)
         val liveLabel = stringResource(Res.string.compose_nav_live)
         val profileLabel = "My Space"
-        val floatingNavigationItems = buildList {
-            add(
+        val isNavTuneMode by com.nuvio.app.features.navtune.NavTuneModeController.isNavTuneMode.collectAsStateWithLifecycle()
+        val navTuneTab by com.nuvio.app.features.navtune.NavTuneModeController.activeTab.collectAsStateWithLifecycle()
+        val floatingNavigationItems = if (isNavTuneMode && selectedTab == AppScreenTab.Home) {
+            listOf(
                 FloatingNavigationItem(
-                    selected = selectedTab == AppScreenTab.Home,
-                    onClick = { onTabSelected(AppScreenTab.Home) },
+                    selected = navTuneTab == com.nuvio.app.features.navtune.NavTuneNavTab.HOME,
+                    onClick = { com.nuvio.app.features.navtune.NavTuneModeController.selectTab(com.nuvio.app.features.navtune.NavTuneNavTab.HOME) },
                     icon = Icons.Filled.Home,
                     label = homeLabel,
                 ),
-            )
-            if (appearance.navBarShowSearchTab) {
-                add(
-                    FloatingNavigationItem(
-                        selected = selectedTab == AppScreenTab.Search,
-                        onClick = { onTabSelected(AppScreenTab.Search) },
-                        drawable = Res.drawable.sidebar_search,
-                        label = searchLabel,
-                    ),
-                )
-            }
-            if (!isDesktopPlatform && appearance.navBarShowLiveTab) {
-                add(
-                    FloatingNavigationItem(
-                        selected = selectedTab == AppScreenTab.Live,
-                        onClick = { onTabSelected(AppScreenTab.Live) },
-                        icon = Icons.Rounded.LiveTv,
-                        label = liveLabel,
-                    ),
-                )
-            }
-            if (appearance.navBarShowDownloadsTab) {
-                add(
-                    FloatingNavigationItem(
-                        selected = selectedTab == AppScreenTab.Downloads,
-                        onClick = { onTabSelected(AppScreenTab.Downloads) },
-                        icon = Icons.Rounded.Download,
-                        label = "Downloads",
-                    ),
-                )
-            }
-            add(
                 FloatingNavigationItem(
-                    selected = selectedTab == AppScreenTab.Settings,
-                    onClick = { onTabSelected(AppScreenTab.Settings) },
-                    label = profileLabel,
-                    content = { onClick ->
-                        ProfileSwitcherTab(
-                            selected = selectedTab == AppScreenTab.Settings,
-                            onClick = onClick,
-                            onProfileSelected = onProfileSelected,
-                            onAddProfileRequested = onAddProfileRequested,
-                            hazeState = navBarHazeState,
-                            popupBelowAnchor = isTabletLayout,
-                        )
-                    },
+                    selected = navTuneTab == com.nuvio.app.features.navtune.NavTuneNavTab.SEARCH,
+                    onClick = { com.nuvio.app.features.navtune.NavTuneModeController.selectTab(com.nuvio.app.features.navtune.NavTuneNavTab.SEARCH) },
+                    drawable = Res.drawable.sidebar_search,
+                    label = searchLabel,
+                ),
+                FloatingNavigationItem(
+                    selected = navTuneTab == com.nuvio.app.features.navtune.NavTuneNavTab.LIBRARY,
+                    onClick = { com.nuvio.app.features.navtune.NavTuneModeController.selectTab(com.nuvio.app.features.navtune.NavTuneNavTab.LIBRARY) },
+                    icon = Icons.Rounded.LibraryMusic,
+                    label = libraryLabel,
+                ),
+                FloatingNavigationItem(
+                    selected = navTuneTab == com.nuvio.app.features.navtune.NavTuneNavTab.DOWNLOADS,
+                    onClick = { com.nuvio.app.features.navtune.NavTuneModeController.selectTab(com.nuvio.app.features.navtune.NavTuneNavTab.DOWNLOADS) },
+                    icon = Icons.Rounded.Download,
+                    label = "Downloads",
+                ),
+                FloatingNavigationItem(
+                    selected = navTuneTab == com.nuvio.app.features.navtune.NavTuneNavTab.SETTINGS,
+                    onClick = { com.nuvio.app.features.navtune.NavTuneModeController.selectTab(com.nuvio.app.features.navtune.NavTuneNavTab.SETTINGS) },
+                    icon = Icons.Rounded.Settings,
+                    label = "Settings",
                 ),
             )
+        } else {
+            buildList {
+                add(
+                    FloatingNavigationItem(
+                        selected = selectedTab == AppScreenTab.Home,
+                        onClick = { onTabSelected(AppScreenTab.Home) },
+                        icon = Icons.Filled.Home,
+                        label = homeLabel,
+                    ),
+                )
+                if (appearance.navBarShowSearchTab) {
+                    add(
+                        FloatingNavigationItem(
+                            selected = selectedTab == AppScreenTab.Search,
+                            onClick = { onTabSelected(AppScreenTab.Search) },
+                            drawable = Res.drawable.sidebar_search,
+                            label = searchLabel,
+                        ),
+                    )
+                }
+                if (!isDesktopPlatform && appearance.navBarShowLiveTab) {
+                    add(
+                        FloatingNavigationItem(
+                            selected = selectedTab == AppScreenTab.Live,
+                            onClick = { onTabSelected(AppScreenTab.Live) },
+                            icon = Icons.Rounded.LiveTv,
+                            label = liveLabel,
+                        ),
+                    )
+                }
+                if (appearance.navBarShowDownloadsTab) {
+                    add(
+                        FloatingNavigationItem(
+                            selected = selectedTab == AppScreenTab.Downloads,
+                            onClick = { onTabSelected(AppScreenTab.Downloads) },
+                            icon = Icons.Rounded.Download,
+                            label = "Downloads",
+                        ),
+                    )
+                }
+                add(
+                    FloatingNavigationItem(
+                        selected = selectedTab == AppScreenTab.Settings,
+                        onClick = { onTabSelected(AppScreenTab.Settings) },
+                        label = profileLabel,
+                        content = { onClick ->
+                            ProfileSwitcherTab(
+                                selected = selectedTab == AppScreenTab.Settings,
+                                onClick = onClick,
+                                onProfileSelected = onProfileSelected,
+                                onAddProfileRequested = onAddProfileRequested,
+                                hazeState = navBarHazeState,
+                                popupBelowAnchor = isTabletLayout,
+                            )
+                        },
+                    ),
+                )
+            }
         }
 
         Scaffold(

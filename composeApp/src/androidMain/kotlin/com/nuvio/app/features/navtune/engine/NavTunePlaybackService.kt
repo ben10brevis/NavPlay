@@ -74,7 +74,9 @@ class NavTunePlaybackService : MediaSessionService() {
         val resolvingFactory = ResolvingDataSource.Factory(upstreamFactory) { dataSpec ->
             val uri = dataSpec.uri
             if (uri.scheme == "navtune") {
-                val songId = uri.host ?: uri.lastPathSegment.orEmpty()
+                val songId = uri.lastPathSegment?.takeIf { it.isNotBlank() }
+                    ?: uri.schemeSpecificPart.substringAfterLast('/').takeIf { it.isNotBlank() }
+                    ?: throw java.io.IOException("Missing NavTune track ID in $uri")
                 val offline = NavTuneDownloadManager.getOfflineFilePath(songId)
                 if (offline != null) {
                     return@Factory dataSpec.withUri(Uri.fromFile(File(offline)))
@@ -119,6 +121,7 @@ class NavTunePlaybackService : MediaSessionService() {
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
+                    cachedOutputDeviceLabel = resolveOutputDeviceLabel()
                     attachAudioEffectsIfNeeded()
                 }
                 syncStateFromPlayer()
@@ -155,6 +158,7 @@ class NavTunePlaybackService : MediaSessionService() {
             .build()
 
         activeService = this
+        cachedOutputDeviceLabel = resolveOutputDeviceLabel()
         restoreQueueIfPresent()
     }
 
@@ -196,7 +200,7 @@ class NavTunePlaybackService : MediaSessionService() {
                 } else if (player.volume < 1f) {
                     player.volume = 1f
                 }
-                delay(250L)
+                delay(500L)
             }
         }
     }
@@ -304,7 +308,7 @@ class NavTunePlaybackService : MediaSessionService() {
                 shuffleEnabled = player.shuffleModeEnabled,
                 repeatMode = repeat,
                 playbackSpeed = player.playbackParameters.speed,
-                outputDeviceLabel = resolveOutputDeviceLabel(),
+                outputDeviceLabel = cachedOutputDeviceLabel,
                 errorMessage = if (player.playerError != null) it.errorMessage else null,
             )
         }
@@ -376,25 +380,27 @@ class NavTunePlaybackService : MediaSessionService() {
         private var currentSettings: NavTuneSettings = NavTuneSettings()
 
         @Volatile
+        private var cachedOutputDeviceLabel: String = "Phone Speaker"
+
+        @Volatile
         private var activeService: NavTunePlaybackService? = null
 
         private var currentQueue: MutableList<NavTuneSong> = mutableListOf()
         private var pendingPlayAction: (() -> Unit)? = null
 
-        fun ensureStarted(context: Context) {
+        fun registerCoordinator() {
             NavTuneMediaCoordinator.registerMusicPauseCallback {
                 activeService?.let { svc ->
                     svc.serviceScope.launch { svc.player.pause() }
                 }
             }
+        }
+
+        fun ensureStarted(context: Context) {
+            registerCoordinator()
             if (activeService != null) return
             val intent = Intent(context, NavTunePlaybackService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                runCatching { context.startForegroundService(intent) }
-                    .onFailure { context.startService(intent) }
-            } else {
-                context.startService(intent)
-            }
+            runCatching { context.startService(intent) }
         }
 
         fun playQueue(context: Context, songs: List<NavTuneSong>, startIndex: Int) {

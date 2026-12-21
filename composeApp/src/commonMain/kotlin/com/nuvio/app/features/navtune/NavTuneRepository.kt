@@ -24,6 +24,35 @@ private data class PersistedNavTuneUserState(
     val settings: NavTuneSettings = NavTuneSettings(),
 )
 
+enum class NavTuneNavTab {
+    HOME,
+    SEARCH,
+    LIBRARY,
+    DOWNLOADS,
+    SETTINGS,
+}
+
+object NavTuneModeController {
+    private val _isNavTuneMode = MutableStateFlow(false)
+    val isNavTuneMode: StateFlow<Boolean> = _isNavTuneMode.asStateFlow()
+
+    private val _activeTab = MutableStateFlow(NavTuneNavTab.HOME)
+    val activeTab: StateFlow<NavTuneNavTab> = _activeTab.asStateFlow()
+
+    fun enterNavTune(tab: NavTuneNavTab = NavTuneNavTab.HOME) {
+        _isNavTuneMode.value = true
+        _activeTab.value = tab
+    }
+
+    fun exitNavTune() {
+        _isNavTuneMode.value = false
+    }
+
+    fun selectTab(tab: NavTuneNavTab) {
+        _activeTab.value = tab
+    }
+}
+
 object NavTuneRepository {
     private const val STORAGE_PREFIX = "navtune_user_state_"
     private const val GUEST_SCOPE_KEY = "guest"
@@ -108,14 +137,14 @@ object NavTuneRepository {
             }
         }
 
-        // Track recently played + lyrics automatically when currentSong changes
+        // Track recently played + lyrics automatically ONLY when currentSong.id changes
         scope.launch {
             NavTunePlatform.playerState.collect { state ->
                 val song = state.currentSong
                 if (song != null) {
-                    recordRecentlyPlayed(song)
                     if (lastLoadedLyricsSongId != song.id) {
                         lastLoadedLyricsSongId = song.id
+                        recordRecentlyPlayed(song)
                         loadLyricsForSong(song)
                     }
                 } else {

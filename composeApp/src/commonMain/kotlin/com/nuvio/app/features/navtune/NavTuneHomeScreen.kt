@@ -78,68 +78,100 @@ internal fun NavTuneHostScreen(
     LaunchedEffect(Unit) {
         NavTuneRepository.initialize()
         NavTuneRepository.loadHome()
-        NavTuneRepository.refreshLocalAudio()
     }
 
-    var routeStack by remember { mutableStateOf<List<NavTuneScreenRoute>>(listOf(NavTuneScreenRoute.Home)) }
-    val currentRoute = routeStack.lastOrNull() ?: NavTuneScreenRoute.Home
+    val activeTab by NavTuneModeController.activeTab.collectAsStateWithLifecycle()
+    var routeStack by remember { mutableStateOf<List<NavTuneScreenRoute>>(emptyList()) }
+    val currentRoute = routeStack.lastOrNull()
 
     fun push(route: NavTuneScreenRoute) {
         routeStack = routeStack + route
     }
 
     fun pop() {
-        if (routeStack.size > 1) {
+        if (routeStack.isNotEmpty()) {
             routeStack = routeStack.dropLast(1)
         }
     }
 
     Box(modifier = modifier.fillMaxSize().background(NavPlayOttColors.Background)) {
-        when (currentRoute) {
-            is NavTuneScreenRoute.Home -> NavTuneHomeContent(
-                topHeader = topHeader,
-                onSearchClick = { push(NavTuneScreenRoute.Search) },
-                onSettingsClick = onOpenMusicSettings,
-                onAlbumClick = { album ->
-                    push(NavTuneScreenRoute.Album(album.id, album.title, album.artist, album.artworkUrl))
-                },
-                onArtistClick = { artist ->
-                    push(NavTuneScreenRoute.Artist(artist.id, artist.name, artist.artworkUrl))
-                },
-                onPlaylistClick = { playlist ->
-                    push(NavTuneScreenRoute.Playlist(playlist.id))
-                },
-            )
-            is NavTuneScreenRoute.Search -> NavTuneSearchScreen(
-                onBack = ::pop,
-                onAlbumClick = { album ->
-                    push(NavTuneScreenRoute.Album(album.id, album.title, album.artist, album.artworkUrl))
-                },
-                onArtistClick = { artist ->
-                    push(NavTuneScreenRoute.Artist(artist.id, artist.name, artist.artworkUrl))
-                },
-                onPlaylistClick = { playlist ->
-                    push(NavTuneScreenRoute.Playlist(playlist.id))
-                },
-            )
-            is NavTuneScreenRoute.Album -> NavTuneAlbumDetailScreen(
-                route = currentRoute,
-                onBack = ::pop,
-                onArtistClick = { artistId, artistName ->
-                    push(NavTuneScreenRoute.Artist(artistId, artistName, null))
-                },
-            )
-            is NavTuneScreenRoute.Artist -> NavTuneArtistDetailScreen(
-                route = currentRoute,
-                onBack = ::pop,
-                onAlbumClick = { album ->
-                    push(NavTuneScreenRoute.Album(album.id, album.title, album.artist, album.artworkUrl))
-                },
-            )
-            is NavTuneScreenRoute.Playlist -> NavTunePlaylistDetailScreen(
-                playlistId = currentRoute.playlistId,
-                onBack = ::pop,
-            )
+        if (currentRoute != null) {
+            when (currentRoute) {
+                is NavTuneScreenRoute.Home -> {
+                    routeStack = emptyList()
+                }
+                is NavTuneScreenRoute.Search -> NavTuneSearchScreen(
+                    onBack = ::pop,
+                    onAlbumClick = { album ->
+                        push(NavTuneScreenRoute.Album(album.id, album.title, album.artist, album.artworkUrl))
+                    },
+                    onArtistClick = { artist ->
+                        push(NavTuneScreenRoute.Artist(artist.id, artist.name, artist.artworkUrl))
+                    },
+                    onPlaylistClick = { playlist ->
+                        push(NavTuneScreenRoute.Playlist(playlist.id))
+                    },
+                )
+                is NavTuneScreenRoute.Album -> NavTuneAlbumDetailScreen(
+                    route = currentRoute,
+                    onBack = ::pop,
+                    onArtistClick = { artistId, artistName ->
+                        push(NavTuneScreenRoute.Artist(artistId, artistName, null))
+                    },
+                )
+                is NavTuneScreenRoute.Artist -> NavTuneArtistDetailScreen(
+                    route = currentRoute,
+                    onBack = ::pop,
+                    onAlbumClick = { album ->
+                        push(NavTuneScreenRoute.Album(album.id, album.title, album.artist, album.artworkUrl))
+                    },
+                )
+                is NavTuneScreenRoute.Playlist -> NavTunePlaylistDetailScreen(
+                    playlistId = currentRoute.playlistId,
+                    onBack = ::pop,
+                )
+            }
+        } else {
+            when (activeTab) {
+                NavTuneNavTab.HOME -> NavTuneHomeContent(
+                    topHeader = topHeader,
+                    onSearchClick = { NavTuneModeController.selectTab(NavTuneNavTab.SEARCH) },
+                    onSettingsClick = onOpenMusicSettings,
+                    onAlbumClick = { album ->
+                        push(NavTuneScreenRoute.Album(album.id, album.title, album.artist, album.artworkUrl))
+                    },
+                    onArtistClick = { artist ->
+                        push(NavTuneScreenRoute.Artist(artist.id, artist.name, artist.artworkUrl))
+                    },
+                    onPlaylistClick = { playlist ->
+                        push(NavTuneScreenRoute.Playlist(playlist.id))
+                    },
+                )
+                NavTuneNavTab.SEARCH -> NavTuneSearchScreen(
+                    onBack = { NavTuneModeController.selectTab(NavTuneNavTab.HOME) },
+                    onAlbumClick = { album ->
+                        push(NavTuneScreenRoute.Album(album.id, album.title, album.artist, album.artworkUrl))
+                    },
+                    onArtistClick = { artist ->
+                        push(NavTuneScreenRoute.Artist(artist.id, artist.name, artist.artworkUrl))
+                    },
+                    onPlaylistClick = { playlist ->
+                        push(NavTuneScreenRoute.Playlist(playlist.id))
+                    },
+                )
+                NavTuneNavTab.LIBRARY -> NavTuneLibraryTabScreen(
+                    topHeader = topHeader,
+                    onPlaylistClick = { playlist ->
+                        push(NavTuneScreenRoute.Playlist(playlist.id))
+                    },
+                )
+                NavTuneNavTab.DOWNLOADS -> NavTuneDownloadsTabScreen(
+                    topHeader = topHeader,
+                )
+                NavTuneNavTab.SETTINGS -> NavTuneFullSettingsScreen(
+                    onBack = { NavTuneModeController.selectTab(NavTuneNavTab.HOME) },
+                )
+            }
         }
     }
 }

@@ -7,19 +7,28 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -39,9 +48,50 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
+import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.glass.LiquidGlassToggle
 import com.nuvio.app.core.ui.ott.NavPlayOttColors
 import com.nuvio.app.features.settings.IosSettingsHeroHeader
+
+@Composable
+internal fun NavTuneFullSettingsScreen(
+    onBack: () -> Unit,
+) {
+    PlatformBackHandler(enabled = true, onBack = onBack)
+    val bottomPadding = LocalNuvioBottomNavigationOverlayPadding.current + 96.dp
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(NavPlayOttColors.Background)
+            .windowInsetsPadding(WindowInsets.statusBars),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
+            }
+            Text("NavTune Settings", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 8.dp,
+                bottom = bottomPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            navTuneSettingsContent(isTablet = false)
+        }
+    }
+}
 
 internal fun LazyListScope.navTuneSettingsContent(
     isTablet: Boolean,
@@ -264,6 +314,26 @@ private fun NavTuneSettingsBody() {
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.1f), contentColor = Color.White),
                 ) {
                     Text("Clear Stream Cache", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        // Your Data (BitChord-style history & reset controls)
+        NavTuneSettingsCard(title = "Your Data") {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = { NavTuneRepository.clearSearchHistory() },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.1f), contentColor = Color.White),
+                ) {
+                    Text("Clear Search History", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = { NavTuneRepository.updateSettings { NavTuneSettings() } },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.1f), contentColor = Color.White),
+                ) {
+                    Text("Reset Music Settings", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
