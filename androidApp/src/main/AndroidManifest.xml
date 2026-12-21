@@ -256,6 +256,16 @@
             android:foregroundServiceType="mediaPlayback"
             android:stopWithTask="false" />
 
+        <service
+            android:name="com.nuvio.app.features.navtune.engine.NavTunePlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="false">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name="com.nuvio.app.features.player.PlayerNowPlayingActionReceiver"
             android:exported="false" />

@@ -1043,6 +1043,33 @@ fun HomeScreen(
         val floatMobileHeaderOverHero = maxWidth < 600.dp && showHeroSlot
         var homeQuickFilter by remember { mutableStateOf(com.nuvio.app.features.home.components.HomeQuickFilter.ALL) }
         var showBrowseSheet by remember { mutableStateOf(false) }
+        var navTuneMode by remember { mutableStateOf(false) }
+        if (navTuneMode) {
+            com.nuvio.app.features.navtune.NavTuneHostScreen(
+                topHeader = {
+                    if (maxWidth >= 600.dp) {
+                        NavPlayHomeTopHeader(
+                            horizontalPadding = homeSectionPadding,
+                            navTuneSelected = true,
+                            onModeSelected = { navTuneMode = it },
+                            onSearchClick = onSearchClick,
+                        )
+                    } else {
+                        NavPlayMobileHomeHeader(
+                            navTuneSelected = true,
+                            showSubHeader = false,
+                            onModeSelected = { navTuneMode = it },
+                            onSearchClick = onSearchClick,
+                            onLiveClick = onLiveClick,
+                        )
+                    }
+                },
+                onOpenMusicSettings = {
+                    onLiveClick?.invoke()
+                },
+            )
+            return@BoxWithConstraints
+        }
         val activeProfileName by ProfileRepository.state.collectMappedAsState { it.activeProfile?.name?.takeIf(String::isNotBlank) }
         val libraryItemsState by remember {
             com.nuvio.app.features.library.LibraryRepository.ensureLoaded()
@@ -1087,6 +1114,8 @@ fun HomeScreen(
             if (!floatMobileHeaderOverHero && maxWidth < 600.dp) {
                 item(key = "navplay_mobile_home_header", contentType = "navplay_header") {
                     NavPlayMobileHomeHeader(
+                        navTuneSelected = false,
+                        onModeSelected = { navTuneMode = it },
                         onSearchClick = onSearchClick,
                         onLiveClick = onLiveClick,
                     )
@@ -1095,6 +1124,8 @@ fun HomeScreen(
                 item(key = "navplay_home_top_header", contentType = "navplay_header") {
                     NavPlayHomeTopHeader(
                         horizontalPadding = homeSectionPadding,
+                        navTuneSelected = false,
+                        onModeSelected = { navTuneMode = it },
                         onSearchClick = onSearchClick,
                     )
                 }
@@ -1410,6 +1441,8 @@ fun HomeScreen(
                 modifier = Modifier.align(Alignment.TopCenter),
                 floatingOverHero = true,
                 scrolled = headerScrolled,
+                navTuneSelected = false,
+                onModeSelected = { navTuneMode = it },
                 onSearchClick = onSearchClick,
                 onLiveClick = onLiveClick,
             )

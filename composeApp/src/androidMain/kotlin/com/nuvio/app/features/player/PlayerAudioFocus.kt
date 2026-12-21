@@ -29,6 +29,7 @@ internal class PlayerAudioFocus(
     private val audioManager = AudioManagerCompat.getAudioManager(context)
     private var hasFocus = false
     private var resumeOnGain = false
+    private var unregisterMusicCoordinator: (() -> Unit)? = null
 
     private val request = AudioFocusRequestCompat.Builder(AudioManagerCompat.AUDIOFOCUS_GAIN)
         .setAudioAttributes(playbackAudioAttributes)
@@ -56,6 +57,11 @@ internal class PlayerAudioFocus(
 
     fun request() {
         resumeOnGain = false
+        com.nuvio.app.features.navtune.engine.NavTuneMediaCoordinator.onMoviePlaybackStarted()
+        if (unregisterMusicCoordinator == null) {
+            unregisterMusicCoordinator = com.nuvio.app.features.navtune.engine.NavTuneMediaCoordinator
+                .registerMoviePauseCallback(pause)
+        }
         if (hasFocus) return
         hasFocus = AudioManagerCompat.requestAudioFocus(audioManager, request) ==
             AudioManager.AUDIOFOCUS_REQUEST_GRANTED
@@ -64,6 +70,8 @@ internal class PlayerAudioFocus(
     fun abandon() {
         hasFocus = false
         resumeOnGain = false
+        unregisterMusicCoordinator?.invoke()
+        unregisterMusicCoordinator = null
         AudioManagerCompat.abandonAudioFocusRequest(audioManager, request)
     }
 }

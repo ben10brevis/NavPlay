@@ -542,12 +542,12 @@ private fun AuthHeading(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = stringResource(Res.string.compose_auth_welcome_back),
+            text = "Welcome to NavPlay",
             style = headingStyle,
             color = AuthTextPrimary,
         )
         Text(
-            text = stringResource(Res.string.compose_auth_sign_in_subtitle),
+            text = "One account. Movies and music.",
             style = subtitleStyle,
             color = AuthTextSecondary,
         )
@@ -613,7 +613,7 @@ private fun AuthForm(
         }
 
         AuthSecondaryButton(
-            text = stringResource(Res.string.compose_auth_continue_without_account),
+            text = "Continue as Guest",
             enabled = !isLoading,
             height = metrics.secondaryHeight,
             scale = scale,

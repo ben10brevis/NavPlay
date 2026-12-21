@@ -2,6 +2,8 @@ package com.nuvio.app.features.home
 import com.nuvio.app.core.ui.glass.liquidTouch
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material3.Icon
@@ -69,6 +72,8 @@ import kotlin.math.abs
 internal fun NavPlayHomeTopHeader(
     horizontalPadding: Dp,
     modifier: Modifier = Modifier,
+    navTuneSelected: Boolean = false,
+    onModeSelected: ((Boolean) -> Unit)? = null,
     onSearchClick: (() -> Unit)? = null,
 ) {
     Row(
@@ -99,6 +104,33 @@ internal fun NavPlayHomeTopHeader(
                     color = NavPlayOttColors.BrandCyan,
                     letterSpacing = (-0.5).sp,
                 )
+            }
+            if (onModeSelected != null) {
+                Spacer(modifier = Modifier.size(6.dp))
+                val chipShape = RoundedCornerShape(12.dp)
+                Row(
+                    modifier = Modifier
+                        .clip(chipShape)
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.14f), chipShape)
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    listOf(false to "Movies", true to "NavTune").forEach { (isTune, label) ->
+                        val active = navTuneSelected == isTune
+                        Text(
+                            text = label,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (active) Color.Black else Color.White.copy(alpha = 0.8f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (active) Color.White else Color.Transparent)
+                                .liquidTouch { onModeSelected(isTune) }
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                    }
+                }
             }
         }
 
@@ -234,6 +266,9 @@ internal fun NavPlayMobileHomeHeader(
     modifier: Modifier = Modifier,
     floatingOverHero: Boolean = false,
     scrolled: Boolean = false,
+    navTuneSelected: Boolean = false,
+    showSubHeader: Boolean = true,
+    onModeSelected: ((Boolean) -> Unit)? = null,
     onSearchClick: (() -> Unit)? = null,
     onLiveClick: (() -> Unit)? = null,
 ) {
@@ -270,24 +305,45 @@ internal fun NavPlayMobileHomeHeader(
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Twin JioHotstar-style top pills adapted to NavPlay identity
+        // Twin top pills: NavPlay (Movies/TV) | NavTune (Music)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val pillShape = RoundedCornerShape(14.dp)
-            // Left active NavPlay brand pill
+            val navPlayBg by animateColorAsState(
+                targetValue = if (!navTuneSelected) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.05f),
+                animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
+                label = "navplay_pill_bg",
+            )
+            val navPlayBorder by animateColorAsState(
+                targetValue = if (!navTuneSelected) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.12f),
+                animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
+                label = "navplay_pill_border",
+            )
+            val navTuneBg by animateColorAsState(
+                targetValue = if (navTuneSelected) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f),
+                animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
+                label = "navtune_pill_bg",
+            )
+            val navTuneBorder by animateColorAsState(
+                targetValue = if (navTuneSelected) NavPlayOttColors.BrandCyan.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f),
+                animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
+                label = "navtune_pill_border",
+            )
+
+            // Left NavPlay brand pill
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .height(44.dp)
                     .clip(pillShape)
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(
-                        BorderStroke(0.95.dp, Color.White.copy(alpha = 0.24f)),
-                        pillShape,
-                    ),
+                    .background(navPlayBg)
+                    .border(BorderStroke(0.95.dp, navPlayBorder), pillShape)
+                    .liquidTouch(enabled = onModeSelected != null) {
+                        onModeSelected?.invoke(false)
+                    },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -309,42 +365,43 @@ internal fun NavPlayMobileHomeHeader(
                 )
             }
 
-            // Right secondary real-action pill (Live or Search)
+            // Right NavTune pill (replaces LIVE & SPORTS while preserving bottom Live tab)
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .height(44.dp)
                     .clip(pillShape)
-                    .background(Color.White.copy(alpha = 0.06f))
-                    .border(
-                        BorderStroke(0.85.dp, Color.White.copy(alpha = 0.16f)),
-                        pillShape,
-                    )
-                    .liquidTouch(enabled = (onLiveClick ?: onSearchClick) != null) {
-                        (onLiveClick ?: onSearchClick)?.invoke()
+                    .background(navTuneBg)
+                    .border(BorderStroke(0.95.dp, navTuneBorder), pillShape)
+                    .liquidTouch(enabled = onModeSelected != null || (onLiveClick ?: onSearchClick) != null) {
+                        if (onModeSelected != null) {
+                            onModeSelected(true)
+                        } else {
+                            (onLiveClick ?: onSearchClick)?.invoke()
+                        }
                     },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = if (onLiveClick != null) Icons.Rounded.LiveTv else Icons.Rounded.Search,
-                    contentDescription = null,
+                    imageVector = Icons.Rounded.MusicNote,
+                    contentDescription = "NavTune Music",
                     tint = NavPlayOttColors.BrandCyan,
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.size(7.dp))
                 Text(
-                    text = if (onLiveClick != null) "LIVE & SPORTS" else "DISCOVER",
-                    fontSize = 13.5.sp,
+                    text = "NavTune",
+                    fontSize = 14.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
-                    letterSpacing = 0.6.sp,
+                    letterSpacing = 0.2.sp,
                 )
             }
         }
 
         // "For You" sub-header row matching t_19s.png
-        if (!scrolled) {
+        if (!scrolled && showSubHeader) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

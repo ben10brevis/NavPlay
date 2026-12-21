@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VideoSettings
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -138,6 +139,11 @@ internal enum class SettingsPage(
         titleRes = Res.string.settings_playback_page_p2p,
         category = SettingsCategory.Watch,
         parentPage = Playback,
+    ),
+    NavTune(
+        titleRes = Res.string.compose_settings_page_playback,
+        category = SettingsCategory.Watch,
+        parentPage = Root,
     ),
     Appearance(
         titleRes = Res.string.settings_appearance_title,
@@ -315,6 +321,7 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Notifications -> Icons.Rounded.Notifications
         SettingsPage.Privacy -> Icons.Rounded.Lock
         SettingsPage.Storage -> Icons.Rounded.Storage
+        SettingsPage.NavTune -> Icons.Rounded.MusicNote
         SettingsPage.AudioSubtitles -> Icons.Default.Subtitles
         SettingsPage.DownloadsSettings -> Icons.Rounded.Storage
         SettingsPage.WatchPartySettings -> Icons.Default.Hub

@@ -231,6 +231,15 @@ internal fun MainTabsDestination(
 
                 if (!isTabletLayout && !useNativeBottomTabs) {
                     val navBarTop = appearance.navBarPosition == com.nuvio.app.core.ui.appearance.NavPlayNavBarPosition.TOP
+                    if (!navBarTop && !hideBottomNavForSearchIme) {
+                        com.nuvio.app.features.navtune.NavTuneMiniPlayer(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(
+                                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 88.dp,
+                                ),
+                        )
+                    }
                     AnimatedVisibility(
                         visible = navBarTop || !hideBottomNavForSearchIme,
                         modifier = Modifier
@@ -271,6 +280,8 @@ internal fun MainTabsDestination(
                         }
                     }
                 }
+
+                com.nuvio.app.features.navtune.NavTuneFullPlayerOverlay()
             }
         }
     }

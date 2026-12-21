@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.People
@@ -184,6 +185,13 @@ internal fun LazyListScope.settingsRootContent(
                     subtitle = stringResource(Res.string.settings_playback_subtitle),
                     icon = Icons.Outlined.PlayArrow,
                     onClick = { onPageClick(SettingsPage.Playback) },
+                )
+                OttSettingsRow(
+                    title = "NavTune Music",
+                    subtitle = "Audio quality, equalizer, crossfade & lyrics",
+                    icon = Icons.Outlined.MusicNote,
+                    badgeText = "Music",
+                    onClick = { onPageClick(SettingsPage.NavTune) },
                 )
                 OttSettingsRow(
                     title = "Audio & Subtitles",

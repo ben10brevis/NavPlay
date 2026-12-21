@@ -209,7 +209,7 @@ fun DownloadsScreen(
                         )
                     }
                     LiquidGlassSegmentedControl(
-                        options = listOf("All", "Downloading", "Completed"),
+                        options = listOf("All", "Downloading", "Completed", "Music"),
                         selectedIndex = selectedFilterIndex,
                         onSelect = { selectedFilterIndex = it },
                         modifier = Modifier.fillMaxWidth(),
@@ -218,27 +218,31 @@ fun DownloadsScreen(
                 }
             }
             val normalizedQuery = searchQuery.trim()
-            val filteredItems = uiState.items.filter { item ->
-                val matchesFilter = when (selectedFilterIndex) {
-                    1 -> item.status != DownloadStatus.Completed
-                    2 -> item.status == DownloadStatus.Completed
-                    else -> true
+            if (selectedFilterIndex == 3) {
+                navTuneMusicDownloadsContent(searchQuery = normalizedQuery)
+            } else {
+                val filteredItems = uiState.items.filter { item ->
+                    val matchesFilter = when (selectedFilterIndex) {
+                        1 -> item.status != DownloadStatus.Completed
+                        2 -> item.status == DownloadStatus.Completed
+                        else -> true
+                    }
+                    val matchesQuery = normalizedQuery.isBlank() ||
+                        item.title.contains(normalizedQuery, ignoreCase = true) ||
+                        (item.episodeTitle?.contains(normalizedQuery, ignoreCase = true) == true)
+                    matchesFilter && matchesQuery
                 }
-                val matchesQuery = normalizedQuery.isBlank() ||
-                    item.title.contains(normalizedQuery, ignoreCase = true) ||
-                    (item.episodeTitle?.contains(normalizedQuery, ignoreCase = true) == true)
-                matchesFilter && matchesQuery
+                downloadsRootContent(
+                    items = filteredItems,
+                    speeds = speeds,
+                    watchStatusOf = watchStatusOf,
+                    onPlay = onOpenDownload,
+                    onOpenShow = { item ->
+                        onNavigateToShow?.invoke(item.parentMetaId, item.title) ?: run { selectedShowId = item.parentMetaId }
+                    },
+                    onOpenActions = onOpenActions,
+                )
             }
-            downloadsRootContent(
-                items = filteredItems,
-                speeds = speeds,
-                watchStatusOf = watchStatusOf,
-                onPlay = onOpenDownload,
-                onOpenShow = { item ->
-                    onNavigateToShow?.invoke(item.parentMetaId, item.title) ?: run { selectedShowId = item.parentMetaId }
-                },
-                onOpenActions = onOpenActions,
-            )
         } else {
             downloadsShowContent(
                 episodes = uiState.items
