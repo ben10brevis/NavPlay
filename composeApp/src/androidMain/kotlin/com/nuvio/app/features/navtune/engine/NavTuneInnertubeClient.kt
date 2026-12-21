@@ -64,9 +64,13 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
+import okhttp3.Dns
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import java.io.File
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -100,8 +104,24 @@ internal object NavTuneInnertubeClient {
             maxRequests = 64
             maxRequestsPerHost = 16
         }
+        val youtubeIpv4Dns = object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
+                val all = Dns.SYSTEM.lookup(hostname)
+                val h = hostname.lowercase()
+                val isYt = h.endsWith("googlevideo.com") ||
+                    h.endsWith("youtube.com") ||
+                    h.endsWith("youtubei.googleapis.com") ||
+                    h.endsWith("ytimg.com")
+                if (!isYt) return all
+                val ipv4 = all.filterIsInstance<Inet4Address>()
+                return ipv4.ifEmpty { all }
+            }
+        }
         OkHttpClient.Builder()
             .dispatcher(dispatcher)
+            .dns(youtubeIpv4Dns)
+            .protocols(listOf(Protocol.HTTP_1_1, Protocol.HTTP_2))
+            .retryOnConnectionFailure(true)
             .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(25, TimeUnit.SECONDS)
@@ -183,6 +203,11 @@ internal object NavTuneInnertubeClient {
     fun init(context: Context) {
         if (appContext != null) return
         appContext = context.applicationContext
+        runCatching {
+            val conscryptClass = Class.forName("org.conscrypt.Conscrypt")
+            val newProvider = conscryptClass.getMethod("newProvider").invoke(null) as java.security.Provider
+            java.security.Security.insertProviderAt(newProvider, 1)
+        }
         playerDir = File(context.filesDir, "navtune_itx_players").apply { mkdirs() }
         CoroutineScope(Dispatchers.IO).launch {
             cipherService.setPreprocessedPlayerCache(
