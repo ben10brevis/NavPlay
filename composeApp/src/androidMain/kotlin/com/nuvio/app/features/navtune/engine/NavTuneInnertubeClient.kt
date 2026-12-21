@@ -329,6 +329,15 @@ internal object NavTuneInnertubeClient {
         val chips = parseChips(baseRoot)
         val baseShelves = parseShelves(baseRoot)
 
+        // Authenticated library shelves are fetched separately from the public home feed.
+        // Each endpoint is best-effort: an unsupported/changed InnerTube browse ID must
+        // never prevent the normal recommendations page from loading.
+        val personalShelves = if (cookie.isNullOrBlank()) {
+            emptyList()
+        } else {
+            fetchPersonalLibraryShelves()
+        }
+
         val regionalShelves = if (chipParams == null) {
             supervisorScope {
                 REGIONAL_SHELF_QUERIES.chunked(4).flatMap { batch ->
@@ -354,8 +363,100 @@ internal object NavTuneInnertubeClient {
         Log.d(TAG, "fetchHomeFeed: chips=${chips.size}, base=${baseShelves.size}, regional=${regionalShelves.size}")
         NavTuneHomeFeed(
             chips = chips,
-            shelves = regionalShelves + baseShelves,
+            shelves = (personalShelves + baseShelves + regionalShelves).distinctBy { shelf ->
+                shelf.title.lowercase() to shelf.items.mapNotNull { item ->
+                    when (item) {
+                        is NavTuneShelfItem.SongItem -> item.song.id
+                        is NavTuneShelfItem.AlbumItem -> item.album.id
+                        is NavTuneShelfItem.ArtistItem -> item.artist.id
+                        is NavTuneShelfItem.PlaylistItem -> item.playlist.id
+                    }
+                }.toSet()
+            },
         )
+    }
+
+    private suspend fun fetchPersonalLibraryShelves(): List<NavTuneHomeShelf> = supervisorScope {
+        val endpoints = listOf(
+            "FEmusic_liked_videos",
+            "FEmusic_library_playlists",
+            "FEmusic_library_albums",
+            "FEmusic_library_artists",
+            "FEmusic_history",
+        )
+        val responses = endpoints.map { browseId ->
+            async {
+                runCatching {
+                    postWebRemix("browse", buildJsonObject { put("browseId", browseId) })
+                }.getOrNull()
+            }
+        }.awaitAll()
+
+        val shelves = mutableListOf<NavTuneHomeShelf>()
+        responses.forEachIndexed { index, root ->
+            if (root == null) return@forEachIndexed
+            when (endpoints[index]) {
+                "FEmusic_liked_videos" -> {
+                    val songs = collectResponsiveItems(root)
+                        .mapNotNull { parseSongFromResponsiveItem(it) }
+                        .distinctBy { it.id }
+                    if (songs.isNotEmpty()) {
+                        shelves += NavTuneHomeShelf(
+                            title = "Your Liked Songs",
+                            items = songs.take(30).map(NavTuneShelfItem::SongItem),
+                        )
+                    }
+                }
+                "FEmusic_history" -> {
+                    val songs = collectResponsiveItems(root)
+                        .mapNotNull { parseSongFromResponsiveItem(it) }
+                        .distinctBy { it.id }
+                    if (songs.isNotEmpty()) {
+                        shelves += NavTuneHomeShelf(
+                            title = "Your YouTube Music History",
+                            items = songs.take(20).map(NavTuneShelfItem::SongItem),
+                        )
+                    }
+                }
+                "FEmusic_library_playlists" -> {
+                    val results = parseSearchResults(root)
+                    val playlists = (results.playlists + parseShelves(root).flatMap { shelf ->
+                        shelf.items.filterIsInstance<NavTuneShelfItem.PlaylistItem>().map { it.playlist }
+                    }).distinctBy { it.id }
+                    if (playlists.isNotEmpty()) {
+                        shelves += NavTuneHomeShelf(
+                            title = "Your Playlists",
+                            items = playlists.take(20).map(NavTuneShelfItem::PlaylistItem),
+                        )
+                    }
+                }
+                "FEmusic_library_albums" -> {
+                    val results = parseSearchResults(root)
+                    val albums = (results.albums + parseShelves(root).flatMap { shelf ->
+                        shelf.items.filterIsInstance<NavTuneShelfItem.AlbumItem>().map { it.album }
+                    }).distinctBy { it.id }
+                    if (albums.isNotEmpty()) {
+                        shelves += NavTuneHomeShelf(
+                            title = "Your Saved Albums",
+                            items = albums.take(20).map(NavTuneShelfItem::AlbumItem),
+                        )
+                    }
+                }
+                "FEmusic_library_artists" -> {
+                    val results = parseSearchResults(root)
+                    val artists = (results.artists + parseShelves(root).flatMap { shelf ->
+                        shelf.items.filterIsInstance<NavTuneShelfItem.ArtistItem>().map { it.artist }
+                    }).distinctBy { it.id }
+                    if (artists.isNotEmpty()) {
+                        shelves += NavTuneHomeShelf(
+                            title = "Your Artists",
+                            items = artists.take(20).map(NavTuneShelfItem::ArtistItem),
+                        )
+                    }
+                }
+            }
+        }
+        shelves
     }
 
     private val REGIONAL_SHELF_QUERIES = listOf(
