@@ -69,7 +69,10 @@ internal expect fun NavTuneVideoSurface(
     isPlaying: Boolean,
     audioPositionMs: Long,
     fillScreen: Boolean,
+    maxHeight: Int = 720,
     modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    onLoadingProgress: (Int) -> Unit = {},
+    onAvailableQualities: (List<Int>) -> Unit = {},
     onVideoUnavailable: () -> Unit = {},
 )
 

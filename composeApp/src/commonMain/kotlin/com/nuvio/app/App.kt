@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -61,26 +62,29 @@ fun App(
         } else {
             initialTab
         }
-        AppGate(
-            initialTab = resolvedInitialTab,
-            initialRoute = initialRoute,
-            useNativeNavigation = useNativeNavigation,
-            useNativeTabBar = useNativeTabBar,
-            useTabletFloatingTabBar = useTabletFloatingTabBar,
-            ownsAppRuntime = ownsAppRuntime,
-            bypassAppGate = bypassAppGate,
-            renderMainContent = true,
-            onNavigate = onNavigate,
-            onGoBack = onGoBack,
-            onReplace = onReplace,
-            onActivate = onActivate,
-            onAppReady = onAppReady,
-            onMainContentMountChanged = null,
-            onMainContentVisibleChanged = null,
-            onTabTitles = onTabTitles,
-            nativeProfileSwitcherController = nativeProfileSwitcherController,
-            appGateController = appGateController,
-        )
+        androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
+            AppGate(
+                initialTab = resolvedInitialTab,
+                initialRoute = initialRoute,
+                useNativeNavigation = useNativeNavigation,
+                useNativeTabBar = useNativeTabBar,
+                useTabletFloatingTabBar = useTabletFloatingTabBar,
+                ownsAppRuntime = ownsAppRuntime,
+                bypassAppGate = bypassAppGate,
+                renderMainContent = true,
+                onNavigate = onNavigate,
+                onGoBack = onGoBack,
+                onReplace = onReplace,
+                onActivate = onActivate,
+                onAppReady = onAppReady,
+                onMainContentMountChanged = null,
+                onMainContentVisibleChanged = null,
+                onTabTitles = onTabTitles,
+                nativeProfileSwitcherController = nativeProfileSwitcherController,
+                appGateController = appGateController,
+            )
+            com.nuvio.app.core.ui.NavPlayIntroOverlay()
+        }
     }
 }
 

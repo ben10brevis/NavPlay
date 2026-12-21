@@ -135,21 +135,31 @@ internal actual fun NavTuneVideoSurface(
     isPlaying: Boolean,
     audioPositionMs: Long,
     fillScreen: Boolean,
+    maxHeight: Int,
     modifier: androidx.compose.ui.Modifier,
+    onLoadingProgress: (Int) -> Unit,
+    onAvailableQualities: (List<Int>) -> Unit,
     onVideoUnavailable: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var resolvedStream by androidx.compose.runtime.remember(videoId) {
+    var resolvedStream by androidx.compose.runtime.remember(videoId, maxHeight) {
         androidx.compose.runtime.mutableStateOf<com.nuvio.app.features.navtune.engine.ResolvedAudioStream?>(null)
     }
-    var excludedClients by androidx.compose.runtime.remember(videoId) {
+    var excludedClients by androidx.compose.runtime.remember(videoId, maxHeight) {
         androidx.compose.runtime.mutableStateOf<Set<String>>(emptySet())
     }
 
-    androidx.compose.runtime.LaunchedEffect(videoId, excludedClients) {
+    androidx.compose.runtime.LaunchedEffect(videoId, maxHeight, excludedClients) {
         resolvedStream = null
-        NavTuneInnertubeClient.resolveVideoStream(videoId, excludedClients)
-            .onSuccess { resolvedStream = it }
+        onLoadingProgress(15)
+        NavTuneInnertubeClient.resolveVideoStream(videoId, maxHeight = maxHeight, excludedClients = excludedClients)
+            .onSuccess {
+                onLoadingProgress(45)
+                if (it.availableHeights.isNotEmpty()) {
+                    onAvailableQualities(it.availableHeights)
+                }
+                resolvedStream = it
+            }
             .onFailure { err ->
                 android.util.Log.w("NavTuneVideo", "resolveVideoStream failed for $videoId (excluded=$excludedClients): ${err.message}")
                 onVideoUnavailable()
@@ -161,12 +171,22 @@ internal actual fun NavTuneVideoSurface(
         val okHttpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(NavTuneInnertubeClient.okHttpClient)
             .setDefaultRequestProperties(stream.headers)
         val chunkedFactory = com.nuvio.app.features.navtune.engine.NavTuneChunkedDataSource.Factory(okHttpFactory)
+        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+            .setBufferDurationsMs(1500, 15000, 400, 800)
+            .build()
         androidx.media3.exoplayer.ExoPlayer.Builder(context)
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(chunkedFactory))
+            .setLoadControl(loadControl)
             .build()
             .apply {
                 volume = 0f
                 addListener(object : androidx.media3.common.Player.Listener {
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        if (playbackState == androidx.media3.common.Player.STATE_READY) {
+                            onLoadingProgress(100)
+                        }
+                    }
+
                     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                         val failedClient = android.net.Uri.parse(stream.url).getQueryParameter("c")
                         android.util.Log.w("NavTuneVideo", "onPlayerError for $videoId client=$failedClient: ${error.message}")
@@ -190,6 +210,15 @@ internal actual fun NavTuneVideoSurface(
                 seekTo(audioPositionMs.coerceAtLeast(0L))
                 playWhenReady = isPlaying
             }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(exoPlayer) {
+        while (exoPlayer.playbackState != androidx.media3.common.Player.STATE_READY) {
+            val pct = exoPlayer.bufferedPercentage.coerceIn(0, 100)
+            onLoadingProgress((50 + pct / 2).coerceIn(50, 99))
+            kotlinx.coroutines.delay(150L)
+        }
+        onLoadingProgress(100)
     }
 
     androidx.compose.runtime.DisposableEffect(exoPlayer) {

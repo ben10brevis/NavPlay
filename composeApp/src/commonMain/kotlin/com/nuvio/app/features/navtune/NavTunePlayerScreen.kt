@@ -67,7 +67,11 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -154,8 +158,14 @@ private fun NavTuneFullPlayerContent(
     var showSleepTimer by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
-    var videoMode by remember(song.id) { mutableStateOf(false) }
+    var videoMode by remember { mutableStateOf(false) }
     var videoFillScreen by remember { mutableStateOf(true) }
+    var selectedVideoQuality by remember { mutableStateOf(720) }
+    var availableVideoQualities by remember(song.id) { mutableStateOf<List<Int>>(emptyList()) }
+    var videoLoadingProgress by remember(song.id, selectedVideoQuality) { mutableStateOf(0) }
+    var videoUnavailable by remember(song.id, selectedVideoQuality) { mutableStateOf(false) }
+    var videoRetryToken by remember(song.id) { mutableStateOf(0) }
+    var showQualityMenu by remember { mutableStateOf(false) }
     var artworkModel by remember(song.id, song.artworkUrl) {
         mutableStateOf(song.artworkUrl.navTuneArtworkAt(1200))
     }
@@ -224,15 +234,20 @@ private fun NavTuneFullPlayerContent(
         }
 
         // Full-screen Fit / Fill synced Music Video background when Video mode is enabled
-        if (videoMode && !song.isLocal) {
-            NavTuneVideoSurface(
-                videoId = song.id,
-                isPlaying = playerState.isPlaying,
-                audioPositionMs = playerState.positionMs,
-                fillScreen = videoFillScreen,
-                modifier = Modifier.fillMaxSize(),
-                onVideoUnavailable = { videoMode = false },
-            )
+        if (videoMode && !song.isLocal && !videoUnavailable) {
+            androidx.compose.runtime.key(song.id, selectedVideoQuality, videoRetryToken) {
+                NavTuneVideoSurface(
+                    videoId = song.id,
+                    isPlaying = playerState.isPlaying,
+                    audioPositionMs = playerState.positionMs,
+                    fillScreen = videoFillScreen,
+                    maxHeight = selectedVideoQuality,
+                    modifier = Modifier.fillMaxSize(),
+                    onLoadingProgress = { pct -> videoLoadingProgress = pct },
+                    onAvailableQualities = { list -> availableVideoQualities = list },
+                    onVideoUnavailable = { videoUnavailable = true },
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -288,6 +303,8 @@ private fun NavTuneFullPlayerContent(
                                     .clickable {
                                         videoMode = isVid
                                         if (isVid) {
+                                            videoUnavailable = false
+                                            videoLoadingProgress = 0
                                             showLyrics = false
                                             showQueue = false
                                         }
@@ -307,6 +324,47 @@ private fun NavTuneFullPlayerContent(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (videoMode && !song.isLocal) {
+                        Box {
+                            val qualityLabel = if (selectedVideoQuality == 0) "Auto" else "${selectedVideoQuality}p"
+                            Text(
+                                text = qualityLabel,
+                                color = Color.White,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.14f))
+                                    .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                                    .clickable { showQualityMenu = true }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
+                            DropdownMenu(
+                                expanded = showQualityMenu,
+                                onDismissRequest = { showQualityMenu = false },
+                            ) {
+                                val options = buildList {
+                                    add(0)
+                                    val dynamic = availableVideoQualities.ifEmpty { listOf(1080, 720, 480, 360) }
+                                    addAll(dynamic)
+                                }.distinct()
+                                options.forEach { q ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = if (q == 0) "Auto (Best)" else "${q}p",
+                                                fontWeight = if (selectedVideoQuality == q) FontWeight.Bold else FontWeight.Normal,
+                                            )
+                                        },
+                                        onClick = {
+                                            selectedVideoQuality = q
+                                            videoUnavailable = false
+                                            videoLoadingProgress = 0
+                                            showQualityMenu = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
                         IconButton(onClick = { videoFillScreen = !videoFillScreen }) {
                             Icon(
                                 Icons.Rounded.AspectRatio,
@@ -345,7 +403,70 @@ private fun NavTuneFullPlayerContent(
                         onSeek = { ms -> NavTuneRepository.seekTo(ms) },
                         onRetry = { NavTuneRepository.loadLyricsForSong(song) },
                     )
-                    videoMode && !song.isLocal -> Spacer(Modifier.fillMaxSize())
+                    videoMode && !song.isLocal -> Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        when {
+                            videoUnavailable -> Column(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Color.Black.copy(alpha = 0.68f))
+                                    .border(0.85.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(20.dp))
+                                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = "Video stream unavailable right now",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Button(
+                                        onClick = {
+                                            videoUnavailable = false
+                                            videoLoadingProgress = 0
+                                            videoRetryToken++
+                                        },
+                                        shape = CircleShape,
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                                    ) {
+                                        Text("Retry", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Button(
+                                        onClick = { videoMode = false },
+                                        shape = CircleShape,
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.14f), contentColor = Color.White),
+                                    ) {
+                                        Text("Song Mode", fontSize = 12.5.sp)
+                                    }
+                                }
+                            }
+                            videoLoadingProgress < 100 -> Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.62f))
+                                    .border(0.8.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                CircularProgressIndicator(
+                                    color = NavPlayOttColors.BrandCyan,
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Text(
+                                    text = "Loading Video • ${videoLoadingProgress.coerceIn(0, 99)}%",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
                     else -> Box(
                         modifier = Modifier
                             .fillMaxWidth(0.86f)

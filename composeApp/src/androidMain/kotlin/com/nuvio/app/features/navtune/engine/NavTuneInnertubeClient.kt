@@ -83,6 +83,7 @@ internal data class ResolvedAudioStream(
     val mimeType: String,
     val headers: Map<String, String>,
     val expiresAtMs: Long,
+    val availableHeights: List<Int> = emptyList(),
 )
 
 internal object NavTuneInnertubeClient {
@@ -208,6 +209,7 @@ internal object NavTuneInnertubeClient {
     }
 
     private val streamCache = ConcurrentHashMap<String, ResolvedAudioStream>()
+    private val videoStreamCache = ConcurrentHashMap<String, ResolvedAudioStream>()
 
     fun init(context: Context) {
         if (appContext != null) return
@@ -532,45 +534,62 @@ internal object NavTuneInnertubeClient {
 
     suspend fun resolveVideoStream(
         videoId: String,
+        maxHeight: Int = 720,
         excludedClients: Set<String> = emptySet(),
     ): Result<ResolvedAudioStream> =
         withContext(Dispatchers.IO) {
             runCatching {
+                val now = System.currentTimeMillis()
+                val cacheKey = "$videoId:$maxHeight"
+                if (excludedClients.isEmpty()) {
+                    videoStreamCache[cacheKey]?.takeIf { it.expiresAtMs > now + 60_000L }?.let {
+                        return@runCatching it
+                    }
+                } else {
+                    videoStreamCache.remove(cacheKey)
+                }
                 val (gl, hl) = currentLocale()
                 innerTube.cookie = cookie
                 innerTube.visitorData = visitorData
                 innerTube.locale = YouTubeLocale(gl = gl, hl = hl)
+                val effectiveCap = if (maxHeight > 0) maxHeight else 1080
                 val hints = ContentHints(
                     wantVideo = true,
-                    maxVideoHeight = 1080,
+                    maxVideoHeight = effectiveCap,
                 ).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
                 val extracted = runCatching {
-                    extractor.extract(
-                        videoId = videoId,
-                        hints = hints,
-                        excludedClients = excludedClients,
-                        audioQuality = AudioQuality.LOW,
-                        clientPlaybackNonce = generateClientPlaybackNonce(),
-                    )
+                    kotlinx.coroutines.withTimeoutOrNull(2200L) {
+                        extractor.extract(
+                            videoId = videoId,
+                            hints = hints,
+                            excludedClients = excludedClients,
+                            audioQuality = AudioQuality.LOW,
+                            clientPlaybackNonce = generateClientPlaybackNonce(),
+                        )
+                    }
                 }.onFailure { err ->
                     Log.w(TAG, "InnerTubeX video extract failed for $videoId (excluded=$excludedClients): ${err.message}")
                 }.getOrNull()
                 val vidUrl = extracted?.videoUrl
                 if (!vidUrl.isNullOrBlank()) {
                     Log.d(TAG, "resolveVideoStream($videoId): profile=${extracted.profileId}, client=${android.net.Uri.parse(vidUrl).getQueryParameter("c")}")
-                    return@runCatching ResolvedAudioStream(
+                    val resolved = ResolvedAudioStream(
                         videoId = videoId,
                         url = vidUrl,
-                        kbps = extracted.videoHeight ?: 720,
+                        kbps = extracted.videoHeight ?: effectiveCap,
                         mimeType = extracted.videoMimeType ?: "video/mp4",
                         headers = extracted.headers,
-                        expiresAtMs = System.currentTimeMillis() + 4 * 60 * 60 * 1000L,
+                        expiresAtMs = now + 4 * 60 * 60 * 1000L,
+                        availableHeights = extracted.availableVideoHeights.orEmpty().distinct().sortedDescending(),
                     )
+                    videoStreamCache[cacheKey] = resolved
+                    return@runCatching resolved
                 }
 
                 if ("ANDROID_VR" !in excludedClients) {
                     val vrStream = resolveDirectPlayerVideo(
                         videoId = videoId,
+                        maxHeight = effectiveCap,
                         clientName = "ANDROID_VR",
                         clientVersion = "1.65.10",
                         clientId = "28",
@@ -583,6 +602,7 @@ internal object NavTuneInnertubeClient {
                         },
                     ) ?: resolveDirectPlayerVideo(
                         videoId = videoId,
+                        maxHeight = effectiveCap,
                         clientName = "ANDROID_VR",
                         clientVersion = "1.43.32",
                         clientId = "28",
@@ -594,12 +614,16 @@ internal object NavTuneInnertubeClient {
                             put("osVersion", "12")
                         },
                     )
-                    if (vrStream != null) return@runCatching vrStream
+                    if (vrStream != null) {
+                        videoStreamCache[cacheKey] = vrStream
+                        return@runCatching vrStream
+                    }
                 }
 
                 if ("IOS" !in excludedClients) {
                     resolveDirectPlayerVideo(
                         videoId = videoId,
+                        maxHeight = effectiveCap,
                         clientName = "IOS",
                         clientVersion = "20.10.4",
                         clientId = "5",
@@ -610,7 +634,10 @@ internal object NavTuneInnertubeClient {
                             put("osName", "iPhone")
                             put("osVersion", "18.3.2.22D82")
                         },
-                    )?.let { return@runCatching it }
+                    )?.let {
+                        videoStreamCache[cacheKey] = it
+                        return@runCatching it
+                    }
                 }
 
                 throw IllegalStateException("No playable MP4 video stream for $videoId")
@@ -619,6 +646,7 @@ internal object NavTuneInnertubeClient {
 
     private suspend fun resolveDirectPlayerVideo(
         videoId: String,
+        maxHeight: Int,
         clientName: String,
         clientVersion: String,
         clientId: String,
@@ -681,13 +709,14 @@ internal object NavTuneInnertubeClient {
             Triple(url, height.coerceAtLeast(bitrate / 1000), mime)
         }
         val picked = videoFormats
-            .filter { it.second <= 720 }
+            .filter { it.second <= maxHeight }
             .maxByOrNull { it.second }
-            ?: videoFormats.firstOrNull()
+            ?: videoFormats.minByOrNull { it.second }
         if (picked == null) {
             Log.w(TAG, "resolveDirectPlayerVideo($videoId, $clientName): 0 direct mp4 formats (total=${combined.size}), status=$status")
             return@runCatching null
         }
+        val heights = videoFormats.map { it.second }.filter { it in 144..2160 }.distinct().sortedDescending()
         Log.d(TAG, "resolveDirectPlayerVideo($videoId, $clientName): picked ${picked.second}p ${picked.third}")
 
         ResolvedAudioStream(
@@ -697,11 +726,13 @@ internal object NavTuneInnertubeClient {
             mimeType = picked.third,
             headers = mapOf("User-Agent" to userAgent),
             expiresAtMs = System.currentTimeMillis() + 4 * 60 * 60 * 1000L,
+            availableHeights = heights,
         )
     }.getOrNull()
 
     fun clearStreamCache() {
         streamCache.clear()
+        videoStreamCache.clear()
     }
 
     // ---- InnerTube JSON Parsing Helpers ----

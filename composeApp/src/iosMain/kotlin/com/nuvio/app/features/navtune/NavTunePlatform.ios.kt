@@ -91,7 +91,10 @@ internal actual fun NavTuneVideoSurface(
     isPlaying: Boolean,
     audioPositionMs: Long,
     fillScreen: Boolean,
+    maxHeight: Int,
     modifier: androidx.compose.ui.Modifier,
+    onLoadingProgress: (Int) -> Unit,
+    onAvailableQualities: (List<Int>) -> Unit,
     onVideoUnavailable: () -> Unit,
 ) {
     onVideoUnavailable()

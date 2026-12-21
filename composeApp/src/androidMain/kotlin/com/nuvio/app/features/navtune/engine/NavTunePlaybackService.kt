@@ -23,6 +23,8 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.nuvio.app.features.navtune.NavTunePlayerState
@@ -158,6 +160,34 @@ class NavTunePlaybackService : MediaSessionService() {
             .apply { if (pendingIntent != null) setSessionActivity(pendingIntent) }
             .build()
 
+        val baseProvider = DefaultMediaNotificationProvider.Builder(this).build()
+        setMediaNotificationProvider(object : MediaNotification.Provider {
+            override fun createNotification(
+                mediaSession: MediaSession,
+                customLayout: com.google.common.collect.ImmutableList<androidx.media3.session.CommandButton>,
+                actionFactory: MediaNotification.ActionFactory,
+                onNotificationChangedCallback: MediaNotification.Provider.Callback,
+            ): MediaNotification {
+                val base = baseProvider.createNotification(
+                    mediaSession,
+                    customLayout,
+                    actionFactory,
+                    onNotificationChangedCallback,
+                )
+                val song = _playerState.value.currentSong
+                val title = song?.title ?: mediaSession.player.mediaMetadata.title?.toString() ?: "NavTune"
+                val artist = song?.artist ?: mediaSession.player.mediaMetadata.artist?.toString().orEmpty()
+                val enhanced = enhanceForColorOsLiveAlerts(base.notification, title, artist)
+                return MediaNotification(base.notificationId, enhanced)
+            }
+
+            override fun handleCustomCommand(
+                session: MediaSession,
+                action: String,
+                extras: android.os.Bundle,
+            ): Boolean = baseProvider.handleCustomCommand(session, action, extras)
+        })
+
         activeService = this
         cachedOutputDeviceLabel = resolveOutputDeviceLabel()
         restoreQueueIfPresent()
@@ -178,6 +208,35 @@ class NavTunePlaybackService : MediaSessionService() {
             mediaSession = null
         }
         super.onDestroy()
+    }
+
+    private fun enhanceForColorOsLiveAlerts(
+        notification: android.app.Notification,
+        title: String,
+        artist: String,
+    ): android.app.Notification {
+        val builder = android.app.Notification.Builder.recoverBuilder(this, notification)
+            .setCategory(android.app.Notification.CATEGORY_TRANSPORT)
+            .setVisibility(android.app.Notification.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(true)
+        // Android 16+ Promoted Ongoing / Live Updates & ColorOS 17 Live Alerts capsule
+        runCatching {
+            builder.javaClass.getMethod("setRequestPromotedOngoing", Boolean::class.javaPrimitiveType)
+                .invoke(builder, true)
+        }
+        runCatching {
+            builder.javaClass.getMethod("setShortCriticalText", CharSequence::class.java)
+                .invoke(builder, title.take(24))
+        }
+        val built = builder.build()
+        built.extras.apply {
+            putBoolean("android.requestPromotedOngoing", true)
+            putBoolean("oplus_live_alerts_enabled", true)
+            putString("oplus_capsule_type", "media")
+            putString("oplus_capsule_title", title)
+            putString("oplus_capsule_subtitle", artist)
+        }
+        return built
     }
 
     private fun startPositionTicker() {
