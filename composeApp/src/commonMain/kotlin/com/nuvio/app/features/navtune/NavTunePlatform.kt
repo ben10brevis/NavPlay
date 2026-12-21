@@ -72,3 +72,10 @@ internal expect fun NavTuneVideoSurface(
     modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
     onVideoUnavailable: () -> Unit = {},
 )
+
+@Composable
+internal expect fun NavTuneBlurredBackdrop(
+    artworkUrl: String?,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    blurRadiusDp: Int = 58,
+)

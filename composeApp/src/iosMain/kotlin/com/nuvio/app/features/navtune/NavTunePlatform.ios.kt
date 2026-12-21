@@ -96,3 +96,18 @@ internal actual fun NavTuneVideoSurface(
 ) {
     onVideoUnavailable()
 }
+
+@Composable
+internal actual fun NavTuneBlurredBackdrop(
+    artworkUrl: String?,
+    modifier: androidx.compose.ui.Modifier,
+    blurRadiusDp: Int,
+) {
+    if (artworkUrl.isNullOrBlank()) return
+    coil3.compose.AsyncImage(
+        model = artworkUrl,
+        contentDescription = null,
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        modifier = modifier,
+    )
+}

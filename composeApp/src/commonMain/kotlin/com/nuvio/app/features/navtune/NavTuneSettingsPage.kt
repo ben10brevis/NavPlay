@@ -37,12 +37,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -250,13 +253,48 @@ private fun NavTuneSettingsBody() {
 
         // Accounts (Unified NavPlay + Optional YT Music)
         NavTuneSettingsCard(title = "Music Accounts") {
+            val scope = rememberCoroutineScope()
+            val uriHandler = LocalUriHandler.current
+            var googleError by remember { mutableStateOf<String?>(null) }
+            val isGuestOrSignedOut = authState !is AuthState.Authenticated ||
+                (authState as? AuthState.Authenticated)?.isAnonymous == true
             val navPlayStatus = when (val st = authState) {
                 is AuthState.Authenticated -> if (st.isAnonymous) "Guest Mode (Local Profile)" else (st.email ?: "Signed in with Google")
                 else -> "Not signed in"
             }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("NavPlay Identity", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(navPlayStatus, color = NavPlayOttColors.TextMuted, fontSize = 12.5.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("NavPlay Identity", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(navPlayStatus, color = NavPlayOttColors.TextMuted, fontSize = 12.5.sp)
+                }
+                if (isGuestOrSignedOut) {
+                    Button(
+                        onClick = {
+                            googleError = null
+                            scope.launch {
+                                AuthRepository.getGoogleSignInUrl()
+                                    .onSuccess { url ->
+                                        runCatching { uriHandler.openUri(url) }
+                                            .onFailure { err -> googleError = err.message ?: "Unable to open browser." }
+                                    }
+                                    .onFailure { err ->
+                                        googleError = err.message ?: "Google Sign-In unavailable."
+                                    }
+                            }
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                    ) {
+                        Text("Google Sign-In", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            if (googleError != null) {
+                Text(googleError!!, color = Color(0xFFEF4444), fontSize = 12.sp)
             }
             HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
             Row(

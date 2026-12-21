@@ -3,6 +3,9 @@ package com.nuvio.app.features.navtune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.asImageBitmap
+import coil3.toBitmap
 import com.nuvio.app.features.navtune.engine.NavTuneDownloadManager
 import com.nuvio.app.features.navtune.engine.NavTuneInnertubeClient
 import com.nuvio.app.features.navtune.engine.NavTuneLocalLibrary
@@ -224,4 +227,107 @@ internal actual fun NavTuneVideoSurface(
             }
         },
     )
+}
+
+@androidx.compose.runtime.Composable
+internal actual fun NavTuneBlurredBackdrop(
+    artworkUrl: String?,
+    modifier: androidx.compose.ui.Modifier,
+    blurRadiusDp: Int,
+) {
+    if (artworkUrl.isNullOrBlank()) return
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        coil3.compose.AsyncImage(
+            model = artworkUrl,
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = modifier.blur(
+                radius = androidx.compose.ui.unit.Dp(blurRadiusDp.toFloat()),
+                edgeTreatment = androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded,
+            ),
+        )
+        return
+    }
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var blurredBitmap by androidx.compose.runtime.remember(artworkUrl) {
+        androidx.compose.runtime.mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    }
+
+    androidx.compose.runtime.LaunchedEffect(artworkUrl) {
+        blurredBitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val request = coil3.request.ImageRequest.Builder(context)
+                .data(artworkUrl)
+                .size(96, 96)
+                .build()
+            val result = coil3.SingletonImageLoader.get(context).execute(request)
+            val drawable = (result as? coil3.request.SuccessResult)?.image ?: return@withContext null
+            val bmp = drawable.toBitmap()
+            fastBoxBlurBitmap(bmp, radius = (blurRadiusDp / 8).coerceIn(4, 10))
+                .asImageBitmap()
+        }
+    }
+
+    val ready = blurredBitmap
+    if (ready != null) {
+        androidx.compose.foundation.Image(
+            bitmap = ready,
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = modifier,
+        )
+    }
+}
+
+private fun fastBoxBlurBitmap(source: android.graphics.Bitmap, radius: Int): android.graphics.Bitmap {
+    val w = source.width.coerceAtLeast(1)
+    val h = source.height.coerceAtLeast(1)
+    val src = if (source.config == android.graphics.Bitmap.Config.ARGB_8888) {
+        source
+    } else {
+        source.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+    }
+    val pixels = IntArray(w * h)
+    src.getPixels(pixels, 0, w, 0, 0, w, h)
+    val tmp = IntArray(w * h)
+    repeat(3) {
+        // Horizontal pass
+        for (y in 0 until h) {
+            val row = y * w
+            for (x in 0 until w) {
+                var r = 0
+                var g = 0
+                var b = 0
+                var count = 0
+                for (dx in -radius..radius) {
+                    val nx = (x + dx).coerceIn(0, w - 1)
+                    val c = pixels[row + nx]
+                    r += (c shr 16) and 0xFF
+                    g += (c shr 8) and 0xFF
+                    b += c and 0xFF
+                    count++
+                }
+                tmp[row + x] = (0xFF shl 24) or ((r / count) shl 16) or ((g / count) shl 8) or (b / count)
+            }
+        }
+        // Vertical pass
+        for (x in 0 until w) {
+            for (y in 0 until h) {
+                var r = 0
+                var g = 0
+                var b = 0
+                var count = 0
+                for (dy in -radius..radius) {
+                    val ny = (y + dy).coerceIn(0, h - 1)
+                    val c = tmp[ny * w + x]
+                    r += (c shr 16) and 0xFF
+                    g += (c shr 8) and 0xFF
+                    b += c and 0xFF
+                    count++
+                }
+                pixels[y * w + x] = (0xFF shl 24) or ((r / count) shl 16) or ((g / count) shl 8) or (b / count)
+            }
+        }
+    }
+    return android.graphics.Bitmap.createBitmap(pixels, w, h, android.graphics.Bitmap.Config.ARGB_8888)
 }

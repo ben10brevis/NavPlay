@@ -1,14 +1,26 @@
 package com.nuvio.app.features.navtune
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,9 +83,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -148,19 +171,58 @@ private fun NavTuneFullPlayerContent(
         palette[(song.id.hashCode().let { if (it < 0) -it else it }) % palette.size]
     }
 
+    val bgTransition = rememberInfiniteTransition(label = "songBgMotion")
+    val bgBreathScale by bgTransition.animateFloat(
+        initialValue = 1.08f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "bgBreathScale",
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        dynamicAccent.copy(alpha = 0.42f),
-                        Color(0xFF0A0D16),
-                        Color(0xFF05060A),
-                    ),
-                ),
-            ),
+            .background(Color(0xFF06080F)),
     ) {
+        // Realtime blurred album-art backdrop in Song mode
+        if (!videoMode || song.isLocal) {
+            Crossfade(
+                targetState = artworkModel,
+                animationSpec = tween(450),
+                label = "songBackdropCrossfade",
+            ) { model ->
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (!model.isNullOrBlank()) {
+                        NavTuneBlurredBackdrop(
+                            artworkUrl = model,
+                            blurRadiusDp = 58,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val s = if (playerState.isPlaying) bgBreathScale else 1.08f
+                                    scaleX = s
+                                    scaleY = s
+                                    alpha = 0.82f
+                                },
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        dynamicAccent.copy(alpha = 0.34f),
+                                        Color(0xFF080B14).copy(alpha = 0.62f),
+                                        Color(0xFF05060A).copy(alpha = 0.90f),
+                                    ),
+                                ),
+                            ),
+                    )
+                }
+            }
+        }
+
         // Full-screen Fit / Fill synced Music Video background when Video mode is enabled
         if (videoMode && !song.isLocal) {
             NavTuneVideoSurface(
@@ -347,32 +409,30 @@ private fun NavTuneFullPlayerContent(
                     }
                 }
 
-                // Seekbar + time labels
+                // Wavy animated seekbar + time labels
                 val dur = playerState.durationMs.coerceAtLeast(1L)
                 var draggingPos by remember(song.id) { mutableStateOf<Float?>(null) }
                 val sliderPos = draggingPos ?: playerState.positionMs.toFloat().coerceIn(0f, dur.toFloat())
-                Column {
-                    Slider(
-                        value = sliderPos,
-                        onValueChange = { draggingPos = it },
-                        onValueChangeFinished = {
+                val fraction = (sliderPos / dur.toFloat()).coerceIn(0f, 1f)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NavTuneWavySeekBar(
+                        progress = fraction,
+                        isPlaying = playerState.isPlaying && !playerState.isBuffering,
+                        isDragging = draggingPos != null,
+                        accentColor = dynamicAccent,
+                        onSeekPreview = { nextFraction -> draggingPos = nextFraction * dur.toFloat() },
+                        onSeekCommit = {
                             draggingPos?.let { NavTuneRepository.seekTo(it.toLong()) }
                             draggingPos = null
                         },
-                        valueRange = 0f..dur.toFloat(),
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = Color.White,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.22f),
-                        ),
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(formatTimeMs(sliderPos.toLong()), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                        Text(formatTimeMs(sliderPos.toLong()), color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp)
                         val remaining = (dur - sliderPos.toLong()).coerceAtLeast(0L)
-                        Text("-${formatTimeMs(remaining)}", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                        Text("-${formatTimeMs(remaining)}", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp)
                     }
                 }
 
@@ -747,6 +807,124 @@ private fun NavTuneSleepTimerDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
     )
+}
+
+@Composable
+private fun NavTuneWavySeekBar(
+    progress: Float,
+    isPlaying: Boolean,
+    isDragging: Boolean,
+    accentColor: Color,
+    onSeekPreview: (Float) -> Unit,
+    onSeekCommit: () -> Unit,
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "wavySeek")
+    val wavePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * kotlin.math.PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
+        label = "wavePhase",
+    )
+    val waveAmplitude by animateFloatAsState(
+        targetValue = if (isPlaying && !isDragging) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f),
+        label = "waveAmp",
+    )
+    val thumbScale by animateFloatAsState(
+        targetValue = if (isDragging) 1.35f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 480f),
+        label = "thumbScale",
+    )
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(30.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    val w = size.width.toFloat().coerceAtLeast(1f)
+                    onSeekPreview((offset.x / w).coerceIn(0f, 1f))
+                    onSeekCommit()
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        val w = size.width.toFloat().coerceAtLeast(1f)
+                        onSeekPreview((offset.x / w).coerceIn(0f, 1f))
+                    },
+                    onDragEnd = { onSeekCommit() },
+                    onDragCancel = { onSeekCommit() },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        val w = size.width.toFloat().coerceAtLeast(1f)
+                        onSeekPreview((change.position.x / w).coerceIn(0f, 1f))
+                    },
+                )
+            },
+    ) {
+        val centerY = size.height / 2f
+        val width = size.width
+        val thumbX = (progress.coerceIn(0f, 1f) * width)
+        val strokePx = 3.2.dp.toPx()
+        val ampPx = 4.2.dp.toPx() * waveAmplitude
+        val wavelengthPx = 28.dp.toPx()
+
+        // Inactive track from thumbX to end
+        if (thumbX < width) {
+            drawLine(
+                color = Color.White.copy(alpha = 0.22f),
+                start = Offset(thumbX, centerY),
+                end = Offset(width, centerY),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round,
+            )
+        }
+
+        // Animated wavy active track from 0 to thumbX
+        if (thumbX > 1f) {
+            val path = Path()
+            val step = 3.dp.toPx().coerceAtLeast(2f)
+            var x = 0f
+            while (x <= thumbX) {
+                // Taper wave smoothly to 0 right at the thumb for clean connection
+                val edgeTaper = ((thumbX - x) / 14.dp.toPx()).coerceIn(0f, 1f)
+                val y = centerY + kotlin.math.sin((x / wavelengthPx) * 2.0 * kotlin.math.PI + wavePhase).toFloat() * ampPx * edgeTaper
+                if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+                x += step
+            }
+            path.lineTo(thumbX, centerY)
+
+            drawPath(
+                path = path,
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.92f),
+                        accentColor.copy(alpha = 0.95f),
+                        Color.White,
+                    ),
+                ),
+                style = Stroke(
+                    width = strokePx,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                ),
+            )
+        }
+
+        // Glowing pill thumb
+        val pillWidth = 4.dp.toPx() * thumbScale
+        val pillHeight = 14.dp.toPx() * thumbScale
+        drawRoundRect(
+            color = Color.White,
+            topLeft = Offset(
+                (thumbX - pillWidth / 2f).coerceIn(0f, (width - pillWidth).coerceAtLeast(0f)),
+                centerY - pillHeight / 2f,
+            ),
+            size = Size(pillWidth, pillHeight),
+            cornerRadius = CornerRadius(pillWidth / 2f, pillWidth / 2f),
+        )
+    }
 }
 
 private fun formatTimeMs(ms: Long): String {
