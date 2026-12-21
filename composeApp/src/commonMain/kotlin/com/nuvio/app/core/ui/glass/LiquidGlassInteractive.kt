@@ -167,18 +167,21 @@ fun Modifier.liquidGlassInteractive(
             drawContent()
             val pos = touchOffset
             if (reflectionAlpha > 0.005f && pos != null) {
-                val radius = (size.maxDimension * 0.72f * rippleRadiusFactor).coerceAtLeast(1f)
-                drawRect(
+                val maxContainedRadius = (kotlin.math.min(size.width, size.height) * 0.45f).coerceAtLeast(1f)
+                val radius = (maxContainedRadius * rippleRadiusFactor).coerceAtLeast(1f)
+                val subtleAlpha = reflectionAlpha * 0.35f
+                drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = reflectionAlpha),
-                            Color(0xFF38BDF8).copy(alpha = reflectionAlpha * 0.42f),
-                            Color.White.copy(alpha = reflectionAlpha * 0.14f),
+                            Color.White.copy(alpha = subtleAlpha),
+                            Color(0xFF38BDF8).copy(alpha = subtleAlpha * 0.42f),
                             Color.Transparent,
                         ),
                         center = pos,
                         radius = radius,
                     ),
+                    radius = radius,
+                    center = pos,
                 )
             }
         }

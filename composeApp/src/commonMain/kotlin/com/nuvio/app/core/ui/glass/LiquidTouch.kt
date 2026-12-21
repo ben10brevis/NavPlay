@@ -216,25 +216,8 @@ fun Modifier.liquidTouch(
             val maxDim = hypot(size.width, size.height).coerceAtLeast(1f)
 
             val drawWaterEffects: DrawScope.() -> Unit = {
-                // 1. Soft optical water droplet sheen blooming from touch point (circular, fades cleanly to transparent)
-                if (glowAlpha > 0.01f) {
-                    val sheenRadius = (maxDim * 0.55f).coerceAtLeast(1f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0.0f to Color.White.copy(alpha = 0.20f * glowAlpha),
-                                0.45f to Color.White.copy(alpha = 0.07f * glowAlpha),
-                                1.0f to Color.Transparent,
-                            ),
-                            center = center,
-                            radius = sheenRadius,
-                        ),
-                        radius = sheenRadius,
-                        center = center,
-                    )
-                }
-
-                // 2. Double concentric clear water caustic ripples fading out over 450ms
+                // Double concentric clear water caustic ripples fading out over 450ms
+                // (No persistent rectangular white sheen on long-press)
                 val wp = waveProgress.value
                 if (wp < 0.995f) {
                     val r1 = (maxDim * 0.08f + maxDim * 0.78f * wp).coerceAtLeast(1f)

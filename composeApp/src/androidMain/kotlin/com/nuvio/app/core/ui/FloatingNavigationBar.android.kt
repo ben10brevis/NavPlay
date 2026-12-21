@@ -361,6 +361,7 @@ internal actual fun FloatingNavigationBar(
                             selectedSurface = selectedSurface,
                             drawOwnGlass = false,
                             suppressActivePill = true,
+                            suppressLiquidLens = true,
                         )
                         JellyFloatingBarPill(
                             items = listOf(detachedItem),
@@ -404,6 +405,7 @@ internal actual fun FloatingNavigationBar(
                             selectedSurface = selectedSurface,
                             drawOwnGlass = false,
                             suppressActivePill = true,
+                            suppressLiquidLens = true,
                         )
                     },
                 ) { measurables, constraints ->
@@ -481,6 +483,7 @@ internal actual fun FloatingNavigationBar(
                             selectedSurface = selectedSurface,
                             drawOwnGlass = false,
                             suppressActivePill = true,
+                            suppressLiquidLens = true,
                         )
                     },
                 ) { measurables, constraints ->
@@ -519,6 +522,7 @@ private fun JellyFloatingBarPill(
     selectedSurface: Color,
     drawOwnGlass: Boolean = true,
     suppressActivePill: Boolean = false,
+    suppressLiquidLens: Boolean = false,
 ) {
     val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
     val lg = appearance.liquidGlass
@@ -611,7 +615,7 @@ private fun JellyFloatingBarPill(
                         modifier = Modifier
                             .matchParentSize()
                             .activeLiquidLensEffect(
-                                enabled = useGlass && selectedIndex >= 0 && items.size > 1,
+                                enabled = !suppressLiquidLens && useGlass && selectedIndex >= 0 && items.size > 1,
                                 lensRectProvider = { widthPx, heightPx, d ->
                                     val count = items.size.coerceAtLeast(1)
                                     val inset = 4f * d
