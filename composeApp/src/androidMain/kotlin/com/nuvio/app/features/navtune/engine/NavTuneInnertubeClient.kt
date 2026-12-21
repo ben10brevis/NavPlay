@@ -332,7 +332,7 @@ internal object NavTuneInnertubeClient {
         // Authenticated library shelves are fetched separately from the public home feed.
         // Each endpoint is best-effort: an unsupported/changed InnerTube browse ID must
         // never prevent the normal recommendations page from loading.
-        val personalShelves = if (cookie.isNullOrBlank()) {
+        val personalShelves = if (chipParams != null || cookie.isNullOrBlank()) {
             emptyList()
         } else {
             fetchPersonalLibraryShelves()
