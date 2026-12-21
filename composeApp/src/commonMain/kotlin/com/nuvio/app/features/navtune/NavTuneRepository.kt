@@ -40,6 +40,7 @@ object NavTuneModeController {
     val activeTab: StateFlow<NavTuneNavTab> = _activeTab.asStateFlow()
 
     fun enterNavTune(tab: NavTuneNavTab = NavTuneNavTab.HOME) {
+        if (NavTunePlatform.openBitChord()) return
         _isNavTuneMode.value = true
         _activeTab.value = tab
     }

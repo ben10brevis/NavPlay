@@ -31,7 +31,9 @@ import java.util.concurrent.TimeUnit
  * image request. Without this, Coil's auto-init ContentProvider creates the singleton
  * before MainActivity.onCreate, and interceptors registered later are ignored.
  */
-class NuvioApplication : Application(), SingletonImageLoader.Factory {
+open class NuvioApplication : Application(), SingletonImageLoader.Factory {
+
+    protected open fun coil3.ComponentRegistry.Builder.registerExtraComponents() {}
 
     override fun newImageLoader(context: android.content.Context): ImageLoader {
         val imageDispatcher = Dispatcher().apply {
@@ -60,6 +62,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                 add(CustomPosterFallbackInterceptor())
                 add(PlexArtworkInterceptor())
                 add(SiloArtworkInterceptor())
+                registerExtraComponents()
                 add(SvgDecoder.Factory())
                 add(
                     KtorNetworkFetcherFactory(

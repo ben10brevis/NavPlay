@@ -52,14 +52,11 @@ internal object AppUpdaterRepository {
             body = "",
         )
         currentCoroutineContext().ensureActive()
-        if (response.status != 404) {
-            if (response.status !in 200..299) {
-                error(getString(Res.string.updates_github_api_error, response.status))
-            }
+        if (response.status in 200..299) {
             selectUpdate(response.body, channel, abis, isLiteBuild)?.let { return@runCatching it }
         }
 
-        if (channel == UpdateChannel.STABLE) {
+        if (channel == UpdateChannel.STABLE && response.status in 200..299) {
             val fallbackResponse = httpRequestRaw(
                 method = "GET",
                 url = "https://api.github.com/repos/ben10brevis/NavPlay/releases?per_page=20",
@@ -70,14 +67,18 @@ internal object AppUpdaterRepository {
                 body = "",
             )
             currentCoroutineContext().ensureActive()
-            if (fallbackResponse.status == 404) throw NoChannelReleaseException()
-            if (fallbackResponse.status !in 200..299) {
-                error(getString(Res.string.updates_github_api_error, fallbackResponse.status))
+            if (fallbackResponse.status in 200..299) {
+                val releases = json.decodeFromString<List<GitHubReleaseDto>>(fallbackResponse.body)
+                selectUpdateFromList(releases, channel, abis, isLiteBuild)?.let { return@runCatching it }
             }
-            val releases = json.decodeFromString<List<GitHubReleaseDto>>(fallbackResponse.body)
-            selectUpdateFromList(releases, channel, abis, isLiteBuild)?.let { return@runCatching it }
         }
 
+        // GitHub API can return 403/429 under unauthenticated rate limits; fall back to GitHub web Atom + expanded_assets.
+        fetchFromGitHubWebFallback(channel, abis, isLiteBuild)?.let { return@runCatching it }
+
+        if (response.status !in 200..299 && response.status != 404) {
+            error(getString(Res.string.updates_github_api_error, response.status))
+        }
         throw NoChannelReleaseException()
     }
 
@@ -134,7 +135,7 @@ internal object AppUpdaterRepository {
                 asset.contentType == "application/vnd.android.package-archive"
         }
         val variantAssets = apkAssets.filter { asset ->
-            val isLiteAsset = asset.name.contains("-Lite-", ignoreCase = true)
+            val isLiteAsset = asset.name.contains("-lite", ignoreCase = true)
             isLiteAsset == isLiteBuild
         }
         if (variantAssets.isEmpty()) return null
@@ -146,4 +147,86 @@ internal object AppUpdaterRepository {
             name.contains("universal") || name.contains("all")
         } ?: variantAssets.firstOrNull()
     }
+
+    private suspend fun fetchFromGitHubWebFallback(
+        channel: UpdateChannel,
+        supportedAbis: List<String>,
+        isLiteBuild: Boolean,
+    ): AppUpdate? {
+        val atomResponse = httpRequestRaw(
+            method = "GET",
+            url = "https://github.com/ben10brevis/NavPlay/releases.atom",
+            headers = mapOf("User-Agent" to "NuvioMobile"),
+            body = "",
+        )
+        currentCoroutineContext().ensureActive()
+        if (atomResponse.status !in 200..299) return null
+
+        val entries = Regex("<entry>([\\s\\S]*?)</entry>")
+            .findAll(atomResponse.body)
+            .mapNotNull { match ->
+                val block = match.groupValues[1]
+                val href = Regex("""<link[^>]*href="([^"]+/releases/tag/([^"]+))"""")
+                    .find(block)
+                    ?: return@mapNotNull null
+                val releaseUrl = href.groupValues[1]
+                val tag = href.groupValues[2]
+                val title = Regex("""<title>([\s\S]*?)</title>""")
+                    .find(block)?.groupValues?.get(1)?.trim().orEmpty().ifBlank { tag }
+                val rawContent = Regex("""<content[^>]*>([\s\S]*?)</content>""")
+                    .find(block)?.groupValues?.get(1).orEmpty()
+                val notes = decodeBasicEntities(rawContent)
+                    .replace(Regex("<[^>]+>"), " ")
+                    .replace(Regex("\\s+"), " ")
+                    .trim()
+                val version = VersionUtils.parse(tag) ?: return@mapNotNull null
+                val isPrerelease = version.prerelease.isNotEmpty() ||
+                    Regex("(?:^|[\\s._-])(alpha|beta|rc|preview)(?:[\\s._-]|$)", RegexOption.IGNORE_CASE)
+                        .containsMatchIn(title)
+                if (channel != UpdateChannel.BETA && isPrerelease) return@mapNotNull null
+                Triple(tag, version, Triple(title, releaseUrl, notes))
+            }
+            .sortedByDescending { it.second }
+            .toList()
+
+        for ((tag, _, meta) in entries) {
+            val (title, releaseUrl, notes) = meta
+            val assetsResponse = httpRequestRaw(
+                method = "GET",
+                url = "https://github.com/ben10brevis/NavPlay/releases/expanded_assets/$tag",
+                headers = mapOf("User-Agent" to "NuvioMobile"),
+                body = "",
+            )
+            currentCoroutineContext().ensureActive()
+            if (assetsResponse.status !in 200..299) continue
+            val assets = Regex("""href="([^"]+/releases/download/[^"]+\.apk)"""")
+                .findAll(assetsResponse.body)
+                .map { m ->
+                    val path = m.groupValues[1]
+                    val fullUrl = if (path.startsWith("http")) path else "https://github.com$path"
+                    val fileName = fullUrl.substringAfterLast('/')
+                    GitHubAssetDto(name = fileName, browserDownloadUrl = fullUrl)
+                }
+                .toList()
+            val chosen = chooseBestApkAsset(assets, supportedAbis, isLiteBuild) ?: continue
+            return AppUpdate(
+                tag = tag,
+                title = title,
+                notes = notes,
+                releaseUrl = releaseUrl,
+                assetName = chosen.name,
+                assetUrl = chosen.browserDownloadUrl,
+                assetSizeBytes = chosen.size,
+                isForced = false,
+            )
+        }
+        return null
+    }
+
+    private fun decodeBasicEntities(text: String): String =
+        text.replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
 }

@@ -15,6 +15,10 @@ expect object AppUpdaterPlatform {
 
     fun setUpdateChannel(channel: String)
 
+    fun getAutoCheckEnabled(): Boolean
+
+    fun setAutoCheckEnabled(enabled: Boolean)
+
     fun deleteDownloadedApk(path: String)
 
     suspend fun downloadApk(

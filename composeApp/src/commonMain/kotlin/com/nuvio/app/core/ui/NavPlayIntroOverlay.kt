@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -61,13 +63,16 @@ internal fun NavPlayIntroOverlay(
     var visible by remember { mutableStateOf(true) }
     var t by remember { mutableFloatStateOf(2.24f) }
     val textMeasurer = rememberTextMeasurer()
+    val densityScale = LocalDensity.current.density.coerceAtLeast(1f)
 
     LaunchedEffect(Unit) {
         var lastNanos = 0L
         var curT = 2.24f
+        // Let the first composition settle before advancing the intro timeline
+        withFrameNanos { lastNanos = it }
         while (curT < 4.60f) {
             withFrameNanos { frameNanos ->
-                val dt = if (lastNanos == 0L) 0f else ((frameNanos - lastNanos) / 1_000_000_000f).coerceAtMost(0.05f)
+                val dt = if (lastNanos == 0L) 0f else ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.033f)
                 lastNanos = frameNanos
                 val speed = if (curT < 3.75f) 0.6f else 0.9f
                 curT = min(4.60f, curT + dt * speed)
@@ -109,7 +114,17 @@ internal fun NavPlayIntroOverlay(
         }
     }
 
-    Canvas(modifier = Modifier.fillMaxSize()) {
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent().changes.forEach { it.consume() }
+                    }
+                }
+            },
+    ) {
         val w = size.width
         val h = size.height
         val k0 = max(w / 360f, h / 720f)
@@ -123,7 +138,7 @@ internal fun NavPlayIntroOverlay(
                 translate(ox, oy)
                 scale(k0, k0, Offset.Zero)
             }) {
-                drawIntroScene(t, textMeasurer, wingPath, basePath, highlightPath)
+                drawIntroScene(t, textMeasurer, densityScale, wingPath, basePath, highlightPath)
             }
         } else {
             val stripCount = 15
@@ -146,7 +161,7 @@ internal fun NavPlayIntroOverlay(
                                 translate(ox, oy)
                                 scale(k0, k0, Offset.Zero)
                             }) {
-                                drawIntroScene(t, textMeasurer, wingPath, basePath, highlightPath)
+                                drawIntroScene(t, textMeasurer, densityScale, wingPath, basePath, highlightPath)
                             }
                             val edgeAlpha = (min(1f, splitK * 8f) * (1f - m)).coerceIn(0f, 1f)
                             drawRect(
@@ -165,6 +180,7 @@ internal fun NavPlayIntroOverlay(
 private fun DrawScope.drawIntroScene(
     t: Float,
     textMeasurer: TextMeasurer,
+    densityScale: Float,
     wingPath: Path,
     basePath: Path,
     highlightPath: Path,
@@ -308,11 +324,11 @@ private fun DrawScope.drawIntroScene(
                 }
             }
 
-            // "NavPlay" letter-by-letter reveal
+            // "NavPlay" letter-by-letter reveal (divide by density because outer scale(k0) already maps 360x720 to px)
             val name = "NavPlay"
             val style = TextStyle(
                 color = Color(0xFFF4F5FC),
-                fontSize = 38.sp,
+                fontSize = (38f / densityScale).sp,
                 fontWeight = FontWeight.SemiBold,
             )
             val totalWidth = textMeasurer.measure(name, style).size.width.toFloat()

@@ -32,3 +32,6 @@ dependencyResolutionManagement {
 include(":composeApp")
 include(":androidApp")
 include(":baselineprofile")
+include(":bitchord:shared")
+include(":bitchord:sharedUi")
+include(":bitchord:app")

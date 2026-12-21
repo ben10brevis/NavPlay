@@ -132,6 +132,10 @@ android {
                 // Universal APKs target real ARM devices; omit emulator-only x86/x86_64 native libs to cut size.
                 excludes += listOf("lib/x86/*", "lib/x86_64/*")
             }
+            pickFirsts += listOf(
+                "lib/*/libffmpegJNI.so",
+                "lib/*/libonnxruntime.so",
+            )
             if (isLiteBuild) {
                 excludes += listOf(
                     "**/libmpv.so",
@@ -153,7 +157,8 @@ android {
                     "lib/*/libavcodec.so",
                     "lib/*/libavutil.so",
                     "lib/*/libswscale.so",
-                    "lib/*/libswresample.so"
+                    "lib/*/libswresample.so",
+                    "lib/*/libffmpegJNI.so",
                 )
             }
         }
@@ -161,6 +166,7 @@ android {
 
     androidResources {
         noCompress += "cvr"
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.onnx"
     }
 
     splits {
@@ -254,8 +260,17 @@ sentry {
     }
 }
 
+configurations.all {
+    exclude(group = "com.github.teamnewpipe", module = "NewPipeExtractor")
+    exclude(group = "com.github.TeamNewPipe", module = "NewPipeExtractor")
+    exclude(group = "io.github.dokar3", module = "quickjs-kt-android")
+    exclude(group = "io.github.dokar3", module = "quickjs-kt")
+}
+
 dependencies {
     implementation(project(":composeApp"))
+    implementation(project(":bitchord:app"))
+    implementation(libs.coil.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.compose.runtime)
     coreLibraryDesugaring(libs.desugar.jdk.libs)

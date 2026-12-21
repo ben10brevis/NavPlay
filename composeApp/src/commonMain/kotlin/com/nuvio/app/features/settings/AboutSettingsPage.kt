@@ -209,14 +209,14 @@ private fun AboutApplicationUpdatesSection(
     val uriHandler = LocalUriHandler.current
     val updateChannel by UpdatePreferences.shared.channel.collectAsStateWithLifecycle()
     val receivePreRelease = updateChannel == UpdateChannel.BETA
-    var autoUpdateChecks by rememberSaveable { mutableStateOf(true) }
+    val autoUpdateChecks by UpdatePreferences.shared.autoCheckEnabled.collectAsStateWithLifecycle()
     var isChecking by remember { mutableStateOf(false) }
     var latestUpdate by remember { mutableStateOf<AppUpdate?>(null) }
     var isUpdateAvailable by remember { mutableStateOf(false) }
-    var checkedLabel by rememberSaveable { mutableStateOf("Ready to check") }
+    var checkedLabel by rememberSaveable { mutableStateOf("Fetching latest release...") }
     var showChangelog by rememberSaveable { mutableStateOf(false) }
 
-    fun runUpdateCheck() {
+    fun fetchLatestRelease(triggerBanner: Boolean) {
         if (isChecking) return
         isChecking = true
         scope.launch {
@@ -226,13 +226,21 @@ private fun AboutApplicationUpdatesSection(
                     isUpdateAvailable = VersionUtils.isRemoteNewer(update.tag, AppVersionConfig.VERSION_NAME)
                     checkedLabel = "Checked just now"
                 }
-                .onFailure {
-                    checkedLabel = "Check failed"
+                .onFailure { err ->
+                    checkedLabel = err.message?.take(60) ?: "Check failed"
                 }
             isChecking = false
         }
-        onCheckForUpdatesClick?.invoke()
+        if (triggerBanner) {
+            onCheckForUpdatesClick?.invoke()
+        }
     }
+
+    androidx.compose.runtime.LaunchedEffect(updateChannel) {
+        fetchLatestRelease(triggerBanner = false)
+    }
+
+    fun runUpdateCheck() = fetchLatestRelease(triggerBanner = true)
 
     val versionLabel = if (AppVersionConfig.VERSION_NAME.startsWith("v", ignoreCase = true)) {
         AppVersionConfig.VERSION_NAME
@@ -340,7 +348,7 @@ private fun AboutApplicationUpdatesSection(
                 title = "Automatic Update Checks",
                 subtitle = "Check GitHub Releases automatically when launching NavPlay",
                 checked = autoUpdateChecks,
-                onCheckedChange = { autoUpdateChecks = it },
+                onCheckedChange = UpdatePreferences.shared::setAutoCheckEnabled,
             )
             HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
             UpdateToggleRow(

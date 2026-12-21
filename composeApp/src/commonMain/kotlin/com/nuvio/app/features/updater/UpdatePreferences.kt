@@ -9,6 +9,11 @@ internal class UpdatePreferences(versionName: String = AppVersionConfig.VERSION_
     private val _channel = MutableStateFlow(storedChannel ?: UpdateChannel.defaultForVersion(versionName))
     val channel = _channel.asStateFlow()
 
+    private val _autoCheckEnabled = MutableStateFlow(
+        if (AppUpdaterPlatform.isSupported) AppUpdaterPlatform.getAutoCheckEnabled() else true,
+    )
+    val autoCheckEnabled = _autoCheckEnabled.asStateFlow()
+
     init {
         if (storedChannel == null && AppUpdaterPlatform.isSupported) {
             AppUpdaterPlatform.setUpdateChannel(_channel.value.storedValue)
@@ -20,6 +25,14 @@ internal class UpdatePreferences(versionName: String = AppVersionConfig.VERSION_
         AppUpdaterPlatform.setUpdateChannel(channel.storedValue)
         AppUpdaterPlatform.setIgnoredTag(null)
         _channel.value = channel
+    }
+
+    fun setAutoCheckEnabled(enabled: Boolean) {
+        if (_autoCheckEnabled.value == enabled) return
+        if (AppUpdaterPlatform.isSupported) {
+            AppUpdaterPlatform.setAutoCheckEnabled(enabled)
+        }
+        _autoCheckEnabled.value = enabled
     }
 
     companion object {

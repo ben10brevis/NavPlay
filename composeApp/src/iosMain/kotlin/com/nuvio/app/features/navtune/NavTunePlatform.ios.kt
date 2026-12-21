@@ -18,6 +18,7 @@ internal actual object NavTunePlatform {
     private val memoryStore = mutableMapOf<String, String>()
 
     actual fun initialize() {}
+    actual fun openBitChord(): Boolean = false
 
     actual suspend fun fetchHomeFeed(chipParams: String?): Result<NavTuneHomeFeed> =
         Result.failure(UnsupportedOperationException("NavTune streaming is available on Android."))

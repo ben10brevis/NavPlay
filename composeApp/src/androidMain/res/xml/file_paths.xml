@@ -12,4 +12,10 @@
     <external-path
         name="nuvio_public_downloads"
         path="Download/NavPlay/" />
+    <cache-path
+        name="shared"
+        path="shared/" />
+    <cache-path
+        name="updates"
+        path="updates/" />
 </paths>

@@ -13,6 +13,7 @@ internal expect object NavTunePlatform {
     val downloads: StateFlow<List<NavTuneDownloadItem>>
 
     fun initialize()
+    fun openBitChord(): Boolean
 
     suspend fun fetchHomeFeed(chipParams: String? = null): Result<NavTuneHomeFeed>
     suspend fun search(query: String, filter: NavTuneSearchFilter): Result<NavTuneSearchResults>

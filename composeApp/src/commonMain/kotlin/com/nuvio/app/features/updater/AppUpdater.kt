@@ -79,7 +79,8 @@ class AppUpdaterController internal constructor(
 
     fun ensureAutoCheckStarted() {
         if (autoCheckStarted || !updaterEnabled ||
-            !AppUpdaterPlatform.isSupported || AppUpdaterPlatform.isDebugBuild
+            !AppUpdaterPlatform.isSupported || AppUpdaterPlatform.isDebugBuild ||
+            !preferences.autoCheckEnabled.value
         ) {
             return
         }

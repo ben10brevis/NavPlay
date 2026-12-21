@@ -34,6 +34,11 @@ internal actual object NavTunePlatform {
     actual val downloads: StateFlow<List<NavTuneDownloadItem>>
         get() = NavTuneDownloadManager.downloads
 
+    actual fun openBitChord(): Boolean {
+        val ctx = PlayerSettingsStorage.applicationContext() ?: return false
+        return BitChordHostBridge.launcher?.invoke(ctx) == true
+    }
+
     actual fun initialize() {
         val ctx = PlayerSettingsStorage.applicationContext() ?: return
         NavTuneInnertubeClient.init(ctx)
@@ -113,7 +118,10 @@ internal actual object NavTunePlatform {
 
     actual fun disconnectYtMusic() = YtMusicSessionStore.disconnect()
 
-    actual fun notifyMoviePlaybackStarted() = NavTuneMediaCoordinator.onMoviePlaybackStarted()
+    actual fun notifyMoviePlaybackStarted() {
+        NavTuneMediaCoordinator.onMoviePlaybackStarted()
+        PlayerSettingsStorage.applicationContext()?.let { BitChordHostBridge.pauseMusicHandler?.invoke(it) }
+    }
     actual fun notifyMusicPlaybackStarted() = NavTuneMediaCoordinator.onMusicPlaybackStarted()
 }
 
