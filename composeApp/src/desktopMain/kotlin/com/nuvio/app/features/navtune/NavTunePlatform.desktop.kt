@@ -84,3 +84,15 @@ internal actual fun YtMusicConnectSheet(
 ) {
     onDismiss()
 }
+
+@Composable
+internal actual fun NavTuneVideoSurface(
+    videoId: String,
+    isPlaying: Boolean,
+    audioPositionMs: Long,
+    fillScreen: Boolean,
+    modifier: androidx.compose.ui.Modifier,
+    onVideoUnavailable: () -> Unit,
+) {
+    onVideoUnavailable()
+}

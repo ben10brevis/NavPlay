@@ -619,7 +619,7 @@ internal fun NavTuneSongCard(
         ) {
             if (!song.artworkUrl.isNullOrBlank()) {
                 AsyncImage(
-                    model = song.artworkUrl,
+                    model = song.artworkUrl.navTuneArtworkAt(480),
                     contentDescription = song.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -679,7 +679,7 @@ internal fun NavTuneAlbumCard(
         ) {
             if (!album.artworkUrl.isNullOrBlank()) {
                 AsyncImage(
-                    model = album.artworkUrl,
+                    model = album.artworkUrl.navTuneArtworkAt(480),
                     contentDescription = album.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -716,7 +716,7 @@ internal fun NavTuneArtistCard(
         ) {
             if (!artist.artworkUrl.isNullOrBlank()) {
                 AsyncImage(
-                    model = artist.artworkUrl,
+                    model = artist.artworkUrl.navTuneArtworkAt(480),
                     contentDescription = artist.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -751,7 +751,7 @@ internal fun NavTunePlaylistCard(
         ) {
             if (!playlist.artworkUrl.isNullOrBlank()) {
                 AsyncImage(
-                    model = playlist.artworkUrl,
+                    model = playlist.artworkUrl.navTuneArtworkAt(480),
                     contentDescription = playlist.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

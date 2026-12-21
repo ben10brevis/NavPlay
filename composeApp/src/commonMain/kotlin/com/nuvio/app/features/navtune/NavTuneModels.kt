@@ -219,3 +219,36 @@ sealed interface NavTuneScreenRoute {
     data class Artist(val artistId: String, val initialName: String? = null, val initialArtwork: String? = null) : NavTuneScreenRoute
     data class Playlist(val playlistId: String) : NavTuneScreenRoute
 }
+
+private val GOOGLE_SIZE_HINT = Regex("""w\d+-h\d+""")
+private val GOOGLE_PARAM_SIZE = Regex("""=s\d+""")
+private val YT_THUMB_REGEX = Regex("""/(hqdefault|mqdefault|default|sddefault)\.(jpg|webp)""")
+
+/**
+ * Upgrades YouTube Music (`googleusercontent.com` / `ggpht.com`) and YouTube (`ytimg.com`)
+ * thumbnail URLs to high-resolution / 4K-ready dimensions (`1200px` for full-screen player).
+ */
+fun String?.navTuneArtworkAt(px: Int = 1200): String? {
+    val url = this?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val lower = url.lowercase()
+    return when {
+        "googleusercontent.com" in lower || "ggpht.com" in lower -> {
+            when {
+                GOOGLE_SIZE_HINT.containsMatchIn(url) -> url.replace(GOOGLE_SIZE_HINT, "w$px-h$px")
+                GOOGLE_PARAM_SIZE.containsMatchIn(url) -> url.replace(GOOGLE_PARAM_SIZE, "=s$px")
+                '=' in url -> "$url-w$px-h$px-l90-rj"
+                else -> "$url=w$px-h$px-l90-rj"
+            }
+        }
+        "ytimg.com" in lower || "youtube.com" in lower -> {
+            val match = YT_THUMB_REGEX.find(url)
+            if (match != null) {
+                (url.substring(0, match.range.first) + "/maxresdefault.${match.groupValues[2]}")
+            } else {
+                url
+            }
+        }
+        else -> url
+    }
+}
+

@@ -512,6 +512,93 @@ internal object NavTuneInnertubeClient {
         return resolved
     }
 
+    suspend fun resolveVideoStream(videoId: String): Result<ResolvedAudioStream> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val (gl, hl) = currentLocale()
+                innerTube.cookie = cookie
+                innerTube.visitorData = visitorData
+                innerTube.locale = YouTubeLocale(gl = gl, hl = hl)
+                val hints = ContentHints()
+                    .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
+                val extracted = extractor.extract(
+                    videoId = videoId,
+                    hints = hints,
+                    excludedClients = emptySet(),
+                    audioQuality = AudioQuality.AUTO,
+                    clientPlaybackNonce = generateClientPlaybackNonce(),
+                )
+                val vidUrl = extracted?.videoUrl
+                if (!vidUrl.isNullOrBlank()) {
+                    return@runCatching ResolvedAudioStream(
+                        videoId = videoId,
+                        url = vidUrl,
+                        kbps = 720,
+                        mimeType = "video/mp4",
+                        headers = extracted.headers,
+                        expiresAtMs = System.currentTimeMillis() + 4 * 60 * 60 * 1000L,
+                    )
+                }
+
+                val iosUserAgent = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+                val response = httpClient.post("https://www.youtube.com/youtubei/v1/player") {
+                    parameter("prettyPrint", "false")
+                    contentType(ContentType.Application.Json)
+                    header("User-Agent", iosUserAgent)
+                    header("X-YouTube-Client-Name", "5")
+                    header("X-YouTube-Client-Version", "20.10.4")
+                    setBody(
+                        buildJsonObject {
+                            put("videoId", videoId)
+                            put("contentCheckOk", true)
+                            put("racyCheckOk", true)
+                            putJsonObject("context") {
+                                putJsonObject("client") {
+                                    put("clientName", "IOS")
+                                    put("clientVersion", "20.10.4")
+                                    put("deviceMake", "Apple")
+                                    put("deviceModel", "iPhone16,2")
+                                    put("osName", "iPhone")
+                                    put("osVersion", "18.3.2.22D82")
+                                    put("gl", gl)
+                                    put("hl", hl)
+                                    visitorData?.takeIf { it.isNotBlank() }?.let { put("visitorData", it) }
+                                }
+                            }
+                        },
+                    )
+                }
+                val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
+                val streamingData = root["streamingData"]?.jsonObject
+                    ?: throw IllegalStateException("No streamingData for video $videoId")
+                val combined = streamingData["formats"]?.jsonArray.orEmpty() +
+                    streamingData["adaptiveFormats"]?.jsonArray.orEmpty()
+                val videoFormats = combined.mapNotNull { el ->
+                    val f = el.jsonObject
+                    val mime = f["mimeType"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                    if (!mime.startsWith("video/mp4")) return@mapNotNull null
+                    val url = f["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                    val height = f["height"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+                    val bitrate = f["bitrate"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+                    Triple(url, height.coerceAtLeast(bitrate / 1000), mime)
+                }
+                val picked = videoFormats
+                    .filter { it.second <= 1080 }
+                    .maxByOrNull { it.second }
+                    ?: videoFormats.firstOrNull()
+                    ?: throw IllegalStateException("No playable MP4 video stream for $videoId")
+
+                ResolvedAudioStream(
+                    videoId = videoId,
+                    url = picked.first,
+                    kbps = picked.second,
+                    mimeType = picked.third,
+                    headers = mapOf("User-Agent" to iosUserAgent),
+                    expiresAtMs = System.currentTimeMillis() + 4 * 60 * 60 * 1000L,
+                )
+            }
+        }
+
     fun clearStreamCache() {
         streamCache.clear()
     }

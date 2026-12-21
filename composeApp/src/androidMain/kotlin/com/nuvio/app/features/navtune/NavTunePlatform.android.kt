@@ -1,6 +1,8 @@
 package com.nuvio.app.features.navtune
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.nuvio.app.features.navtune.engine.NavTuneDownloadManager
 import com.nuvio.app.features.navtune.engine.NavTuneInnertubeClient
 import com.nuvio.app.features.navtune.engine.NavTuneLocalLibrary
@@ -120,5 +122,85 @@ internal actual fun YtMusicConnectSheet(
     YtMusicConnectDialog(
         onConnected = onConnected,
         onDismiss = onDismiss,
+    )
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+internal actual fun NavTuneVideoSurface(
+    videoId: String,
+    isPlaying: Boolean,
+    audioPositionMs: Long,
+    fillScreen: Boolean,
+    modifier: androidx.compose.ui.Modifier,
+    onVideoUnavailable: () -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var resolvedStream by androidx.compose.runtime.remember(videoId) {
+        androidx.compose.runtime.mutableStateOf<com.nuvio.app.features.navtune.engine.ResolvedAudioStream?>(null)
+    }
+
+    androidx.compose.runtime.LaunchedEffect(videoId) {
+        resolvedStream = null
+        NavTuneInnertubeClient.resolveVideoStream(videoId)
+            .onSuccess { resolvedStream = it }
+            .onFailure { onVideoUnavailable() }
+    }
+
+    val stream = resolvedStream ?: return
+    val exoPlayer = androidx.compose.runtime.remember(stream.url) {
+        val okHttpFactory = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(NavTuneInnertubeClient.okHttpClient)
+            .setDefaultRequestProperties(stream.headers)
+        androidx.media3.exoplayer.ExoPlayer.Builder(context)
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(okHttpFactory))
+            .build()
+            .apply {
+                volume = 0f
+                addListener(object : androidx.media3.common.Player.Listener {
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        onVideoUnavailable()
+                    }
+                })
+                setMediaItem(androidx.media3.common.MediaItem.fromUri(android.net.Uri.parse(stream.url)))
+                prepare()
+                seekTo(audioPositionMs.coerceAtLeast(0L))
+                playWhenReady = isPlaying
+            }
+    }
+
+    androidx.compose.runtime.DisposableEffect(exoPlayer) {
+        onDispose { exoPlayer.release() }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(isPlaying, audioPositionMs) {
+        if (exoPlayer.playWhenReady != isPlaying) {
+            exoPlayer.playWhenReady = isPlaying
+        }
+        val drift = kotlin.math.abs(exoPlayer.currentPosition - audioPositionMs)
+        if (drift > 650L) {
+            exoPlayer.seekTo(audioPositionMs.coerceAtLeast(0L))
+        }
+    }
+
+    androidx.compose.ui.viewinterop.AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            androidx.media3.ui.PlayerView(ctx).apply {
+                useController = false
+                player = exoPlayer
+                resizeMode = if (fillScreen) {
+                    androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                } else {
+                    androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
+            }
+        },
+        update = { view ->
+            view.resizeMode = if (fillScreen) {
+                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            } else {
+                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+            }
+        },
     )
 }

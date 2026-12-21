@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -130,6 +131,11 @@ private fun NavTuneFullPlayerContent(
     var showSleepTimer by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showAddToPlaylist by remember { mutableStateOf(false) }
+    var videoMode by remember(song.id) { mutableStateOf(false) }
+    var videoFillScreen by remember { mutableStateOf(true) }
+    var artworkModel by remember(song.id, song.artworkUrl) {
+        mutableStateOf(song.artworkUrl.navTuneArtworkAt(1200))
+    }
 
     val dynamicAccent = remember(song.id) {
         val palette = listOf(
@@ -153,17 +159,42 @@ private fun NavTuneFullPlayerContent(
                         Color(0xFF05060A),
                     ),
                 ),
-            )
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .windowInsetsPadding(WindowInsets.navigationBars),
+            ),
     ) {
+        // Full-screen Fit / Fill synced Music Video background when Video mode is enabled
+        if (videoMode && !song.isLocal) {
+            NavTuneVideoSurface(
+                videoId = song.id,
+                isPlaying = playerState.isPlaying,
+                audioPositionMs = playerState.positionMs,
+                fillScreen = videoFillScreen,
+                modifier = Modifier.fillMaxSize(),
+                onVideoUnavailable = { videoMode = false },
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.Black.copy(alpha = 0.48f),
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.76f),
+                            ),
+                        ),
+                    ),
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Top bar
+            // Top bar with Song / Video switcher
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -172,19 +203,63 @@ private fun NavTuneFullPlayerContent(
                 IconButton(onClick = onClose) {
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Minimize", tint = Color.White, modifier = Modifier.size(30.dp))
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("NAVTUNE PLAYER", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Rounded.Speaker, contentDescription = null, tint = NavPlayOttColors.BrandCyan, modifier = Modifier.size(13.dp))
-                        Text(playerState.outputDeviceLabel, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                if (!song.isLocal) {
+                    val pillShape = CircleShape
+                    Row(
+                        modifier = Modifier
+                            .clip(pillShape)
+                            .background(Color.White.copy(alpha = 0.10f))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.16f), pillShape)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        listOf(false to "Song", true to "Video").forEach { (isVid, label) ->
+                            val selected = videoMode == isVid
+                            Text(
+                                text = label,
+                                color = if (selected) Color.Black else Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(pillShape)
+                                    .background(if (selected) Color.White else Color.Transparent)
+                                    .clickable {
+                                        videoMode = isVid
+                                        if (isVid) {
+                                            showLyrics = false
+                                            showQueue = false
+                                        }
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("NAVTUNE PLAYER", color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Rounded.Speaker, contentDescription = null, tint = NavPlayOttColors.BrandCyan, modifier = Modifier.size(13.dp))
+                            Text(playerState.outputDeviceLabel, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+                        }
                     }
                 }
-                IconButton(onClick = { showAddToPlaylist = true }) {
-                    Icon(Icons.Rounded.PlaylistAdd, contentDescription = "Add to playlist", tint = Color.White)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (videoMode && !song.isLocal) {
+                        IconButton(onClick = { videoFillScreen = !videoFillScreen }) {
+                            Icon(
+                                Icons.Rounded.AspectRatio,
+                                contentDescription = if (videoFillScreen) "Fit video" else "Fill video",
+                                tint = Color.White,
+                            )
+                        }
+                    }
+                    IconButton(onClick = { showAddToPlaylist = true }) {
+                        Icon(Icons.Rounded.PlaylistAdd, contentDescription = "Add to playlist", tint = Color.White)
+                    }
                 }
             }
 
-            // Center: Artwork OR Synced Lyrics OR Queue
+            // Center: HD/4K Artwork OR Synced Lyrics OR Queue (transparent spacer in Video mode)
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -208,6 +283,7 @@ private fun NavTuneFullPlayerContent(
                         onSeek = { ms -> NavTuneRepository.seekTo(ms) },
                         onRetry = { NavTuneRepository.loadLyricsForSong(song) },
                     )
+                    videoMode && !song.isLocal -> Spacer(Modifier.fillMaxSize())
                     else -> Box(
                         modifier = Modifier
                             .fillMaxWidth(0.86f)
@@ -217,11 +293,16 @@ private fun NavTuneFullPlayerContent(
                             .border(0.9.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(24.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (!song.artworkUrl.isNullOrBlank()) {
+                        if (!artworkModel.isNullOrBlank()) {
                             AsyncImage(
-                                model = song.artworkUrl,
+                                model = artworkModel,
                                 contentDescription = song.title,
                                 contentScale = ContentScale.Crop,
+                                onError = {
+                                    if (artworkModel != song.artworkUrl) {
+                                        artworkModel = song.artworkUrl
+                                    }
+                                },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else {

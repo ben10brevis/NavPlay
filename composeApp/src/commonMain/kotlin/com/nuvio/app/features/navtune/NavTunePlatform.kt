@@ -62,3 +62,13 @@ internal expect fun YtMusicConnectSheet(
     onConnected: () -> Unit,
     onDismiss: () -> Unit,
 )
+
+@Composable
+internal expect fun NavTuneVideoSurface(
+    videoId: String,
+    isPlaying: Boolean,
+    audioPositionMs: Long,
+    fillScreen: Boolean,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    onVideoUnavailable: () -> Unit = {},
+)

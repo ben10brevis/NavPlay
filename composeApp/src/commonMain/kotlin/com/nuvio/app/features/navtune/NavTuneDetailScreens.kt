@@ -123,7 +123,7 @@ internal fun NavTuneAlbumDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 AsyncImage(
-                    model = artwork,
+                    model = artwork.navTuneArtworkAt(900),
                     contentDescription = title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -236,7 +236,7 @@ internal fun NavTuneArtistDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 AsyncImage(
-                    model = artwork,
+                    model = artwork.navTuneArtworkAt(900),
                     contentDescription = name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(150.dp).clip(CircleShape).background(NavPlayOttColors.BackgroundSecondary),
