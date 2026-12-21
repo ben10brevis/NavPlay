@@ -77,7 +77,18 @@ internal fun NavTuneHostScreen(
 ) {
     LaunchedEffect(Unit) {
         NavTuneRepository.initialize()
-        NavTuneRepository.loadHome()
+    }
+
+    val ytMusicAccount by NavTuneRepository.ytMusicAccount.collectAsStateWithLifecycle()
+    var showMandatoryYtLogin by remember { mutableStateOf(false) }
+
+    LaunchedEffect(ytMusicAccount.isConnected) {
+        if (ytMusicAccount.isConnected) {
+            showMandatoryYtLogin = false
+            NavTuneRepository.loadHome(force = true)
+        } else {
+            showMandatoryYtLogin = true
+        }
     }
 
     val activeTab by NavTuneModeController.activeTab.collectAsStateWithLifecycle()
@@ -95,7 +106,84 @@ internal fun NavTuneHostScreen(
     }
 
     Box(modifier = modifier.fillMaxSize().background(NavPlayOttColors.Background)) {
-        if (currentRoute != null) {
+        if (!ytMusicAccount.isConnected) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = LocalNuvioBottomNavigationOverlayPadding.current + 24.dp),
+            ) {
+                topHeader()
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(26.dp),
+                        color = NavPlayOttColors.BackgroundSecondary,
+                        border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.16f)),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(58.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(Color(0xFFA855F7), Color(0xFF00D4FF)),
+                                        ),
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.MusicNote,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(30.dp),
+                                )
+                            }
+                            Text(
+                                text = "Sign in to YouTube Music",
+                                color = Color.White,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "Connect your YouTube Music account to sync personalized recommendations, trending Pan-India & English charts, and your library.",
+                                color = NavPlayOttColors.TextMuted,
+                                fontSize = 13.5.sp,
+                            )
+                            Button(
+                                onClick = { showMandatoryYtLogin = true },
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.White,
+                                    contentColor = Color.Black,
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Sign in with YouTube Music", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            if (showMandatoryYtLogin) {
+                YtMusicConnectSheet(
+                    onConnected = {
+                        showMandatoryYtLogin = false
+                        NavTuneRepository.loadHome(force = true)
+                    },
+                    onDismiss = { showMandatoryYtLogin = false },
+                )
+            }
+        } else if (currentRoute != null) {
             when (currentRoute) {
                 is NavTuneScreenRoute.Home -> {
                     routeStack = emptyList()
@@ -201,6 +289,7 @@ private fun NavTuneHomeContent(
 
     var showCreatePlaylist by remember { mutableStateOf(false) }
     var newPlaylistName by remember { mutableStateOf("") }
+    var selectedLanguage by remember { mutableStateOf<String?>(null) }
 
     val greeting = remember(authState, activeProfile) {
         val name = activeProfile?.name?.takeIf { it.isNotBlank() }
@@ -286,6 +375,37 @@ private fun NavTuneHomeContent(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // Pan-India & English language filter row
+        if (selectedChip == null) {
+            item(key = "navtune_language_chips") {
+                val languages = listOf(
+                    null to "All Languages",
+                    "Telugu" to "Telugu",
+                    "Hindi" to "Hindi",
+                    "Tamil" to "Tamil",
+                    "Malayalam" to "Malayalam",
+                    "Kannada" to "Kannada",
+                    "Punjabi" to "Punjabi",
+                    "English" to "English",
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    languages.forEach { (langKey, label) ->
+                        NavTuneChipPill(
+                            label = label,
+                            selected = selectedLanguage == langKey,
+                            onClick = { selectedLanguage = langKey },
+                        )
                     }
                 }
             }
@@ -502,7 +622,12 @@ private fun NavTuneHomeContent(
                 }
             }
         } else {
-            items(feed.shelves, key = { "shelf_${it.title}_${it.items.size}" }) { shelf ->
+            val displayedShelves = if (selectedChip == null && selectedLanguage != null) {
+                feed.shelves.filter { it.title.contains(selectedLanguage!!, ignoreCase = true) }
+            } else {
+                feed.shelves
+            }
+            items(displayedShelves, key = { "shelf_${it.title}_${it.items.size}" }) { shelf ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = shelf.title,

@@ -49,7 +49,10 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -304,6 +307,9 @@ internal object NavTuneInnertubeClient {
         }
         val text = response.bodyAsText()
         val parsed = json.parseToJsonElement(text).jsonObject
+        if (response.status.value !in 200..299 || parsed["contents"] == null) {
+            Log.w(TAG, "postWebRemix($endpoint) status=${response.status.value} body=${text.take(260)}")
+        }
         if (visitorData.isNullOrBlank()) {
             parsed["responseContext"]?.jsonObject?.get("visitorData")?.jsonPrimitive?.contentOrNull?.let {
                 visitorData = it
@@ -313,25 +319,69 @@ internal object NavTuneInnertubeClient {
     }
 
     suspend fun fetchHomeFeed(chipParams: String? = null): Result<NavTuneHomeFeed> = runCatching {
-        val root = postWebRemix(
+        val baseRoot = postWebRemix(
             "browse",
             buildJsonObject {
                 put("browseId", "FEmusic_home")
                 chipParams?.takeIf { it.isNotBlank() }?.let { put("params", it) }
             },
         )
-        val chips = parseChips(root)
-        val shelves = parseShelves(root)
-        NavTuneHomeFeed(chips = chips, shelves = shelves)
+        val chips = parseChips(baseRoot)
+        val baseShelves = parseShelves(baseRoot)
+
+        val regionalShelves = if (chipParams == null) {
+            supervisorScope {
+                REGIONAL_SHELF_QUERIES.chunked(4).flatMap { batch ->
+                    batch.map { (title, query) ->
+                        async {
+                            runCatching {
+                                val songs = search(query, NavTuneSearchFilter.ALL).getOrNull()?.songs.orEmpty()
+                                if (songs.isEmpty()) null else NavTuneHomeShelf(
+                                    title = title,
+                                    items = songs.take(14).map { song ->
+                                        NavTuneShelfItem.SongItem(song)
+                                    },
+                                )
+                            }.getOrNull()
+                        }
+                    }.awaitAll().filterNotNull()
+                }
+            }
+        } else {
+            emptyList()
+        }
+
+        Log.d(TAG, "fetchHomeFeed: chips=${chips.size}, base=${baseShelves.size}, regional=${regionalShelves.size}")
+        NavTuneHomeFeed(
+            chips = chips,
+            shelves = regionalShelves + baseShelves,
+        )
     }
+
+    private val REGIONAL_SHELF_QUERIES = listOf(
+        "Trending Telugu" to "Trending Telugu songs",
+        "New Telugu" to "New Telugu songs",
+        "Trending Hindi" to "Trending Hindi songs",
+        "New Hindi" to "New Hindi songs",
+        "Trending Tamil" to "Trending Tamil songs",
+        "New Tamil" to "New Tamil songs",
+        "Trending Malayalam" to "Trending Malayalam songs",
+        "New Malayalam" to "New Malayalam songs",
+        "Trending Kannada" to "Trending Kannada songs",
+        "New Kannada" to "New Kannada songs",
+        "Trending Punjabi" to "Trending Punjabi songs",
+        "New Punjabi" to "New Punjabi songs",
+        "Trending English" to "Trending English songs",
+        "New English" to "New English hits",
+    )
 
     suspend fun search(query: String, filter: NavTuneSearchFilter): Result<NavTuneSearchResults> = runCatching {
         val params = when (filter) {
             NavTuneSearchFilter.ALL -> null
-            NavTuneSearchFilter.SONGS -> "EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D"
-            NavTuneSearchFilter.ALBUMS -> "EgWKAQIYAWoKEAMQBBAJEAoQBQ%3D%3D"
-            NavTuneSearchFilter.ARTISTS -> "EgWKAQIgAWoKEAMQBBAJEAoQBQ%3D%3D"
-            NavTuneSearchFilter.PLAYLISTS -> "EgWKAQIoAWoKEAMQBBAJEAoQBQ%3D%3D"
+            NavTuneSearchFilter.SONGS -> "EgWKAQIIAWoKEAMQBBAJEAoQBQ=="
+            NavTuneSearchFilter.ALBUMS -> "EgWKAQIYAWoKEAMQBBAJEAoQBQ=="
+            NavTuneSearchFilter.ARTISTS -> "EgWKAQIgAWoKEAMQBBAJEAoQBQ=="
+            NavTuneSearchFilter.PLAYLISTS -> "EgWKAQIoAWoKEAMQBBAJEAoQBQ=="
             NavTuneSearchFilter.LOCAL -> return@runCatching NavTuneSearchResults()
         }
         val root = postWebRemix(
