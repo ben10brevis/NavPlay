@@ -127,6 +127,7 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
         SettingsPage.PlaybackVideo -> !isDesktopPlatform
         SettingsPage.PlaybackBuffer -> !isIos && !isDesktopPlatform
         SettingsPage.CustomizationDeveloper -> !isDesktopPlatform
+        SettingsPage.NavTune -> com.nuvio.app.features.navtune.NavTuneFeatureFlag.enabled
         else -> true
     }
 

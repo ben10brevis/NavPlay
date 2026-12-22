@@ -29,9 +29,15 @@ dependencyResolutionManagement {
     }
 }
 
+val includeNavTune = providers.gradleProperty("navplay.includeNavTune")
+    .map(String::toBooleanStrict)
+    .getOrElse(true)
+
 include(":composeApp")
 include(":androidApp")
 include(":baselineprofile")
-include(":bitchord:shared")
-include(":bitchord:sharedUi")
-include(":bitchord:app")
+if (includeNavTune) {
+    include(":bitchord:shared")
+    include(":bitchord:sharedUi")
+    include(":bitchord:app")
+}

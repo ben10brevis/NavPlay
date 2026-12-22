@@ -55,6 +55,9 @@ val isLiteBuild = providers.gradleProperty("navplay.lite")
 val isUniversalApkBuild = providers.gradleProperty("navplay.universalApk")
     .map(String::toBooleanStrict)
     .getOrElse(buildsReleaseApks)
+val includeNavTune = providers.gradleProperty("navplay.includeNavTune")
+    .map(String::toBooleanStrict)
+    .getOrElse(true)
 val abiFilter = providers.gradleProperty("navplay.abiFilter")
     .orNull
     ?.trim()
@@ -77,7 +80,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.nav.app"
+        applicationId = if (includeNavTune) "com.nav.app" else "com.navplay.app"
         manifestPlaceholders["navplayLiteBuild"] = isLiteBuild.toString()
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
@@ -105,6 +108,8 @@ android {
     // The Usenet engine executable, downloaded and verified by native/usenet/android.gradle.kts,
     // and its license notices.
     sourceSets.getByName("main") {
+        kotlin.directories.add(if (includeNavTune) "src/navtune/kotlin" else "src/standalone/kotlin")
+        res.directories.add(if (includeNavTune) "src/navtune/res" else "src/standalone/res")
         jniLibs.directories.add("build/generated/usenet/jniLibs")
         assets.directories.add("../native/usenet/licenses")
     }
@@ -223,16 +228,17 @@ android {
 }
 
 androidComponents {
+    val debugAppId = if (includeNavTune) "com.nav.app.debug" else "com.navplay.app.debug"
     onVariants(selector().withBuildType("debug")) { variant ->
-        variant.applicationId.set("com.nav.app.debug")
+        variant.applicationId.set(debugAppId)
     }
     onVariants(selector().withBuildType("benchmark")) { variant ->
-        variant.applicationId.set("com.nav.app.debug")
+        variant.applicationId.set(debugAppId)
     }
     onVariants { variant ->
         val buildType = variant.buildType.orEmpty()
         if (buildType.startsWith("nonMinified") || buildType.startsWith("benchmark") && buildType != "benchmark") {
-            variant.applicationId.set("com.nav.app.debug")
+            variant.applicationId.set(debugAppId)
             variant.signingConfig.setConfig(android.signingConfigs.getByName("debug"))
         }
     }
@@ -276,7 +282,9 @@ configurations.all {
 
 dependencies {
     implementation(project(":composeApp"))
-    implementation(project(":bitchord:app"))
+    if (includeNavTune) {
+        implementation(project(":bitchord:app"))
+    }
     implementation(libs.coil.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.compose.runtime)

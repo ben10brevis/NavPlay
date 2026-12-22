@@ -31,6 +31,11 @@ on:
           - arm64-v8a
           - universal
         default: arm64-v8a
+      include_navtune:
+        description: Include NavTune / BitChord music integration (uncheck for NavPlay-only APK)
+        required: false
+        type: boolean
+        default: true
       release_tag:
         description: Optional release tag / version name (defaults to Version.xcconfig MARKETING_VERSION)
         required: false
@@ -64,6 +69,7 @@ jobs:
       build_lite: ${{ steps.meta.outputs.build_lite }}
       build_type: ${{ steps.meta.outputs.build_type }}
       abi_filter: ${{ steps.meta.outputs.abi_filter }}
+      include_navtune: ${{ steps.meta.outputs.include_navtune }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -96,6 +102,10 @@ jobs:
           if [[ -z "${abi}" ]]; then
             abi="arm64-v8a"
           fi
+          inc_navtune="${{ inputs.include_navtune }}"
+          if [[ -z "${inc_navtune}" ]]; then
+            inc_navtune="true"
+          fi
 
           build_full="false"
           build_lite="false"
@@ -112,6 +122,7 @@ jobs:
           echo "build_lite=${build_lite}" >> "${GITHUB_OUTPUT}"
           echo "build_type=${btype}" >> "${GITHUB_OUTPUT}"
           echo "abi_filter=${abi}" >> "${GITHUB_OUTPUT}"
+          echo "include_navtune=${inc_navtune}" >> "${GITHUB_OUTPUT}"
 
   build-navplay-navtune-full:
     name: Build NavPlay + NavTune Full APK
@@ -163,6 +174,7 @@ jobs:
           fi
 
           abi="${{ needs.prepare.outputs.abi_filter }}"
+          inc_navtune="${{ needs.prepare.outputs.include_navtune }}"
           abi_args=()
           if [[ "${abi}" != "universal" ]]; then
             abi_args+=("-Pnavplay.abiFilter=${abi}")
@@ -172,6 +184,7 @@ jobs:
           ./gradlew "${task}" \
             -Pnuvio.android.distribution=full \
             -Pnavplay.universalApk=true \
+            -Pnavplay.includeNavTune="${inc_navtune}" \
             "${abi_args[@]}" \
             -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
             -Dorg.gradle.jvmargs="-Xmx5120M -XX:MaxMetaspaceSize=1024M -Dfile.encoding=UTF-8" \
@@ -181,10 +194,14 @@ jobs:
           mkdir -p release-assets
           apk_path="$(find "${out_dir}" -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
           if [[ -z "${apk_path}" ]]; then
-            echo "NavPlay + NavTune Full APK not found in ${out_dir}." >&2
+            echo "Full APK not found in ${out_dir}." >&2
             exit 1
           fi
-          cp "${apk_path}" "release-assets/NavPlay-NavTune-${{ needs.prepare.outputs.tag }}-full-${abi}-${btype}.apk"
+          prefix="NavPlay-NavTune"
+          if [[ "${inc_navtune}" != "true" ]]; then
+            prefix="NavPlay"
+          fi
+          cp "${apk_path}" "release-assets/${prefix}-${{ needs.prepare.outputs.tag }}-full-${abi}-${btype}.apk"
 
       - name: Upload NavPlay + NavTune Full APK
         uses: actions/upload-artifact@v7
@@ -245,6 +262,7 @@ jobs:
           fi
 
           abi="${{ needs.prepare.outputs.abi_filter }}"
+          inc_navtune="${{ needs.prepare.outputs.include_navtune }}"
           abi_args=()
           if [[ "${abi}" != "universal" ]]; then
             abi_args+=("-Pnavplay.abiFilter=${abi}")
@@ -255,6 +273,7 @@ jobs:
             -Pnuvio.android.distribution=full \
             -Pnavplay.universalApk=true \
             -Pnavplay.lite=true \
+            -Pnavplay.includeNavTune="${inc_navtune}" \
             "${abi_args[@]}" \
             -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
             -Dorg.gradle.jvmargs="-Xmx5120M -XX:MaxMetaspaceSize=1024M -Dfile.encoding=UTF-8" \
@@ -264,10 +283,14 @@ jobs:
           mkdir -p release-assets
           apk_path="$(find "${out_dir}" -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
           if [[ -z "${apk_path}" ]]; then
-            echo "NavPlay + NavTune Lite APK not found in ${out_dir}." >&2
+            echo "Lite APK not found in ${out_dir}." >&2
             exit 1
           fi
-          cp "${apk_path}" "release-assets/NavPlay-NavTune-${{ needs.prepare.outputs.tag }}-lite-${abi}-${btype}.apk"
+          prefix="NavPlay-NavTune"
+          if [[ "${inc_navtune}" != "true" ]]; then
+            prefix="NavPlay"
+          fi
+          cp "${apk_path}" "release-assets/${prefix}-${{ needs.prepare.outputs.tag }}-lite-${abi}-${btype}.apk"
 
       - name: Upload NavPlay + NavTune Lite APK
         uses: actions/upload-artifact@v7

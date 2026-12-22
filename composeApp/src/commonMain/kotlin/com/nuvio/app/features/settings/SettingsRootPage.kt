@@ -172,13 +172,15 @@ internal fun LazyListScope.settingsRootContent(
                     icon = Icons.Outlined.Subtitles,
                     onClick = { onPageClick(SettingsPage.AudioSubtitles) },
                 )
-                OttSettingsRow(
-                    title = "NavTune Music",
-                    subtitle = "Audio quality, equalizer, crossfade & lyrics",
-                    icon = Icons.Outlined.MusicNote,
-                    badgeText = "Music",
-                    onClick = { onPageClick(SettingsPage.NavTune) },
-                )
+                if (com.nuvio.app.features.navtune.NavTuneFeatureFlag.enabled) {
+                    OttSettingsRow(
+                        title = "NavTune Music",
+                        subtitle = "Audio quality, equalizer, crossfade & lyrics",
+                        icon = Icons.Outlined.MusicNote,
+                        badgeText = "Music",
+                        onClick = { onPageClick(SettingsPage.NavTune) },
+                    )
+                }
                 OttSettingsRow(
                     title = "Appearance",
                     subtitle = "Theme, Profile Card FX, font, Liquid Glass & icon",
@@ -298,13 +300,15 @@ internal fun LazyListScope.settingsRootContent(
                         icon = Icons.Outlined.PlayArrow,
                         onClick = { onPageClick(SettingsPage.Playback) },
                     )
-                    OttSettingsRow(
-                        title = "NavTune Music",
-                        subtitle = "Audio quality, equalizer, crossfade & lyrics",
-                        icon = Icons.Outlined.MusicNote,
-                        badgeText = "Music",
-                        onClick = { onPageClick(SettingsPage.NavTune) },
-                    )
+                    if (com.nuvio.app.features.navtune.NavTuneFeatureFlag.enabled) {
+                        OttSettingsRow(
+                            title = "NavTune Music",
+                            subtitle = "Audio quality, equalizer, crossfade & lyrics",
+                            icon = Icons.Outlined.MusicNote,
+                            badgeText = "Music",
+                            onClick = { onPageClick(SettingsPage.NavTune) },
+                        )
+                    }
                     OttSettingsRow(
                         title = "Audio & Subtitles",
                         subtitle = "Preferred languages, tracks & styling",
