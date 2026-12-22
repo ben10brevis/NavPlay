@@ -72,9 +72,8 @@ import kotlin.math.abs
 internal fun NavPlayHomeTopHeader(
     horizontalPadding: Dp,
     modifier: Modifier = Modifier,
-    navTuneSelected: Boolean = false,
-    onModeSelected: ((Boolean) -> Unit)? = null,
     onSearchClick: (() -> Unit)? = null,
+    onLiveClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -105,7 +104,7 @@ internal fun NavPlayHomeTopHeader(
                     letterSpacing = (-0.5).sp,
                 )
             }
-            if (onModeSelected != null) {
+            if (onLiveClick != null) {
                 Spacer(modifier = Modifier.size(6.dp))
                 val chipShape = RoundedCornerShape(12.dp)
                 Row(
@@ -113,23 +112,23 @@ internal fun NavPlayHomeTopHeader(
                         .clip(chipShape)
                         .background(Color.White.copy(alpha = 0.06f))
                         .border(0.75.dp, Color.White.copy(alpha = 0.14f), chipShape)
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        .liquidTouch(onClick = onLiveClick)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    listOf(false to "Movies", true to "NavTune").forEach { (isTune, label) ->
-                        val active = navTuneSelected == isTune
-                        Text(
-                            text = label,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (active) Color.Black else Color.White.copy(alpha = 0.8f),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(if (active) Color.White else Color.Transparent)
-                                .liquidTouch { onModeSelected(isTune) }
-                                .padding(horizontal = 12.dp, vertical = 5.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.LiveTv,
+                        contentDescription = "Live TV",
+                        tint = NavPlayOttColors.BrandCyan,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "Live TV",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                    )
                 }
             }
         }
@@ -266,9 +265,7 @@ internal fun NavPlayMobileHomeHeader(
     modifier: Modifier = Modifier,
     floatingOverHero: Boolean = false,
     scrolled: Boolean = false,
-    navTuneSelected: Boolean = false,
     showSubHeader: Boolean = true,
-    onModeSelected: ((Boolean) -> Unit)? = null,
     onSearchClick: (() -> Unit)? = null,
     onLiveClick: (() -> Unit)? = null,
 ) {
@@ -305,33 +302,13 @@ internal fun NavPlayMobileHomeHeader(
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Twin top pills: NavPlay (Movies/TV) | NavTune (Music)
+        // Twin top pills: NavPlay | Live TV
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val pillShape = RoundedCornerShape(14.dp)
-            val navPlayBg by animateColorAsState(
-                targetValue = if (!navTuneSelected) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.05f),
-                animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
-                label = "navplay_pill_bg",
-            )
-            val navPlayBorder by animateColorAsState(
-                targetValue = if (!navTuneSelected) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.12f),
-                animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
-                label = "navplay_pill_border",
-            )
-            val navTuneBg by animateColorAsState(
-                targetValue = if (navTuneSelected) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f),
-                animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
-                label = "navtune_pill_bg",
-            )
-            val navTuneBorder by animateColorAsState(
-                targetValue = if (navTuneSelected) NavPlayOttColors.BrandCyan.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f),
-                animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
-                label = "navtune_pill_border",
-            )
 
             // Left NavPlay brand pill
             Row(
@@ -339,11 +316,8 @@ internal fun NavPlayMobileHomeHeader(
                     .weight(1f)
                     .height(44.dp)
                     .clip(pillShape)
-                    .background(navPlayBg)
-                    .border(BorderStroke(0.95.dp, navPlayBorder), pillShape)
-                    .liquidTouch(enabled = onModeSelected != null) {
-                        onModeSelected?.invoke(false)
-                    },
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .border(BorderStroke(0.95.dp, Color.White.copy(alpha = 0.30f)), pillShape),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -365,33 +339,29 @@ internal fun NavPlayMobileHomeHeader(
                 )
             }
 
-            // Right NavTune pill (replaces LIVE & SPORTS while preserving bottom Live tab)
+            // Right Live TV pill
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .height(44.dp)
                     .clip(pillShape)
-                    .background(navTuneBg)
-                    .border(BorderStroke(0.95.dp, navTuneBorder), pillShape)
-                    .liquidTouch(enabled = onModeSelected != null || (onLiveClick ?: onSearchClick) != null) {
-                        if (onModeSelected != null) {
-                            onModeSelected(true)
-                        } else {
-                            (onLiveClick ?: onSearchClick)?.invoke()
-                        }
+                    .background(Color.White.copy(alpha = 0.05f))
+                    .border(BorderStroke(0.95.dp, Color.White.copy(alpha = 0.14f)), pillShape)
+                    .liquidTouch(enabled = (onLiveClick ?: onSearchClick) != null) {
+                        (onLiveClick ?: onSearchClick)?.invoke()
                     },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.MusicNote,
-                    contentDescription = "NavTune Music",
+                    imageVector = Icons.Rounded.LiveTv,
+                    contentDescription = "Live TV",
                     tint = NavPlayOttColors.BrandCyan,
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.size(7.dp))
                 Text(
-                    text = "NavTune",
+                    text = "Live TV",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,

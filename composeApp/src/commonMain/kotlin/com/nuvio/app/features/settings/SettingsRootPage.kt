@@ -172,13 +172,6 @@ internal fun LazyListScope.settingsRootContent(
                     onClick = { onPageClick(SettingsPage.AudioSubtitles) },
                 )
                 OttSettingsRow(
-                    title = "NavTune Music",
-                    subtitle = "Audio quality, equalizer, crossfade & lyrics",
-                    icon = Icons.Outlined.MusicNote,
-                    badgeText = "Music",
-                    onClick = { onPageClick(SettingsPage.NavTune) },
-                )
-                OttSettingsRow(
                     title = "Appearance",
                     subtitle = "Theme, Profile Card FX, font, Liquid Glass & icon",
                     icon = Icons.Outlined.Palette,

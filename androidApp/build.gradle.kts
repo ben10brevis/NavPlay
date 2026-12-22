@@ -77,7 +77,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.nav.app"
+        applicationId = "com.navplay.app"
         manifestPlaceholders["navplayLiteBuild"] = isLiteBuild.toString()
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
@@ -224,15 +224,15 @@ android {
 
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
-        variant.applicationId.set("com.nav.app.debug")
+        variant.applicationId.set("com.navplay.app.debug")
     }
     onVariants(selector().withBuildType("benchmark")) { variant ->
-        variant.applicationId.set("com.nav.app.debug")
+        variant.applicationId.set("com.navplay.app.debug")
     }
     onVariants { variant ->
         val buildType = variant.buildType.orEmpty()
         if (buildType.startsWith("nonMinified") || buildType.startsWith("benchmark") && buildType != "benchmark") {
-            variant.applicationId.set("com.nav.app.debug")
+            variant.applicationId.set("com.navplay.app.debug")
             variant.signingConfig.setConfig(android.signingConfigs.getByName("debug"))
         }
     }
@@ -276,7 +276,6 @@ configurations.all {
 
 dependencies {
     implementation(project(":composeApp"))
-    implementation(project(":bitchord:app"))
     implementation(libs.coil.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.compose.runtime)

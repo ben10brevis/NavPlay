@@ -1043,49 +1043,6 @@ fun HomeScreen(
         val floatMobileHeaderOverHero = maxWidth < 600.dp && showHeroSlot
         var homeQuickFilter by remember { mutableStateOf(com.nuvio.app.features.home.components.HomeQuickFilter.ALL) }
         var showBrowseSheet by remember { mutableStateOf(false) }
-        val navTuneMode by com.nuvio.app.features.navtune.NavTuneModeController.isNavTuneMode.collectAsStateWithLifecycle()
-        if (navTuneMode) {
-            com.nuvio.app.features.navtune.NavTuneHostScreen(
-                topHeader = {
-                    if (maxWidth >= 600.dp) {
-                        NavPlayHomeTopHeader(
-                            horizontalPadding = homeSectionPadding,
-                            navTuneSelected = true,
-                            onModeSelected = { isTune ->
-                                if (isTune) com.nuvio.app.features.navtune.NavTuneModeController.enterNavTune()
-                                else com.nuvio.app.features.navtune.NavTuneModeController.exitNavTune()
-                            },
-                            onSearchClick = {
-                                com.nuvio.app.features.navtune.NavTuneModeController.selectTab(
-                                    com.nuvio.app.features.navtune.NavTuneNavTab.SEARCH,
-                                )
-                            },
-                        )
-                    } else {
-                        NavPlayMobileHomeHeader(
-                            navTuneSelected = true,
-                            showSubHeader = false,
-                            onModeSelected = { isTune ->
-                                if (isTune) com.nuvio.app.features.navtune.NavTuneModeController.enterNavTune()
-                                else com.nuvio.app.features.navtune.NavTuneModeController.exitNavTune()
-                            },
-                            onSearchClick = {
-                                com.nuvio.app.features.navtune.NavTuneModeController.selectTab(
-                                    com.nuvio.app.features.navtune.NavTuneNavTab.SEARCH,
-                                )
-                            },
-                            onLiveClick = null,
-                        )
-                    }
-                },
-                onOpenMusicSettings = {
-                    com.nuvio.app.features.navtune.NavTuneModeController.selectTab(
-                        com.nuvio.app.features.navtune.NavTuneNavTab.SETTINGS,
-                    )
-                },
-            )
-            return@BoxWithConstraints
-        }
         val activeProfileName by ProfileRepository.state.collectMappedAsState { it.activeProfile?.name?.takeIf(String::isNotBlank) }
         val libraryItemsState by remember {
             com.nuvio.app.features.library.LibraryRepository.ensureLoaded()
@@ -1130,11 +1087,6 @@ fun HomeScreen(
             if (!floatMobileHeaderOverHero && maxWidth < 600.dp) {
                 item(key = "navplay_mobile_home_header", contentType = "navplay_header") {
                     NavPlayMobileHomeHeader(
-                        navTuneSelected = false,
-                        onModeSelected = { isTune ->
-                            if (isTune) com.nuvio.app.features.navtune.NavTuneModeController.enterNavTune()
-                            else com.nuvio.app.features.navtune.NavTuneModeController.exitNavTune()
-                        },
                         onSearchClick = onSearchClick,
                         onLiveClick = onLiveClick,
                     )
@@ -1143,12 +1095,8 @@ fun HomeScreen(
                 item(key = "navplay_home_top_header", contentType = "navplay_header") {
                     NavPlayHomeTopHeader(
                         horizontalPadding = homeSectionPadding,
-                        navTuneSelected = false,
-                        onModeSelected = { isTune ->
-                            if (isTune) com.nuvio.app.features.navtune.NavTuneModeController.enterNavTune()
-                            else com.nuvio.app.features.navtune.NavTuneModeController.exitNavTune()
-                        },
                         onSearchClick = onSearchClick,
+                        onLiveClick = onLiveClick,
                     )
                 }
             }
@@ -1463,11 +1411,6 @@ fun HomeScreen(
                 modifier = Modifier.align(Alignment.TopCenter),
                 floatingOverHero = true,
                 scrolled = headerScrolled,
-                navTuneSelected = false,
-                onModeSelected = { isTune ->
-                    if (isTune) com.nuvio.app.features.navtune.NavTuneModeController.enterNavTune()
-                    else com.nuvio.app.features.navtune.NavTuneModeController.exitNavTune()
-                },
                 onSearchClick = onSearchClick,
                 onLiveClick = onLiveClick,
             )

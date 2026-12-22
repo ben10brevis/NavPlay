@@ -120,43 +120,7 @@ internal fun MainTabsDestination(
         val libraryLabel = stringResource(Res.string.compose_nav_library)
         val liveLabel = stringResource(Res.string.compose_nav_live)
         val profileLabel = "My Space"
-        val isNavTuneMode by com.nuvio.app.features.navtune.NavTuneModeController.isNavTuneMode.collectAsStateWithLifecycle()
-        val navTuneTab by com.nuvio.app.features.navtune.NavTuneModeController.activeTab.collectAsStateWithLifecycle()
-        val floatingNavigationItems = if (isNavTuneMode && selectedTab == AppScreenTab.Home) {
-            listOf(
-                FloatingNavigationItem(
-                    selected = navTuneTab == com.nuvio.app.features.navtune.NavTuneNavTab.HOME,
-                    onClick = { com.nuvio.app.features.navtune.NavTuneModeController.selectTab(com.nuvio.app.features.navtune.NavTuneNavTab.HOME) },
-                    icon = Icons.Filled.Home,
-                    label = homeLabel,
-                ),
-                FloatingNavigationItem(
-                    selected = navTuneTab == com.nuvio.app.features.navtune.NavTuneNavTab.SEARCH,
-                    onClick = { com.nuvio.app.features.navtune.NavTuneModeController.selectTab(com.nuvio.app.features.navtune.NavTuneNavTab.SEARCH) },
-                    drawable = Res.drawable.sidebar_search,
-                    label = searchLabel,
-                ),
-                FloatingNavigationItem(
-                    selected = navTuneTab == com.nuvio.app.features.navtune.NavTuneNavTab.LIBRARY,
-                    onClick = { com.nuvio.app.features.navtune.NavTuneModeController.selectTab(com.nuvio.app.features.navtune.NavTuneNavTab.LIBRARY) },
-                    icon = Icons.Rounded.LibraryMusic,
-                    label = libraryLabel,
-                ),
-                FloatingNavigationItem(
-                    selected = navTuneTab == com.nuvio.app.features.navtune.NavTuneNavTab.DOWNLOADS,
-                    onClick = { com.nuvio.app.features.navtune.NavTuneModeController.selectTab(com.nuvio.app.features.navtune.NavTuneNavTab.DOWNLOADS) },
-                    icon = Icons.Rounded.Download,
-                    label = "Downloads",
-                ),
-                FloatingNavigationItem(
-                    selected = navTuneTab == com.nuvio.app.features.navtune.NavTuneNavTab.SETTINGS,
-                    onClick = { com.nuvio.app.features.navtune.NavTuneModeController.selectTab(com.nuvio.app.features.navtune.NavTuneNavTab.SETTINGS) },
-                    icon = Icons.Rounded.Settings,
-                    label = "Settings",
-                ),
-            )
-        } else {
-            buildList {
+        val floatingNavigationItems = buildList {
                 add(
                     FloatingNavigationItem(
                         selected = selectedTab == AppScreenTab.Home,
@@ -213,7 +177,6 @@ internal fun MainTabsDestination(
                     ),
                 )
             }
-        }
 
         Scaffold(
             modifier = Modifier
