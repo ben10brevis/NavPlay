@@ -23,6 +23,14 @@ on:
           - release
           - debug
         default: release
+      abi_filter:
+        description: Target ABI (arm64-v8a gives minimum APK size for modern phones)
+        required: true
+        type: choice
+        options:
+          - arm64-v8a
+          - universal
+        default: arm64-v8a
       release_tag:
         description: Optional release tag / version name (defaults to Version.xcconfig MARKETING_VERSION)
         required: false
@@ -55,6 +63,7 @@ jobs:
       build_full: ${{ steps.meta.outputs.build_full }}
       build_lite: ${{ steps.meta.outputs.build_lite }}
       build_type: ${{ steps.meta.outputs.build_type }}
+      abi_filter: ${{ steps.meta.outputs.abi_filter }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -83,6 +92,10 @@ jobs:
           if [[ -z "${btype}" ]]; then
             btype="release"
           fi
+          abi="${{ inputs.abi_filter }}"
+          if [[ -z "${abi}" ]]; then
+            abi="arm64-v8a"
+          fi
 
           build_full="false"
           build_lite="false"
@@ -98,6 +111,7 @@ jobs:
           echo "build_full=${build_full}" >> "${GITHUB_OUTPUT}"
           echo "build_lite=${build_lite}" >> "${GITHUB_OUTPUT}"
           echo "build_type=${btype}" >> "${GITHUB_OUTPUT}"
+          echo "abi_filter=${abi}" >> "${GITHUB_OUTPUT}"
 
   build-navplay-navtune-full:
     name: Build NavPlay + NavTune Full APK
@@ -148,10 +162,17 @@ jobs:
             out_dir="androidApp/build/outputs/apk/full/release"
           fi
 
+          abi="${{ needs.prepare.outputs.abi_filter }}"
+          abi_args=()
+          if [[ "${abi}" != "universal" ]]; then
+            abi_args+=("-Pnavplay.abiFilter=${abi}")
+          fi
+
           rm -f "${out_dir}"/*.apk
           ./gradlew "${task}" \
             -Pnuvio.android.distribution=full \
             -Pnavplay.universalApk=true \
+            "${abi_args[@]}" \
             -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
             -Dorg.gradle.jvmargs="-Xmx5120M -XX:MaxMetaspaceSize=1024M -Dfile.encoding=UTF-8" \
             -Pkotlin.compiler.execution.strategy=in-process \
@@ -163,13 +184,14 @@ jobs:
             echo "NavPlay + NavTune Full APK not found in ${out_dir}." >&2
             exit 1
           fi
-          cp "${apk_path}" "release-assets/NavPlay-NavTune-${{ needs.prepare.outputs.tag }}-full-${btype}.apk"
+          cp "${apk_path}" "release-assets/NavPlay-NavTune-${{ needs.prepare.outputs.tag }}-full-${abi}-${btype}.apk"
 
       - name: Upload NavPlay + NavTune Full APK
         uses: actions/upload-artifact@v7
         with:
           name: navplay-navtune-full-apk
           path: release-assets/*.apk
+          compression-level: 0
           retention-days: 30
           if-no-files-found: error
 
@@ -222,11 +244,18 @@ jobs:
             out_dir="androidApp/build/outputs/apk/full/release"
           fi
 
+          abi="${{ needs.prepare.outputs.abi_filter }}"
+          abi_args=()
+          if [[ "${abi}" != "universal" ]]; then
+            abi_args+=("-Pnavplay.abiFilter=${abi}")
+          fi
+
           rm -f "${out_dir}"/*.apk
           ./gradlew "${task}" \
             -Pnuvio.android.distribution=full \
             -Pnavplay.universalApk=true \
             -Pnavplay.lite=true \
+            "${abi_args[@]}" \
             -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
             -Dorg.gradle.jvmargs="-Xmx5120M -XX:MaxMetaspaceSize=1024M -Dfile.encoding=UTF-8" \
             -Pkotlin.compiler.execution.strategy=in-process \
@@ -238,13 +267,14 @@ jobs:
             echo "NavPlay + NavTune Lite APK not found in ${out_dir}." >&2
             exit 1
           fi
-          cp "${apk_path}" "release-assets/NavPlay-NavTune-${{ needs.prepare.outputs.tag }}-lite-${btype}.apk"
+          cp "${apk_path}" "release-assets/NavPlay-NavTune-${{ needs.prepare.outputs.tag }}-lite-${abi}-${btype}.apk"
 
       - name: Upload NavPlay + NavTune Lite APK
         uses: actions/upload-artifact@v7
         with:
           name: navplay-navtune-lite-apk
           path: release-assets/*.apk
+          compression-level: 0
           retention-days: 30
           if-no-files-found: error
 

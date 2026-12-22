@@ -10,6 +10,16 @@ class NavPlayApplication : NuvioApplication() {
         super.onCreate()
         BitChordHostBridge.launcher = { ctx -> BitChordNavBridge.launch(ctx) }
         BitChordHostBridge.pauseMusicHandler = { ctx -> BitChordNavBridge.pauseIfPlaying(ctx) }
+        Thread(
+            {
+                runCatching { BitChordNavBridge.prewarm(applicationContext) }
+            },
+            "navtune-prewarm",
+        ).apply {
+            isDaemon = true
+            priority = Thread.NORM_PRIORITY - 1
+            start()
+        }
     }
 
     override fun ComponentRegistry.Builder.registerExtraComponents() {

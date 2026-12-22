@@ -14,9 +14,13 @@ import com.music.bitchord.data.webdav.WebDavCoilAuth
 import com.music.bitchord.playback.PlaybackService
 
 object BitChordNavBridge {
-    fun launch(context: Context): Boolean {
+    fun prewarm(context: Context) {
         BitChordRuntime.ensureInitialized(context)
         NavTuneMigrationBridge.migrateIfNeeded(context)
+    }
+
+    fun launch(context: Context): Boolean {
+        prewarm(context)
         val intent = Intent(context, MainActivity::class.java).apply {
             if (context !is Activity) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
