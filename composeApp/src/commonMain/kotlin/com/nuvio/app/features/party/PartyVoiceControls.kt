@@ -139,14 +139,13 @@ internal fun PartyVoiceBar(
             val camBorder = if (camOn) tokens.colors.accentStrong.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f)
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .alpha(if (videoState.supported) 1f else 0.45f)
                     .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.90f, maxTiltDegrees = 1.5f)
                     .clip(CircleShape)
                     .background(camBg)
                     .border(0.8.dp, camBorder, CircleShape)
-                    .liquidTouch{
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    .liquidTouch(enforceMinTouchTarget = true) {
                         if (videoState.supported) {
                             PartyVideo.toggleCamera()
                         } else {
@@ -168,7 +167,7 @@ internal fun PartyVoiceBar(
             if (voiceState.supported) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(40.dp)
                         .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.90f, maxTiltDegrees = 1.5f)
                         .clip(CircleShape)
                         .background(
@@ -178,8 +177,7 @@ internal fun PartyVoiceBar(
                                 tokens.colors.danger.copy(alpha = 0.18f)
                             },
                         )
-                        .liquidTouch{
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        .liquidTouch(enforceMinTouchTarget = true) {
                             PartyVoice.toggleSpeaker()
                         },
                     contentAlignment = Alignment.Center,
