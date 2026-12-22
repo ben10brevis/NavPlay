@@ -113,6 +113,7 @@ open class MainActivity : AppCompatActivity() {
         AutoSyncPreferencesAndroid.initialize(applicationContext) // AutoSync hook
         AudioSyncFallback.initialize(applicationContext)
         window.setBackgroundDrawableResource(R.color.nuvio_background)
+        applyMaxRefreshRate()
         pipRemoteActionReceiver = PipRemoteActionReceiver.register(this)
         SyncClientIdentityStorage.initialize(applicationContext)
         AddonHttpClientProvider.initialize(applicationContext)
@@ -231,6 +232,33 @@ open class MainActivity : AppCompatActivity() {
             return
         }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    private fun applyMaxRefreshRate() {
+        runCatching {
+            val currentDisplay = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            } ?: return
+
+            val currentMode = currentDisplay.mode
+            val maxRate = currentDisplay.supportedModes
+                .filter { it.physicalWidth == currentMode.physicalWidth && it.physicalHeight == currentMode.physicalHeight }
+                .maxOfOrNull { it.refreshRate }
+                ?: currentMode.refreshRate
+
+            if (maxRate > 0f) {
+                window.attributes = window.attributes.apply {
+                    preferredRefreshRate = maxRate
+                }
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                window.setFrameRatePowerSavingsBalanced(false)
+                window.decorView.requestedFrameRate = maxRate
+            }
+        }
     }
 
     private fun handleIncomingAppIntent(intent: Intent?) {

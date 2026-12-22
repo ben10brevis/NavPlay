@@ -55,6 +55,10 @@ val isLiteBuild = providers.gradleProperty("navplay.lite")
 val isUniversalApkBuild = providers.gradleProperty("navplay.universalApk")
     .map(String::toBooleanStrict)
     .getOrElse(buildsReleaseApks)
+val abiFilter = providers.gradleProperty("navplay.abiFilter")
+    .orNull
+    ?.trim()
+    ?.takeIf { it.isNotEmpty() && !it.equals("universal", ignoreCase = true) }
 
 android {
     namespace = "com.nuvio.android"
@@ -128,7 +132,10 @@ android {
             }
             // Audio Sync uses the JNI API; these unused native APIs duplicate runtime code.
             excludes += listOf("lib/*/libsherpa-onnx-c-api.so", "lib/*/libsherpa-onnx-cxx-api.so")
-            if (isUniversalApkBuild && !isLiteBuild) {
+            if (abiFilter != null) {
+                val allAbis = listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+                excludes += allAbis.filter { it != abiFilter }.map { "lib/$it/*" }
+            } else if (isUniversalApkBuild && !isLiteBuild) {
                 // Universal APKs target real ARM devices; omit emulator-only x86/x86_64 native libs to cut size.
                 excludes += listOf("lib/x86/*", "lib/x86_64/*")
             }
@@ -171,7 +178,7 @@ android {
 
     splits {
         abi {
-            isEnable = !isUniversalApkBuild
+            isEnable = !isUniversalApkBuild && abiFilter == null
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
             isUniversalApk = false
