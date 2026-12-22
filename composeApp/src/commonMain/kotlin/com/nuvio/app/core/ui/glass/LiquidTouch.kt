@@ -82,7 +82,6 @@ fun Modifier.liquidTouch(
     var hasTouchPoint by remember { mutableStateOf(false) }
     var lastNormalizedTouch by remember { mutableStateOf(Offset.Zero) }
 
-    val waveProgress = remember { Animatable(1f) }
     val scaleTarget = if (isPressed && enabled) pressScale else 1f
     val animatedPressScale by animateFloatAsState(
         targetValue = scaleTarget,
@@ -99,16 +98,6 @@ fun Modifier.liquidTouch(
         animationSpec = if (animationsEnabled) LiquidTokens.Motion.touchScaleSpring() else tween(0),
         label = "liquidTouchGlow",
     )
-
-    androidx.compose.runtime.LaunchedEffect(isPressed, enabled, animationsEnabled, showWave) {
-        if (isPressed && enabled && animationsEnabled && showWave) {
-            waveProgress.snapTo(0f)
-            waveProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(LiquidTokens.Motion.TouchWaveDurationMs),
-            )
-        }
-    }
 
     val semanticsModifier = if (contentDescription != null) {
         Modifier.semantics { this.contentDescription = contentDescription }
@@ -207,61 +196,6 @@ fun Modifier.liquidTouch(
                     rotationX = 0f
                     rotationY = 0f
                 }
-            }
-        }
-        .drawWithContent {
-            drawContent()
-            if (!animationsEnabled || !enabled) return@drawWithContent
-            val center = if (hasTouchPoint) touchPoint else Offset(size.width * 0.5f, size.height * 0.5f)
-            val maxDim = hypot(size.width, size.height).coerceAtLeast(1f)
-
-            val drawWaterEffects: DrawScope.() -> Unit = {
-                // Double concentric clear water caustic ripples fading out over 450ms
-                // (No persistent rectangular white sheen on long-press)
-                val wp = waveProgress.value
-                if (wp < 0.995f) {
-                    val r1 = (maxDim * 0.08f + maxDim * 0.78f * wp).coerceAtLeast(1f)
-                    val fade1 = (1f - wp) * (1f - wp)
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.48f * fade1),
-                        radius = r1,
-                        center = center,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = (2.0f - 1.0f * wp).coerceAtLeast(0.8f).dp.toPx()),
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.14f * fade1),
-                                Color.Transparent,
-                            ),
-                            center = center,
-                            radius = r1,
-                        ),
-                        radius = r1,
-                        center = center,
-                    )
-
-                    val wp2 = ((wp - 0.14f) / 0.86f).coerceIn(0f, 1f)
-                    if (wp2 > 0.01f && wp2 < 0.99f) {
-                        val r2 = (maxDim * 0.06f + maxDim * 0.68f * wp2).coerceAtLeast(1f)
-                        val fade2 = (1f - wp2) * (1f - wp2)
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.32f * fade2),
-                            radius = r2,
-                            center = center,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1.dp.toPx()),
-                        )
-                    }
-                }
-            }
-
-            if (clipShape != null) {
-                val path = Path().apply {
-                    addOutline(clipShape.createOutline(size, layoutDirection, this@drawWithContent))
-                }
-                clipPath(path) { drawWaterEffects() }
-            } else {
-                clipRect { drawWaterEffects() }
             }
         }
         .then(clickModifier)
