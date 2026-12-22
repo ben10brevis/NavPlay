@@ -29,7 +29,7 @@ internal data class GitHubAssetDto(
     @SerialName("content_type") val contentType: String? = null,
 )
 
-internal class NoChannelReleaseException : IllegalStateException()
+internal class NoChannelReleaseException : IllegalStateException("No release found for this channel")
 
 internal object AppUpdaterRepository {
     private val json = Json {
@@ -139,13 +139,15 @@ internal object AppUpdaterRepository {
             isLiteAsset == isLiteBuild
         }
         if (variantAssets.isEmpty()) return null
+        val preferredAssets = variantAssets.filter { it.name.contains("navtune", ignoreCase = true) }
+            .ifEmpty { variantAssets }
         for (abi in supportedAbis) {
-            variantAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }?.let { return it }
+            preferredAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }?.let { return it }
         }
-        return variantAssets.firstOrNull { asset ->
+        return preferredAssets.firstOrNull { asset ->
             val name = asset.name.lowercase()
             name.contains("universal") || name.contains("all")
-        } ?: variantAssets.firstOrNull()
+        } ?: preferredAssets.firstOrNull()
     }
 
     private suspend fun fetchFromGitHubWebFallback(

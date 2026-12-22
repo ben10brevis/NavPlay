@@ -211,25 +211,34 @@ private fun AboutApplicationUpdatesSection(
     val receivePreRelease = updateChannel == UpdateChannel.BETA
     val autoUpdateChecks by UpdatePreferences.shared.autoCheckEnabled.collectAsStateWithLifecycle()
     var isChecking by remember { mutableStateOf(false) }
+    var fetchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var latestUpdate by remember { mutableStateOf<AppUpdate?>(null) }
     var isUpdateAvailable by remember { mutableStateOf(false) }
     var checkedLabel by rememberSaveable { mutableStateOf("Fetching latest release...") }
     var showChangelog by rememberSaveable { mutableStateOf(false) }
 
-    fun fetchLatestRelease(triggerBanner: Boolean) {
-        if (isChecking) return
+    fun fetchLatestRelease(triggerBanner: Boolean, cancelInFlight: Boolean = false) {
+        if (isChecking && !cancelInFlight) return
+        fetchJob?.cancel()
         isChecking = true
-        scope.launch {
-            AppUpdaterRepository.getLatestChannelUpdate(updateChannel, AppUpdaterPlatform.isLiteBuild)
-                .onSuccess { update ->
-                    latestUpdate = update
-                    isUpdateAvailable = VersionUtils.isRemoteNewer(update.tag, AppVersionConfig.VERSION_NAME)
-                    checkedLabel = "Checked just now"
-                }
-                .onFailure { err ->
-                    checkedLabel = err.message?.take(60) ?: "Check failed"
-                }
-            isChecking = false
+        checkedLabel = "Fetching latest release..."
+        fetchJob = scope.launch {
+            try {
+                AppUpdaterRepository.getLatestChannelUpdate(updateChannel, AppUpdaterPlatform.isLiteBuild)
+                    .onSuccess { update ->
+                        latestUpdate = update
+                        isUpdateAvailable = VersionUtils.isRemoteNewer(update.tag, AppVersionConfig.VERSION_NAME)
+                        checkedLabel = "Checked just now"
+                    }
+                    .onFailure { err ->
+                        if (err is kotlinx.coroutines.CancellationException) throw err
+                        latestUpdate = null
+                        isUpdateAvailable = false
+                        checkedLabel = err.message?.takeIf { it.isNotBlank() }?.take(60) ?: "Check failed"
+                    }
+            } finally {
+                isChecking = false
+            }
         }
         if (triggerBanner) {
             onCheckForUpdatesClick?.invoke()
@@ -237,7 +246,7 @@ private fun AboutApplicationUpdatesSection(
     }
 
     androidx.compose.runtime.LaunchedEffect(updateChannel) {
-        fetchLatestRelease(triggerBanner = false)
+        fetchLatestRelease(triggerBanner = false, cancelInFlight = true)
     }
 
     fun runUpdateCheck() = fetchLatestRelease(triggerBanner = true)
@@ -286,10 +295,10 @@ private fun AboutApplicationUpdatesSection(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
-                    text = if (isUpdateAvailable && latestUpdate != null) {
-                        "Update available: ${latestUpdate!!.tag}"
-                    } else {
-                        "NavPlay is up to date"
+                    text = when {
+                        isChecking && latestUpdate == null -> "Checking for updates..."
+                        isUpdateAvailable && latestUpdate != null -> "Update available: ${latestUpdate!!.tag}"
+                        else -> "NavPlay is up to date"
                     },
                     color = Color.White,
                     fontSize = 17.sp,
