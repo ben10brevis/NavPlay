@@ -1,0 +1,296 @@
+name: NavPlay + NavTune Android Build
+
+on:
+  push:
+    branches:
+      - feature/navplay-navtune-integration
+  workflow_dispatch:
+    inputs:
+      build_variant:
+        description: Which APK variant(s) to build
+        required: true
+        type: choice
+        options:
+          - full
+          - lite
+          - both
+        default: full
+      build_type:
+        description: Gradle build type
+        required: true
+        type: choice
+        options:
+          - release
+          - debug
+        default: release
+      release_tag:
+        description: Optional release tag / version name (defaults to Version.xcconfig MARKETING_VERSION)
+        required: false
+        type: string
+      publish_release:
+        description: Publish a GitHub Release (workflow_dispatch only)
+        required: false
+        type: boolean
+        default: false
+      prerelease:
+        description: Mark published GitHub Release as pre-release (Beta)
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: navplay-navtune-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: Resolve App Version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      build_full: ${{ steps.meta.outputs.build_full }}
+      build_lite: ${{ steps.meta.outputs.build_lite }}
+      build_type: ${{ steps.meta.outputs.build_type }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Resolve version and build matrix
+        id: meta
+        run: |
+          xcconfig_ver="$(grep -E '^MARKETING_VERSION=' iosApp/Configuration/Version.xcconfig | cut -d= -f2 | tr -d ' \t\r\n')"
+          input_tag="$(printf '%s' "${{ inputs.release_tag }}" | tr -d ' \t\r\n')"
+          if [[ -n "${input_tag}" ]]; then
+            tag="${input_tag}"
+          else
+            tag="v${xcconfig_ver}"
+          fi
+          ver_clean="${tag#v}"
+          if [[ -z "${tag}" || -z "${ver_clean}" ]]; then
+            echo "Could not resolve tag or version." >&2
+            exit 1
+          fi
+
+          variant="${{ inputs.build_variant }}"
+          if [[ -z "${variant}" ]]; then
+            variant="full"
+          fi
+          btype="${{ inputs.build_type }}"
+          if [[ -z "${btype}" ]]; then
+            btype="release"
+          fi
+
+          build_full="false"
+          build_lite="false"
+          if [[ "${variant}" == "full" || "${variant}" == "both" ]]; then
+            build_full="true"
+          fi
+          if [[ "${variant}" == "lite" || "${variant}" == "both" ]]; then
+            build_lite="true"
+          fi
+
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "version=${ver_clean}" >> "${GITHUB_OUTPUT}"
+          echo "build_full=${build_full}" >> "${GITHUB_OUTPUT}"
+          echo "build_lite=${build_lite}" >> "${GITHUB_OUTPUT}"
+          echo "build_type=${btype}" >> "${GITHUB_OUTPUT}"
+
+  build-navplay-navtune-full:
+    name: Build NavPlay + NavTune Full APK
+    needs: prepare
+    if: needs.prepare.outputs.build_full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
+      RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
+      RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Configure signing (release secrets if available, otherwise debug fallback)
+        run: |
+          if [[ -n "${RELEASE_PROPERTIES_BASE64}" && -n "${RELEASE_KEYSTORE_BASE64}" ]]; then
+            keystore_path="${RUNNER_TEMP}/navplay-release.jks"
+            printf '%s' "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${keystore_path}"
+            printf '%s' "${RELEASE_PROPERTIES_BASE64}" | base64 --decode > local.properties
+
+            sed -i '1s/^\xEF\xBB\xBF//; s/\r$//' local.properties
+            sed -i -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
+            printf '\nNUVIO_RELEASE_STORE_FILE=%s\n' "${keystore_path}" >> local.properties
+            echo "Configured release signing from repository secrets."
+          else
+            echo "Release signing secrets not set; Gradle will use debug signing fallback."
+          fi
+
+      - name: Build NavPlay + NavTune Full APK
+        run: |
+          btype="${{ needs.prepare.outputs.build_type }}"
+          if [[ "${btype}" == "debug" ]]; then
+            task=":androidApp:assembleFullDebug"
+            out_dir="androidApp/build/outputs/apk/full/debug"
+          else
+            task=":androidApp:assembleFullRelease"
+            out_dir="androidApp/build/outputs/apk/full/release"
+          fi
+
+          rm -f "${out_dir}"/*.apk
+          ./gradlew "${task}" \
+            -Pnuvio.android.distribution=full \
+            -Pnavplay.universalApk=true \
+            -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
+            -Dorg.gradle.jvmargs="-Xmx5120M -XX:MaxMetaspaceSize=1024M -Dfile.encoding=UTF-8" \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            --max-workers=2 --no-daemon --stacktrace
+
+          mkdir -p release-assets
+          apk_path="$(find "${out_dir}" -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
+          if [[ -z "${apk_path}" ]]; then
+            echo "NavPlay + NavTune Full APK not found in ${out_dir}." >&2
+            exit 1
+          fi
+          cp "${apk_path}" "release-assets/NavPlay-NavTune-${{ needs.prepare.outputs.tag }}-full-${btype}.apk"
+
+      - name: Upload NavPlay + NavTune Full APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: navplay-navtune-full-apk
+          path: release-assets/*.apk
+          retention-days: 30
+          if-no-files-found: error
+
+  build-navplay-navtune-lite:
+    name: Build NavPlay + NavTune Lite APK
+    needs: prepare
+    if: needs.prepare.outputs.build_lite == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GRADLE_OPTS: -Dfile.encoding=UTF-8
+      RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
+      RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Configure signing (release secrets if available, otherwise debug fallback)
+        run: |
+          if [[ -n "${RELEASE_PROPERTIES_BASE64}" && -n "${RELEASE_KEYSTORE_BASE64}" ]]; then
+            keystore_path="${RUNNER_TEMP}/navplay-release.jks"
+            printf '%s' "${RELEASE_KEYSTORE_BASE64}" | base64 --decode > "${keystore_path}"
+            printf '%s' "${RELEASE_PROPERTIES_BASE64}" | base64 --decode > local.properties
+
+            sed -i '1s/^\xEF\xBB\xBF//; s/\r$//' local.properties
+            sed -i -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
+            printf '\nNUVIO_RELEASE_STORE_FILE=%s\n' "${keystore_path}" >> local.properties
+            echo "Configured release signing from repository secrets."
+          else
+            echo "Release signing secrets not set; Gradle will use debug signing fallback."
+          fi
+
+      - name: Build NavPlay + NavTune Lite APK
+        run: |
+          btype="${{ needs.prepare.outputs.build_type }}"
+          if [[ "${btype}" == "debug" ]]; then
+            task=":androidApp:assembleFullDebug"
+            out_dir="androidApp/build/outputs/apk/full/debug"
+          else
+            task=":androidApp:assembleFullRelease"
+            out_dir="androidApp/build/outputs/apk/full/release"
+          fi
+
+          rm -f "${out_dir}"/*.apk
+          ./gradlew "${task}" \
+            -Pnuvio.android.distribution=full \
+            -Pnavplay.universalApk=true \
+            -Pnavplay.lite=true \
+            -Pnuvio.app.versionName="${{ needs.prepare.outputs.version }}" \
+            -Dorg.gradle.jvmargs="-Xmx5120M -XX:MaxMetaspaceSize=1024M -Dfile.encoding=UTF-8" \
+            -Pkotlin.compiler.execution.strategy=in-process \
+            --max-workers=2 --no-daemon --stacktrace
+
+          mkdir -p release-assets
+          apk_path="$(find "${out_dir}" -maxdepth 1 -type f -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)"
+          if [[ -z "${apk_path}" ]]; then
+            echo "NavPlay + NavTune Lite APK not found in ${out_dir}." >&2
+            exit 1
+          fi
+          cp "${apk_path}" "release-assets/NavPlay-NavTune-${{ needs.prepare.outputs.tag }}-lite-${btype}.apk"
+
+      - name: Upload NavPlay + NavTune Lite APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: navplay-navtune-lite-apk
+          path: release-assets/*.apk
+          retention-days: 30
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish NavPlay + NavTune Release
+    needs: [prepare, build-navplay-navtune-full, build-navplay-navtune-lite]
+    if: |
+      always() &&
+      github.event_name == 'workflow_dispatch' &&
+      inputs.publish_release == true &&
+      needs.prepare.result == 'success' &&
+      (needs.build-navplay-navtune-full.result == 'success' || needs.build-navplay-navtune-lite.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      PRERELEASE: ${{ contains(needs.prepare.outputs.tag, 'beta') || inputs.prerelease == true }}
+      RELEASE_BRANCH: ${{ github.ref_name }}
+      RELEASE_SHA: ${{ github.sha }}
+    steps:
+      - name: Download built APKs
+        uses: actions/download-artifact@v8
+        with:
+          path: release-bundle
+          merge-multiple: true
+
+      - name: Create or update GitHub Release
+        run: |
+          shopt -s nullglob
+          assets=(release-bundle/*.apk)
+          if [[ ${#assets[@]} -eq 0 ]]; then
+            echo "No APK assets found to upload." >&2
+            exit 1
+          fi
+
+          if ! gh release view "${TAG}" --repo "${GH_REPO}" >/dev/null 2>&1; then
+            create_flags=(--repo "${GH_REPO}" --title "NavPlay + NavTune ${TAG}" --generate-notes --target "${RELEASE_BRANCH}")
+            if [[ "${PRERELEASE}" == "true" ]]; then
+              create_flags+=(--prerelease)
+            fi
+            gh release create "${TAG}" "${create_flags[@]}"
+          fi
+
+          for asset in "${assets[@]}"; do
+            gh release upload "${TAG}" "${asset}" --repo "${GH_REPO}" --clobber
+          done
