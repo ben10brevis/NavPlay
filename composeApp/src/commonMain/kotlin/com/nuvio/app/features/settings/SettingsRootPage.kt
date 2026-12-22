@@ -570,8 +570,8 @@ private fun MySpaceTopHeaderSection(
                     ) {
                         Text(
                             text = accountTitle,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -579,7 +579,7 @@ private fun MySpaceTopHeaderSection(
                         Text(
                             text = accountSubtitle,
                             fontSize = 12.sp,
-                            color = NavPlayOttColors.TextSecondary,
+                            color = Color.White.copy(alpha = 0.80f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
