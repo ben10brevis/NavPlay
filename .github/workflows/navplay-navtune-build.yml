@@ -170,6 +170,7 @@ jobs:
         with:
           name: navplay-navtune-full-apk
           path: release-assets/*.apk
+          compression-level: 0
           retention-days: 30
           if-no-files-found: error
 
@@ -245,6 +246,7 @@ jobs:
         with:
           name: navplay-navtune-lite-apk
           path: release-assets/*.apk
+          compression-level: 0
           retention-days: 30
           if-no-files-found: error
 
