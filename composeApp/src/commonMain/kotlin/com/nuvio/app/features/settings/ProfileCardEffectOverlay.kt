@@ -48,11 +48,21 @@ internal fun ProfileCardEffectBackdrop(
 ) {
     if (effect == NavPlayProfileCardEffect.NONE) return
 
-    if (effect == NavPlayProfileCardEffect.THOR) {
+    if (effect == NavPlayProfileCardEffect.THOR || effect == NavPlayProfileCardEffect.SPIDERMAN) {
+        val resourcePath = if (effect == NavPlayProfileCardEffect.THOR) {
+            "files/thor_thunder_fx.webp"
+        } else {
+            "files/spiderman_fx.webp"
+        }
+        val borderColor = if (effect == NavPlayProfileCardEffect.THOR) {
+            Color(0xFF60A5FA).copy(alpha = 0.65f)
+        } else {
+            Color(0xFFEF4444).copy(alpha = 0.72f)
+        }
         Box(modifier = modifier) {
             if (animationsEnabled) {
                 AsyncImage(
-                    model = Res.getUri("files/thor_thunder_fx.webp"),
+                    model = Res.getUri(resourcePath),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -74,7 +84,7 @@ internal fun ProfileCardEffectBackdrop(
             )
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawRoundRect(
-                    color = Color(0xFF60A5FA).copy(alpha = 0.65f),
+                    color = borderColor,
                     cornerRadius = CornerRadius(24f, 24f),
                     style = Stroke(width = 2.4f),
                 )
