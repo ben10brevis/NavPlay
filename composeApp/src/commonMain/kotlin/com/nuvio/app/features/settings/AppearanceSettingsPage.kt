@@ -1,11 +1,17 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.rounded.Apps
@@ -55,6 +61,7 @@ import nuvio.composeapp.generated.resources.settings_appearance_section_theme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun LazyListScope.appearanceSettingsContent(
     isTablet: Boolean,
     selectedTheme: AppTheme,
@@ -165,45 +172,250 @@ internal fun LazyListScope.appearanceSettingsContent(
         }
     }
 
-    item(key = "appearance_liquid_glass_section") {
-        val lg = LocalAppearanceSettings.current.liquidGlass
-        SettingsSection(
-            title = "Liquid Glass",
-            isTablet = isTablet,
-        ) {
-            SettingsGroup(isTablet = isTablet) {
-                SettingsSwitchRow(
-                    title = "Enable Liquid Glass",
-                    description = "Clear optical glass surfaces, refraction, edge glow, and animated navbar lens.",
-                    checked = lg.enabled,
-                    isTablet = isTablet,
-                    onCheckedChange = { enabled ->
-                        AppearanceSettingsRepository.updateLiquidGlass { it.copy(enabled = enabled) }
-                    },
+    item(key = "appearance_theme_and_fx") {
+        val appearance = LocalAppearanceSettings.current
+        var showFontSheet by remember { mutableStateOf(false) }
+
+        SettingsGroup(isTablet = isTablet) {
+            // Segmented Theme selector matching Apple / Euthopiar reference
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Theme",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
                 )
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsNavigationRow(
-                    title = "Liquid Glass Customization",
-                    description = if (lg.enabled) {
-                        "Opacity, 0% blur, reflection, highlight & navbar lens"
-                    } else {
-                        "Disabled — tap to preview and configure"
-                    },
-                    value = if (lg.enabled) "${(lg.transparency * 100).roundToInt()}% · ${(lg.backgroundBlur * 100).roundToInt()}%" else "Off",
-                    icon = Icons.Rounded.AutoAwesome,
-                    iconColor = Color(0xFF38BDF8),
-                    isTablet = isTablet,
-                    onClick = onLiquidGlassClick,
-                )
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val options = listOf(
+                        "System" to com.nuvio.app.core.ui.appearance.NavPlayThemeMode.SYSTEM,
+                        "Light" to com.nuvio.app.core.ui.appearance.NavPlayThemeMode.LIGHT,
+                        "Dark" to com.nuvio.app.core.ui.appearance.NavPlayThemeMode.DARK,
+                        "AMOLED" to com.nuvio.app.core.ui.appearance.NavPlayThemeMode.AMOLED_BLACK,
+                    )
+                    options.forEach { (label, targetMode) ->
+                        val isSelected = appearance.themeMode == targetMode
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(if (isSelected) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                                .clickable {
+                                    onAmoledToggle(targetMode == com.nuvio.app.core.ui.appearance.NavPlayThemeMode.AMOLED_BLACK)
+                                    AppearanceSettingsRepository.update {
+                                        it.copy(themeMode = targetMode)
+                                    }
+                                }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = androidx.compose.ui.Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            SettingsGroupDivider(isTablet = isTablet)
+
+            SettingsNavigationRow(
+                title = "Font",
+                description = "Typography family used across NavPlay",
+                value = when (appearance.fontChoice) {
+                    com.nuvio.app.core.ui.appearance.NavPlayFontChoice.JETBRAINS_SANS -> "Default"
+                    com.nuvio.app.core.ui.appearance.NavPlayFontChoice.SYSTEM_SANS -> "System Sans"
+                    com.nuvio.app.core.ui.appearance.NavPlayFontChoice.SYSTEM_SERIF -> "Serif"
+                    com.nuvio.app.core.ui.appearance.NavPlayFontChoice.MONOSPACE -> "Monospace"
+                },
+                icon = Icons.Rounded.Palette,
+                iconColor = Color(0xFF8B5CF6),
+                isTablet = isTablet,
+                onClick = { showFontSheet = true },
+            )
+
+            SettingsGroupDivider(isTablet = isTablet)
+
+            SettingsSwitchRow(
+                title = "Reduce animation",
+                description = "Freezes animated backdrops and simplifies transitions",
+                checked = !appearance.animationsEnabled,
+                isTablet = isTablet,
+                onCheckedChange = { reduced ->
+                    AppearanceSettingsRepository.update { it.copy(animationsEnabled = !reduced) }
+                },
+            )
+
+            SettingsGroupDivider(isTablet = isTablet)
+
+            SettingsSwitchRow(
+                title = "Reduce dynamic blur",
+                description = "Swaps frosted glass for solid fills across the app",
+                checked = appearance.reduceTransparency,
+                isTablet = isTablet,
+                onCheckedChange = { reduced ->
+                    AppearanceSettingsRepository.update {
+                        it.copy(
+                            reduceTransparency = reduced,
+                            liveBlurEverywhereEnabled = !reduced,
+                        )
+                    }
+                },
+            )
+
+            SettingsGroupDivider(isTablet = isTablet)
+
+            SettingsSwitchRow(
+                title = "Liquid Glass",
+                description = "Clear optical glass surfaces, refraction & navbar lens",
+                checked = appearance.liquidGlass.enabled,
+                isTablet = isTablet,
+                onCheckedChange = { enabled ->
+                    AppearanceSettingsRepository.updateLiquidGlass { it.copy(enabled = enabled) }
+                },
+            )
+
+            SettingsGroupDivider(isTablet = isTablet)
+
+            SettingsNavigationRow(
+                title = "Liquid Glass Customization",
+                description = if (appearance.liquidGlass.enabled) {
+                    "Opacity, blur, reflection & navbar lens"
+                } else {
+                    "Disabled — tap to preview and configure"
+                },
+                value = if (appearance.liquidGlass.enabled) "${(appearance.liquidGlass.transparency * 100).roundToInt()}%" else "Off",
+                icon = Icons.Rounded.AutoAwesome,
+                iconColor = Color(0xFF38BDF8),
+                isTablet = isTablet,
+                onClick = onLiquidGlassClick,
+            )
+        }
+
+        if (showFontSheet) {
+            val fontSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            NuvioModalBottomSheet(
+                onDismissRequest = { showFontSheet = false },
+                sheetState = fontSheetState,
+            ) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                ) {
+                    Text(
+                        text = "Font",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    )
+                    val fontChoices = listOf(
+                        com.nuvio.app.core.ui.appearance.NavPlayFontChoice.JETBRAINS_SANS to "Default (JetBrains Sans)",
+                        com.nuvio.app.core.ui.appearance.NavPlayFontChoice.SYSTEM_SANS to "System Sans",
+                        com.nuvio.app.core.ui.appearance.NavPlayFontChoice.SYSTEM_SERIF to "System Serif",
+                        com.nuvio.app.core.ui.appearance.NavPlayFontChoice.MONOSPACE to "Monospace",
+                    )
+                    fontChoices.forEach { (choice, label) ->
+                        NuvioBottomSheetActionRow(
+                            title = label,
+                            selected = appearance.fontChoice == choice,
+                            onClick = {
+                                AppearanceSettingsRepository.update { it.copy(fontChoice = choice) }
+                                showFontSheet = false
+                            },
+                            trailingContent = {
+                                if (appearance.fontChoice == choice) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
     }
 
-    navPlayAppearanceStudioSections(
-        isTablet = isTablet,
-        onAmoledToggle = onAmoledToggle,
-        onOpenLiquidGlassClick = onLiquidGlassClick,
-    )
+    item(key = "appearance_profile_card_fx") {
+        val appearance = LocalAppearanceSettings.current
+        SettingsSection(
+            title = "Profile Card Animation Effects",
+            isTablet = isTablet,
+            footer = "Animated effect displayed behind your profile name & mail card in Settings.",
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // Live mini preview of the profile card effect
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.14f), androidx.compose.foundation.shape.RoundedCornerShape(18.dp)),
+                    ) {
+                        ProfileCardEffectBackdrop(
+                            effect = appearance.profileCardEffect,
+                            animationsEnabled = appearance.animationsEnabled,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                        androidx.compose.foundation.layout.Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = appearance.profileCardEffect.displayName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            )
+                            Text(
+                                text = appearance.profileCardEffect.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.72f),
+                            )
+                        }
+                    }
+
+                    androidx.compose.foundation.lazy.LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(com.nuvio.app.core.ui.appearance.NavPlayProfileCardEffect.entries) { fx ->
+                            val selected = appearance.profileCardEffect == fx
+                            com.nuvio.app.core.ui.glass.GlassChip(
+                                label = fx.displayName,
+                                selected = selected,
+                                onClick = {
+                                    AppearanceSettingsRepository.update { it.copy(profileCardEffect = fx) }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 private data class AppLanguageSheetOption(

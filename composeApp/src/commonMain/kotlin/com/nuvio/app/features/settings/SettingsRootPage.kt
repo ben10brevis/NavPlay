@@ -149,42 +149,27 @@ internal fun LazyListScope.settingsRootContent(
         }
     }
 
-    // Group 1: Look & Glass
-    if (category == null || category == SettingsCategory.Look) {
-        item(key = "ott_settings_group_appearance") {
-            OttSettingsGroupBlock(title = if (category != null) "Appearance & Layout" else null) {
+    // Clean, non-duplicated Apple/Euthopiar-style grouped settings list
+    if (category == null) {
+        item(key = "ott_settings_group_unified") {
+            OttSettingsGroupBlock {
                 OttSettingsRow(
-                    title = "Appearance",
-                    subtitle = "Theme, accents, typography & icons",
-                    icon = Icons.Outlined.Palette,
-                    onClick = { onPageClick(SettingsPage.Appearance) },
+                    title = "Downloads",
+                    subtitle = "Quality, speed, save folder & offline queue",
+                    icon = Icons.Outlined.Download,
+                    onClick = { onPageClick(SettingsPage.DownloadsSettings) },
                 )
-                OttSettingsRow(
-                    title = "Liquid Glass",
-                    subtitle = "Transparency, blur, reflections & lens",
-                    icon = Icons.Outlined.AutoAwesome,
-                    badgeText = "New",
-                    onClick = { onPageClick(SettingsPage.LiquidGlass) },
-                )
-                OttSettingsRow(
-                    title = "Layout & Home",
-                    subtitle = stringResource(Res.string.compose_settings_root_layout_description),
-                    icon = Icons.Outlined.GridView,
-                    onClick = { onPageClick(SettingsPage.Layout) },
-                )
-            }
-        }
-    }
-
-    // Group 2: Playback & Media
-    if (category == null || category == SettingsCategory.Watch) {
-        item(key = "ott_settings_group_media") {
-            OttSettingsGroupBlock(title = if (category != null) "Playback & Media" else null) {
                 OttSettingsRow(
                     title = "Playback",
                     subtitle = stringResource(Res.string.settings_playback_subtitle),
                     icon = Icons.Outlined.PlayArrow,
                     onClick = { onPageClick(SettingsPage.Playback) },
+                )
+                OttSettingsRow(
+                    title = "Audio & Subtitles",
+                    subtitle = "Preferred languages, tracks & styling",
+                    icon = Icons.Outlined.Subtitles,
+                    onClick = { onPageClick(SettingsPage.AudioSubtitles) },
                 )
                 OttSettingsRow(
                     title = "NavTune Music",
@@ -194,36 +179,22 @@ internal fun LazyListScope.settingsRootContent(
                     onClick = { onPageClick(SettingsPage.NavTune) },
                 )
                 OttSettingsRow(
-                    title = "Audio & Subtitles",
-                    subtitle = "Preferred languages, tracks & styling",
-                    icon = Icons.Outlined.Subtitles,
-                    onClick = { onPageClick(SettingsPage.AudioSubtitles) },
+                    title = "Appearance",
+                    subtitle = "Theme, Profile Card FX, font, Liquid Glass & icon",
+                    icon = Icons.Outlined.Palette,
+                    onClick = { onPageClick(SettingsPage.Appearance) },
                 )
                 OttSettingsRow(
-                    title = "Streaming",
-                    subtitle = "Sources, badges, debrid & servers",
+                    title = "Layout & Home",
+                    subtitle = stringResource(Res.string.compose_settings_root_layout_description),
+                    icon = Icons.Outlined.GridView,
+                    onClick = { onPageClick(SettingsPage.Layout) },
+                )
+                OttSettingsRow(
+                    title = "Streaming & Sources",
+                    subtitle = "Sources, badges, debrid & media servers",
                     icon = Icons.Outlined.Dns,
                     onClick = { onPageClick(SettingsPage.Streams) },
-                )
-                OttSettingsRow(
-                    title = "Downloads",
-                    subtitle = "Download quality, speed, storage & queue",
-                    icon = Icons.Outlined.Download,
-                    onClick = { onPageClick(SettingsPage.DownloadsSettings) },
-                )
-            }
-        }
-    }
-
-    // Group 3: Social, Extensions & Account
-    if (category == null || category == SettingsCategory.You || category == SettingsCategory.Services) {
-        item(key = "ott_settings_group_social_services") {
-            OttSettingsGroupBlock(title = if (category != null) "Account & Extensions" else null) {
-                OttSettingsRow(
-                    title = "Watch Party",
-                    subtitle = stringResource(Res.string.party_settings_description),
-                    icon = Icons.Outlined.Groups,
-                    onClick = { onPageClick(SettingsPage.WatchPartySettings) },
                 )
                 OttSettingsRow(
                     title = "Plugins & Addons",
@@ -232,7 +203,7 @@ internal fun LazyListScope.settingsRootContent(
                     onClick = { onPageClick(SettingsPage.ContentDiscovery) },
                 )
                 OttSettingsRow(
-                    title = "Account Settings",
+                    title = "Account & Profiles",
                     subtitle = stringResource(Res.string.compose_settings_root_account_description),
                     icon = Icons.Outlined.Person,
                     onClick = { onPageClick(SettingsPage.Account) },
@@ -257,19 +228,23 @@ internal fun LazyListScope.settingsRootContent(
                     icon = Icons.Outlined.Sync,
                     onClick = { onPageClick(SettingsPage.TraktAuthentication) },
                 )
-            }
-        }
-    }
-
-    // Group 4: System & Info
-    if (category == null || category == SettingsCategory.System) {
-        item(key = "ott_settings_group_system") {
-            OttSettingsGroupBlock(title = if (category != null) "System & Support" else null) {
+                OttSettingsRow(
+                    title = "Watch Party",
+                    subtitle = stringResource(Res.string.party_settings_description),
+                    icon = Icons.Outlined.Groups,
+                    onClick = { onPageClick(SettingsPage.WatchPartySettings) },
+                )
                 OttSettingsRow(
                     title = "Notifications",
                     subtitle = stringResource(Res.string.compose_settings_root_notifications_description),
                     icon = Icons.Outlined.Notifications,
                     onClick = { onPageClick(SettingsPage.Notifications) },
+                )
+                OttSettingsRow(
+                    title = "Storage",
+                    subtitle = "Offline media, cache cleanup & save folder",
+                    icon = Icons.Outlined.Storage,
+                    onClick = { onPageClick(SettingsPage.Storage) },
                 )
                 OttSettingsRow(
                     title = "Privacy",
@@ -278,33 +253,151 @@ internal fun LazyListScope.settingsRootContent(
                     onClick = { onPageClick(SettingsPage.Privacy) },
                 )
                 OttSettingsRow(
-                    title = "Storage",
-                    subtitle = "Offline media, save folder & cleanup",
-                    icon = Icons.Outlined.Storage,
-                    onClick = { onPageClick(SettingsPage.Storage) },
-                )
-                OttSettingsRow(
                     title = "Advanced",
                     subtitle = stringResource(Res.string.compose_settings_root_advanced_description),
                     icon = Icons.Outlined.Build,
                     onClick = { onPageClick(SettingsPage.Advanced) },
                 )
-                if (!isDesktopPlatform) {
-                    OttSettingsRow(
-                        title = "Customization (Developer)",
-                        subtitle = "Wallpaper, navbar layout, density & motion",
-                        icon = Icons.Outlined.AutoAwesome,
-                        badgeText = "DEV",
-                        onClick = { onPageClick(SettingsPage.CustomizationDeveloper) },
-                    )
-                }
                 OttSettingsRow(
-                    title = "About NavPlay",
+                    title = "About",
                     subtitle = stringResource(Res.string.compose_settings_root_about_description),
                     icon = Icons.Outlined.Info,
                     showDivider = false,
                     onClick = { onPageClick(SettingsPage.About) },
                 )
+            }
+        }
+    } else {
+        // Category-filtered view (if navigated with a specific category)
+        if (category == SettingsCategory.Look) {
+            item(key = "ott_settings_group_appearance") {
+                OttSettingsGroupBlock(title = "Appearance & Layout") {
+                    OttSettingsRow(
+                        title = "Appearance",
+                        subtitle = "Theme, Profile Card FX, font, Liquid Glass & icon",
+                        icon = Icons.Outlined.Palette,
+                        onClick = { onPageClick(SettingsPage.Appearance) },
+                    )
+                    OttSettingsRow(
+                        title = "Layout & Home",
+                        subtitle = stringResource(Res.string.compose_settings_root_layout_description),
+                        icon = Icons.Outlined.GridView,
+                        showDivider = false,
+                        onClick = { onPageClick(SettingsPage.Layout) },
+                    )
+                }
+            }
+        }
+        if (category == SettingsCategory.Watch) {
+            item(key = "ott_settings_group_media") {
+                OttSettingsGroupBlock(title = "Playback & Media") {
+                    OttSettingsRow(
+                        title = "Playback",
+                        subtitle = stringResource(Res.string.settings_playback_subtitle),
+                        icon = Icons.Outlined.PlayArrow,
+                        onClick = { onPageClick(SettingsPage.Playback) },
+                    )
+                    OttSettingsRow(
+                        title = "NavTune Music",
+                        subtitle = "Audio quality, equalizer, crossfade & lyrics",
+                        icon = Icons.Outlined.MusicNote,
+                        badgeText = "Music",
+                        onClick = { onPageClick(SettingsPage.NavTune) },
+                    )
+                    OttSettingsRow(
+                        title = "Audio & Subtitles",
+                        subtitle = "Preferred languages, tracks & styling",
+                        icon = Icons.Outlined.Subtitles,
+                        onClick = { onPageClick(SettingsPage.AudioSubtitles) },
+                    )
+                    OttSettingsRow(
+                        title = "Streaming",
+                        subtitle = "Sources, badges, debrid & servers",
+                        icon = Icons.Outlined.Dns,
+                        onClick = { onPageClick(SettingsPage.Streams) },
+                    )
+                    OttSettingsRow(
+                        title = "Downloads",
+                        subtitle = "Download quality, speed, storage & queue",
+                        icon = Icons.Outlined.Download,
+                        showDivider = false,
+                        onClick = { onPageClick(SettingsPage.DownloadsSettings) },
+                    )
+                }
+            }
+        }
+        if (category == SettingsCategory.You || category == SettingsCategory.Services) {
+            item(key = "ott_settings_group_social_services") {
+                OttSettingsGroupBlock(title = "Account & Extensions") {
+                    OttSettingsRow(
+                        title = "Watch Party",
+                        subtitle = stringResource(Res.string.party_settings_description),
+                        icon = Icons.Outlined.Groups,
+                        onClick = { onPageClick(SettingsPage.WatchPartySettings) },
+                    )
+                    OttSettingsRow(
+                        title = "Plugins & Addons",
+                        subtitle = stringResource(Res.string.compose_settings_root_content_discovery_description),
+                        icon = Icons.Outlined.Extension,
+                        onClick = { onPageClick(SettingsPage.ContentDiscovery) },
+                    )
+                    OttSettingsRow(
+                        title = "Account Settings",
+                        subtitle = stringResource(Res.string.compose_settings_root_account_description),
+                        icon = Icons.Outlined.Person,
+                        onClick = { onPageClick(SettingsPage.Account) },
+                    )
+                    OttSettingsRow(
+                        title = stringResource(Res.string.compose_settings_page_integrations),
+                        subtitle = stringResource(Res.string.compose_settings_root_integrations_description),
+                        icon = Icons.Outlined.Link,
+                        onClick = { onPageClick(SettingsPage.Integrations) },
+                    )
+                    OttSettingsRow(
+                        title = stringResource(Res.string.compose_settings_page_tracking),
+                        subtitle = stringResource(Res.string.compose_settings_root_tracking_description),
+                        icon = Icons.Outlined.Sync,
+                        showDivider = false,
+                        onClick = { onPageClick(SettingsPage.TraktAuthentication) },
+                    )
+                }
+            }
+        }
+        if (category == SettingsCategory.System) {
+            item(key = "ott_settings_group_system") {
+                OttSettingsGroupBlock(title = "System & Support") {
+                    OttSettingsRow(
+                        title = "Notifications",
+                        subtitle = stringResource(Res.string.compose_settings_root_notifications_description),
+                        icon = Icons.Outlined.Notifications,
+                        onClick = { onPageClick(SettingsPage.Notifications) },
+                    )
+                    OttSettingsRow(
+                        title = "Privacy",
+                        subtitle = "Diagnostics, search history & security",
+                        icon = Icons.Outlined.Lock,
+                        onClick = { onPageClick(SettingsPage.Privacy) },
+                    )
+                    OttSettingsRow(
+                        title = "Storage",
+                        subtitle = "Offline media, save folder & cleanup",
+                        icon = Icons.Outlined.Storage,
+                        onClick = { onPageClick(SettingsPage.Storage) },
+                    )
+                    OttSettingsRow(
+                        title = "Advanced",
+                        subtitle = stringResource(Res.string.compose_settings_root_advanced_description),
+                        icon = Icons.Outlined.Build,
+                        onClick = { onPageClick(SettingsPage.Advanced) },
+                    )
+                    OttSettingsRow(
+                        title = "About",
+                        subtitle = stringResource(Res.string.compose_settings_root_about_description),
+                        icon = Icons.Outlined.Info,
+                        showDivider = false,
+                        onClick = { onPageClick(SettingsPage.About) },
+                    )
+                }
             }
         }
     }
@@ -325,7 +418,7 @@ private fun OttSettingsGroupBlock(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(NavPlayOttColors.Background),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
         if (!title.isNullOrBlank()) {
             Text(
@@ -333,10 +426,18 @@ private fun OttSettingsGroupBlock(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = NavPlayOttColors.TextSecondary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
             )
         }
-        content()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0xFF141417))
+                .border(0.75.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(22.dp)),
+        ) {
+            content()
+        }
     }
 }
 
@@ -449,53 +550,64 @@ private fun MySpaceTopHeaderSection(
                 is AuthState.Authenticated -> if (s.isAnonymous) "Local profile • Sign in to sync across devices" else (s.email ?: "Account connected")
                 else -> "${profileState.profiles.size.coerceAtLeast(1)} profile(s) • Local mode"
             }
-            Row(
+            val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
                     .background(Color.White.copy(alpha = 0.06f))
                     .border(BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)), RoundedCornerShape(24.dp))
-                    .liquidTouch(onClick = onAccountClick)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .liquidTouch(onClick = onAccountClick),
             ) {
-                Column(
-                    modifier = Modifier.weight(1f).padding(end = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Text(
-                        text = accountTitle,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = accountSubtitle,
-                        fontSize = 12.sp,
-                        color = NavPlayOttColors.TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Box(
+                ProfileCardEffectBackdrop(
+                    effect = appearance.profileCardEffect,
+                    animationsEnabled = appearance.animationsEnabled,
+                    modifier = Modifier.matchParentSize(),
+                )
+                Row(
                     modifier = Modifier
-                        .height(36.dp)
-                        .clip(CircleShape)
-                        .background(com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue.copy(alpha = 0.24f))
-                        .border(0.85.dp, com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue.copy(alpha = 0.65f), CircleShape)
-                        .liquidTouch(onClick = onAccountClick)
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        text = if (authState is AuthState.Authenticated && !(authState as AuthState.Authenticated).isAnonymous) "Manage" else "Sign In",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(
+                            text = accountTitle,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = accountSubtitle,
+                            fontSize = 12.sp,
+                            color = NavPlayOttColors.TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .height(36.dp)
+                            .clip(CircleShape)
+                            .background(com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue.copy(alpha = 0.24f))
+                            .border(0.85.dp, com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue.copy(alpha = 0.65f), CircleShape)
+                            .liquidTouch(onClick = onAccountClick)
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (authState is AuthState.Authenticated && !(authState as AuthState.Authenticated).isAnonymous) "Manage" else "Sign In",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                        )
+                    }
                 }
             }
 
