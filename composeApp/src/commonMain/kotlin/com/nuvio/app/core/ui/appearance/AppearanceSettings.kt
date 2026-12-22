@@ -197,12 +197,9 @@ enum class NavPlayProfileCardEffect(
     val subtitle: String,
 ) {
     NONE("None", "Clean glass card"),
-    VENOM("Venom", "Dark symbiote tendrils & bio-aura"),
-    SPIDERMAN("Spider-Man", "Web shimmer & crimson-blue pulse"),
-    IRONMAN("Iron Man", "Arc reactor sweep & gold HUD"),
-    THOR("Thor Thunder", "Crackling electric lightning arcs"),
-    DOCTOR_STRANGE("Doctor Strange", "Mystic golden portal rings"),
-    HULK("Hulk Gamma", "Emerald gamma energy surge"),
+    THOR("Thor Thunder", "Lightning storm backdrop"),
+    SPIDERMAN("Spider-Man", "Animated lens & web backdrop"),
+    CUSTOM("Custom", "Custom accent glow & gradient"),
 }
 
 @Serializable
