@@ -101,7 +101,7 @@ private fun SettingsCard(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val shape = RoundedCornerShape(14.dp)
-    val fill = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.BackgroundSecondary else Color.White
+    val fill = if (isDark) MaterialTheme.colorScheme.surface else Color.White
     val border = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.BorderSubtle else Color(0xFF0F172A).copy(alpha = 0.08f)
     Column(
         modifier = modifier

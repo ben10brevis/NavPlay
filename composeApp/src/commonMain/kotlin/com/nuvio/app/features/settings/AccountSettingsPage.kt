@@ -364,92 +364,9 @@ private fun AccountGoogleSignInCard(
             ) {
                 Text(
                     text = if (isSubmitting) "Opening Google..." else "Continue with Google",
+                    color = Color.White,
                     fontWeight = FontWeight.SemiBold,
                 )
-            }
-
-            val allowServerSetup = AppFeaturePolicy.customServerConnectionsEnabled || !cloudConfigured
-            if (allowServerSetup) {
-                GlassChip(
-                    label = if (showServerSetup) "Hide Supabase Server Setup" else "Supabase Server Credentials",
-                    selected = showServerSetup,
-                    onClick = { showServerSetup = !showServerSetup },
-                )
-            }
-
-            if (allowServerSetup && showServerSetup) {
-                Text(
-                    text = if (cloudConfigured) {
-                        "Connected Supabase: ${activeServer.backendUrl}"
-                    } else {
-                        "Supabase URL & Anon Key are required for Google Sign-In."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                IosSettingsTextField(
-                    value = supabaseUrl,
-                    onValueChange = {
-                        supabaseUrl = it
-                        serverMessage = null
-                    },
-                    label = "Supabase URL (https://xxx.supabase.co)",
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                IosSettingsTextField(
-                    value = supabaseAnonKey,
-                    onValueChange = {
-                        supabaseAnonKey = it
-                        serverMessage = null
-                    },
-                    label = "Supabase Anon / Publishable Key",
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                serverMessage?.let { msg ->
-                    Text(
-                        text = msg,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                GlassButton(
-                    onClick = {
-                        val url = supabaseUrl.trim().trimEnd('/')
-                        val key = supabaseAnonKey.trim()
-                        if (!url.startsWith("https://") || key.isBlank()) {
-                            localError = "Enter a valid https:// Supabase URL and Anon Key."
-                            return@GlassButton
-                        }
-                        val saved = com.nuvio.app.core.network.ServerConfigurationRepository.saveCustom(
-                            com.nuvio.app.core.network.ServerConfiguration(
-                                backendUrl = url,
-                                publishableKey = key,
-                                capabilities = com.nuvio.app.core.network.ServerCapabilities(
-                                    emailPasswordAuth = false,
-                                    tvLogin = true,
-                                    watchParty = true,
-                                ),
-                                isCustom = true,
-                            ),
-                        )
-                        if (saved) {
-                            scope.launch {
-                                AuthRepository.prepareForServerSwitch()
-                                AuthRepository.reinitialize()
-                            }
-                            localError = null
-                            serverMessage = "Supabase server saved! You can now sign in with Google."
-                            com.nuvio.app.core.ui.NuvioToastController.show("Supabase server connected")
-                        } else {
-                            localError = "Could not save server configuration."
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Save & Connect Supabase", fontWeight = FontWeight.SemiBold)
-                }
             }
         }
     }
@@ -567,21 +484,17 @@ private fun AccountGoogleLinkageCard(
         ?: "NavPlay Account"
 
     var expanded by rememberSaveable { mutableStateOf(true) }
-    var isSyncing by remember { mutableStateOf(false) }
-    var syncStatusText by rememberSaveable { mutableStateOf("Synced just now") }
-
-    var syncPlaybackProgress by rememberSaveable { mutableStateOf(true) }
-    var syncWatchlist by rememberSaveable { mutableStateOf(true) }
-    var syncCollections by rememberSaveable { mutableStateOf(true) }
-    var syncSettings by rememberSaveable { mutableStateOf(true) }
-    var syncPlugins by rememberSaveable { mutableStateOf(true) }
+    val syncPrefs by com.nuvio.app.core.sync.AccountSyncStore.preferences.collectAsStateWithLifecycle()
+    val syncUiState by com.nuvio.app.core.sync.AccountSyncStore.uiState.collectAsStateWithLifecycle()
+    val isSyncing = syncUiState.isSyncing
+    val syncStatusText = syncUiState.statusText
 
     val cardShape = RoundedCornerShape(18.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(NavPlayOttColors.BackgroundSecondary)
+            .background(MaterialTheme.colorScheme.surface)
             .border(0.75.dp, Color.White.copy(alpha = 0.08f), cardShape)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -595,7 +508,7 @@ private fun AccountGoogleLinkageCard(
                 modifier = Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(NavPlayOttColors.Elevated)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
                     .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -670,11 +583,8 @@ private fun AccountGoogleLinkageCard(
             Surface(
                 onClick = {
                     val profileId = activeProfile?.profileIndex ?: 1
-                    isSyncing = true
-                    SyncManager.pullAllForProfile(profileId)
-                    syncStatusText = "Synced just now"
-                    isSyncing = false
-                    com.nuvio.app.core.ui.NuvioToastController.show("Cloud sync triggered")
+                    com.nuvio.app.core.sync.AccountSyncStore.syncNow(profileId)
+                    com.nuvio.app.core.ui.NuvioToastController.show("Syncing with Google Account...")
                 },
                 shape = CircleShape,
                 color = Color.White.copy(alpha = 0.06f),
@@ -731,36 +641,46 @@ private fun AccountGoogleLinkageCard(
                 GoogleSyncCategoryRow(
                     title = "Playback & Progress",
                     subtitle = "Sync continue watching position and watch history",
-                    checked = syncPlaybackProgress,
-                    onCheckedChange = { syncPlaybackProgress = it },
+                    checked = syncPrefs.playbackProgress,
+                    onCheckedChange = { enabled ->
+                        com.nuvio.app.core.sync.AccountSyncStore.updatePreferences { it.copy(playbackProgress = enabled) }
+                    },
                 )
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
                 GoogleSyncCategoryRow(
                     title = "Watchlist & Bookmarks",
                     subtitle = "Sync saved titles and custom status across devices",
-                    checked = syncWatchlist,
-                    onCheckedChange = { syncWatchlist = it },
+                    checked = syncPrefs.watchlist,
+                    onCheckedChange = { enabled ->
+                        com.nuvio.app.core.sync.AccountSyncStore.updatePreferences { it.copy(watchlist = enabled) }
+                    },
                 )
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
                 GoogleSyncCategoryRow(
                     title = "Playlists & Collections",
                     subtitle = "Sync user-created custom playlists and collections",
-                    checked = syncCollections,
-                    onCheckedChange = { syncCollections = it },
+                    checked = syncPrefs.collections,
+                    onCheckedChange = { enabled ->
+                        com.nuvio.app.core.sync.AccountSyncStore.updatePreferences { it.copy(collections = enabled) }
+                    },
                 )
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
                 GoogleSyncCategoryRow(
                     title = "Settings & Preferences",
                     subtitle = "Sync subtitle styling, player gestures & theme settings",
-                    checked = syncSettings,
-                    onCheckedChange = { syncSettings = it },
+                    checked = syncPrefs.settings,
+                    onCheckedChange = { enabled ->
+                        com.nuvio.app.core.sync.AccountSyncStore.updatePreferences { it.copy(settings = enabled) }
+                    },
                 )
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
                 GoogleSyncCategoryRow(
                     title = "Plugins & Add-ons",
                     subtitle = "Sync installed provider scrapers, repos & Stremio add-ons",
-                    checked = syncPlugins,
-                    onCheckedChange = { syncPlugins = it },
+                    checked = syncPrefs.plugins,
+                    onCheckedChange = { enabled ->
+                        com.nuvio.app.core.sync.AccountSyncStore.updatePreferences { it.copy(plugins = enabled) }
+                    },
                 )
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
 

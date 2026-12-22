@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
@@ -105,6 +106,7 @@ internal fun LazyListScope.settingsRootContent(
     onSwitchProfileClick: (() -> Unit)? = null,
     onWatchPartyClick: (() -> Unit)? = null,
     onOpenDownloadsClick: (() -> Unit)? = null,
+    onOpenLibraryClick: (() -> Unit)? = null,
     onToggleSearchClick: (() -> Unit)? = null,
     category: SettingsCategory? = null,
 ) {
@@ -116,7 +118,7 @@ internal fun LazyListScope.settingsRootContent(
                 onOpenDownloadsClick = onOpenDownloadsClick ?: { onPageClick(SettingsPage.DownloadsSettings) },
                 onOpenWatchPartyClick = onWatchPartyClick ?: { onPageClick(SettingsPage.WatchPartySettings) },
                 onOpenAddonsClick = { onPageClick(SettingsPage.ContentDiscovery) },
-                onOpenStreamsClick = { onPageClick(SettingsPage.Streams) },
+                onOpenLibraryClick = onOpenLibraryClick ?: { onPageClick(SettingsPage.Streams) },
                 onToggleSearchClick = onToggleSearchClick,
             )
         }
@@ -442,7 +444,7 @@ private fun MySpaceTopHeaderSection(
     onOpenDownloadsClick: () -> Unit,
     onOpenWatchPartyClick: () -> Unit,
     onOpenAddonsClick: () -> Unit,
-    onOpenStreamsClick: () -> Unit,
+    onOpenLibraryClick: () -> Unit,
     onToggleSearchClick: (() -> Unit)? = null,
 ) {
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
@@ -785,11 +787,11 @@ private fun MySpaceTopHeaderSection(
                     modifier = Modifier.weight(1f),
                 )
                 MySpaceQuickCard(
-                    title = "Streaming",
-                    subtitle = "Debrid & quality",
-                    icon = Icons.Outlined.Dns,
+                    title = "Library",
+                    subtitle = "Saved & watchlist",
+                    icon = Icons.Outlined.VideoLibrary,
                     gradient = listOf(Color(0xFF1E1D3D), Color(0xFF111521)),
-                    onClick = onOpenStreamsClick,
+                    onClick = onOpenLibraryClick,
                     modifier = Modifier.weight(1f),
                 )
             }

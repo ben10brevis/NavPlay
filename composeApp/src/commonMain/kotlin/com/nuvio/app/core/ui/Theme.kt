@@ -420,7 +420,7 @@ fun NuvioTheme(
         NavPlayThemeMode.LIGHT -> false
         NavPlayThemeMode.DARK, NavPlayThemeMode.AMOLED_BLACK -> true
     }
-    val useAmoled = amoled || (isDark && appearance.themeMode == NavPlayThemeMode.AMOLED_BLACK)
+    val useAmoled = isDark && (amoled || appearance.themeMode == NavPlayThemeMode.AMOLED_BLACK)
     val dynamicScheme = if (appearance.useDynamicColor && PlatformAppearanceSupport.supportsDynamicColor) {
         PlatformAppearanceSupport.dynamicColorScheme(isDark)
     } else {
@@ -447,8 +447,16 @@ fun NuvioTheme(
             useAmoled -> Color.Black
             else -> com.nuvio.app.core.ui.ott.NavPlayOttColors.Background
         }
-        val elevated = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.BackgroundSecondary else Color(0xFFFFFFFF)
-        val card = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.Card else Color(0xFFEAF0FA)
+        val elevated = when {
+            !isDark -> Color(0xFFFFFFFF)
+            useAmoled -> Color(0xFF0A0A0A)
+            else -> com.nuvio.app.core.ui.ott.NavPlayOttColors.BackgroundSecondary
+        }
+        val card = when {
+            !isDark -> Color(0xFFEAF0FA)
+            useAmoled -> Color(0xFF121212)
+            else -> com.nuvio.app.core.ui.ott.NavPlayOttColors.Card
+        }
         ThemeColorPalette(
             secondary = primary,
             secondaryVariant = secondary,
@@ -570,19 +578,11 @@ fun NuvioTheme(
                             .fillMaxSize()
                             .hazeSource(rootHazeState),
                     ) {
-                        if (!useAmoled) {
-                            Box(
-                                modifier = androidx.compose.ui.Modifier
-                                    .fillMaxSize()
-                                    .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Background),
-                            )
-                        } else {
-                            Box(
-                                modifier = androidx.compose.ui.Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black),
-                            )
-                        }
+                        Box(
+                            modifier = androidx.compose.ui.Modifier
+                                .fillMaxSize()
+                                .background(palette.background),
+                        )
                         if (hasCustomBgImage) {
                             AsyncImage(
                                 model = appearance.customBackgroundImageUrl,

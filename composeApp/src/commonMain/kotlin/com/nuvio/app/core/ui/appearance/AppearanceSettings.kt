@@ -203,6 +203,14 @@ enum class NavPlayProfileCardEffect(
 }
 
 @Serializable
+enum class NavPlayHapticStrength(val label: String) {
+    OFF("Off"),
+    LIGHT("Light"),
+    MEDIUM("Medium"),
+    STRONG("Strong"),
+}
+
+@Serializable
 data class AppearanceSettings(
     // Theme
     val themeMode: NavPlayThemeMode = NavPlayThemeMode.AMOLED_BLACK,
@@ -230,6 +238,9 @@ data class AppearanceSettings(
     val glassCornerRadiusDp: Int = 14,
     val reduceTransparency: Boolean = false,
     val subtleNoiseEnabled: Boolean = false,
+    val posterMenuBlurEnabled: Boolean = true,
+    val posterMenuBlurRadiusDp: Int = 36,
+    val posterMenuDimOpacity: Float = 0.65f,
     val liquidGlass: LiquidGlassSettings = LiquidGlassSettings.Default,
 
     // Animation & Motion
@@ -239,6 +250,7 @@ data class AppearanceSettings(
     val slideTransitions: Boolean = true,
     val sharedElementTransitions: Boolean = true,
     val hapticFeedbackEnabled: Boolean = true,
+    val hapticStrength: NavPlayHapticStrength = NavPlayHapticStrength.MEDIUM,
     val respectReducedMotion: Boolean = true,
 
     // Layout

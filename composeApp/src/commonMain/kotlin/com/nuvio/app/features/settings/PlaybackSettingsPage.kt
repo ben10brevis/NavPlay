@@ -23,6 +23,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -297,7 +298,7 @@ private fun PlaybackStreamingQualitySection(
                 Surface(
                     onClick = { showQualityMenu = true },
                     shape = RoundedCornerShape(12.dp),
-                    color = NavPlayOttColors.BackgroundSecondary,
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
                 ) {
                     Row(
@@ -364,7 +365,7 @@ private fun PlaybackStreamingQualitySection(
                 }
                 Surface(
                     shape = CircleShape,
-                    color = NavPlayOttColors.BackgroundSecondary,
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
                 ) {
                     Text(
@@ -485,7 +486,7 @@ private fun PlaybackStreamingToggleRow(
                 if (!badgeText.isNullOrBlank()) {
                     Surface(
                         shape = CircleShape,
-                        color = NavPlayOttColors.BackgroundSecondary,
+                        color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
                     ) {
                         Text(

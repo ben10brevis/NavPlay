@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -35,9 +36,32 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.ui.appearance.AppearanceSettings
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
+import com.nuvio.app.core.ui.appearance.NavPlayHapticStrength
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
+
+internal object AppHaptics {
+    fun performClick(haptics: HapticFeedback, appearance: AppearanceSettings) {
+        if (!appearance.hapticFeedbackEnabled) return
+        val type = when (appearance.hapticStrength) {
+            NavPlayHapticStrength.OFF -> return
+            NavPlayHapticStrength.LIGHT -> HapticFeedbackType.TextHandleMove
+            NavPlayHapticStrength.MEDIUM -> HapticFeedbackType.LongPress
+            NavPlayHapticStrength.STRONG -> HapticFeedbackType.LongPress
+        }
+        haptics.performHapticFeedback(type)
+        if (appearance.hapticStrength == NavPlayHapticStrength.STRONG) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    fun performLongClick(haptics: HapticFeedback, appearance: AppearanceSettings) {
+        if (!appearance.hapticFeedbackEnabled || appearance.hapticStrength == NavPlayHapticStrength.OFF) return
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+}
 
 /**
  * Unified iOS 27 Liquid Glass touch modifier.
@@ -123,15 +147,11 @@ fun Modifier.liquidTouch(
             onClickLabel = onClickLabel,
             onLongClickLabel = onLongClickLabel,
             onLongClick = {
-                if (hapticsEnabled) {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                }
+                AppHaptics.performLongClick(haptics, appearance)
                 onLongClick()
             },
             onClick = {
-                if (hapticsEnabled) {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
+                AppHaptics.performClick(haptics, appearance)
                 onClick()
             },
         )
@@ -143,9 +163,7 @@ fun Modifier.liquidTouch(
             role = role,
             onClickLabel = onClickLabel,
             onClick = {
-                if (hapticsEnabled) {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
+                AppHaptics.performClick(haptics, appearance)
                 onClick()
             },
         )

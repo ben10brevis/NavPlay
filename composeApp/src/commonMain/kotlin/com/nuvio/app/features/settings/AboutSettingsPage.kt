@@ -260,7 +260,7 @@ private fun AboutApplicationUpdatesSection(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(top = 12.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
@@ -279,7 +279,7 @@ private fun AboutApplicationUpdatesSection(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(NavPlayOttColors.BackgroundSecondary)
+                    .background(MaterialTheme.colorScheme.surface)
                     .border(0.75.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
@@ -457,7 +457,7 @@ private fun AboutApplicationUpdatesSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(NavPlayOttColors.BackgroundSecondary)
+                        .background(MaterialTheme.colorScheme.surface)
                         .padding(12.dp),
                 )
             }

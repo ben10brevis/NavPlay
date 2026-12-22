@@ -18,6 +18,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -687,6 +688,8 @@ fun OttSearchField(
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val resolvedFocusRequester = focusRequester ?: remember { FocusRequester() }
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val glassStyle = LocalGlassStyle.current
     val borderColor by animateColorAsState(
         targetValue = if (isFocused) NavPlayOttColors.BrandCyan.copy(alpha = 0.80f) else Color.White.copy(alpha = (0.28f * glassStyle.borderIntensity).coerceIn(0.10f, 0.36f)),
@@ -709,6 +712,13 @@ fun OttSearchField(
             .background(Color.White.copy(alpha = if (glassStyle.enabled) 0.11f else 0.14f))
             .border(BorderStroke(if (isFocused) 1.1.dp else 0.75.dp, borderColor), shape)
             .liquidFieldFocusRing(focused = isFocused)
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+            ) {
+                resolvedFocusRequester.requestFocus()
+                keyboardController?.show()
+            }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -720,7 +730,9 @@ fun OttSearchField(
             modifier = Modifier.size(20.dp),
         )
         Box(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
             contentAlignment = Alignment.CenterStart,
         ) {
             if (value.isEmpty()) {
@@ -746,7 +758,7 @@ fun OttSearchField(
                 keyboardActions = KeyboardActions(onSearch = { onSubmit?.invoke() }),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                    .focusRequester(resolvedFocusRequester)
                     .onFocusChanged { state ->
                         isFocused = state.isFocused
                         onFocusChanged?.invoke(state.isFocused)

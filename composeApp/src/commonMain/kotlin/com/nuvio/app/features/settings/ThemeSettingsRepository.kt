@@ -83,7 +83,7 @@ object ThemeSettingsRepository {
     private fun loadFromDisk() {
         hasLoaded = true
         applyProfileTheme(ProfileRepository.activeProfileId)
-        _amoledEnabled.value = ThemeSettingsStorage.loadAmoledEnabled() ?: false
+        _amoledEnabled.value = ThemeSettingsStorage.loadAmoledEnabled() ?: true
         val liquidGlassEnabled = ThemeSettingsStorage.loadLiquidGlassNativeTabBarEnabled() ?: true
         _liquidGlassNativeTabBarEnabled.value = liquidGlassEnabled
         NativeTabBridge.publishLiquidGlassEnabled(liquidGlassEnabled)

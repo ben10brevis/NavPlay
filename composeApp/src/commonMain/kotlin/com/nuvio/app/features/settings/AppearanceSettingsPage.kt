@@ -43,6 +43,7 @@ import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.appearance.AppearanceSettingsRepository
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
+import com.nuvio.app.core.ui.glass.liquidTouch
 import com.nuvio.app.core.ui.labelRes
 import com.nuvio.app.isIos
 import kotlin.math.roundToInt
@@ -211,7 +212,7 @@ internal fun LazyListScope.appearanceSettingsContent(
                                 .weight(1f)
                                 .clip(androidx.compose.foundation.shape.CircleShape)
                                 .background(if (isSelected) Color.White.copy(alpha = 0.16f) else Color.Transparent)
-                                .clickable {
+                                .liquidTouch {
                                     onAmoledToggle(targetMode == com.nuvio.app.core.ui.appearance.NavPlayThemeMode.AMOLED_BLACK)
                                     AppearanceSettingsRepository.update {
                                         it.copy(themeMode = targetMode)
@@ -288,6 +289,149 @@ internal fun LazyListScope.appearanceSettingsContent(
                     AppearanceSettingsRepository.updateLiquidGlass { it.copy(enabled = enabled) }
                 },
             )
+
+            if (appearance.liquidGlass.enabled) {
+                SettingsGroupDivider(isTablet = isTablet)
+
+                SettingsSliderRow(
+                    title = "Liquid glass blur",
+                    value = (appearance.liquidGlass.backgroundBlur * 100).toInt().coerceIn(0, 100),
+                    valueRange = 0..100,
+                    step = 5,
+                    valueText = { percent ->
+                        when {
+                            percent <= 10 -> "Clear ($percent%)"
+                            percent >= 80 -> "Frosted ($percent%)"
+                            else -> "$percent%"
+                        }
+                    },
+                    isTablet = isTablet,
+                    onValueChange = { percent ->
+                        val t = percent / 100f
+                        AppearanceSettingsRepository.updateLiquidGlass {
+                            it.copy(
+                                backgroundBlur = t,
+                                transparency = (1f - t * 0.65f).coerceIn(0.25f, 1f),
+                            )
+                        }
+                    },
+                )
+            }
+
+            SettingsGroupDivider(isTablet = isTablet)
+
+            SettingsSwitchRow(
+                title = "Poster menu blur",
+                description = "Blur background behind long-press poster menu",
+                checked = appearance.posterMenuBlurEnabled,
+                isTablet = isTablet,
+                onCheckedChange = { enabled ->
+                    AppearanceSettingsRepository.update { it.copy(posterMenuBlurEnabled = enabled) }
+                },
+            )
+
+            if (appearance.posterMenuBlurEnabled) {
+                SettingsGroupDivider(isTablet = isTablet)
+
+                SettingsSliderRow(
+                    title = "Poster menu blur radius",
+                    value = appearance.posterMenuBlurRadiusDp,
+                    valueRange = 8..60,
+                    step = 2,
+                    valueText = { "${it}dp" },
+                    isTablet = isTablet,
+                    onValueChange = { radius ->
+                        AppearanceSettingsRepository.update { it.copy(posterMenuBlurRadiusDp = radius) }
+                    },
+                )
+            }
+
+            SettingsGroupDivider(isTablet = isTablet)
+
+            SettingsSliderRow(
+                title = "Poster menu backdrop dim",
+                value = (appearance.posterMenuDimOpacity * 100).toInt().coerceIn(20, 90),
+                valueRange = 20..90,
+                step = 5,
+                valueText = { "$it%" },
+                isTablet = isTablet,
+                onValueChange = { percent ->
+                    AppearanceSettingsRepository.update { it.copy(posterMenuDimOpacity = percent / 100f) }
+                },
+            )
+
+            SettingsGroupDivider(isTablet = isTablet)
+
+            SettingsSwitchRow(
+                title = "Haptic feedback",
+                description = "Tactile vibration on taps, switches, and navigation",
+                checked = appearance.hapticFeedbackEnabled,
+                isTablet = isTablet,
+                onCheckedChange = { enabled ->
+                    AppearanceSettingsRepository.update {
+                        it.copy(
+                            hapticFeedbackEnabled = enabled,
+                            hapticStrength = if (enabled && it.hapticStrength == com.nuvio.app.core.ui.appearance.NavPlayHapticStrength.OFF) {
+                                com.nuvio.app.core.ui.appearance.NavPlayHapticStrength.MEDIUM
+                            } else {
+                                it.hapticStrength
+                            },
+                        )
+                    }
+                },
+            )
+
+            if (appearance.hapticFeedbackEnabled) {
+                SettingsGroupDivider(isTablet = isTablet)
+
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "Haptic strength",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        com.nuvio.app.core.ui.appearance.NavPlayHapticStrength.entries
+                            .filter { it != com.nuvio.app.core.ui.appearance.NavPlayHapticStrength.OFF }
+                            .forEach { strength ->
+                                val isSelected = appearance.hapticStrength == strength
+                                androidx.compose.foundation.layout.Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(if (isSelected) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                                        .liquidTouch {
+                                            AppearanceSettingsRepository.update {
+                                                it.copy(hapticFeedbackEnabled = true, hapticStrength = strength)
+                                            }
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = strength.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                    }
+                }
+            }
 
             SettingsGroupDivider(isTablet = isTablet)
 

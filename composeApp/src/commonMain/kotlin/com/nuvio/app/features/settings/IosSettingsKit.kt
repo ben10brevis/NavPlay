@@ -200,7 +200,7 @@ internal fun IosSettingsTextField(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
-    val bgColor = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.Elevated else Color(0xFF0F172A).copy(alpha = 0.06f)
+    val bgColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant else Color(0xFF0F172A).copy(alpha = 0.06f)
     val borderColor = when {
         isError -> LiquidGlassColors.Destructive.copy(alpha = 0.78f)
         focused -> com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandBlue.copy(alpha = 0.85f)
@@ -300,10 +300,10 @@ internal fun IosSettingsButton(
     val tokens = MaterialTheme.nuvio
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val bgColor = when {
-        !enabled -> if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.Card else Color.Black.copy(alpha = 0.05f)
+        !enabled -> if (isDark) MaterialTheme.colorScheme.surfaceVariant else Color.Black.copy(alpha = 0.05f)
         destructive -> LiquidGlassColors.Destructive.copy(alpha = if (primary) 0.92f else 0.14f)
         primary -> com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandBlue
-        isDark -> com.nuvio.app.core.ui.ott.NavPlayOttColors.Elevated
+        isDark -> MaterialTheme.colorScheme.surface
         else -> Color(0xFF0F172A).copy(alpha = 0.07f)
     }
     val borderColor = when {
@@ -387,7 +387,7 @@ internal fun IosSettingsStatTile(
     Column(
         modifier = modifier
             .clip(shape)
-            .background(if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.Card else Color.White)
+            .background(if (isDark) MaterialTheme.colorScheme.surface else Color.White)
             .border(0.6.dp, if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.BorderSubtle else Color(0xFF0F172A).copy(alpha = 0.06f), shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),

@@ -310,6 +310,7 @@ object SyncManager {
     )
 
     fun pullAllForProfile(profileId: Int) {
+        AccountSyncStore.pullFromGoogleAccount(profileId = profileId, onlyIfLocalEmpty = true)
         startFullProfilePull(profileId = profileId, reason = "requested")
     }
 

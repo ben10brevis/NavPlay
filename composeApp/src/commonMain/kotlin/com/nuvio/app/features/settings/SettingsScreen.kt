@@ -174,6 +174,7 @@ fun SettingsScreen(
     onCheckForUpdatesClick: (() -> Unit)? = null,
     onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
+    onLibraryClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
     BoxWithConstraints(
@@ -505,6 +506,7 @@ fun SettingsScreen(
                         onCheckForUpdatesClick = onCheckForUpdatesClick,
                         onTestUpdateBannerClick = onTestUpdateBannerClick,
                         onCollectionsClick = onCollectionsClick,
+                        onLibraryClick = onLibraryClick,
                         onWatchPartyClick = onWatchPartyClick,
                     )
                 }
@@ -563,6 +565,7 @@ private fun MobileSettingsScreen(
     onCheckForUpdatesClick: (() -> Unit)? = null,
     onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
+    onLibraryClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
     val saveableStateHolder = rememberSaveableStateHolder()
@@ -688,6 +691,7 @@ private fun MobileSettingsScreen(
                             onSwitchProfileClick = onSwitchProfile,
                             onWatchPartyClick = watchPartyRowClick,
                             onOpenDownloadsClick = openDownloads,
+                            onOpenLibraryClick = onLibraryClick,
                             onToggleSearchClick = {
                                 rootSearchVisible = !rootSearchVisible
                                 if (!rootSearchVisible) settingsSearchQuery = ""
@@ -966,6 +970,7 @@ private fun TabletSettingsScreen(
     onCheckForUpdatesClick: (() -> Unit)? = null,
     onTestUpdateBannerClick: (() -> Unit)? = null,
     onCollectionsClick: () -> Unit = {},
+    onLibraryClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.Look.name) }

@@ -211,7 +211,7 @@ internal fun SubtitleAppearanceSettings(
             }
             Surface(
                 shape = CircleShape,
-                color = NavPlayOttColors.BackgroundSecondary,
+                color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
             ) {
                 Row(
@@ -586,7 +586,7 @@ private fun CaptionDropdownPill(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(12.dp),
-        color = NavPlayOttColors.BackgroundSecondary,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
     ) {
         Row(

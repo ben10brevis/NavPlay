@@ -335,8 +335,8 @@ fun SearchScreen(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                com.nuvio.app.core.ui.ott.NavPlayOttColors.Background,
-                                com.nuvio.app.core.ui.ott.NavPlayOttColors.Background.copy(alpha = 0.96f),
+                                MaterialTheme.colorScheme.background,
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
                                 Color.Transparent,
                             ),
                         ),
