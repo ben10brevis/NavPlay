@@ -263,13 +263,53 @@ internal fun LazyListScope.storageSettingsContent(
             SearchHistoryRepository.uiState
         }.collectAsStateWithLifecycle()
         val horizontalPad = if (isTablet) 20.dp else 16.dp
+        var diagnostics by remember { mutableStateOf(StorageDiagnosticsPlatform.inspect()) }
 
         SettingsSection(
-            title = "Cleanup",
+            title = "Diagnostics & Cache",
             isTablet = isTablet,
-            footer = "Clearing search cache does not remove downloaded files or watch progress.",
+            footer = "Clearing image or video cache frees space immediately without removing downloads or watch history.",
         ) {
             SettingsGroup(isTablet = isTablet) {
+                NativeStyleSettingsRow(
+                    title = "Available Device Storage",
+                    subtitle = "Free space on internal app storage",
+                    trailingValue = formatBytes(diagnostics.freeDeviceBytes),
+                    icon = Icons.Rounded.Storage,
+                    iconColor = Color(0xFF10B981),
+                    showChevron = false,
+                    horizontalPadding = horizontalPad,
+                    onClick = { diagnostics = StorageDiagnosticsPlatform.inspect() },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                NativeStyleSettingsRow(
+                    title = "Clear Image Cache",
+                    subtitle = "Poster & artwork disk cache",
+                    trailingValue = formatBytes(diagnostics.imageCacheBytes),
+                    icon = Icons.Rounded.DeleteSweep,
+                    iconColor = Color(0xFF38BDF8),
+                    horizontalPadding = horizontalPad,
+                    onClick = {
+                        StorageDiagnosticsPlatform.clearImageCache()
+                        diagnostics = StorageDiagnosticsPlatform.inspect()
+                        NuvioToastController.show("Image cache cleared")
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                NativeStyleSettingsRow(
+                    title = "Clear Video & Update Cache",
+                    subtitle = "Temporary playback & APK update cache",
+                    trailingValue = formatBytes(diagnostics.videoCacheBytes),
+                    icon = Icons.Rounded.DeleteSweep,
+                    iconColor = Color(0xFFF97316),
+                    horizontalPadding = horizontalPad,
+                    onClick = {
+                        StorageDiagnosticsPlatform.clearVideoCache()
+                        diagnostics = StorageDiagnosticsPlatform.inspect()
+                        NuvioToastController.show("Video & update cache cleared")
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 NativeStyleSettingsRow(
                     title = "Clear Search Cache",
                     subtitle = "Removes ${searchHistoryState.size} saved search entries",

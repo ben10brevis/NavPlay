@@ -21,6 +21,7 @@ import okhttp3.Request
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 object AndroidAppUpdaterPlatform {
@@ -86,6 +87,7 @@ object AndroidAppUpdaterPlatform {
         assetUrl: String,
         assetName: String,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+        expectedSha256: String? = null,
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val context = requireContext()
@@ -125,7 +127,30 @@ object AndroidAppUpdaterPlatform {
                 }
             }
 
+            if (!expectedSha256.isNullOrBlank()) {
+                val actualSha256 = sha256Hex(destination)
+                if (!actualSha256.equals(expectedSha256.trim(), ignoreCase = true)) {
+                    destination.delete()
+                    error("APK checksum verification failed")
+                }
+            }
+
             destination.absolutePath
+        }
+    }
+
+    private fun sha256Hex(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { byte ->
+            byte.toUByte().toString(16).padStart(2, '0')
         }
     }
 

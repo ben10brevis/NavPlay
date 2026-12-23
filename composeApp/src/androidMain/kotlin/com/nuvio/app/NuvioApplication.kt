@@ -21,8 +21,13 @@ import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
 import com.nuvio.app.features.servers.silo.SiloArtworkInterceptor
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
@@ -32,6 +37,47 @@ import java.util.concurrent.TimeUnit
  * before MainActivity.onCreate, and interceptors registered later are ignored.
  */
 open class NuvioApplication : Application(), SingletonImageLoader.Factory {
+
+    private val appInitScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onCreate() {
+        super.onCreate()
+        val appContext = applicationContext
+        appInitScope.launch {
+            prewarmSharedPreferences(appContext)
+            cleanupOrphanedNavTuneArtifacts(appContext)
+        }
+    }
+
+    private fun prewarmSharedPreferences(context: android.content.Context) {
+        runCatching {
+            val prefsDir = File(context.applicationInfo.dataDir, "shared_prefs")
+            prefsDir.listFiles { f -> f.isFile && f.name.endsWith(".xml") }
+                ?.forEach { file ->
+                    val name = file.name.removeSuffix(".xml")
+                    if (!name.contains("navtune", ignoreCase = true)) {
+                        context.getSharedPreferences(name, MODE_PRIVATE)
+                    }
+                }
+        }
+    }
+
+    private fun cleanupOrphanedNavTuneArtifacts(context: android.content.Context) {
+        runCatching {
+            val markerPrefs = context.getSharedPreferences("nuvio_maintenance", MODE_PRIVATE)
+            if (markerPrefs.getBoolean("navtune_cleanup_v1", false)) return@runCatching
+            val dirs = listOfNotNull(
+                context.filesDir,
+                context.cacheDir,
+                File(context.applicationInfo.dataDir, "shared_prefs"),
+            )
+            dirs.forEach { dir ->
+                dir.listFiles { file -> file.name.contains("navtune", ignoreCase = true) }
+                    ?.forEach { target -> target.deleteRecursively() }
+            }
+            markerPrefs.edit().putBoolean("navtune_cleanup_v1", true).apply()
+        }
+    }
 
     protected open fun coil3.ComponentRegistry.Builder.registerExtraComponents() {}
 

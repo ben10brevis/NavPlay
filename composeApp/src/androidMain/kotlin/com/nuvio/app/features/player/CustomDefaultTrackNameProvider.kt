@@ -22,9 +22,9 @@ class CustomDefaultTrackNameProvider(resources: Resources) : DefaultTrackNamePro
             }
         }
 
-        if (format.label != null) {
-            if (!trackName.startsWith(format.label!!)) {
-                trackName += " - ${format.label}"
+        format.label?.let { label ->
+            if (!trackName.startsWith(label)) {
+                trackName += " - $label"
             }
         }
 

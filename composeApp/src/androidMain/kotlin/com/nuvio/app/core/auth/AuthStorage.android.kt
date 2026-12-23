@@ -2,6 +2,7 @@ package com.nuvio.app.core.auth
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.nuvio.app.core.storage.AndroidKeystoreCipher
 import io.github.jan.supabase.auth.SessionManager
 
 internal actual fun createPlatformAuthSessionManager(): SessionManager? = null
@@ -17,10 +18,10 @@ actual object AuthStorage {
     }
 
     actual fun loadAnonymousUserId(): String? =
-        preferences?.getString(KEY_ANONYMOUS_USER_ID, null)
+        AndroidKeystoreCipher.decrypt(preferences?.getString(KEY_ANONYMOUS_USER_ID, null))
 
     actual fun saveAnonymousUserId(userId: String) {
-        preferences?.edit()?.putString(KEY_ANONYMOUS_USER_ID, userId)?.apply()
+        preferences?.edit()?.putString(KEY_ANONYMOUS_USER_ID, AndroidKeystoreCipher.encrypt(userId))?.apply()
     }
 
     actual fun clearAnonymousUserId() {
@@ -35,11 +36,11 @@ actual object AuthStorage {
     }
 
     actual fun loadString(key: String): String? =
-        preferences?.getString(key, null)
+        AndroidKeystoreCipher.decrypt(preferences?.getString(key, null))
 
     actual fun saveString(key: String, value: String?) {
         val editor = preferences?.edit() ?: return
-        if (value == null) editor.remove(key) else editor.putString(key, value)
+        if (value == null) editor.remove(key) else editor.putString(key, AndroidKeystoreCipher.encrypt(value))
         editor.apply()
     }
 }

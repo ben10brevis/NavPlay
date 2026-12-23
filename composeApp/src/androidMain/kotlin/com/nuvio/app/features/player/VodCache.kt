@@ -165,7 +165,8 @@ internal object VodCache {
             cache = built
             built.cacheSpace
             built
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to create VodCache", t)
             cache?.let { runCatching { it.release() } }
             null
         }
@@ -202,19 +203,22 @@ internal object VodCache {
     private suspend fun clearAll(cache: SimpleCache) {
         val keys = try {
             cache.keys.toList()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to list VodCache keys", e)
             return
         }
         for (key in keys) {
             val spans = try {
                 cache.getCachedSpans(key)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to read VodCache spans for $key", e)
                 continue
             }
             for (span in spans) {
                 try {
                     cache.removeSpan(span)
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to remove VodCache span", e)
                 }
                 yield()
             }

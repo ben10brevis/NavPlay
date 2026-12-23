@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
@@ -10,6 +11,38 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.abs
 import kotlin.math.roundToLong
+
+internal fun Modifier.playerSurfacePinchGestures(
+    playbackGesturesEnabled: Boolean,
+    playerControlsLockedState: State<Boolean>,
+    onPinchZoomChanged: (zoomOutToFill: Boolean) -> Unit,
+): Modifier =
+    pointerInput(playbackGesturesEnabled) {
+        if (!playbackGesturesEnabled) return@pointerInput
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            var cumulativeZoom = 1f
+            var triggered = false
+            while (true) {
+                val event = awaitPointerEvent()
+                val pressedCount = event.changes.count { it.pressed }
+                if (pressedCount == 0) break
+                if (pressedCount >= 2 && !playerControlsLockedState.value && !triggered) {
+                    val zoom = event.calculateZoom()
+                    cumulativeZoom *= zoom
+                    if (cumulativeZoom >= 1.18f) {
+                        triggered = true
+                        event.changes.forEach { it.consume() }
+                        onPinchZoomChanged(true)
+                    } else if (cumulativeZoom <= 0.84f) {
+                        triggered = true
+                        event.changes.forEach { it.consume() }
+                        onPinchZoomChanged(false)
+                    }
+                }
+            }
+        }
+    }
 
 internal fun Modifier.playerSurfaceTapGestures(
     layoutSize: IntSize,

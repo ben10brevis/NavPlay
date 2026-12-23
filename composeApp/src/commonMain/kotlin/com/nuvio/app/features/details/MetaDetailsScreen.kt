@@ -1363,7 +1363,9 @@ fun MetaDetailsScreen(
                                                     comments = comments + newComments
                                                     commentsCurrentPage = result.currentPage
                                                     commentsPageCount = result.pageCount
-                                                } catch (_: Exception) { }
+                                                } catch (e: Exception) {
+                                                    println("MetaDetailsScreen: Failed to load comments: ${e.message}")
+                                                }
                                                 isCommentsLoadingMore = false
                                             }
                                         },

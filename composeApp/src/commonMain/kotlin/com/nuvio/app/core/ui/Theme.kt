@@ -552,7 +552,9 @@ fun NuvioTheme(
         LocalDensity provides scaledDensity,
         LocalNuvioThemeTokens provides tokens,
         LocalNuvioTypeScale provides typeScale,
-        LocalRippleConfiguration provides null,
+        androidx.compose.material3.LocalRippleConfiguration provides androidx.compose.material3.RippleConfiguration(
+            color = tokens.colors.textPrimary.copy(alpha = 0.08f),
+        ),
         androidx.compose.foundation.text.selection.LocalTextSelectionColors provides com.nuvio.app.core.ui.glass.LiquidTextSelectionColors,
         LocalAppTheme provides appTheme,
         LocalThemePalette provides palette,

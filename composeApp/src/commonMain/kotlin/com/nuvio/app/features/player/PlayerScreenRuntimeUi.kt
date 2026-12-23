@@ -192,6 +192,13 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             .focusRequester(keyFocusRequester)
             .focusable()
             .partyVideoStagePinchGestures(partyVideoOverlayController)
+            .playerSurfacePinchGestures(
+                playbackGesturesEnabled = playbackGesturesEnabled,
+                playerControlsLockedState = gestureCallbacks.playerControlsLocked,
+                onPinchZoomChanged = { zoomToFill ->
+                    setResizeMode(if (zoomToFill) PlayerResizeMode.Zoom else PlayerResizeMode.Fit)
+                },
+            )
             .playerSurfaceTapGestures(
                 layoutSize = layoutSize,
                 playbackGesturesEnabled = playbackGesturesEnabled,
