@@ -162,3 +162,12 @@ data class PlayerRoute(
     override val hidesNavigationBar: Boolean
         get() = true
 }
+
+@Serializable
+data class LivePlayerRoute(
+    val channelId: String,
+    override val title: String = "",
+) : AppRoute {
+    override val hidesNavigationBar: Boolean
+        get() = true
+}

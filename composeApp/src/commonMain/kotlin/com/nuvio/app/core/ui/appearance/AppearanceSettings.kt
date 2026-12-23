@@ -203,6 +203,19 @@ enum class NavPlayProfileCardEffect(
 }
 
 @Serializable
+enum class NavPlayProfileCardRatio(
+    val displayName: String,
+    val subtitle: String,
+    val minHeightDp: Int,
+    val aspectRatio: Float?,
+) {
+    COMPACT("Default", "Standard compact card (104dp)", 104, null),
+    WIDE_16_9("16:9 Cinema", "Widescreen backdrop", 170, 16f / 9f),
+    CARD_4_3("4:3 Balanced", "Taller character framing", 220, 4f / 3f),
+    TALL_1_1("1:1 Square", "Full portrait showcase", 280, 1f),
+}
+
+@Serializable
 enum class NavPlayHapticStrength(val label: String) {
     OFF("Off"),
     LIGHT("Light"),
@@ -216,6 +229,8 @@ data class AppearanceSettings(
     val themeMode: NavPlayThemeMode = NavPlayThemeMode.AMOLED_BLACK,
     val ottExperience: NavPlayOttExperience = NavPlayOttExperience.NAVPLAY,
     val profileCardEffect: NavPlayProfileCardEffect = NavPlayProfileCardEffect.NONE,
+    val profileCardRatio: NavPlayProfileCardRatio = NavPlayProfileCardRatio.COMPACT,
+    val profileCardFocalY: Float = 0.15f,
 
     // Background customization (Developer)
     val customBackgroundEnabled: Boolean = false,

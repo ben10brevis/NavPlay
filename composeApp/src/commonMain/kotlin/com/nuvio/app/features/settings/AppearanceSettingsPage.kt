@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -27,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -512,34 +514,53 @@ internal fun LazyListScope.appearanceSettingsContent(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // Live mini preview of the profile card effect
+                    val isCompactCard = appearance.profileCardRatio == com.nuvio.app.core.ui.appearance.NavPlayProfileCardRatio.COMPACT
+                    var previewBurstTrigger by remember { mutableIntStateOf(0) }
                     androidx.compose.foundation.layout.Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-                            .background(Color.White.copy(alpha = 0.06f))
-                            .border(0.75.dp, Color.White.copy(alpha = 0.14f), androidx.compose.foundation.shape.RoundedCornerShape(18.dp)),
+                            .clickable { previewBurstTrigger++ },
                     ) {
-                        ProfileCardEffectBackdrop(
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .profileCardRatioModifier(appearance.profileCardRatio, maxHeightDp = 280)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                                .background(Color.White.copy(alpha = 0.06f))
+                                .border(0.75.dp, Color.White.copy(alpha = 0.14f), androidx.compose.foundation.shape.RoundedCornerShape(18.dp)),
+                        ) {
+                            ProfileCardEffectBackdrop(
+                                effect = appearance.profileCardEffect,
+                                animationsEnabled = appearance.animationsEnabled,
+                                focalY = appearance.profileCardFocalY,
+                                modifier = Modifier.matchParentSize(),
+                            )
+                            androidx.compose.foundation.layout.Column(
+                                modifier = Modifier
+                                    .align(if (isCompactCard) Alignment.CenterStart else Alignment.BottomStart)
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = appearance.profileCardEffect.displayName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                )
+                                Text(
+                                    text = "${appearance.profileCardEffect.subtitle} • ${appearance.profileCardRatio.displayName}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.72f),
+                                )
+                            }
+                        }
+                        ProfileCardOuterLightningOverlay(
                             effect = appearance.profileCardEffect,
                             animationsEnabled = appearance.animationsEnabled,
+                            cornerRadiusDp = 18f,
+                            burstTrigger = previewBurstTrigger,
                             modifier = Modifier.matchParentSize(),
                         )
-                        androidx.compose.foundation.layout.Column(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = appearance.profileCardEffect.displayName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                            )
-                            Text(
-                                text = appearance.profileCardEffect.subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.72f),
-                            )
-                        }
                     }
 
                     androidx.compose.foundation.lazy.LazyRow(
@@ -555,6 +576,57 @@ internal fun LazyListScope.appearanceSettingsContent(
                                 },
                             )
                         }
+                    }
+
+                    Text(
+                        text = "Profile Tab Ratio",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White.copy(alpha = 0.88f),
+                    )
+
+                    androidx.compose.foundation.lazy.LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(com.nuvio.app.core.ui.appearance.NavPlayProfileCardRatio.entries) { ratio ->
+                            val selected = appearance.profileCardRatio == ratio
+                            com.nuvio.app.core.ui.glass.GlassChip(
+                                label = ratio.displayName,
+                                selected = selected,
+                                onClick = {
+                                    AppearanceSettingsRepository.update { it.copy(profileCardRatio = ratio) }
+                                },
+                            )
+                        }
+                    }
+
+                    if (appearance.profileCardEffect == com.nuvio.app.core.ui.appearance.NavPlayProfileCardEffect.THOR ||
+                        appearance.profileCardEffect == com.nuvio.app.core.ui.appearance.NavPlayProfileCardEffect.SPIDERMAN
+                    ) {
+                        val focusPercent = (appearance.profileCardFocalY.coerceIn(0f, 1f) * 100).toInt()
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Vertical Framing (Face Focus)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color.White.copy(alpha = 0.88f),
+                            )
+                            Text(
+                                text = "$focusPercent%",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White.copy(alpha = 0.72f),
+                            )
+                        }
+                        androidx.compose.material3.Slider(
+                            value = appearance.profileCardFocalY.coerceIn(0f, 1f),
+                            onValueChange = { value ->
+                                AppearanceSettingsRepository.update { it.copy(profileCardFocalY = value) }
+                            },
+                            valueRange = 0f..1f,
+                        )
                     }
                 }
             }

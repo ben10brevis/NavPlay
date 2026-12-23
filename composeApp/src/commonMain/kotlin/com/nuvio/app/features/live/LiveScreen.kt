@@ -76,6 +76,19 @@ import kotlinx.coroutines.launch
 fun LiveScreen(
     modifier: Modifier = Modifier,
     onPlayStream: (LiveChannelItem, StreamItem) -> Unit,
+    onOpenSportsChannel: (com.nuvio.app.features.live.sports.SportsChannel) -> Unit = {},
+) {
+    com.nuvio.app.features.live.sports.SportsHubScreen(
+        onChannelSelected = onOpenSportsChannel,
+        modifier = modifier,
+    )
+}
+
+@Suppress("UNUSED")
+@Composable
+private fun LegacyAddonLiveScreen(
+    modifier: Modifier = Modifier,
+    onPlayStream: (LiveChannelItem, StreamItem) -> Unit,
 ) {
     LaunchedEffect(Unit) {
         LiveRepository.initialize()

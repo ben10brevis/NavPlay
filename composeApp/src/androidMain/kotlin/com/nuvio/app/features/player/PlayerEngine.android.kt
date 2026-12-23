@@ -15,6 +15,7 @@ import android.graphics.Typeface
 import android.os.Build
 import android.os.Handler
 import android.os.SystemClock
+import android.system.Os
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import androidx.compose.runtime.getValue
@@ -377,6 +378,7 @@ private fun ExoPlayerSurface(
         playerSettings.vodCacheSizeMb,
     ) {
         val loopbackSource = isLoopbackPlaybackSource(sourceUrl)
+        val localSource = isLocalPlaybackSource(sourceUrl)
         val upstream = PlatformPlaybackDataSourceFactory.create(
             context = context,
             defaultRequestHeaders = sanitizedSourceHeaders,
@@ -399,6 +401,7 @@ private fun ExoPlayerSurface(
             Log.i(TAG, "Skipping VOD cache for loopback playback")
         }
         val media = if (
+            localSource ||
             !useVodCacheForSource(
                 vodCacheEnabled = playerSettings.vodCacheEnabled,
                 youtubeChunked = useYoutubeChunkedPlayback,
@@ -2211,12 +2214,29 @@ private class NuvioLibmpvView(
         }
     }
 
-    private fun String.toMpvSource(): String =
-        if (!startsWith("file:", ignoreCase = true)) {
-            this
-        } else {
+    private fun String.toMpvSource(): String = when {
+        startsWith("file:", ignoreCase = true) ->
             runCatching { File(URI(this)).absolutePath }.getOrDefault(this)
+        startsWith("content:", ignoreCase = true) ->
+            resolveContentUriForMpv(this)
+        else -> this
+    }
+
+    private fun resolveContentUriForMpv(uriString: String): String {
+        val uri = Uri.parse(uriString)
+        val pfd = runCatching { context.contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
+            ?: return uriString
+        val realPath = runCatching { Os.readlink("/proc/self/fd/${pfd.fd}") }
+            .getOrNull()
+            ?.takeIf { path ->
+                path.isNotBlank() && !path.startsWith("/proc/") && runCatching { File(path).canRead() }.getOrDefault(false)
+            }
+        if (realPath != null) {
+            runCatching { pfd.close() }
+            return realPath
         }
+        return "fdclose://${pfd.detachFd()}"
+    }
 
     fun setPaused(paused: Boolean) {
         executeMpv { setPausedNow(paused) }
@@ -3790,6 +3810,13 @@ private fun isLoopbackPlaybackSource(value: String): Boolean = runCatching {
         else -> false
     }
 }.getOrDefault(false)
+
+private fun isLocalPlaybackSource(value: String): Boolean {
+    val trimmed = value.trim()
+    return trimmed.startsWith("content:", ignoreCase = true) ||
+        trimmed.startsWith("file:", ignoreCase = true) ||
+        trimmed.startsWith("/")
+}
 
 private fun diagnosticPlayerMessage(value: String?): String =
     value?.replace('\n', ' ')?.replace('\r', ' ')?.take(160) ?: "none"

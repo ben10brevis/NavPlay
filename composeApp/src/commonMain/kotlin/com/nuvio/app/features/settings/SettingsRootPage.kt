@@ -59,8 +59,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +82,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.ott.NavPlayOttColors
 import com.nuvio.app.core.ui.ott.NavPlayOttDimens
 import com.nuvio.app.core.ui.ott.OttBrandLogoMark
@@ -168,6 +175,7 @@ internal fun LazyListScope.settingsRootContent(
                     icon = Icons.Outlined.PlayArrow,
                     onClick = { onPageClick(SettingsPage.Playback) },
                 )
+                DirectMediaSettingsRows()
                 OttSettingsRow(
                     title = "Audio & Subtitles",
                     subtitle = "Preferred languages, tracks & styling",
@@ -293,6 +301,7 @@ internal fun LazyListScope.settingsRootContent(
                         icon = Icons.Outlined.PlayArrow,
                         onClick = { onPageClick(SettingsPage.Playback) },
                     )
+                    DirectMediaSettingsRows()
                     OttSettingsRow(
                         title = "NavTune Music",
                         subtitle = "Audio quality, equalizer, crossfade & lyrics",
@@ -547,65 +556,91 @@ private fun MySpaceTopHeaderSection(
                 else -> "${profileState.profiles.size.coerceAtLeast(1)} profile(s) • Local mode"
             }
             val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
+            val isCompactCard = appearance.profileCardRatio == com.nuvio.app.core.ui.appearance.NavPlayProfileCardRatio.COMPACT
+            var profileBurstTrigger by remember { mutableIntStateOf(0) }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color.White.copy(alpha = 0.06f))
-                    .border(BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)), RoundedCornerShape(24.dp))
-                    .liquidTouch(onClick = onAccountClick),
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.changes.any { it.changedToDownIgnoreConsumed() }) {
+                                    profileBurstTrigger++
+                                }
+                            }
+                        }
+                    },
             ) {
-                ProfileCardEffectBackdrop(
-                    effect = appearance.profileCardEffect,
-                    animationsEnabled = appearance.animationsEnabled,
-                    modifier = Modifier.matchParentSize(),
-                )
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 104.dp)
-                        .padding(horizontal = 18.dp, vertical = 22.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .profileCardRatioModifier(appearance.profileCardRatio)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)), RoundedCornerShape(24.dp))
+                        .liquidTouch(onClick = onAccountClick),
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f).padding(end = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Text(
-                            text = accountTitle,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = accountSubtitle,
-                            fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.80f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Box(
+                    ProfileCardEffectBackdrop(
+                        effect = appearance.profileCardEffect,
+                        animationsEnabled = appearance.animationsEnabled,
+                        focalY = appearance.profileCardFocalY,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    Row(
                         modifier = Modifier
-                            .height(36.dp)
-                            .clip(CircleShape)
-                            .background(com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue.copy(alpha = 0.24f))
-                            .border(0.85.dp, com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue.copy(alpha = 0.65f), CircleShape)
-                            .liquidTouch(onClick = onAccountClick)
-                            .padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
+                            .fillMaxWidth()
+                            .align(if (isCompactCard) Alignment.CenterStart else Alignment.BottomStart)
+                            .padding(horizontal = 18.dp, vertical = 22.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(
-                            text = if (authState is AuthState.Authenticated && !(authState as AuthState.Authenticated).isAnonymous) "Manage" else "Sign In",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = accountTitle,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = accountSubtitle,
+                                fontSize = 12.sp,
+                                color = Color.White.copy(alpha = 0.80f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .height(36.dp)
+                                .clip(CircleShape)
+                                .background(com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue.copy(alpha = 0.24f))
+                                .border(0.85.dp, com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue.copy(alpha = 0.65f), CircleShape)
+                                .liquidTouch(onClick = onAccountClick)
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (authState is AuthState.Authenticated && !(authState as AuthState.Authenticated).isAnonymous) "Manage" else "Sign In",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            )
+                        }
                     }
                 }
+                ProfileCardOuterLightningOverlay(
+                    effect = appearance.profileCardEffect,
+                    animationsEnabled = appearance.animationsEnabled,
+                    cornerRadiusDp = 24f,
+                    burstTrigger = profileBurstTrigger,
+                    modifier = Modifier.matchParentSize(),
+                )
             }
 
             // Profiles horizontal row matching reference t_53s.png!
@@ -960,5 +995,61 @@ private fun MySpaceLibraryAndWatchingPreview() {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DirectMediaSettingsRows() {
+    val launchDirectMedia = LocalDirectMediaLauncher.current
+    var showNetworkStreamDialog by remember { mutableStateOf(false) }
+
+    val pickLocalVideo = rememberLocalVideoPicker(
+        onPicked = { picked ->
+            val launcher = launchDirectMedia
+            if (launcher == null) {
+                NuvioToastController.show("Player is not ready")
+                return@rememberLocalVideoPicker
+            }
+            launcher(
+                DirectMediaPlaybackRequest(
+                    sourceUrl = picked.uri,
+                    title = deriveTitleFromFilename(picked.displayName),
+                    subtitle = picked.displayName,
+                    isLocalFile = true,
+                    filename = picked.displayName,
+                ),
+            )
+        },
+        onError = { message ->
+            NuvioToastController.show(message)
+        },
+    )
+
+    OttSettingsRow(
+        title = "Play Local Video",
+        subtitle = "Browse & play any video format from your device",
+        icon = Icons.Outlined.VideoLibrary,
+        onClick = pickLocalVideo,
+    )
+    OttSettingsRow(
+        title = "Play Network Stream",
+        subtitle = "Play a direct video link, HLS, DASH, or stream URL",
+        icon = Icons.Outlined.Link,
+        onClick = { showNetworkStreamDialog = true },
+    )
+
+    if (showNetworkStreamDialog) {
+        NetworkStreamDialog(
+            onPlay = { request ->
+                showNetworkStreamDialog = false
+                val launcher = launchDirectMedia
+                if (launcher == null) {
+                    NuvioToastController.show("Player is not ready")
+                } else {
+                    launcher(request)
+                }
+            },
+            onDismiss = { showNetworkStreamDialog = false },
+        )
     }
 }

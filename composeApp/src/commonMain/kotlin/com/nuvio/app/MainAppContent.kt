@@ -352,7 +352,7 @@ internal fun MainAppContent(
     )
     var visiblePlayerEntries by remember { mutableIntStateOf(0) }
     var streamLandscapeLoadingVisible by remember(currentRoute) { mutableStateOf(false) }
-    if (currentRoute is PlayerRoute || visiblePlayerEntries > 0 || streamLandscapeLoadingVisible) {
+    if (currentRoute is PlayerRoute || currentRoute is LivePlayerRoute || visiblePlayerEntries > 0 || streamLandscapeLoadingVisible) {
         LockPlayerToLandscape()
         HidePlayerSystemBars()
     }
@@ -1528,6 +1528,24 @@ internal fun MainAppContent(
                     com.nuvio.app.features.settings.LocalOpenMediaDetail provides { type, id, title ->
                         navController.navigate(DetailRoute(type = type, id = id, title = title))
                     },
+                    com.nuvio.app.features.settings.LocalDirectMediaLauncher provides { request ->
+                        val playerLaunch = PlayerLaunch(
+                            profileId = activePlaybackProfileId,
+                            title = request.title,
+                            sourceUrl = request.sourceUrl,
+                            sourceHeaders = request.headers,
+                            streamTitle = request.title,
+                            streamSubtitle = request.subtitle,
+                            providerName = if (request.isLocalFile) "Local Device" else "Network Stream",
+                            contentType = "movie",
+                            videoId = null,
+                            parentMetaId = "",
+                            parentMetaType = "movie",
+                            sourceFilename = request.filename,
+                        )
+                        val launchId = PlayerLaunchStore.put(playerLaunch)
+                        navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
+                    },
                 ) {
                 NavDisplay(
                     backStack = navBackStack,
@@ -1759,6 +1777,14 @@ internal fun MainAppContent(
                                         }
                                     }
                                 },
+                                onOpenSportsChannel = { channel ->
+                                    navController.navigate(
+                                        LivePlayerRoute(
+                                            channelId = channel.id,
+                                            title = channel.name,
+                                        ),
+                                    )
+                                },
                                 onOpenDownloadDetails = { item ->
                                     navController.navigate(
                                         DetailRoute(
@@ -1934,6 +1960,32 @@ internal fun MainAppContent(
                             NuvioToastController.show("Shared stream unavailable — checking your sources")
                             openPartyMediaOnline(media, skipSharedStream = true)
                         },
+                    )
+                }
+                entry<LivePlayerRoute>(
+                    metadata = if (isIos) {
+                        NavDisplay.transitionSpec {
+                            fadeIn(animationSpec = tween(220)) togetherWith
+                                fadeOut(animationSpec = tween(220))
+                        } + NavDisplay.popTransitionSpec {
+                            fadeIn(animationSpec = tween(220)) togetherWith
+                                fadeOut(animationSpec = tween(220))
+                        }
+                    } else {
+                        emptyMap()
+                    },
+                ) { route ->
+                    if (!isIos) {
+                        DisposableEffect(route) {
+                            visiblePlayerEntries += 1
+                            onDispose { visiblePlayerEntries -= 1 }
+                        }
+                    }
+                    val onBack = rememberGuardedPopBackStack(navController, route)
+                    com.nuvio.app.features.live.sports.LivePlayerScreen(
+                        initialChannelId = route.channelId,
+                        onBack = onBack,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
                 entry<CatalogRoute> { route ->
@@ -2567,7 +2619,7 @@ internal fun MainAppContent(
 
 private fun AppRoute?.drawsUnderVerticalBar(selectedTab: AppScreenTab): Boolean =
     when (this) {
-        is DetailRoute, is StreamRoute, is PlayerRoute -> true
+        is DetailRoute, is StreamRoute, is PlayerRoute, is LivePlayerRoute -> true
         is TabsRoute -> selectedTab == AppScreenTab.Home || selectedTab == AppScreenTab.Library || selectedTab == AppScreenTab.Live
         else -> false
     }

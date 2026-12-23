@@ -322,6 +322,22 @@ internal fun settingsSearchEntries(
         title = playbackPage,
         description = stringResource(Res.string.settings_playback_subtitle),
     )
+    addRow(
+        page = SettingsPage.Root,
+        key = "play_local_video",
+        title = "Play Local Video",
+        description = "Play any video format stored on your device (MKV, MP4, AVI, MOV, WebM, FLV, TS)",
+        pageLabel = "Settings",
+        section = "Direct Playback",
+    )
+    addRow(
+        page = SettingsPage.Root,
+        key = "play_network_stream",
+        title = "Play Network Stream",
+        description = "Play a direct video link, HLS, DASH, RTSP, RTMP, or network stream URL",
+        pageLabel = "Settings",
+        section = "Direct Playback",
+    )
     addPage(
         page = SettingsPage.Streams,
         key = "streams",
