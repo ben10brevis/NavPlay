@@ -139,6 +139,14 @@ internal object StreamNameFormatter {
         )
     }
 
+    fun qualityRank(stream: StreamItem): Int = when (format(stream).qualityTag) {
+        "4K" -> 4
+        "1080p" -> 3
+        "720p" -> 2
+        "480p" -> 1
+        else -> 0
+    }
+
     fun instantChipLabel(stream: StreamItem): String? {
         val status = stream.debridCacheStatus ?: return null
         if (status.state != StreamDebridCacheState.CACHED) return null

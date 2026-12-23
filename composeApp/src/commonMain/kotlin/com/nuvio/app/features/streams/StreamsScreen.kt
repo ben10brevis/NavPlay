@@ -77,6 +77,7 @@ import com.nuvio.app.core.ui.glass.LocalGlassStyle
 import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
 import com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface
 import com.nuvio.app.core.ui.glass.colorOsFluidDragMotion
+import com.nuvio.app.core.ui.glass.liquidTouch
 import com.nuvio.app.core.ui.rememberArtworkBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -826,9 +827,38 @@ internal fun StreamList(
     modifier: Modifier = Modifier,
 ) {
     val filteredGroups = uiState.filteredGroups
-    val hasGroups = filteredGroups.isNotEmpty()
-    val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
-    val anyLoading = filteredGroups.any { it.isLoading }
+    var sortMode by remember(uiState.requestToken) { mutableStateOf(StreamSortMode.DEFAULT) }
+    val displayGroups = remember(filteredGroups, sortMode) {
+        when (sortMode) {
+            StreamSortMode.DEFAULT -> filteredGroups
+            StreamSortMode.QUALITY_HIGH -> filteredGroups.map { group ->
+                group.copy(
+                    streams = group.streams.sortedByDescending { StreamNameFormatter.qualityRank(it) },
+                )
+            }
+            StreamSortMode.INSTANT_FIRST -> filteredGroups.map { group ->
+                group.copy(
+                    streams = group.streams.sortedByDescending {
+                        if (it.debridCacheStatus?.state == StreamDebridCacheState.CACHED) 1 else 0
+                    },
+                )
+            }
+        }
+    }
+    LaunchedEffect(filteredGroups) {
+        val urls = filteredGroups
+            .asSequence()
+            .flatMap { it.streams.asSequence() }
+            .mapNotNull { it.playableDirectUrl }
+            .take(8)
+            .toList()
+        if (urls.isNotEmpty()) {
+            StreamPreconnect.preconnect(urls)
+        }
+    }
+    val hasGroups = displayGroups.isNotEmpty()
+    val hasAnyStreams = displayGroups.any { it.streams.isNotEmpty() }
+    val anyLoading = displayGroups.any { it.isLoading }
     val torrentNotSupportedText = stringResource(Res.string.streams_torrent_not_supported)
     val fetchingText = stringResource(Res.string.streams_fetching)
     val findingStreamsText = stringResource(Res.string.streams_finding_streams)
@@ -940,7 +970,16 @@ internal fun StreamList(
             }
 
             else -> {
-                filteredGroups.forEachIndexed { groupIndex, group ->
+                if (hasAnyStreams) {
+                    item(key = "stream_sort_bar", contentType = "stream_sort_bar") {
+                        StreamSortModeBar(
+                            selected = sortMode,
+                            onSelect = { sortMode = it },
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
+                displayGroups.forEachIndexed { groupIndex, group ->
                     streamSection(
                         sectionKey = streamSectionRenderKey(groupIndex = groupIndex, group = group),
                         group = group,
@@ -1488,6 +1527,56 @@ private object StreamListScrollCache {
         if (positions.size > MAX_ENTRIES) {
             val eldestKey = positions.keys.firstOrNull()
             if (eldestKey != null) positions.remove(eldestKey)
+        }
+    }
+}
+
+private enum class StreamSortMode(val label: String) {
+    DEFAULT("Best Match"),
+    QUALITY_HIGH("4K → SD"),
+    INSTANT_FIRST("⚡ Instant First"),
+}
+
+@Composable
+private fun StreamSortModeBar(
+    selected: StreamSortMode,
+    onSelect: (StreamSortMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StreamSortMode.entries.forEach { mode ->
+            val isSelected = mode == selected
+            val bg = if (isSelected) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+            }
+            val fg = if (isSelected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(bg)
+                    .liquidTouch(onClick = { onSelect(mode) })
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text(
+                    text = mode.label,
+                    color = fg,
+                    fontSize = 12.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

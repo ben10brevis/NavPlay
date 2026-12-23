@@ -889,6 +889,19 @@ object PartyRepository {
         }
     }
 
+    fun forceResumeWaiting() {
+        scope.launch {
+            val party = _state.value.party ?: return@launch
+            if (PartySync.coordinatorId(party) != party.memberId) return@launch
+            val playback = _playback.value ?: return@launch
+            if (!playback.waiting) return@launch
+            val waiting = PartySync.waitingMemberIds(party, ignoredWaiting)
+            ignoredWaiting += waiting
+            waitStartedAt = null
+            publish(paused = false, positionMs = playback.positionMs, rate = playback.rate, waiting = false)
+        }
+    }
+
     private suspend fun reconnectActiveSessionOnForeground() {
         mutex.withLock {
             val party = _state.value.party ?: return@withLock
@@ -900,20 +913,37 @@ object PartyRepository {
                     CoroutineScope(dispatcher + job).also { sessionScope = it }
                 }
                 runCatching { currentChannel?.close() }
-                val reopened = PartyChannel(
-                    partyId = party.id,
-                    memberId = party.memberId,
-                    privateChannel = !direct,
-                )
-                channel = reopened
-                runCatching {
-                    reopened.open(
-                        scope = existingScope,
-                        onMessage = { event, payload -> existingScope.launch { onMessage(event, payload) } },
-                        onPresence = { joins, leaves -> existingScope.launch { onPresence(joins, leaves) } },
-                        onConnected = { connected -> existingScope.launch { onConnection(connected) } },
+                var delayMs = 1_000L
+                var opened = false
+                for (attempt in 1..3) {
+                    val reopened = PartyChannel(
+                        partyId = party.id,
+                        memberId = party.memberId,
+                        privateChannel = !direct,
                     )
-                }.onFailure { log.w(it) { "Watch party foreground channel reopen failed" } }
+                    channel = reopened
+                    val result = runCatching {
+                        reopened.open(
+                            scope = existingScope,
+                            onMessage = { event, payload -> existingScope.launch { onMessage(event, payload) } },
+                            onPresence = { joins, leaves -> existingScope.launch { onPresence(joins, leaves) } },
+                            onConnected = { connected -> existingScope.launch { onConnection(connected) } },
+                        )
+                    }
+                    if (result.isSuccess) {
+                        opened = true
+                        break
+                    }
+                    log.w(result.exceptionOrNull()) { "Watch party channel reopen attempt $attempt failed" }
+                    runCatching { reopened.close() }
+                    if (attempt < 3) {
+                        delay(delayMs)
+                        delayMs *= 2
+                    }
+                }
+                if (!opened) {
+                    log.w { "Watch party foreground channel reopen exhausted retries" }
+                }
             }
             if (!direct) {
                 val snapshot = runRemote { PartyApi.heartbeat(party.id, deviceId()) }

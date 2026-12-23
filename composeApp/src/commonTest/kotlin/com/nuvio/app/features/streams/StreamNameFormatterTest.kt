@@ -56,5 +56,6 @@ class StreamNameFormatterTest {
         )
         val chip = StreamNameFormatter.instantChipLabel(stream)
         assertTrue(chip?.contains("Instant") == true)
+        assertEquals(4, StreamNameFormatter.qualityRank(stream))
     }
 }

@@ -98,6 +98,49 @@ internal object PlayerPlaybackNetworking {
             .build()
     }
 
+    private val preconnectClient: OkHttpClient by lazy {
+        playbackHttpClient.newBuilder()
+            .connectTimeout(2500, TimeUnit.MILLISECONDS)
+            .readTimeout(2500, TimeUnit.MILLISECONDS)
+            .build()
+    }
+
+    private val preconnectedHosts: MutableSet<String> =
+        Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+
+    /**
+     * Warms DNS + TCP/TLS connections for up to 4 unique CDN hosts in the background
+     * so tapping a stream starts playback faster.
+     */
+    fun preconnectUrls(urls: List<String>) {
+        if (urls.isEmpty()) return
+        val targets = urls.asSequence()
+            .mapNotNull { raw -> raw.toHttpUrlOrNull()?.takeIf { it.isHttps || it.scheme == "http" } }
+            .filter { url ->
+                val host = url.host.lowercase(Locale.ROOT)
+                !isPrivateOrLoopbackHost(host) && preconnectedHosts.add(host)
+            }
+            .take(4)
+            .toList()
+        if (targets.isEmpty()) return
+        if (preconnectedHosts.size > 128) {
+            preconnectedHosts.clear()
+        }
+        targets.forEach { httpUrl ->
+            val request = Request.Builder()
+                .url(httpUrl)
+                .head()
+                .header("User-Agent", DEFAULT_USER_AGENT)
+                .build()
+            preconnectClient.newCall(request).enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) = Unit
+                override fun onResponse(call: okhttp3.Call, response: Response) {
+                    response.close()
+                }
+            })
+        }
+    }
+
     fun createHttpDataSourceFactory(
         defaultHeaders: Map<String, String> = emptyMap(),
         useLongReadTimeout: Boolean = false,
