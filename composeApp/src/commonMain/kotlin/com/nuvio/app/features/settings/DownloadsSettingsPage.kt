@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoDelete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -209,6 +210,18 @@ internal fun LazyListScope.downloadsSettingsContent(
                     iconColor = Color(0xFF8B5CF6),
                     onCheckedChange = { checked ->
                         DownloadSettingsRepository.update { it.copy(askWhereToSave = checked) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Auto-Delete Watched Downloads",
+                    description = "Automatically remove completed episodes after watching",
+                    checked = settings.autoDeleteWatched,
+                    isTablet = isTablet,
+                    icon = Icons.Rounded.AutoDelete,
+                    iconColor = Color(0xFFEF4444),
+                    onCheckedChange = { checked ->
+                        DownloadSettingsRepository.update { it.copy(autoDeleteWatched = checked) }
                     },
                 )
             }

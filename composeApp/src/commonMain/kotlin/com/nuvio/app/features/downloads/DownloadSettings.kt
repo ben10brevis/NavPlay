@@ -26,6 +26,7 @@ data class DownloadSettings(
     val parallelConnections: Int = 8,
     val wifiOnly: Boolean = false,
     val askWhereToSave: Boolean = true,
+    val autoDeleteWatched: Boolean = false,
 ) {
     fun sanitized(): DownloadSettings = copy(
         parallelConnections = when (parallelConnections) {

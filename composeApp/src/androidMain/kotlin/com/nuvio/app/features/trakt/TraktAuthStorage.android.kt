@@ -2,6 +2,7 @@ package com.nuvio.app.features.trakt
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.nuvio.app.core.storage.AndroidKeystoreCipher
 import com.nuvio.app.core.storage.ProfileScopedKey
 
 internal actual object TraktAuthStorage {
@@ -15,12 +16,12 @@ internal actual object TraktAuthStorage {
     }
 
     actual fun loadPayload(profileId: Int): String? =
-        preferences?.getString(ProfileScopedKey.of(payloadKey, profileId), null)
+        AndroidKeystoreCipher.decrypt(preferences?.getString(ProfileScopedKey.of(payloadKey, profileId), null))
 
     actual fun savePayload(profileId: Int, payload: String) {
         preferences
             ?.edit()
-            ?.putString(ProfileScopedKey.of(payloadKey, profileId), payload)
+            ?.putString(ProfileScopedKey.of(payloadKey, profileId), AndroidKeystoreCipher.encrypt(payload))
             ?.apply()
     }
 

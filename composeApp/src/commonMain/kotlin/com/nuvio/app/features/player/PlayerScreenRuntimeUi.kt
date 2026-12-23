@@ -425,6 +425,21 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
         }
     }
     CompositionLocalProvider(LocalNavPlayHazeState provides playerHazeState) {
+        val sleepTimerRemainingMinutes = remember { mutableStateOf<Int?>(null) }
+        LaunchedEffect(sleepTimerRemainingMinutes.value, playbackSnapshot.isPlaying) {
+            val remaining = sleepTimerRemainingMinutes.value ?: return@LaunchedEffect
+            if (!playbackSnapshot.isPlaying) return@LaunchedEffect
+            if (remaining <= 0) {
+                sleepTimerRemainingMinutes.value = null
+                if (playbackSnapshot.isPlaying) {
+                    togglePlayback()
+                }
+                com.nuvio.app.core.ui.NuvioToastController.show("Sleep timer paused playback")
+                return@LaunchedEffect
+            }
+            kotlinx.coroutines.delay(60_000L)
+            sleepTimerRemainingMinutes.value = (remaining - 1).coerceAtLeast(0)
+        }
         AnimatedVisibility(
             visible = (controlsVisible || folded || showParentalGuide) && !playerControlsLocked && !isInPip &&
                 !(folded && isPanelOpen),
@@ -458,6 +473,15 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             showPlaybackControls = controlsVisible,
             onLockToggle = {
                 if (playerControlsLocked) unlockPlayerControls() else lockPlayerControls()
+            },
+            sleepTimerRemainingMinutes = sleepTimerRemainingMinutes.value,
+            onCycleSleepTimer = {
+                sleepTimerRemainingMinutes.value = when (sleepTimerRemainingMinutes.value) {
+                    null -> 15
+                    in 1..15 -> 30
+                    in 16..30 -> 60
+                    else -> null
+                }
             },
             onBack = {
                 flushWatchProgress()

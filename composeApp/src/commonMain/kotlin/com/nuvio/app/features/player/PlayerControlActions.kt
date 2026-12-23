@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
@@ -433,6 +434,8 @@ internal fun QualityGlassMenu(
     onDismiss: () -> Unit,
     onInteraction: () -> Unit,
     modifier: Modifier = Modifier,
+    sleepTimerRemainingMinutes: Int? = null,
+    onCycleSleepTimer: (() -> Unit)? = null,
 ) {
     val supported = qualities.size >= 2
     val accentColor = MaterialTheme.colorScheme.primary
@@ -584,6 +587,8 @@ internal fun ZoomGlassMenu(
     onDismiss: () -> Unit,
     onInteraction: () -> Unit,
     modifier: Modifier = Modifier,
+    sleepTimerRemainingMinutes: Int? = null,
+    onCycleSleepTimer: (() -> Unit)? = null,
 ) {
     val zoomPresets = remember { listOf(1.0f, 1.15f, 1.25f, 1.5f, 1.75f, 2.0f) }
     val clampedScale = videoZoomScale.coerceIn(1.0f, 2.5f)
@@ -821,6 +826,8 @@ internal fun PlaybackSettingsGlassMenu(
     onDismiss: () -> Unit,
     onInteraction: () -> Unit,
     modifier: Modifier = Modifier,
+    sleepTimerRemainingMinutes: Int? = null,
+    onCycleSleepTimer: (() -> Unit)? = null,
 ) {
     val appearance = LocalAppearanceSettings.current
     val speeds = remember { listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f) }
@@ -948,6 +955,18 @@ internal fun PlaybackSettingsGlassMenu(
                                 onInteraction()
                                 onDismiss()
                                 onVideoSettingsClick()
+                            },
+                        )
+                    }
+                    if (onCycleSleepTimer != null) {
+                        val timerLabel = sleepTimerRemainingMinutes?.let { "Sleep Timer: ${it}m" } ?: "Sleep Timer: Off"
+                        PlaybackSettingsMenuRow(
+                            icon = Icons.Rounded.Timer,
+                            label = timerLabel,
+                            highlighted = sleepTimerRemainingMinutes != null,
+                            onClick = {
+                                onInteraction()
+                                onCycleSleepTimer()
                             },
                         )
                     }

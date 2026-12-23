@@ -745,7 +745,9 @@ internal object NewznabProtocol {
         try { document(xml) }
         catch (e: NewznabQuotaException) { throw e }
         catch (e: NewznabAuthException) { throw e }
-        catch (_: Exception) { }
+        catch (e: Exception) {
+            android.util.Log.d("NewznabProtocol", "Non-error XML response ignored: ${e.message}")
+        }
     }
 }
 

@@ -2,6 +2,7 @@ package com.nuvio.app.features.debrid
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.nuvio.app.core.storage.AndroidKeystoreCipher
 import com.nuvio.app.core.storage.ProfileScopedKey
 import com.nuvio.app.core.sync.decodeSyncBoolean
 import com.nuvio.app.core.sync.decodeSyncInt
@@ -200,12 +201,12 @@ actual object DebridSettingsStorage {
     }
 
     private fun loadString(key: String): String? =
-        preferences?.getString(ProfileScopedKey.of(key), null)
+        AndroidKeystoreCipher.decrypt(preferences?.getString(ProfileScopedKey.of(key), null))
 
     private fun saveString(key: String, value: String) {
         preferences
             ?.edit()
-            ?.putString(ProfileScopedKey.of(key), value)
+            ?.putString(ProfileScopedKey.of(key), AndroidKeystoreCipher.encrypt(value))
             ?.apply()
     }
 
