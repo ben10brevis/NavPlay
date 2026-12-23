@@ -121,14 +121,18 @@ internal object VodCache {
             if (disabledForSession) return null
             val existing = sharedCache
             if (existing != null) {
-                if (configuredMaxBytes != maxBytes) {
-                    Log.i(
-                        TAG,
-                        "keeping cap ${configuredMaxBytes / (1024L * 1024L)}MB, " +
-                            "${maxBytes / (1024L * 1024L)}MB applies next launch",
-                    )
+                if (configuredMaxBytes == maxBytes) {
+                    return existing
                 }
-                return existing
+                Log.i(
+                    TAG,
+                    "recreating cache for cap ${maxBytes / (1024L * 1024L)}MB " +
+                        "(was ${configuredMaxBytes / (1024L * 1024L)}MB)",
+                )
+                runCatching { existing.release() }
+                    .onFailure { Log.w(TAG, "Failed to release VodCache for resize", it) }
+                sharedCache = null
+                evictor = null
             }
             val dir = File(context.cacheDir, DIR_NAME)
             val movedAside = moveStaleAside(dir)

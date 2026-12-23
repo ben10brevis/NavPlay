@@ -12,16 +12,29 @@
 -keepattributes RuntimeVisibleAnnotations
 
 # Ktor / Supabase client stack (runtime reflective paths in serializers/plugins).
--keep class io.github.jan.supabase.** { *; }
--keep class io.ktor.** { *; }
--dontwarn io.ktor.**
-
-# Keep @Serializable generated serializers.
--keepclassmembers class * {
+-keepclassmembers class io.github.jan.supabase.** {
+    <init>(...);
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keep class io.github.jan.supabase.serializer.** { *; }
+-keep class io.ktor.client.engine.okhttp.** { *; }
+-keepclassmembers class io.ktor.** {
+    <init>(...);
+}
+-dontwarn io.ktor.**
 
--keep class com.nuvio.app.features.catalog.CatalogTargetKind { *; }
+# Keep @Serializable models and generated serializers.
+-keep,includedescriptorclasses class com.nuvio.app.**$$serializer { *; }
+-keepclassmembers class * {
+    @kotlinx.serialization.Serializable <fields>;
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keepclassmembers class * extends kotlinx.serialization.KSerializer { *; }
+
+-keepclassmembers class com.nuvio.app.features.catalog.CatalogTargetKind {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
 # Avoid R8 merging/optimizing the stream badge chip used in lazy stream rows.
 -keep class com.nuvio.app.features.streams.StreamBadgeChipKt { *; }
@@ -35,9 +48,12 @@
 -keep class com.nuvio.app.features.player.PlayerScreenKt { *; }
 -keep class com.nuvio.app.features.player.PlayerScreenKt$* { *; }
 
-# QuickJS plugin runtime is dynamic; keep runtime and app plugin classes.
+# QuickJS plugin runtime is dynamic; keep runtime and plugin bridge entrypoints.
 -keep class com.dokar.quickjs.** { *; }
--keep class com.nuvio.app.features.plugins.** { *; }
+-keepclassmembers class com.nuvio.app.features.plugins.** {
+    <init>(...);
+    public *;
+}
 
 # CloudStream (.cs3) DEX extension runtime and compatibility stubs.
 # JSR-223 is a JVM-only optional Rhino integration; Android uses Rhino's direct API.
@@ -54,9 +70,21 @@
 -dontwarn com.fasterxml.jackson.**
 
 # P2P runtime and Nuvio Engine JNI bridge. Native libraries are not processed
-# by R8, but their Kotlin/JNI wrapper classes and method names must stay stable.
--keep class com.nuvio.app.features.p2p.** { *; }
--keep class com.nuvio.engine.** { *; }
+# by R8, but their Kotlin/JNI wrapper classes and native method names must stay stable.
+-keepclasseswithmembernames class com.nuvio.app.features.p2p.** {
+    native <methods>;
+}
+-keepclassmembers class com.nuvio.app.features.p2p.** {
+    <init>(...);
+    public *;
+}
+-keepclasseswithmembernames class com.nuvio.engine.** {
+    native <methods>;
+}
+-keepclassmembers class com.nuvio.engine.** {
+    <init>(...);
+    public *;
+}
 -keep interface com.nuvio.engine.** { *; }
 
 -keep class androidx.work.impl.WorkDatabase_Impl { *; }
@@ -78,5 +106,11 @@
 -dontwarn org.openjsse.**
 
 # Audio Sync speech recognition uses JNI to read configuration fields by name.
--keep class com.k2fsa.sherpa.onnx.** { *; }
+-keep class com.k2fsa.sherpa.onnx.** {
+    <fields>;
+    <init>(...);
+}
+-keepclasseswithmembernames class com.k2fsa.sherpa.onnx.** {
+    native <methods>;
+}
 -keep interface com.k2fsa.sherpa.onnx.** { *; }

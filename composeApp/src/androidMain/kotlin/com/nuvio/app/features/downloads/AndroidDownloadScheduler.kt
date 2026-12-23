@@ -4,7 +4,9 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
+import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.PersistableBundle
 import android.os.StatFs
@@ -27,11 +29,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.ConnectionPool
 
@@ -44,34 +49,46 @@ internal class AndroidDownloadScheduler(val context: Context) {
     val directory: File get() = resolveAndroidDownloadsDirectory(context)
     private val locks = ConcurrentHashMap<String, Mutex>()
     private val immediateJobs = ConcurrentHashMap<String, kotlinx.coroutines.Job>()
+    private val inFlightFileNames = ConcurrentHashMap.newKeySet<String>()
+    private val activeDownloadsSemaphore = Semaphore(MAX_CONCURRENT_DOWNLOADS)
     private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun enqueue(item: DownloadItem): AndroidDownloadTransfer {
         val previous = store.get(item.fileName)
         val transfer = store.begin(item)
         val existing = previous?.generation == transfer.generation
-        if (existing && immediateJobs[item.fileName]?.isActive == true) return transfer
-        if (existing && Build.VERSION.SDK_INT >= 34 && DownloadPermissionPlatform.hasRequiredPermissions()) return transfer
-
-        // Start immediately in-process on Dispatchers.IO for instant FDM/1DM-style responsiveness
-        // instead of waiting for OS JobScheduler/WorkManager deferral.
-        immediateJobs.remove(item.fileName)?.cancel()
-        immediateJobs[item.fileName] = cleanupScope.launch {
-            DownloadsLiveStatusPlatform.initialize(context)
-            try {
-                val shouldRetry = execute(transfer) { updated ->
-                    DownloadsLiveStatusPlatform.notifyTransfer(updated.item)
-                }
-                notifyCurrent(item.fileName)
-                if (!shouldRetry) return@launch
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                fail(transfer, error)
-                notifyCurrent(item.fileName)
-            }
+        if (existing && (immediateJobs[item.fileName]?.isActive == true || item.fileName in inFlightFileNames)) {
+            return transfer
         }
 
+        if (canRunImmediateDownload(context)) {
+            // Start immediately in-process on Dispatchers.IO for instant FDM/1DM-style responsiveness
+            // instead of waiting for OS JobScheduler/WorkManager deferral.
+            immediateJobs.remove(item.fileName)?.cancel()
+            immediateJobs[item.fileName] = cleanupScope.launch {
+                DownloadsLiveStatusPlatform.initialize(context)
+                try {
+                    val shouldRetry = execute(transfer) { updated ->
+                        DownloadsLiveStatusPlatform.notifyTransfer(updated.item)
+                    }
+                    notifyCurrent(item.fileName)
+                    if (shouldRetry) {
+                        scheduleBackgroundTransfer(transfer, existing = false)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    fail(transfer, error)
+                    notifyCurrent(item.fileName)
+                }
+            }
+        } else {
+            scheduleBackgroundTransfer(transfer, existing = existing)
+        }
+        return store.get(item.fileName) ?: transfer
+    }
+
+    private fun scheduleBackgroundTransfer(transfer: AndroidDownloadTransfer, existing: Boolean) {
         try {
             val useUserInitiatedJob = Build.VERSION.SDK_INT >= 34 && DownloadPermissionPlatform.hasRequiredPermissions()
             val scheduledJob = if (useUserInitiatedJob) {
@@ -86,7 +103,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     NetworkType.CONNECTED
                 }
                 val work = OneTimeWorkRequestBuilder<DownloadsTransferWorker>()
-                    .setInputData(workDataOf(FILE_NAME to item.fileName, GENERATION to transfer.generation))
+                    .setInputData(workDataOf(FILE_NAME to transfer.item.fileName, GENERATION to transfer.generation))
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(networkType).build())
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                     .build()
@@ -98,14 +115,22 @@ internal class AndroidDownloadScheduler(val context: Context) {
                         operation.result.get()
                     } catch (error: Exception) {
                         fail(transfer, error)
-                        notifyCurrent(item.fileName)
+                        notifyCurrent(transfer.item.fileName)
                     }
                 }, ContextCompat.getMainExecutor(context))
             }
         } catch (error: Exception) {
             fail(transfer, error)
         }
-        return store.get(item.fileName) ?: transfer
+    }
+
+    private fun canRunImmediateDownload(context: Context): Boolean {
+        if (!DownloadSettingsRepository.current.wifiOnly) return true
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
     @RequiresApi(34)
@@ -135,16 +160,22 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 item.copy(status = DownloadStatus.Paused, errorMessage = null)
             } else item
         if (transfer.item.status == DownloadStatus.Downloading) {
-            val isRunningImmediate = immediateJobs[item.fileName]?.isActive == true
+            val isRunningImmediate = immediateJobs[item.fileName]?.isActive == true || item.fileName in inFlightFileNames
             val isScheduled = isRunningImmediate || if (Build.VERSION.SDK_INT >= 34 && DownloadPermissionPlatform.hasRequiredPermissions()) {
                 jobScheduler().getPendingJob(transfer.jobId) != null
             } else {
-                runCatching {
-                    WorkManager.getInstance(context)
-                        .getWorkInfosForUniqueWork(workName(transfer))
-                        .get()
-                        .any { !it.state.isFinished }
-                }.getOrDefault(false)
+                val future = WorkManager.getInstance(context).getWorkInfosForUniqueWork(workName(transfer))
+                if (future.isDone) {
+                    runCatching { future.get().any { !it.state.isFinished } }.getOrDefault(false)
+                } else {
+                    future.addListener({
+                        val scheduled = runCatching { future.get().any { !it.state.isFinished } }.getOrDefault(false)
+                        if (!scheduled && immediateJobs[item.fileName]?.isActive != true && item.fileName !in inFlightFileNames) {
+                            pause(item.fileName)
+                        }
+                    }, Dispatchers.IO.asExecutor())
+                    true
+                }
             }
             if (!isScheduled) {
                 pause(item.fileName)
@@ -205,89 +236,102 @@ internal class AndroidDownloadScheduler(val context: Context) {
         transfer: AndroidDownloadTransfer,
         network: Network? = null,
         onProgress: (AndroidDownloadTransfer) -> Unit,
-    ): Boolean = lock(transfer.item.fileName).withLock {
+    ): Boolean {
         val fileName = transfer.item.fileName
-        if (!isActive(transfer)) return@withLock false
-        val destination = File(directory, fileName)
-        val client = if (network != null) {
-            downloadHttpClient.newBuilder()
-                .socketFactory(network.socketFactory)
-                .dns { network.getAllByName(it).toList() }
-                .connectionPool(ConnectionPool())
-                .build()
-        } else downloadHttpClient
-        try {
-            DownloadSubtitles.prepare(transfer.item, destination.toURI().toString())
-            currentCoroutineContext().ensureActive()
-            if (!isActive(transfer)) return@withLock false
-            var lastProgressAt = 0L
-            val existingComplete = destination.isFile &&
-                destination.length() > 0L &&
-                (transfer.item.totalBytes == null || destination.length() == transfer.item.totalBytes)
-            if (!existingComplete) {
-                val alreadyOnDisk = measurePartialDownloadedBytes(directory, fileName)
-                val requiredBytes = transfer.item.totalBytes?.let { (it - alreadyOnDisk).coerceAtLeast(0L) + 32L * 1024L * 1024L }
-                    ?: (64L * 1024L * 1024L)
-                val availableBytes = runCatching {
-                    directory.mkdirs()
-                    StatFs(directory.absolutePath).availableBytes
-                }.getOrDefault(Long.MAX_VALUE)
-                if (availableBytes < requiredBytes) {
-                    throw IOException("Insufficient storage space")
+        if (!inFlightFileNames.add(fileName)) return false
+        return try {
+            activeDownloadsSemaphore.withPermit {
+                lock(fileName).withLock {
+                    if (!isActive(transfer)) return@withLock false
+                    if (network == null && !canRunImmediateDownload(context)) {
+                        return@withLock true
+                    }
+                    val destination = File(directory, fileName)
+                    val client = if (network != null) {
+                        downloadHttpClient.newBuilder()
+                            .socketFactory(network.socketFactory)
+                            .dns { network.getAllByName(it).toList() }
+                            .connectionPool(ConnectionPool())
+                            .build()
+                    } else downloadHttpClient
+                    try {
+                        DownloadSubtitles.prepare(transfer.item, destination.toURI().toString())
+                        currentCoroutineContext().ensureActive()
+                        if (!isActive(transfer)) return@withLock false
+                        var lastProgressAt = 0L
+                        val existingComplete = destination.isFile &&
+                            destination.length() > 0L &&
+                            (transfer.item.totalBytes == null || destination.length() == transfer.item.totalBytes)
+                        if (!existingComplete) {
+                            val partialFile = File(directory, "$fileName.part")
+                            val allocatedOnDisk = if (partialFile.isFile) partialFile.length().coerceAtLeast(0L) else 0L
+                            val requiredBytes = transfer.item.totalBytes?.let { (it - allocatedOnDisk).coerceAtLeast(0L) + 32L * 1024L * 1024L }
+                                ?: (64L * 1024L * 1024L)
+                            val availableBytes = runCatching {
+                                directory.mkdirs()
+                                StatFs(directory.absolutePath).availableBytes
+                            }.getOrDefault(Long.MAX_VALUE)
+                            if (availableBytes > 0L && availableBytes < requiredBytes) {
+                                throw IOException("Insufficient storage space")
+                            }
+                        }
+                        val partial = if (existingComplete) destination else transferAndroidDownload(
+                            item = transfer.item,
+                            directory = directory,
+                            validator = transfer.validator,
+                            client = client,
+                            onHeaders = { total, validator ->
+                                updateActive(transfer) { it.copy(validator = validator, item = it.item.copy(totalBytes = total)) }
+                            },
+                            onProgress = { bytes, total ->
+                                val now = SystemClock.elapsedRealtime()
+                                if (now - lastProgressAt >= 350L || bytes == total) {
+                                    lastProgressAt = now
+                                    updateActive(transfer) {
+                                        it.copy(item = it.item.copy(downloadedBytes = bytes, totalBytes = total))
+                                    }?.let(onProgress)
+                                }
+                            },
+                        )
+                        currentCoroutineContext().ensureActive()
+                        updateActive(transfer) { current ->
+                            if (partial != destination) {
+                                if (destination.exists()) {
+                                    destination.delete()
+                                }
+                                if (!partial.renameTo(destination)) {
+                                    partial.copyTo(destination, overwrite = true)
+                                    partial.delete()
+                                }
+                            }
+                            File(directory, "${transfer.item.fileName}.part.meta").delete()
+                            cancelScheduled(transfer)
+                            val bytes = destination.length()
+                            current.copy(item = current.item.copy(
+                                status = DownloadStatus.Completed,
+                                localFileUri = destination.toURI().toString(),
+                                downloadedBytes = bytes,
+                                totalBytes = bytes,
+                                errorMessage = null,
+                            ))
+                        }
+                        false
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        if (!isActive(transfer)) return@withLock false
+                        val retry = shouldRetryAndroidDownload(error, transfer.retryCount)
+                        if (retry) updateActive(transfer) { it.copy(retryCount = it.retryCount + 1) }
+                        else fail(transfer, error)
+                        retry
+                    } finally {
+                        if (network != null) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
+                    }
                 }
             }
-            val partial = if (existingComplete) destination else transferAndroidDownload(
-                item = transfer.item,
-                directory = directory,
-                validator = transfer.validator,
-                client = client,
-                onHeaders = { total, validator ->
-                    updateActive(transfer) { it.copy(validator = validator, item = it.item.copy(totalBytes = total)) }
-                },
-                onProgress = { bytes, total ->
-                    val now = SystemClock.elapsedRealtime()
-                    if (now - lastProgressAt >= 350L || bytes == total) {
-                        lastProgressAt = now
-                        updateActive(transfer) {
-                            it.copy(item = it.item.copy(downloadedBytes = bytes, totalBytes = total))
-                        }?.let(onProgress)
-                    }
-                },
-            )
-            currentCoroutineContext().ensureActive()
-            updateActive(transfer) { current ->
-                if (partial != destination) {
-                    if (destination.exists()) {
-                        destination.delete()
-                    }
-                    if (!partial.renameTo(destination)) {
-                        partial.copyTo(destination, overwrite = true)
-                        partial.delete()
-                    }
-                }
-                File(directory, "${transfer.item.fileName}.part.meta").delete()
-                cancelScheduled(transfer)
-                val bytes = destination.length()
-                current.copy(item = current.item.copy(
-                    status = DownloadStatus.Completed,
-                    localFileUri = destination.toURI().toString(),
-                    downloadedBytes = bytes,
-                    totalBytes = bytes,
-                    errorMessage = null,
-                ))
-            }
-            false
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            currentCoroutineContext().ensureActive()
-            if (!isActive(transfer)) return@withLock false
-            val retry = shouldRetryAndroidDownload(error, transfer.retryCount)
-            if (retry) updateActive(transfer) { it.copy(retryCount = it.retryCount + 1) }
-            else fail(transfer, error)
-            retry
         } finally {
-            if (network != null) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
+            inFlightFileNames.remove(fileName)
         }
     }
 
@@ -321,6 +365,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
         const val FILE_NAME = "download_file_name"
         const val GENERATION = "download_generation"
         const val JOB_NAMESPACE = "nuvio-downloads"
+        private const val MAX_CONCURRENT_DOWNLOADS = 2
     }
 }
 

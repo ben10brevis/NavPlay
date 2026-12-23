@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
@@ -37,7 +38,15 @@ class PlayerNowPlayingService : Service() {
         }
 
         val started = runCatching {
-            startForeground(NOW_PLAYING_NOTIFICATION_ID, startNotification)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    NOW_PLAYING_NOTIFICATION_ID,
+                    startNotification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                )
+            } else {
+                startForeground(NOW_PLAYING_NOTIFICATION_ID, startNotification)
+            }
         }.onFailure { error ->
             Log.w(NOW_PLAYING_TAG, "Unable to promote playback service", error)
         }.isSuccess
@@ -63,7 +72,7 @@ class PlayerNowPlayingService : Service() {
             @Suppress("DEPRECATION")
             stopForeground(true)
         }
-        PlayerNowPlayingServiceController.onServiceDestroyed(applicationContext)
+        PlayerNowPlayingServiceController.onServiceDestroyed()
         super.onDestroy()
     }
 
@@ -109,10 +118,8 @@ private object PlayerNowPlayingServiceController {
         commands.dispatch(PlayerNowPlayingServiceCommand.Hide(context))
     }
 
-    fun onServiceDestroyed(context: Context) {
+    fun onServiceDestroyed() {
         startRequested.set(false)
-        val notification = PlayerNowPlayingServiceState.notification ?: return
-        commands.dispatch(PlayerNowPlayingServiceCommand.Publish(context, notification))
     }
 
     private fun execute(command: PlayerNowPlayingServiceCommand) {

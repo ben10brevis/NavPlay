@@ -28,6 +28,7 @@ import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.ui.NuvioDropdownChip
 import com.nuvio.app.core.ui.NuvioDropdownOption
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
+import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.PosterGridRow
 import com.nuvio.app.features.home.components.PosterGridSkeletonRow
@@ -121,20 +122,26 @@ internal fun LazyListScope.discoverContent(
                     errorMessage = state.errorMessage,
                     networkCondition = networkCondition,
                     onRetry = onRetry,
+                    onClearLanguageFilter = if (!languageFilter.isNullOrBlank() && languageFilter != "All" && onLanguageSelected != null) {
+                        { onLanguageSelected("All") }
+                    } else {
+                        null
+                    },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
         }
 
         else -> {
-            // JioHotstar-inspired visual mosaic highlight row for top 3 discovered items (phone portrait)
-            if (columns <= 3 && state.items.size >= 3) {
+            // JioHotstar-inspired visual mosaic highlight row for top 3 discovered items
+            if (state.items.size >= 3) {
                 item(key = "discover_mosaic_featured") {
                     SearchMosaicFeaturedBlock(
                         primary = state.items[0],
                         secondaryTop = state.items[1],
                         secondaryBottom = state.items[2],
                         onPosterClick = onPosterClick,
+                        onPosterLongClick = onPosterLongClick,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                     )
                 }
@@ -199,6 +206,7 @@ private fun SearchMosaicFeaturedBlock(
     secondaryTop: MetaPreview,
     secondaryBottom: MetaPreview,
     onPosterClick: ((MetaPreview) -> Unit)?,
+    onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val tileShape = RoundedCornerShape(com.nuvio.app.core.ui.ott.NavPlayOttDimens.PosterCornerRadius)
@@ -212,7 +220,12 @@ private fun SearchMosaicFeaturedBlock(
                 .height(248.dp)
                 .clip(tileShape)
                 .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Card)
-                .liquidTouch(enabled = onPosterClick != null) { onPosterClick?.invoke(primary) },
+                .posterCardClickable(
+                    onClick = onPosterClick?.let { { it(primary) } },
+                    onLongClick = onPosterLongClick?.let { { it(primary) } },
+                    zoomImageUrl = primary.poster ?: primary.banner,
+                    zoomCornerRadius = com.nuvio.app.core.ui.ott.NavPlayOttDimens.PosterCornerRadius,
+                ),
         ) {
             coil3.compose.AsyncImage(
                 model = primary.poster ?: primary.banner,
@@ -253,7 +266,12 @@ private fun SearchMosaicFeaturedBlock(
                         .height(120.dp)
                         .clip(tileShape)
                         .background(com.nuvio.app.core.ui.ott.NavPlayOttColors.Card)
-                        .liquidTouch(enabled = onPosterClick != null) { onPosterClick?.invoke(item) },
+                        .posterCardClickable(
+                            onClick = onPosterClick?.let { { it(item) } },
+                            onLongClick = onPosterLongClick?.let { { it(item) } },
+                            zoomImageUrl = item.banner ?: item.poster,
+                            zoomCornerRadius = com.nuvio.app.core.ui.ott.NavPlayOttDimens.PosterCornerRadius,
+                        ),
                 ) {
                     coil3.compose.AsyncImage(
                         model = item.banner ?: item.poster,
@@ -358,6 +376,7 @@ private fun DiscoverEmptyStateCard(
     errorMessage: String?,
     networkCondition: NetworkCondition,
     onRetry: (() -> Unit)? = null,
+    onClearLanguageFilter: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (
@@ -397,16 +416,23 @@ private fun DiscoverEmptyStateCard(
         }
     }
 
+    val actionLabel = when {
+        reason == DiscoverEmptyStateReason.RequestFailed -> stringResource(Res.string.action_retry)
+        onClearLanguageFilter != null -> "Clear language filter"
+        else -> null
+    }
+    val onActionClick = when {
+        reason == DiscoverEmptyStateReason.RequestFailed -> onRetry
+        onClearLanguageFilter != null -> onClearLanguageFilter
+        else -> null
+    }
+
     HomeEmptyStateCard(
         modifier = modifier,
         title = title,
         message = message,
-        actionLabel = if (reason == DiscoverEmptyStateReason.RequestFailed) {
-            stringResource(Res.string.action_retry)
-        } else {
-            null
-        },
-        onActionClick = if (reason == DiscoverEmptyStateReason.RequestFailed) onRetry else null,
+        actionLabel = actionLabel,
+        onActionClick = onActionClick,
     )
 }
 

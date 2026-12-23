@@ -28,8 +28,11 @@ internal abstract class MpvSurfaceView(context: Context, private val vo: String)
         Thread(runnable, "NuvioLibmpv").apply { isDaemon = true }
     }.asCoroutineDispatcher()
     private val mpvScope = CoroutineScope(SupervisorJob() + mpvDispatcher)
-    protected val surfaceReady = CompletableDeferred<Unit>()
+    @Volatile
+    protected var surfaceReady = CompletableDeferred<Unit>()
+        private set
     protected val released = AtomicBoolean(false)
+    @Volatile
     private var destroyJob: Job? = null
     private var surfaceAttached = false
 
@@ -68,11 +71,29 @@ internal abstract class MpvSurfaceView(context: Context, private val vo: String)
     }
 
     private fun detach(releaseSurface: () -> Unit) {
-        val job = destroyJob ?: mpvScope.launch { detachSurface() }
-        job.invokeOnCompletion { releaseSurface() }
+        val existingDestroy = destroyJob
+        if (existingDestroy != null || released.get()) {
+            if (existingDestroy != null) {
+                existingDestroy.invokeOnCompletion { releaseSurface() }
+            } else {
+                releaseSurface()
+            }
+            return
+        }
+        val job = runCatching {
+            mpvScope.launch { detachSurface() }
+        }.getOrNull()
+        if (job != null) {
+            job.invokeOnCompletion { releaseSurface() }
+        } else {
+            releaseSurface()
+        }
     }
 
     private fun detachSurface() {
+        if (!released.get() && surfaceReady.isCompleted) {
+            surfaceReady = CompletableDeferred()
+        }
         if (!surfaceAttached) return
         surfaceAttached = false
         runCatching {
@@ -88,7 +109,7 @@ internal abstract class MpvSurfaceView(context: Context, private val vo: String)
     fun releaseMpv() {
         if (!released.compareAndSet(false, true)) return
         surfaceReady.cancel()
-        destroyJob = mpvScope.launch {
+        val job = mpvScope.launch {
             try {
                 detachSurface()
                 if (mpvInstance.isInitialized()) runCatching { mpv.close() }.onFailure(::logFailure)
@@ -96,6 +117,7 @@ internal abstract class MpvSurfaceView(context: Context, private val vo: String)
                 mpvDispatcher.close()
             }
         }
+        destroyJob = job
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)

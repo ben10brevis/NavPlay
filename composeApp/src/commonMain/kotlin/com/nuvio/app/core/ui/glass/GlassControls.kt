@@ -156,32 +156,20 @@ fun GlassIconButton(
 ) {
     val tokens = MaterialTheme.nuvio
     val style = LocalGlassStyle.current
-    val anim = LocalAnimationTokens.current
-    val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) anim.pressScale else 1f,
-        animationSpec = anim.pressSpring(),
-        label = "glassIconBtnScale",
-    )
 
     GlassSurface(
         modifier = modifier
             .size(size)
-            .liquidGlassInteractive(maxOffsetDp = 5f, pressScale = 0.90f, maxTiltDegrees = 2.5f)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
                 alpha = if (enabled) 1f else 0.45f
             }
             .clip(CircleShape)
-            .liquidTouch(enabled = enabled, onClick = {
-                    if (anim.hapticsEnabled) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    onClick()
-                }),
+            .liquidTouch(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                onClick = onClick,
+            ),
         hazeState = hazeState,
         useBackdropBlur = hazeState != null,
         shape = CircleShape,
@@ -366,7 +354,11 @@ fun GlassSearchBar(
                     modifier = Modifier
                         .size(20.dp)
                         .clip(CircleShape)
-                        .liquidTouch(onClick = onClear),
+                        .liquidTouch(
+                            enforceMinTouchTarget = true,
+                            contentDescription = "Clear",
+                            onClick = onClear,
+                        ),
                 )
             }
         }
@@ -423,29 +415,40 @@ fun <T> GlassDropdown(
                 )
             }
         }
-        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-        val menuBg = if (isDark) Color(0xEA141926) else Color(0xF5FCFDFF)
+        val menuShape = RoundedCornerShape(22.dp)
+        val hazeState = LocalNavPlayHazeState.current
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            shape = RoundedCornerShape(26.dp),
-            containerColor = menuBg,
-            shadowElevation = 18.dp,
+            shape = menuShape,
+            containerColor = Color.Transparent,
+            shadowElevation = 0.dp,
         ) {
-            options.forEach { (value, label) ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = tokens.colors.textPrimary,
+            GlassSurface(
+                hazeState = hazeState,
+                useBackdropBlur = hazeState != null,
+                shape = menuShape,
+                tintAlpha = if (style.enabled) (style.tintOpacity + 0.24f).coerceIn(0.32f, 0.92f) else 0.96f,
+                elevation = 12.dp,
+                contentPadding = PaddingValues(vertical = 4.dp),
+            ) {
+                Column {
+                    options.forEach { (value, label) ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = tokens.colors.textPrimary,
+                                )
+                            },
+                            onClick = {
+                                expanded = false
+                                onOptionSelected(value)
+                            },
                         )
-                    },
-                    onClick = {
-                        expanded = false
-                        onOptionSelected(value)
-                    },
-                )
+                    }
+                }
             }
         }
     }

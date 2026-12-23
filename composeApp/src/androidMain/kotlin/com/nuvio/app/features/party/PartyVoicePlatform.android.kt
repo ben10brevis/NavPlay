@@ -47,6 +47,11 @@ internal actual object PartyVoicePlatform {
         permissionRequester = requestPermission
     }
 
+    fun clearPermissionRequester() {
+        permissionRequester = null
+        pendingCallback = null
+    }
+
     fun onPermissionResult(granted: Boolean) {
         val cb = pendingCallback
         pendingCallback = null
@@ -169,12 +174,17 @@ internal actual object PartyVoicePlatform {
 
     actual fun stopCapture() {
         val recordToStop: AudioRecord?
+        val threadToJoin: Thread?
         synchronized(lock) {
             capturing = false
+            threadToJoin = captureThread
             captureThread = null
             recordToStop = activeRecord
         }
         runCatching { recordToStop?.stop() }
+        if (threadToJoin != null && threadToJoin !== Thread.currentThread()) {
+            runCatching { threadToJoin.join(500) }
+        }
     }
 
     actual fun startPlayback(nextMixedFrame: () -> ShortArray?): Boolean {

@@ -3,11 +3,16 @@ package com.nuvio.app.features.downloads
 import com.nuvio.app.features.player.SubtitleRequestExtras
 import com.nuvio.app.features.player.addonSubtitleRequests
 import com.nuvio.app.features.streams.StreamItem
-import kotlinx.coroutines.runBlocking
+import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watching.domain.WatchingContentRef
+import com.nuvio.app.features.watching.domain.watchedKey
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -23,12 +28,62 @@ object DownloadsRepository {
     val hasUnseenCompleted: StateFlow<Boolean> = _hasUnseenCompleted.asStateFlow()
 
     private val activeHandles = mutableMapOf<String, DownloadsTaskHandle>()
+    private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var hasLoaded = false
+    private var watchedObserverStarted = false
+    private var knownWatchedKeys: Set<String>? = null
+    private var lastPersistAtEpochMs = 0L
     private var nextDownloadOrdinal = 0L
 
     fun ensureLoaded() {
+        DownloadEnqueueStrings.preload()
+        ensureWatchedObserverStarted()
         if (hasLoaded) return
         loadFromDisk()
+    }
+
+    private fun ensureWatchedObserverStarted() {
+        if (watchedObserverStarted) return
+        watchedObserverStarted = true
+        repositoryScope.launch {
+            WatchedRepository.uiState.collect { state ->
+                if (!state.isLoaded) {
+                    knownWatchedKeys = null
+                    return@collect
+                }
+                val previous = knownWatchedKeys
+                if (previous == null) {
+                    knownWatchedKeys = state.watchedKeys
+                    return@collect
+                }
+                val newlyWatched = state.watchedKeys - previous
+                knownWatchedKeys = state.watchedKeys
+                if (newlyWatched.isEmpty() || !DownloadSettingsRepository.current.autoDeleteWatched) {
+                    return@collect
+                }
+                ensureLoaded()
+                val toDelete = synchronized(stateLock) {
+                    _uiState.value.items.filter { item ->
+                        item.status == DownloadStatus.Completed && (
+                            watchedKey(
+                                WatchingContentRef(id = item.parentMetaId, type = item.parentMetaType),
+                                item.seasonNumber,
+                                item.episodeNumber,
+                            ) in newlyWatched ||
+                                (
+                                    item.contentType != item.parentMetaType &&
+                                        watchedKey(
+                                            WatchingContentRef(id = item.parentMetaId, type = item.contentType),
+                                            item.seasonNumber,
+                                            item.episodeNumber,
+                                        ) in newlyWatched
+                                    )
+                            )
+                    }.map { it.id }
+                }
+                toDelete.forEach(::cancelDownload)
+            }
+        }
     }
 
     fun onProfileChanged() {
@@ -214,9 +269,11 @@ object DownloadsRepository {
             updatedAtEpochMs = now,
         )
 
-        currentItems.add(0, item)
-        publish(currentItems)
-        persist()
+        synchronized(stateLock) {
+            currentItems.add(0, item)
+            publish(currentItems)
+            persistLocked(force = true)
+        }
         startDownload(item)
 
         return if (replacedExisting) {
@@ -269,8 +326,10 @@ object DownloadsRepository {
             updatedAtEpochMs = DownloadsClock.nowEpochMs(),
         )
 
-        replaceItem(reset)
-        persist()
+        synchronized(stateLock) {
+            replaceItem(reset)
+            persistLocked(force = true)
+        }
         startDownload(reset)
     }
 
@@ -283,8 +342,10 @@ object DownloadsRepository {
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
         activeHandles.remove(downloadId)?.cancel()
         val restored = DownloadsPlatformDownloader.restoreItem(item)
-        replaceItem(restored)
-        persist()
+        synchronized(stateLock) {
+            replaceItem(restored)
+            persistLocked(force = true)
+        }
         if (restored.status == DownloadStatus.Downloading) startDownload(restored)
     }
 
@@ -296,8 +357,10 @@ object DownloadsRepository {
         DownloadsPlatformDownloader.removeFile(playableLocalFileUri(item) ?: item.localFileUri)
         DownloadsPlatformDownloader.removePartialFile(item.fileName)
 
-        publish(_uiState.value.items.filterNot { it.id == downloadId })
-        persist()
+        synchronized(stateLock) {
+            publish(_uiState.value.items.filterNot { it.id == downloadId })
+            persistLocked(force = true)
+        }
     }
 
     private fun loadFromDisk() {
@@ -337,7 +400,7 @@ object DownloadsRepository {
         val handle = DownloadsPlatformDownloader.start(
             request = request,
             onProgress = { downloadedBytes, totalBytes ->
-                mutateItem(item.id) { current ->
+                mutateItem(item.id, forcePersist = false) { current ->
                     if (current.status != DownloadStatus.Downloading) {
                         current
                     } else {
@@ -396,8 +459,12 @@ object DownloadsRepository {
 
     private val stateLock = Any()
 
-    private fun mutateItem(downloadId: String, transform: (DownloadItem) -> DownloadItem) {
-        val updated = synchronized(stateLock) {
+    private fun mutateItem(
+        downloadId: String,
+        forcePersist: Boolean = true,
+        transform: (DownloadItem) -> DownloadItem,
+    ) {
+        synchronized(stateLock) {
             var changed = false
             val next = _uiState.value.items.map { item ->
                 if (item.id == downloadId) {
@@ -409,13 +476,8 @@ object DownloadsRepository {
             }
             if (changed) {
                 publish(next)
-                next
-            } else {
-                null
+                persistLocked(force = forcePersist)
             }
-        }
-        if (updated != null) {
-            persist()
         }
     }
 
@@ -443,11 +505,24 @@ object DownloadsRepository {
         }
     }
 
-    private fun persist() {
+    private fun persist(force: Boolean = true) {
+        synchronized(stateLock) {
+            persistLocked(force = force)
+        }
+    }
+
+    private fun persistLocked(force: Boolean) {
+        val now = DownloadsClock.nowEpochMs()
+        if (!force && now - lastPersistAtEpochMs < PROGRESS_PERSIST_INTERVAL_MS) {
+            return
+        }
+        lastPersistAtEpochMs = now
         DownloadsStorage.savePayload(
             DownloadsCodec.encodeItems(_uiState.value.items),
         )
     }
+
+    private const val PROGRESS_PERSIST_INTERVAL_MS = 3_000L
 
     private fun nextDownloadId(nowEpochMs: Long): String {
         nextDownloadOrdinal += 1L

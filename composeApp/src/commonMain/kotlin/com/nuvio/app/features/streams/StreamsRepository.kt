@@ -577,6 +577,30 @@ object StreamsRepository {
         }
     }
 
+    fun selectQualityFilter(quality: String?) {
+        _uiState.update {
+            it.copy(
+                selectedQuality = quality?.takeIf { q -> q.isNotBlank() && !q.equals("All", ignoreCase = true) },
+            )
+        }
+    }
+
+    fun selectSortOption(sort: StreamSortOption) {
+        _uiState.update { it.copy(selectedSort = sort) }
+    }
+
+    fun clearSourceFilters() {
+        _uiState.update {
+            it.copy(
+                selectedFilter = null,
+                searchQuery = "",
+                selectedLanguage = null,
+                selectedQuality = null,
+                selectedSort = StreamSortOption.BEST_MATCH,
+            )
+        }
+    }
+
     fun consumeAutoPlay() {
         activeRequestKey = null
         _uiState.update {

@@ -68,15 +68,7 @@ fun GlassPosterCard(
 ) {
     val tokens = MaterialTheme.nuvio
     val appearance = LocalAppearanceSettings.current
-    val anim = LocalAnimationTokens.current
-    val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) anim.pressScale else 1f,
-        animationSpec = anim.pressSpring(),
-        label = "glassPosterScale",
-    )
 
     val resolvedWidth = width ?: when (appearance.posterSize) {
         NavPlayPosterSize.SMALL -> 108.dp
@@ -89,20 +81,32 @@ fun GlassPosterCard(
         NavPlayPosterRatio.SQUARE -> 1f
     }
     val shape = RoundedCornerShape(appearance.cardRadiusDp.dp)
+    val borderBrush = remember {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.24f),
+                Color.White.copy(alpha = 0.04f),
+            ),
+        )
+    }
+    val legibilityScrimBrush = remember {
+        Brush.verticalGradient(
+            listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+        )
+    }
+    val progressBrush = remember(tokens.colors.accent, tokens.colors.accentStrong) {
+        Brush.horizontalGradient(
+            listOf(tokens.colors.accent, tokens.colors.accentStrong),
+        )
+    }
 
     Column(
         modifier = modifier
             .width(resolvedWidth)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .liquidTouch(onClick = {
-                    if (anim.hapticsEnabled) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    onClick()
-                }),
+            .liquidTouch(
+                interactionSource = interactionSource,
+                onClick = onClick,
+            ),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
@@ -112,15 +116,7 @@ fun GlassPosterCard(
                 .clip(shape)
                 .background(tokens.colors.surfaceCard)
                 .border(
-                    BorderStroke(
-                        0.75.dp,
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.24f),
-                                Color.White.copy(alpha = 0.04f),
-                            ),
-                        ),
-                    ),
+                    BorderStroke(0.75.dp, borderBrush),
                     shape = shape,
                 ),
         ) {
@@ -139,11 +135,7 @@ fun GlassPosterCard(
                     .fillMaxWidth()
                     .height(48.dp)
                     .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
-                        ),
-                    ),
+                    .background(legibilityScrimBrush),
             )
 
             if (appearance.showRatings && !rating.isNullOrBlank()) {
@@ -177,7 +169,7 @@ fun GlassPosterCard(
                 Text(
                     text = badgeLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
+                    color = tokens.colors.onAccent,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -203,11 +195,7 @@ fun GlassPosterCard(
                             .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
                             .height(3.5.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(tokens.colors.accent, tokens.colors.accentStrong),
-                                ),
-                            ),
+                            .background(progressBrush),
                     )
                 }
             }
@@ -250,6 +238,14 @@ fun GlassHeroCard(
     val tokens = MaterialTheme.nuvio
     val style = LocalGlassStyle.current
     val shape = RoundedCornerShape(style.cornerRadius)
+    val heroScrimBrush = remember {
+        Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = 0.15f),
+            0.45f to Color.Black.copy(alpha = 0.25f),
+            0.78f to Color.Black.copy(alpha = 0.80f),
+            1f to Color.Black.copy(alpha = 0.96f),
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -268,14 +264,7 @@ fun GlassHeroCard(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.15f),
-                        0.45f to Color.Black.copy(alpha = 0.25f),
-                        0.78f to Color.Black.copy(alpha = 0.80f),
-                        1f to Color.Black.copy(alpha = 0.96f),
-                    ),
-                ),
+                .background(heroScrimBrush),
         )
         Column(
             modifier = Modifier

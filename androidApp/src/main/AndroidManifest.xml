@@ -27,11 +27,9 @@
     <application
         android:name="com.nuvio.app.NavPlayApplication"
         android:allowBackup="false"
-        android:enableOnBackInvokedCallback="false"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
-        android:largeHeap="true"
         android:label="@string/app_name"
-        android:usesCleartextTraffic="true"
         android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:localeConfig="@xml/locale_config"
@@ -138,117 +136,96 @@
             </intent-filter>
         </activity>
 
-        <activity
+        <activity-alias
             android:name="com.nuvio.app.launcher.AppIconDefault"
-            android:launchMode="singleTask"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
+            android:targetActivity="com.nuvio.app.MainActivity"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
-            android:label="@string/app_name"
-            android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.Nuvio.Splash">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
-        <activity
+        <activity-alias
             android:name="com.nuvio.app.launcher.AppIconArcticBlue"
-            android:launchMode="singleTask"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
+            android:targetActivity="com.nuvio.app.MainActivity"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_arctic_blue"
-            android:label="@string/app_name"
-            android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.Nuvio.Splash.ArcticBlue">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
-        <activity
+        <activity-alias
             android:name="com.nuvio.app.launcher.AppIconEmerald"
-            android:launchMode="singleTask"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
+            android:targetActivity="com.nuvio.app.MainActivity"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_emerald"
-            android:label="@string/app_name"
-            android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.Nuvio.Splash.Emerald">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
-        <activity
+        <activity-alias
             android:name="com.nuvio.app.launcher.AppIconRoseGold"
-            android:launchMode="singleTask"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
+            android:targetActivity="com.nuvio.app.MainActivity"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_rose_gold"
-            android:label="@string/app_name"
-            android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.Nuvio.Splash.RoseGold">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
-        <activity
+        <activity-alias
             android:name="com.nuvio.app.launcher.AppIconCopper"
-            android:launchMode="singleTask"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
+            android:targetActivity="com.nuvio.app.MainActivity"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_copper"
-            android:label="@string/app_name"
-            android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.Nuvio.Splash.Copper">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
-        <activity
+        <activity-alias
             android:name="com.nuvio.app.launcher.AppIconGraphite"
-            android:launchMode="singleTask"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
+            android:targetActivity="com.nuvio.app.MainActivity"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_graphite"
-            android:label="@string/app_name"
-            android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.Nuvio.Splash.Graphite">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
-        <activity
+        <activity-alias
             android:name="com.nuvio.app.launcher.AppIconGold"
-            android:launchMode="singleTask"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode|fontScale|locale|layoutDirection|keyboardHidden|keyboard|navigation"
+            android:targetActivity="com.nuvio.app.MainActivity"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_gold"
-            android:label="@string/app_name"
-            android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.Nuvio.Splash.Gold">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <service
             android:name="com.nuvio.app.features.player.PlayerNowPlayingService"

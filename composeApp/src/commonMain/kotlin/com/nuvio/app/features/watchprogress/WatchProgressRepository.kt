@@ -255,7 +255,9 @@ object WatchProgressRepository {
     private val _uiState = MutableStateFlow(WatchProgressUiState())
     val uiState: StateFlow<WatchProgressUiState> = _uiState.asStateFlow()
 
+    @kotlin.concurrent.Volatile
     private var hasLoaded = false
+    @kotlin.concurrent.Volatile
     private var hasLoadedNuvioRemoteProgress = false
     private var currentProfileId: Int = 1
     private var profileGeneration: Long = 0L
@@ -276,8 +278,11 @@ object WatchProgressRepository {
     private val payloadPreload = ProfilePreload<StoredWatchProgressPayload>()
     private val providerMetadataOverlay = ProviderProgressMetadataOverlay()
     private val nuvioPullMutex = Mutex()
+    @kotlin.concurrent.Volatile
     private var lastSuccessfulPushEpochMs = 0L
+    @kotlin.concurrent.Volatile
     private var deltaCursorEventId = 0L
+    @kotlin.concurrent.Volatile
     private var deltaInitialized = false
     private val remoteWriteDeduplicator = RemoteProgressWriteDeduplicator()
     internal var syncAdapter: ProgressSyncAdapter = SupabaseProgressSyncAdapter

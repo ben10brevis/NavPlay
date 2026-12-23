@@ -11,7 +11,8 @@ import java.io.IOException
 class SentryNetworkBreadcrumbInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        if (!Sentry.isEnabled()) return chain.proceed(request)
+        val enabledAtStart = synchronized(SentryInitializer.lifecycleLock) { Sentry.isEnabled() }
+        if (!enabledAtStart) return chain.proceed(request)
 
         val startedAtNs = System.nanoTime()
         try {
@@ -66,7 +67,11 @@ class SentryNetworkBreadcrumbInterceptor : Interceptor {
             breadcrumb.setData("error_type", error.javaClass.name)
             error.message?.let { breadcrumb.setData("error_message", it.take(240)) }
         }
-        Sentry.addBreadcrumb(breadcrumb)
+        synchronized(SentryInitializer.lifecycleLock) {
+            if (Sentry.isEnabled()) {
+                Sentry.addBreadcrumb(breadcrumb)
+            }
+        }
     }
 
     private fun levelFor(statusCode: Int?, error: Throwable?): SentryLevel {

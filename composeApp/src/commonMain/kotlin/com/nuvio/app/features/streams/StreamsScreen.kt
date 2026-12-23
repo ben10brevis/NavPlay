@@ -586,6 +586,12 @@ private fun MobileStreamsLayout(
                     selectedLanguage = uiState.selectedLanguage,
                     onSearchQueryChange = StreamsRepository::setSearchQuery,
                     onLanguageSelected = StreamsRepository::selectLanguageFilter,
+                    availableStreams = uiState.groups.flatMap { it.streams },
+                    selectedQuality = uiState.selectedQuality,
+                    onQualitySelected = StreamsRepository::selectQualityFilter,
+                    selectedSort = uiState.selectedSort,
+                    onSortSelected = StreamsRepository::selectSortOption,
+                    onClearAllFilters = StreamsRepository::clearSourceFilters,
                 )
                 StreamList(
                     uiState = uiState,

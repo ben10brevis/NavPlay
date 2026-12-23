@@ -95,11 +95,7 @@ internal fun JellyTabRow(
     } else {
         Color.White.copy(alpha = 0.94f)
     }
-    val activeColor = if (isLightMode) {
-        Color(0xFF007AFF)
-    } else {
-        Color(0xFF8CE3FF)
-    }
+    val activeColor = activeAccentColor
     val color = if (active) activeColor else inactiveColor
     val labelStyle = jellyTabLabelStyle(compactSize, active, items.size)
     val iconModifier = Modifier.size(iconSize)

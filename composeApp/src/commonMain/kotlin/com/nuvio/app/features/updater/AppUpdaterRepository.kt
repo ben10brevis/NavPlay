@@ -146,7 +146,10 @@ internal object AppUpdaterRepository {
         return preferredAssets.firstOrNull { asset ->
             val name = asset.name.lowercase()
             name.contains("universal") || name.contains("all")
-        } ?: preferredAssets.firstOrNull()
+        } ?: preferredAssets.firstOrNull { asset ->
+            val name = asset.name.lowercase()
+            !name.contains("arm64") && !name.contains("armeabi") && !name.contains("x86")
+        }
     }
 
     private suspend fun fetchFromGitHubWebFallback(

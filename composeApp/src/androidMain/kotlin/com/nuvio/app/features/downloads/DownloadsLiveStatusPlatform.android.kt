@@ -13,6 +13,7 @@ import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.SystemClock
+import android.util.LruCache
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -25,7 +26,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.*
 import okhttp3.Request
 import org.jetbrains.compose.resources.getString
@@ -38,16 +38,57 @@ internal actual object DownloadsLiveStatusPlatform {
     private const val completedAccentColor = 0xFF22C55E.toInt()
     private const val downloadingAccentColor = 0xFF3B82F6.toInt()
 
+    private const val POSTER_CACHE_MAX_ENTRIES = 20
     private var appContext: Context? = null
     private val lastRenderStateById = ConcurrentHashMap<String, RenderState>()
     private val posterScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val posterMemoryCache = ConcurrentHashMap<String, Bitmap>()
+    private val posterMemoryCache = LruCache<String, Bitmap>(POSTER_CACHE_MAX_ENTRIES)
+    private val circularProgressCache = LruCache<Int, Bitmap>(32)
+    private val posterWithProgressCache = LruCache<String, Bitmap>(POSTER_CACHE_MAX_ENTRIES)
+    private val capsulePosterCache = LruCache<Int, Bitmap>(POSTER_CACHE_MAX_ENTRIES)
     private val posterInFlight = ConcurrentHashMap.newKeySet<String>()
     private val speedById = ConcurrentHashMap<String, SpeedSample>()
 
+    @Volatile private var pauseActionLabel: String = "Pause"
+    @Volatile private var resumeActionLabel: String = "Resume"
+    @Volatile private var failedLabel: String = "Failed"
+    @Volatile private var pausedLabelFallback: String = "Paused"
+    @Volatile private var byteUnits: Array<String> = arrayOf("B", "KB", "MB", "GB", "TB")
+    @Volatile private var channelNameLabel: String = "Downloads"
+    @Volatile private var channelDescriptionLabel: String = "Active and completed downloads"
+    @Volatile private var stringsPreloaded = false
+
     fun initialize(context: Context) {
         appContext = context.applicationContext
+        preloadStrings()
         ensureNotificationChannel()
+    }
+
+    private fun preloadStrings() {
+        if (stringsPreloaded) return
+        stringsPreloaded = true
+        posterScope.launch {
+            runCatching { pauseActionLabel = getString(Res.string.compose_action_pause) }
+            runCatching { resumeActionLabel = getString(Res.string.action_resume) }
+            runCatching { failedLabel = getString(Res.string.downloads_live_failed) }
+            runCatching { pausedLabelFallback = getString(Res.string.downloads_live_paused, "").trim().ifBlank { "Paused" } }
+            runCatching {
+                byteUnits = arrayOf(
+                    getString(Res.string.unit_bytes_b),
+                    getString(Res.string.unit_bytes_kb),
+                    getString(Res.string.unit_bytes_mb),
+                    getString(Res.string.unit_bytes_gb),
+                    getString(Res.string.unit_bytes_tb),
+                )
+            }
+            runCatching {
+                val name = getString(Res.string.downloads_channel_name)
+                val desc = getString(Res.string.downloads_channel_description)
+                channelNameLabel = name
+                channelDescriptionLabel = desc
+                updateNotificationChannelLabels(name, desc)
+            }
+        }
     }
 
     actual fun onItemsChanged(items: List<DownloadItem>) {
@@ -187,7 +228,7 @@ internal actual object DownloadsLiveStatusPlatform {
                     .setPriority(NotificationCompat.PRIORITY_LOW)
                     .addAction(
                         0,
-                        runBlocking { getString(Res.string.compose_action_pause) },
+                        pauseActionLabel,
                         buildActionPendingIntent(
                             context = context,
                             action = DownloadsNotificationActionReceiver.actionPause,
@@ -229,7 +270,7 @@ internal actual object DownloadsLiveStatusPlatform {
                     .setProgress(100, progress.coerceAtLeast(0), false)
                     .addAction(
                         0,
-                        runBlocking { getString(Res.string.action_resume) },
+                        resumeActionLabel,
                         buildActionPendingIntent(
                             context = context,
                             action = DownloadsNotificationActionReceiver.actionResume,
@@ -344,7 +385,7 @@ internal actual object DownloadsLiveStatusPlatform {
                 builder.addAction(
                     Notification.Action.Builder(
                         null as Icon?,
-                        runBlocking { getString(Res.string.compose_action_pause) },
+                        pauseActionLabel,
                         buildActionPendingIntent(context, DownloadsNotificationActionReceiver.actionPause, item.id, item.fileName),
                     ).build(),
                 )
@@ -363,7 +404,7 @@ internal actual object DownloadsLiveStatusPlatform {
                 builder.addAction(
                     Notification.Action.Builder(
                         null as Icon?,
-                        runBlocking { getString(Res.string.action_resume) },
+                        resumeActionLabel,
                         buildActionPendingIntent(context, DownloadsNotificationActionReceiver.actionResume, item.id, item.fileName),
                     ).build(),
                 )
@@ -426,9 +467,9 @@ internal actual object DownloadsLiveStatusPlatform {
                 val downloaded = formatBytes(item.downloadedBytes)
                 val total = item.totalBytes?.takeIf { it > 0L }?.let(::formatBytes)
                 if (pct >= 0 && total != null) "Paused ($pct%) • $downloaded / $total"
-                else runBlocking { getString(Res.string.downloads_live_paused, detail) }
+                else if (detail.isNotBlank()) "$pausedLabelFallback • $detail" else pausedLabelFallback
             }
-            DownloadStatus.Failed -> item.errorMessage?.takeIf { it.isNotBlank() } ?: runBlocking { getString(Res.string.downloads_live_failed) }
+            DownloadStatus.Failed -> item.errorMessage?.takeIf { it.isNotBlank() } ?: failedLabel
             DownloadStatus.Completed -> "Download complete • Tap to open"
         }
     }
@@ -450,13 +491,13 @@ internal actual object DownloadsLiveStatusPlatform {
             ?: item.episodeThumbnail?.trim()?.takeIf { it.startsWith("http") }
             ?: item.background?.trim()?.takeIf { it.startsWith("http") }
             ?: return null
-        posterMemoryCache[url]?.let { return it }
+        posterMemoryCache.get(url)?.let { return it }
 
         val cacheDir = File(context.cacheDir, "download_posters")
         val file = File(cacheDir, "${sha256Hex(url)}.img")
         if (file.isFile && file.length() > 0L) {
             decodeSampledBitmap(file)?.let { bmp ->
-                posterMemoryCache[url] = bmp
+                posterMemoryCache.put(url, bmp)
                 return bmp
             }
         }
@@ -472,7 +513,7 @@ internal actual object DownloadsLiveStatusPlatform {
                             if (bytes != null && bytes.isNotEmpty()) {
                                 file.writeBytes(bytes)
                                 decodeSampledBitmap(file)?.let { bmp ->
-                                    posterMemoryCache[url] = bmp
+                                    posterMemoryCache.put(url, bmp)
                                     val latest = DownloadsPlatformDownloader.managedTransfers()
                                         .firstOrNull { it.item.id == item.id }
                                         ?.item
@@ -498,8 +539,10 @@ internal actual object DownloadsLiveStatusPlatform {
     }
 
     private fun createCircularProgressBitmap(progress: Int, completed: Boolean): Bitmap {
-        val size = 96
         val clamped = progress.coerceIn(0, 100)
+        val cacheKey = if (completed) 101 else clamped
+        circularProgressCache.get(cacheKey)?.let { return it }
+        val size = 96
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(output)
         val center = size / 2f
@@ -536,6 +579,7 @@ internal actual object DownloadsLiveStatusPlatform {
         }
         val textY = center - (textPaint.descent() + textPaint.ascent()) / 2f
         canvas.drawText(label, center, textY, textPaint)
+        circularProgressCache.put(cacheKey, output)
         return output
     }
 
@@ -544,8 +588,10 @@ internal actual object DownloadsLiveStatusPlatform {
         progress: Int,
         completed: Boolean,
     ): Bitmap {
-        val size = 192
         val clamped = progress.coerceIn(0, 100)
+        val cacheKey = "${System.identityHashCode(source)}:${if (completed) 101 else clamped}"
+        posterWithProgressCache.get(cacheKey)?.let { return it }
+        val size = 192
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(output)
         val center = size / 2f
@@ -607,10 +653,13 @@ internal actual object DownloadsLiveStatusPlatform {
         canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, pillBg)
         val textY = pillRect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f
         canvas.drawText(pillText, center, textY, textPaint)
+        posterWithProgressCache.put(cacheKey, output)
         return output
     }
 
     private fun createCapsulePosterBitmap(source: Bitmap): Bitmap {
+        val cacheKey = System.identityHashCode(source)
+        capsulePosterCache.get(cacheKey)?.let { return it }
         val size = 96
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(output)
@@ -624,6 +673,7 @@ internal actual object DownloadsLiveStatusPlatform {
         val left = (size - w) / 2f
         val top = (size - h) / 2f
         canvas.drawBitmap(source, null, android.graphics.RectF(left, top, left + w, top + h), paint)
+        capsulePosterCache.put(cacheKey, output)
         return output
     }
 
@@ -652,15 +702,7 @@ internal actual object DownloadsLiveStatusPlatform {
 
     private fun formatBytes(bytes: Long): String {
         val safe = bytes.coerceAtLeast(0L).toDouble()
-        val units = runBlocking {
-            arrayOf(
-                getString(Res.string.unit_bytes_b),
-                getString(Res.string.unit_bytes_kb),
-                getString(Res.string.unit_bytes_mb),
-                getString(Res.string.unit_bytes_gb),
-                getString(Res.string.unit_bytes_tb),
-            )
-        }
+        val units = byteUnits
         var value = safe
         var unitIndex = 0
         while (value >= 1024.0 && unitIndex < units.lastIndex) {
@@ -717,10 +759,24 @@ internal actual object DownloadsLiveStatusPlatform {
         manager.createNotificationChannel(
             NotificationChannel(
                 channelId,
-                runBlocking { getString(Res.string.downloads_channel_name) },
+                channelNameLabel,
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = runBlocking { getString(Res.string.downloads_channel_description) }
+                description = channelDescriptionLabel
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+            },
+        )
+    }
+
+    private fun updateNotificationChannelLabels(name: String, desc: String) {
+        val context = appContext ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        manager.createNotificationChannel(
+            NotificationChannel(channelId, name, NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = desc
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)

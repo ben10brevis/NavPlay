@@ -215,6 +215,9 @@ fun MetaDetailsScreen(
     val uiState by MetaDetailsRepository.uiState.collectAsStateWithLifecycle()
     val displayedMeta = uiState.meta?.takeIf { it.type == type && it.id == id }
         ?: MetaDetailsRepository.peek(type, id)
+    val isStateForCurrentItem = uiState.type == type && uiState.id == id
+    val isLoadingForItem = isStateForCurrentItem && uiState.isLoading
+    val errorMessageForItem = if (isStateForCurrentItem) uiState.errorMessage else null
     val metaScreenSettingsUiState by remember {
         MetaScreenSettingsRepository.ensureLoaded()
         MetaScreenSettingsRepository.uiState
@@ -412,8 +415,8 @@ fun MetaDetailsScreen(
         )
     }
 
-    LaunchedEffect(type, id, displayedMeta, uiState.isLoading, autoLoadAttempted) {
-        if (!autoLoadAttempted && displayedMeta == null && !uiState.isLoading) {
+    LaunchedEffect(type, id, displayedMeta, isLoadingForItem, autoLoadAttempted) {
+        if (!autoLoadAttempted && displayedMeta == null && !isLoadingForItem) {
             autoLoadAttempted = true
             MetaDetailsRepository.load(type, id)
         }
@@ -423,7 +426,7 @@ fun MetaDetailsScreen(
         type,
         id,
         displayedMeta?.id,
-        uiState.isLoading,
+        isLoadingForItem,
         trackingSettingsUiState.moreLikeThisSource,
         traktAuthUiState.mode,
         tmdbSettingsUiState.enabled,
@@ -431,12 +434,12 @@ fun MetaDetailsScreen(
         tmdbSettingsUiState.language,
         mdbListSettings,
     ) {
-        if (displayedMeta != null && !uiState.isLoading) {
+        if (displayedMeta != null && !isLoadingForItem) {
             MetaDetailsRepository.load(type, id)
         }
     }
 
-    LaunchedEffect(networkStatusUiState.condition, displayedMeta, uiState.isLoading, type, id) {
+    LaunchedEffect(networkStatusUiState.condition, displayedMeta, isLoadingForItem, type, id) {
         when (networkStatusUiState.condition) {
             NetworkCondition.NoInternet,
             NetworkCondition.ServersUnreachable,
@@ -447,7 +450,7 @@ fun MetaDetailsScreen(
             NetworkCondition.Online -> {
                 if (!observedOfflineState) return@LaunchedEffect
                 observedOfflineState = false
-                if (displayedMeta == null && !uiState.isLoading) {
+                if (displayedMeta == null && !isLoadingForItem) {
                     MetaDetailsRepository.load(type, id)
                 }
             }
@@ -466,23 +469,17 @@ fun MetaDetailsScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (selectedEpisodeZoomAnchor != null) {
-                        Modifier.hazeSource(state = episodeOverlayHazeState)
-                    } else {
-                        Modifier
-                    },
-                )
+                .hazeSource(state = episodeOverlayHazeState)
                 .background(MaterialTheme.colorScheme.background),
         ) {
             when {
-            displayedMeta == null && uiState.isLoading -> {
+            displayedMeta == null && isLoadingForItem -> {
                 NuvioLoadingIndicator(
                     modifier = Modifier.align(Alignment.Center),
                 )
             }
 
-            displayedMeta == null && uiState.errorMessage != null -> {
+            displayedMeta == null && errorMessageForItem != null -> {
                 Column(
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -499,7 +496,7 @@ fun MetaDetailsScreen(
                         text = when (networkStatusUiState.condition) {
                             NetworkCondition.NoInternet -> stringResource(Res.string.details_check_connection)
                             NetworkCondition.ServersUnreachable -> stringResource(Res.string.details_servers_unreachable)
-                            else -> uiState.errorMessage.orEmpty()
+                            else -> errorMessageForItem
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -514,6 +511,12 @@ fun MetaDetailsScreen(
                         Text(stringResource(Res.string.action_retry))
                     }
                 }
+            }
+
+            displayedMeta == null -> {
+                NuvioLoadingIndicator(
+                    modifier = Modifier.align(Alignment.Center),
+                )
             }
 
             displayedMeta != null -> {
@@ -1353,20 +1356,22 @@ fun MetaDetailsScreen(
                                             }
                                         },
                                         onLoadMoreComments = {
-                                            detailsScope.launch {
-                                                isCommentsLoadingMore = true
-                                                try {
-                                                    val nextPage = commentsCurrentPage + 1
-                                                    val result = TraktCommentsRepository.getCommentsPage(meta, page = nextPage)
-                                                    val existingIds = comments.map { it.id }.toSet()
-                                                    val newComments = result.items.filter { it.id !in existingIds }
-                                                    comments = comments + newComments
-                                                    commentsCurrentPage = result.currentPage
-                                                    commentsPageCount = result.pageCount
-                                                } catch (e: Exception) {
-                                                    println("MetaDetailsScreen: Failed to load comments: ${e.message}")
+                                            if (!isCommentsLoadingMore) {
+                                                detailsScope.launch {
+                                                    isCommentsLoadingMore = true
+                                                    try {
+                                                        val nextPage = commentsCurrentPage + 1
+                                                        val result = TraktCommentsRepository.getCommentsPage(meta, page = nextPage)
+                                                        val existingIds = comments.map { it.id }.toSet()
+                                                        val newComments = result.items.filter { it.id !in existingIds }
+                                                        comments = comments + newComments
+                                                        commentsCurrentPage = result.currentPage
+                                                        commentsPageCount = result.pageCount
+                                                    } catch (e: Exception) {
+                                                        println("MetaDetailsScreen: Failed to load comments: ${e.message}")
+                                                    }
+                                                    isCommentsLoadingMore = false
                                                 }
-                                                isCommentsLoadingMore = false
                                             }
                                         },
                                         onCommentClick = { review -> selectedComment = review },
@@ -1688,7 +1693,7 @@ fun MetaDetailsScreen(
                                     if (nextIndex < comments.size) {
                                         selectedComment = comments[nextIndex]
                                     }
-                                    if (nextIndex >= comments.size - 3 && commentsCurrentPage < commentsPageCount) {
+                                    if (!isCommentsLoadingMore && nextIndex >= comments.size - 3 && commentsCurrentPage < commentsPageCount) {
                                         detailsScope.launch {
                                             isCommentsLoadingMore = true
                                             try {

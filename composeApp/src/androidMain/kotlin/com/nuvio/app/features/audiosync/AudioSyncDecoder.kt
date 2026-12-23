@@ -273,6 +273,7 @@ internal class AudioSyncDecoder(
 
     private fun decodeWithFfmpeg(decoder: AudioSyncFfmpegDecoder, sample: Item.Sample) {
         try {
+            drainFfmpeg(decoder)
             var attempts = 0
             while (!decoder.queue(sample.data, sample.timeUs)) {
                 drainFfmpeg(decoder)
@@ -280,7 +281,14 @@ internal class AudioSyncDecoder(
                     droppedSamples.incrementAndGet()
                     return
                 }
-                Thread.sleep(2)
+                if (attempts <= 2) {
+                    Thread.yield()
+                } else {
+                    java.util.concurrent.locks.LockSupport.parkNanos(
+                        attempts.coerceAtMost(8) * 500_000L,
+                    )
+                    if (Thread.interrupted()) throw InterruptedException()
+                }
             }
             drainFfmpeg(decoder)
         } catch (error: InterruptedException) {

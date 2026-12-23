@@ -57,7 +57,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -608,29 +612,14 @@ private fun CardDepthTuningPad(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                 shape = shape,
             )
-            .pointerInput(Unit) {
-                fun valuesAt(position: Offset): Pair<Float, Float> {
-                    val x = (position.x / size.width).coerceIn(0f, 1f)
-                    val y = 1f - (position.y / size.height).coerceIn(0f, 1f)
-                    return (x * maxEdge) to (y * maxSheen)
+            .semantics {
+                stateDescription = "Edge ${edgeStrength.roundToInt()}%, Sheen ${sheenStrength.roundToInt()}%"
+                setProgress { target ->
+                    val clamped = target.coerceIn(0f, maxEdge)
+                    currentOnChange(clamped, currentSheen)
+                    currentOnCommit(clamped, currentSheen)
+                    true
                 }
-                detectDragGestures(
-                    onDragStart = { position ->
-                        val (edge, sheen) = valuesAt(position)
-                        currentOnChange(edge, sheen)
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        val (edge, sheen) = valuesAt(change.position)
-                        currentOnChange(edge, sheen)
-                    },
-                    onDragEnd = {
-                        currentOnCommit(currentEdge, currentSheen)
-                    },
-                    onDragCancel = {
-                        currentOnCommit(currentEdge, currentSheen)
-                    },
-                )
             }
             .pointerInput(Unit) {
                 fun valuesAt(position: Offset): Pair<Float, Float> {
@@ -638,10 +627,29 @@ private fun CardDepthTuningPad(
                     val y = 1f - (position.y / size.height).coerceIn(0f, 1f)
                     return (x * maxEdge) to (y * maxSheen)
                 }
-                detectTapGestures { position ->
-                    val (edge, sheen) = valuesAt(position)
-                    currentOnChange(edge, sheen)
-                    currentOnCommit(edge, sheen)
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val (startEdge, startSheen) = valuesAt(down.position)
+                        currentOnChange(startEdge, startSheen)
+                        var dragged = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                currentOnCommit(currentEdge, currentSheen)
+                                break
+                            }
+                            if ((change.position - down.position).getDistance() > 2f) {
+                                dragged = true
+                            }
+                            if (dragged) {
+                                change.consume()
+                            }
+                            val (edge, sheen) = valuesAt(change.position)
+                            currentOnChange(edge, sheen)
+                        }
+                    }
                 }
             },
     ) {

@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -118,8 +119,17 @@ fun GlassSurface(
         tintColor == style.backgroundTint &&
         hazeState != null
 
+    val resolvedElevation = if (style.enabled && !style.reduceTransparency) elevation else 0.dp
     Box(
-        modifier = modifier.clip(shape),
+        modifier = modifier
+            .then(
+                if (resolvedElevation > 0.dp) {
+                    Modifier.shadow(elevation = resolvedElevation, shape = shape, clip = false)
+                } else {
+                    Modifier
+                },
+            )
+            .clip(shape),
         contentAlignment = contentAlignment,
     ) {
         if (useOpticalGlass) {
@@ -207,7 +217,6 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val anim = LocalAnimationTokens.current
-    val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val motionScale = 1f - ((1f - anim.pressScale) * (0.35f + 0.65f * style.animationIntensity))
@@ -222,6 +231,7 @@ fun GlassCard(
             enabled = enabled,
             accent = LiquidTokens.Colors.AccentCyan,
             secondaryAccent = LiquidTokens.Colors.AccentViolet,
+            interactionSource = interactionSource,
             onClick = onClick,
         )
     } else {

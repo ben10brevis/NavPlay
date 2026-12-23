@@ -149,7 +149,6 @@ internal object TorboxApiClient {
             method = "GET",
             url = "$BASE_URL/v1/api/torrents/requestdl?${
                 queryString(
-                    "token" to apiKey,
                     "torrent_id" to torrentId.toString(),
                     "file_id" to fileId?.toString(),
                     "zip_link" to "false",
@@ -169,7 +168,6 @@ internal object TorboxApiClient {
             method = "GET",
             url = "$BASE_URL/v1/api/torrents/requestdl?${
                 queryString(
-                    "token" to apiKey,
                     "torrent_id" to torrentId,
                     "file_id" to fileId,
                     "zip_link" to "false",
@@ -189,7 +187,6 @@ internal object TorboxApiClient {
             method = "GET",
             url = "$BASE_URL/v1/api/usenet/requestdl?${
                 queryString(
-                    "token" to apiKey,
                     "usenet_id" to usenetId,
                     "file_id" to fileId,
                     "zip_link" to "false",
@@ -209,7 +206,6 @@ internal object TorboxApiClient {
             method = "GET",
             url = "$BASE_URL/v1/api/webdl/requestdl?${
                 queryString(
-                    "token" to apiKey,
                     "web_id" to webId,
                     "file_id" to fileId,
                     "zip_link" to "false",

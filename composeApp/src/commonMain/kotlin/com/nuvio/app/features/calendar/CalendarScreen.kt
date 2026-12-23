@@ -1,11 +1,13 @@
 package com.nuvio.app.features.calendar
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,7 +63,23 @@ fun CalendarScreen(
     var viewMode by remember { mutableStateOf(CalendarRepository.viewMode()) }
     var monthIndex by rememberSaveable { mutableIntStateOf(CalendarMonth.of(state.today).index) }
     var selectedDay by rememberSaveable { mutableLongStateOf(state.today) }
+    var unwatchedOnly by rememberSaveable { mutableStateOf(false) }
     val firstDayOfWeek = remember { firstDayOfWeek() }
+
+    val displayState = remember(state, unwatchedOnly) {
+        if (!unwatchedOnly) {
+            state
+        } else {
+            val filteredDays = state.days.mapNotNull { day ->
+                val remaining = day.entries.filter { it.key !in state.watchedKeys }
+                if (remaining.isEmpty()) null else day.copy(entries = remaining)
+            }
+            state.copy(
+                days = filteredDays,
+                daysByDate = filteredDays.associateBy { it.epochDay },
+            )
+        }
+    }
 
     LaunchedEffect(Unit) {
         CalendarRepository.refreshOnTargetChanges()
@@ -85,12 +103,23 @@ fun CalendarScreen(
         monthIndex = CalendarMonth.of(day).index
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalCalendarQuickControls provides CalendarQuickControlsState(
+            showTodayJump = selectedDay != state.today || monthIndex != CalendarMonth.of(state.today).index,
+            unwatchedOnly = unwatchedOnly,
+            onJumpToToday = {
+                selectedDay = state.today
+                monthIndex = CalendarMonth.of(state.today).index
+            },
+            onToggleUnwatchedOnly = { unwatchedOnly = !unwatchedOnly },
+        ),
+    ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         val largeScreen = minOf(maxWidth, maxHeight) >= 600.dp
         when {
             largeScreen && (landscape || viewMode == CalendarViewMode.AGENDA) -> CalendarWideLayout(
-                state = state,
+                state = displayState,
                 viewMode = viewMode,
                 month = month,
                 selectedDay = selectedDay,
@@ -102,7 +131,7 @@ fun CalendarScreen(
                 onBack = onBack,
             )
             landscape -> CalendarCompactLayout(
-                state = state,
+                state = displayState,
                 viewMode = viewMode,
                 month = month,
                 selectedDay = selectedDay,
@@ -114,7 +143,7 @@ fun CalendarScreen(
                 onBack = onBack,
             )
             else -> CalendarPhoneLayout(
-                state = state,
+                state = displayState,
                 viewMode = viewMode,
                 month = month,
                 selectedDay = selectedDay,
@@ -127,7 +156,17 @@ fun CalendarScreen(
             )
         }
     }
+    }
 }
+
+private data class CalendarQuickControlsState(
+    val showTodayJump: Boolean = false,
+    val unwatchedOnly: Boolean = false,
+    val onJumpToToday: () -> Unit = {},
+    val onToggleUnwatchedOnly: () -> Unit = {},
+)
+
+private val LocalCalendarQuickControls = androidx.compose.runtime.staticCompositionLocalOf<CalendarQuickControlsState?> { null }
 
 @Composable
 internal fun CalendarPage(
@@ -151,6 +190,32 @@ internal fun CalendarPage(
             .padding(PaddingValues().withVerticalBar()),
     ) {
         header()
+        LocalCalendarQuickControls.current?.let { quick ->
+            if (quick.showTodayJump || state.watchedKeys.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontal, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (quick.showTodayJump) {
+                        com.nuvio.app.core.ui.glass.GlassChip(
+                            label = "Today",
+                            selected = false,
+                            onClick = quick.onJumpToToday,
+                        )
+                    }
+                    if (state.watchedKeys.isNotEmpty()) {
+                        com.nuvio.app.core.ui.glass.GlassChip(
+                            label = "Unwatched only",
+                            selected = quick.unwatchedOnly,
+                            onClick = quick.onToggleUnwatchedOnly,
+                        )
+                    }
+                }
+            }
+        }
         when {
             state.isLoading -> Box(
                 modifier = Modifier.fillMaxWidth().weight(1f),

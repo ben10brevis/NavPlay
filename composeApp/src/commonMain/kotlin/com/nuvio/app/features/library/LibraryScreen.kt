@@ -163,6 +163,9 @@ fun LibraryScreen(
     var selectedProviderId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTypeName by rememberSaveable { mutableStateOf<String?>(null) }
     var cloudSearchQuery by rememberSaveable { mutableStateOf("") }
+    var savedSearchQuery by rememberSaveable { mutableStateOf("") }
+    var serverSearchQuery by rememberSaveable { mutableStateOf("") }
+    var isPullRefreshing by remember { mutableStateOf(false) }
     val selectedType = remember(selectedTypeName) {
         selectedTypeName?.let { runCatching { CloudLibraryItemType.valueOf(it) }.getOrNull() }
     }
@@ -317,6 +320,33 @@ fun LibraryScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val gridColumns = remember(maxWidth) { posterGridColumnCountForWidth(maxWidth) }
 
+        @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = isPullRefreshing,
+            onRefresh = {
+                if (!isPullRefreshing) {
+                    isPullRefreshing = true
+                    coroutineScope.launch {
+                        try {
+                            when (sourceMode) {
+                                LibraryViewMode.Saved -> {
+                                    NetworkStatusRepository.requestRefresh(force = true)
+                                    LibraryRepository.pullFromServer(
+                                        profileId = ProfileRepository.activeProfileId,
+                                        refreshIntent = TrackingRefreshIntent.USER_INITIATED,
+                                    )
+                                }
+                                LibraryViewMode.Cloud -> CloudLibraryRepository.refresh()
+                                LibraryViewMode.Servers -> serverShelvesRequest++
+                            }
+                        } finally {
+                            isPullRefreshing = false
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
         NuvioScreen(
             modifier = Modifier.fillMaxSize(),
             horizontalPadding = 0.dp,
@@ -445,8 +475,33 @@ fun LibraryScreen(
                     onConnectCloudClick = onConnectCloudClick,
                 )
             } else if (sourceMode == LibraryViewMode.Servers) {
+                if (!serverShelves.isNullOrEmpty()) {
+                    item(key = "server-library-search") {
+                        CloudLibrarySearchField(
+                            query = serverSearchQuery,
+                            onQueryChange = { serverSearchQuery = it },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+                val trimmedServerQuery = serverSearchQuery.trim()
+                val filteredServerShelves = if (trimmedServerQuery.isEmpty()) {
+                    serverShelves
+                } else {
+                    serverShelves?.map { shelf ->
+                        val section = shelf.section
+                        if (section == null) shelf
+                        else shelf.copy(
+                            section = section.copy(
+                                items = section.items.filter { item ->
+                                    item.name.contains(trimmedServerQuery, ignoreCase = true)
+                                },
+                            ),
+                        )
+                    }
+                }
                 serverLibraryContent(
-                    shelves = serverShelves,
+                    shelves = filteredServerShelves,
                     watchedKeys = watchedUiState.watchedKeys,
                     fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                     onCatalogClick = onCatalogClick,
@@ -514,6 +569,33 @@ fun LibraryScreen(
                     }
 
                     else -> {
+                        val trimmedSavedQuery = savedSearchQuery.trim()
+                        val filteredSavedSections = if (trimmedSavedQuery.isEmpty()) {
+                            librarySectionsDisplay
+                        } else {
+                            librarySectionsDisplay.mapNotNull { section ->
+                                val matchingEntries = section.previewEntries.filter { entry ->
+                                    entry.item.name.contains(trimmedSavedQuery, ignoreCase = true)
+                                }
+                                if (matchingEntries.isEmpty()) null else section.copy(previewEntries = matchingEntries)
+                            }
+                        }
+                        val filteredVerticalProjection = if (trimmedSavedQuery.isEmpty()) {
+                            verticalProjection
+                        } else {
+                            verticalProjection.copy(
+                                entries = verticalProjection.entries.filter { entry ->
+                                    entry.item.name.contains(trimmedSavedQuery, ignoreCase = true)
+                                },
+                            )
+                        }
+                        item(key = "library-saved-search") {
+                            CloudLibrarySearchField(
+                                query = savedSearchQuery,
+                                onQueryChange = { savedSearchQuery = it },
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
                         item(
                             key = "library-saved-controls:${uiState.sourceMode}:" +
                                 "${displaySettings.layoutMode}:$effectiveSortOption",
@@ -530,13 +612,21 @@ fun LibraryScreen(
                                 onYearSelected = { year -> libraryYear = year },
                                 onWatchedFilterSelected = { filter -> libraryWatchedFilterName = filter.name },
                                 onSortSelected = LibraryDisplaySettingsRepository::setSortOption,
+                                hasActiveFilters = trimmedSavedQuery.isNotEmpty(),
+                                onClearAllFilters = {
+                                    savedSearchQuery = ""
+                                    libraryGenre = null
+                                    libraryYear = null
+                                    libraryWatchedFilterName = LibraryWatchedFilter.ALL.name
+                                    LibraryDisplaySettingsRepository.setSelectedType(null)
+                                },
                                 modifier = libraryContentTransitionModifier()
                                     .padding(horizontal = 16.dp),
                             )
                         }
                         when (displaySettings.layoutMode) {
                             LibraryLayoutMode.HORIZONTAL -> librarySections(
-                                displaySections = librarySectionsDisplay,
+                                displaySections = filteredSavedSections,
                                 watchedKeys = watchedUiState.watchedKeys,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                                 sortOption = effectiveSortOption,
@@ -547,7 +637,7 @@ fun LibraryScreen(
                                 onDisintegrated = disintegration::onExited,
                             )
                             LibraryLayoutMode.VERTICAL -> libraryVerticalContent(
-                                projection = verticalProjection,
+                                projection = filteredVerticalProjection,
                                 columns = gridColumns,
                                 watchedKeys = watchedUiState.watchedKeys,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
@@ -559,6 +649,7 @@ fun LibraryScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -963,6 +1054,7 @@ private fun CloudLibraryFilePicker(
     onFileSelected: (CloudLibraryFile) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    com.nuvio.app.core.ui.PlatformBackHandler(enabled = true, onBack = onBack)
     Surface(
         modifier = modifier
             .fillMaxWidth()

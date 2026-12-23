@@ -70,14 +70,22 @@ object MetaDetailsRepository {
             cachedEntry.metaScreenMeta
                 ?.takeIf { cachedEntry.metaScreenSettingsFingerprint == metaScreenSettingsFingerprint }
                 ?.let { cachedMeta ->
-                    _uiState.value = MetaDetailsUiState(meta = cachedMeta.withUnreleasedFilter())
+                    _uiState.value = MetaDetailsUiState(
+                    type = type,
+                    id = id,
+                    meta = cachedMeta.withUnreleasedFilter(),
+                )
                     activeRequestKey = requestKey
                     return
                 }
 
             val cachedBaseMeta = cachedEntry.baseMeta
             if (!shouldEnrichForMetaScreen(cachedBaseMeta, id, mdbListSettings)) {
-                _uiState.value = MetaDetailsUiState(meta = cachedBaseMeta.withUnreleasedFilter())
+                _uiState.value = MetaDetailsUiState(
+                    type = type,
+                    id = id,
+                    meta = cachedBaseMeta.withUnreleasedFilter(),
+                )
                 activeRequestKey = requestKey
                 return
             }
@@ -89,6 +97,8 @@ object MetaDetailsRepository {
 
             activeRequestKey = requestKey
             _uiState.value = MetaDetailsUiState(
+                type = type,
+                id = id,
                 isLoading = true,
                 meta = cachedBaseMeta,
             )
@@ -104,7 +114,11 @@ object MetaDetailsRepository {
                         settingsFingerprint = metaScreenSettingsFingerprint,
                     )
                 }
-                _uiState.value = MetaDetailsUiState(meta = enrichedMeta.withUnreleasedFilter())
+                _uiState.value = MetaDetailsUiState(
+                    type = type,
+                    id = id,
+                    meta = enrichedMeta.withUnreleasedFilter(),
+                )
                 activeRequestKey = requestKey
             }
             return
@@ -122,7 +136,7 @@ object MetaDetailsRepository {
         }
 
         activeRequestKey = requestKey
-        _uiState.value = MetaDetailsUiState(isLoading = true)
+        _uiState.value = MetaDetailsUiState(type = type, id = id, isLoading = true)
 
         scope.launch {
             val metaLookupId = resolveMetaLookupId(itemId = id, itemType = type)
@@ -144,6 +158,8 @@ object MetaDetailsRepository {
 
                 log.w { "No addon provides meta for type=$type id=$id" }
                 _uiState.value = MetaDetailsUiState(
+                    type = type,
+                    id = id,
                     errorMessage = getString(Res.string.details_no_addon_meta),
                 )
                 activeRequestKey = null
@@ -181,6 +197,8 @@ object MetaDetailsRepository {
             }
 
             _uiState.value = MetaDetailsUiState(
+                type = type,
+                id = id,
                 errorMessage = getString(Res.string.details_load_failed_all_addons),
             )
             activeRequestKey = null
@@ -234,8 +252,12 @@ object MetaDetailsRepository {
 
     private fun loadServerMeta(requestKey: String, ref: ServerItemRef) {
         if (_uiState.value.isLoading && activeRequestKey == requestKey) return
+        val reqType = requestKey.substringBefore(':')
+        val reqId = requestKey.substringAfter(':')
         activeRequestKey = requestKey
         _uiState.value = MetaDetailsUiState(
+            type = reqType,
+            id = reqId,
             isLoading = true,
             meta = cachedMetaByRequestKey[requestKey]?.baseMeta,
         )
@@ -247,13 +269,15 @@ object MetaDetailsRepository {
                     val meta = details.meta
                     ServerUserStateProjection.apply(details)
                     cachedMetaByRequestKey[requestKey] = CachedMetaEntry(baseMeta = meta)
-                    _uiState.value = MetaDetailsUiState(meta = meta)
+                    _uiState.value = MetaDetailsUiState(type = reqType, id = reqId, meta = meta)
                 },
                 onFailure = { error ->
                     if (error is CancellationException) throw error
                     log.w { "Server details failed: ${error.serverFailure()}" }
                     val cached = cachedMetaByRequestKey[requestKey]?.baseMeta
                     _uiState.value = MetaDetailsUiState(
+                        type = reqType,
+                        id = reqId,
                         meta = cached,
                         errorMessage = if (cached == null) getString(error.serverFailure().message()) else null,
                     )
@@ -382,13 +406,21 @@ object MetaDetailsRepository {
         val cachedEntry = CachedMetaEntry(baseMeta = meta)
         cachedMetaByRequestKey[requestKey] = cachedEntry
 
+        val reqType = requestKey.substringBefore(':')
+        val reqId = requestKey.substringAfter(':')
         if (!shouldEnrichForMetaScreen(meta, fallbackItemId, mdbListSettings)) {
-            _uiState.value = MetaDetailsUiState(meta = meta.withUnreleasedFilter())
+            _uiState.value = MetaDetailsUiState(
+                type = reqType,
+                id = reqId,
+                meta = meta.withUnreleasedFilter(),
+            )
             activeRequestKey = requestKey
             return
         }
 
         _uiState.value = MetaDetailsUiState(
+            type = reqType,
+            id = reqId,
             isLoading = true,
             meta = meta,
         )
@@ -406,7 +438,11 @@ object MetaDetailsRepository {
             metaScreenMeta = enrichedMeta,
             metaScreenSettingsFingerprint = metaScreenSettingsFingerprint,
         )
-        _uiState.value = MetaDetailsUiState(meta = enrichedMeta.withUnreleasedFilter())
+        _uiState.value = MetaDetailsUiState(
+            type = reqType,
+            id = reqId,
+            meta = enrichedMeta.withUnreleasedFilter(),
+        )
         activeRequestKey = requestKey
     }
 

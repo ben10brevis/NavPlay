@@ -25,9 +25,9 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -49,34 +49,44 @@ fun GlassSheet(
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     title: String? = null,
+    hazeState: HazeState? = LocalNavPlayHazeState.current,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val style = LocalGlassStyle.current
+    val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = style.backgroundTint.copy(alpha = (style.tintOpacity + 0.24f).coerceAtMost(0.95f)),
+        containerColor = Color.Transparent,
         contentColor = tokens.colors.textPrimary,
-        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        shape = sheetShape,
+        dragHandle = null,
         modifier = modifier,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        GlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            style = style.copy(cornerRadius = 30.dp),
+            hazeState = hazeState,
+            useBackdropBlur = hazeState != null,
+            shape = sheetShape,
+            tintAlpha = if (style.enabled) (style.tintOpacity + 0.24f).coerceIn(0.32f, 0.92f) else 0.96f,
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
         ) {
-            if (!title.isNullOrBlank()) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = tokens.colors.textPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (!title.isNullOrBlank()) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = tokens.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                content()
             }
-            content()
         }
     }
 }
@@ -153,7 +163,7 @@ fun GlassLoadingIndicator(
     } else {
         null
     }
-    val rotation = transition?.animateFloat(
+    val rotationState = transition?.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -164,8 +174,8 @@ fun GlassLoadingIndicator(
             repeatMode = RepeatMode.Restart,
         ),
         label = "navplaySpinnerAngle",
-    )?.value ?: 45f
-    val pulse = transition?.animateFloat(
+    )
+    val pulseState = transition?.animateFloat(
         initialValue = 0.72f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
@@ -175,30 +185,40 @@ fun GlassLoadingIndicator(
             repeatMode = RepeatMode.Reverse,
         ),
         label = "navplaySpinnerPulse",
-    )?.value ?: 0.85f
-
-    val brush = Brush.sweepGradient(
-        0.00f to Color.Transparent,
-        0.22f to tokens.colors.accent.copy(alpha = 0.25f * pulse),
-        0.65f to tokens.colors.accentStrong.copy(alpha = 0.85f),
-        0.95f to Color.White.copy(alpha = 0.96f),
-        1.00f to Color.Transparent,
     )
+    val accent = tokens.colors.accent
+    val accentStrong = tokens.colors.accentStrong
 
-    Canvas(modifier = modifier.size(size)) {
-        val strokePx = strokeWidth.toPx()
-        drawCircle(
-            color = Color.White.copy(alpha = 0.14f * pulse),
-            style = Stroke(width = strokePx),
-        )
-        rotate(degrees = rotation) {
-            drawArc(
-                brush = brush,
-                startAngle = 15f,
-                sweepAngle = 290f,
-                useCenter = false,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round),
-            )
-        }
-    }
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .drawWithCache {
+                val strokePx = strokeWidth.toPx()
+                val brush = Brush.sweepGradient(
+                    0.00f to Color.Transparent,
+                    0.22f to accent.copy(alpha = 0.25f),
+                    0.65f to accentStrong.copy(alpha = 0.85f),
+                    0.95f to Color.White.copy(alpha = 0.96f),
+                    1.00f to Color.Transparent,
+                )
+                onDrawBehind {
+                    val pulse = pulseState?.value ?: 0.85f
+                    val rotation = rotationState?.value ?: 45f
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.14f * pulse),
+                        style = Stroke(width = strokePx),
+                    )
+                    rotate(degrees = rotation) {
+                        drawArc(
+                            brush = brush,
+                            startAngle = 15f,
+                            sweepAngle = 290f,
+                            useCenter = false,
+                            alpha = pulse,
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                        )
+                    }
+                }
+            },
+    ) {}
 }

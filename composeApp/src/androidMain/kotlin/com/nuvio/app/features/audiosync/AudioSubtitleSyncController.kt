@@ -61,6 +61,8 @@ internal class AudioSubtitleSyncController(
     private val alignRunning = AtomicBoolean(false)
     private val sessionRequest = AtomicInteger(0)
 
+    private val decoderLock = Any()
+
     @Volatile
     private var decoder: AudioSyncDecoder? = null
 
@@ -700,7 +702,10 @@ internal class AudioSubtitleSyncController(
         session = null
         stopPool()
         model = null
-        decoder?.release()
+        synchronized(decoderLock) {
+            decoder?.release()
+            decoder = null
+        }
         asr?.release()
         aligner.shutdownNow()
         fetchPool.shutdownNow()
@@ -1110,7 +1115,26 @@ internal class AudioSubtitleSyncController(
     }
 
     /** Versioned: syncs saved by earlier builds could hold a 0.1% stretch found on too little audio. */
-    private fun rememberKey(subtitleKey: String): String = "$REMEMBER_PREFIX${sourceKey.hashCode()}:${subtitleKey.hashCode()}"
+    private fun rememberKey(subtitleKey: String): String {
+        val normalizedSource = normalizeRememberSource(sourceKey)
+        val normalizedSubtitle = normalizeRememberSource(subtitleKey)
+        return "$REMEMBER_PREFIX${sha256Hex(normalizedSource)}:${sha256Hex(normalizedSubtitle)}"
+    }
+
+    private fun normalizeRememberSource(raw: String): String {
+        val trimmed = raw.trim()
+        return if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+            trimmed.substringBefore('?').substringBefore('#')
+        } else {
+            trimmed
+        }
+    }
+
+    private fun sha256Hex(input: String): String {
+        val bytes = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(input.toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
 
     /**
      * Stored as "savedAtMs;" followed by "fromMs,scale,shiftMs" per segment, separated by "|".
@@ -1208,8 +1232,7 @@ internal class AudioSubtitleSyncController(
         return (timeUs / DUTY_WINDOW_US) % DUTY_CYCLE == 0L
     }
 
-    @Synchronized
-    private fun createDecoder(): AudioSyncDecoder? {
+    private fun createDecoder(): AudioSyncDecoder? = synchronized(decoderLock) {
         decoder?.let { return it }
         if (decoderUnavailable || released) return null
         val weights = runCatching { SileroVadBundle.load() }.onFailure {

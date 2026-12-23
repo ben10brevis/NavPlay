@@ -340,6 +340,14 @@ enum class StreamsEmptyStateReason {
     StreamFetchFailed,
 }
 
+enum class StreamSortOption(val label: String) {
+    BEST_MATCH("Best Match"),
+    QUALITY_DESC("Quality: High to Low"),
+    SIZE_DESC("Size: Largest"),
+    SIZE_ASC("Size: Smallest"),
+    LANGUAGE_MATCH("Language Match"),
+}
+
 data class StreamsUiState(
     val requestToken: String? = null,
     val autoPlayDecided: Boolean = false,
@@ -348,6 +356,8 @@ data class StreamsUiState(
     val selectedFilter: String? = null,
     val searchQuery: String = "",
     val selectedLanguage: String? = null,
+    val selectedQuality: String? = null,
+    val selectedSort: StreamSortOption = StreamSortOption.BEST_MATCH,
     val isAnyLoading: Boolean = false,
     val emptyStateReason: StreamsEmptyStateReason? = null,
     val autoPlayStream: StreamItem? = null,
@@ -361,7 +371,12 @@ data class StreamsUiState(
             val providerFiltered = if (selectedFilter == null) groups
             else groups.filter { it.addonId == selectedFilter }
 
-            if (searchQuery.isBlank() && selectedLanguage.isNullOrBlank()) {
+            if (
+                searchQuery.isBlank() &&
+                selectedLanguage.isNullOrBlank() &&
+                selectedQuality.isNullOrBlank() &&
+                selectedSort == StreamSortOption.BEST_MATCH
+            ) {
                 return providerFiltered
             }
 
@@ -370,6 +385,8 @@ data class StreamsUiState(
                     streams = group.streams,
                     searchQuery = searchQuery,
                     selectedLanguage = selectedLanguage,
+                    selectedQuality = selectedQuality,
+                    selectedSort = selectedSort,
                 )
                 if (matchingStreams.isEmpty() && !group.isLoading && group.streams.isNotEmpty()) {
                     null
@@ -380,7 +397,15 @@ data class StreamsUiState(
         }
 
     val allStreams: List<StreamItem>
-        get() = filteredGroups.flatMap { it.streams }
+        get() {
+            val flat = filteredGroups.flatMap { it.streams }
+            return if (selectedSort == StreamSortOption.BEST_MATCH) flat
+            else StreamSearchAndLanguageMatcher.sortStreams(
+                streams = flat,
+                selectedLanguage = selectedLanguage,
+                selectedSort = selectedSort,
+            )
+        }
 
     val hasAnyStreams: Boolean
         get() = groups.any { it.streams.isNotEmpty() }

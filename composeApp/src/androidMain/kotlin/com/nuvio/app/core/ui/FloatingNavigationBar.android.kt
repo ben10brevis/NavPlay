@@ -219,37 +219,6 @@ internal actual fun FloatingNavigationBar(
                     .pointerInput(unifiedMotion, density, items.size, isRtl) {
                         detectJellyTabGestures(unifiedMotion, density.density, { currentAllItems }, { currentAllIsRtl })
                     }
-                    .drawWithContent {
-                        drawContent()
-                        if (selectedAllIndex >= 0) {
-                            val t = expandFractionState.value.coerceIn(0f, 1f)
-                            val topInset = (size.height - collapsedHeightPx).coerceAtLeast(0f) * (1f - t)
-                            val currentH = (size.height - topInset).coerceAtLeast(1f)
-                            val sideInset = collapseShrinkInsetPx * (1f - t)
-                            val innerW = ((size.width - 2f * sideInset)).coerceAtLeast(currentH)
-                            val mergedSlotW = innerW / items.size
-                            val detachedW = currentH * t + mergedSlotW * (1f - t)
-                            drawJellyPill(
-                                frame = unifiedMotion.frame,
-                                count = items.size,
-                                surfaceColor = selectedSurface,
-                                glowColor = accentColor.copy(alpha = accentColor.alpha * glowStrength),
-                                glassEnabled = useGlass,
-                                isLightMode = isLightModeOuter,
-                                lensIntensity = lg.activeLensIntensity,
-                                lensGlow = lg.activeLensGlow,
-                                edgeGlow = lg.edgeGlow,
-                                refraction = lg.refraction,
-                                glassStrength = lg.glassStrength,
-                                cornerRatio = lg.navbarCornerRadius,
-                                detachedGapPx = maxSplitGapPx * t,
-                                detachedWidthPx = detachedW,
-                                isRtl = isRtl,
-                                topInsetPx = topInset,
-                                sideInsetPx = sideInset,
-                            ) {}
-                        }
-                    }
                     .drawBehind {
                         val t = expandFractionState.value.coerceIn(0f, 1f)
                         val orbGlowStrength = searchOrbGlow * t
@@ -346,7 +315,38 @@ internal actual fun FloatingNavigationBar(
                 )
 
                 Layout(
-                    modifier = Modifier.matchParentSize(),
+                    modifier = Modifier
+                        .matchParentSize()
+                        .drawBehind {
+                            if (selectedAllIndex >= 0) {
+                                val t = expandFractionState.value.coerceIn(0f, 1f)
+                                val topInset = (size.height - collapsedHeightPx).coerceAtLeast(0f) * (1f - t)
+                                val currentH = (size.height - topInset).coerceAtLeast(1f)
+                                val sideInset = collapseShrinkInsetPx * (1f - t)
+                                val innerW = ((size.width - 2f * sideInset)).coerceAtLeast(currentH)
+                                val mergedSlotW = innerW / items.size
+                                val detachedW = currentH * t + mergedSlotW * (1f - t)
+                                drawJellyPill(
+                                    frame = unifiedMotion.frame,
+                                    count = items.size,
+                                    surfaceColor = selectedSurface,
+                                    glowColor = accentColor.copy(alpha = accentColor.alpha * glowStrength),
+                                    glassEnabled = useGlass,
+                                    isLightMode = isLightModeOuter,
+                                    lensIntensity = lg.activeLensIntensity,
+                                    lensGlow = lg.activeLensGlow,
+                                    edgeGlow = lg.edgeGlow,
+                                    refraction = lg.refraction,
+                                    glassStrength = lg.glassStrength,
+                                    cornerRatio = lg.navbarCornerRadius,
+                                    detachedGapPx = maxSplitGapPx * t,
+                                    detachedWidthPx = detachedW,
+                                    isRtl = isRtl,
+                                    topInsetPx = topInset,
+                                    sideInsetPx = sideInset,
+                                ) {}
+                            }
+                        },
                     content = {
                         JellyFloatingBarPill(
                             items = mainItems,
@@ -362,6 +362,7 @@ internal actual fun FloatingNavigationBar(
                             drawOwnGlass = false,
                             suppressActivePill = true,
                             suppressLiquidLens = true,
+                            gesturesEnabled = false,
                         )
                         JellyFloatingBarPill(
                             items = listOf(detachedItem),
@@ -375,12 +376,12 @@ internal actual fun FloatingNavigationBar(
                                 .pointerInput(motionBoost, density) {
                                     val maxDragPx = 14.dp.toPx()
                                     awaitEachGesture {
-                                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
                                         searchOrbPressed = true
                                         searchOrbDragOffsetPx = Offset.Zero
                                         try {
                                             while (true) {
-                                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                val event = awaitPointerEvent(PointerEventPass.Main)
                                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                                 if (!change.pressed || event.changes.count { it.pressed } > 1) break
                                                 val raw = (change.position - down.position) * 0.36f
@@ -406,6 +407,7 @@ internal actual fun FloatingNavigationBar(
                             drawOwnGlass = false,
                             suppressActivePill = true,
                             suppressLiquidLens = true,
+                            gesturesEnabled = false,
                         )
                     },
                 ) { measurables, constraints ->
@@ -482,8 +484,8 @@ internal actual fun FloatingNavigationBar(
                             accentColor = accentColor,
                             selectedSurface = selectedSurface,
                             drawOwnGlass = false,
-                            suppressActivePill = true,
-                            suppressLiquidLens = true,
+                            suppressActivePill = false,
+                            suppressLiquidLens = false,
                         )
                     },
                 ) { measurables, constraints ->
@@ -523,6 +525,7 @@ private fun JellyFloatingBarPill(
     drawOwnGlass: Boolean = true,
     suppressActivePill: Boolean = false,
     suppressLiquidLens: Boolean = false,
+    gesturesEnabled: Boolean = true,
 ) {
     val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
     val lg = appearance.liquidGlass
@@ -563,9 +566,15 @@ private fun JellyFloatingBarPill(
             .onSizeChanged {
                 motion.resize(it.width / density.density, it.height / density.density, items.size)
             }
-            .pointerInput(motion, density, items.size, isRtl) {
-                detectJellyTabGestures(motion, density.density, { currentItems }, { currentIsRtl })
-            },
+            .then(
+                if (gesturesEnabled) {
+                    Modifier.pointerInput(motion, density, items.size, isRtl) {
+                        detectJellyTabGestures(motion, density.density, { currentItems }, { currentIsRtl })
+                    }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         Box(
             modifier = Modifier

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -60,34 +61,39 @@ internal fun CalendarWideLayout(
         },
     ) {
         if (viewMode == CalendarViewMode.MONTH) {
-            Row(
+            androidx.compose.foundation.layout.BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = horizontal, top = ContentTop, end = horizontal, bottom = bottom),
-                horizontalArrangement = Arrangement.spacedBy(PaneGap),
             ) {
-                MonthPanel(
-                    state = state,
-                    month = month,
-                    selectedDay = selectedDay,
-                    firstDayOfWeek = firstDayOfWeek,
-                    collapse = null,
-                    onMonthChange = onMonthChange,
-                    onDaySelected = onDaySelected,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
-                DayList(
-                    state = state,
-                    selectedDay = selectedDay,
-                    onDaySelected = onDaySelected,
-                    onEntryClick = onEntryClick,
-                    contentPadding = PaddingValues(NuvioTokens.Space.s16),
-                    modifier = Modifier
-                        .width(DayPanelWidth)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(NuvioTokens.Radius.xl))
-                        .background(tokens.colors.surface),
-                )
+                val adaptiveDayPanelWidth = (maxWidth * 0.34f).coerceIn(280.dp, 400.dp)
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(PaneGap),
+                ) {
+                    MonthPanel(
+                        state = state,
+                        month = month,
+                        selectedDay = selectedDay,
+                        firstDayOfWeek = firstDayOfWeek,
+                        collapse = null,
+                        onMonthChange = onMonthChange,
+                        onDaySelected = onDaySelected,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                    DayList(
+                        state = state,
+                        selectedDay = selectedDay,
+                        onDaySelected = onDaySelected,
+                        onEntryClick = onEntryClick,
+                        contentPadding = PaddingValues(NuvioTokens.Space.s16),
+                        modifier = Modifier
+                            .width(adaptiveDayPanelWidth)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(NuvioTokens.Radius.xl))
+                            .background(tokens.colors.surface),
+                    )
+                }
             }
         } else {
             AgendaRows(

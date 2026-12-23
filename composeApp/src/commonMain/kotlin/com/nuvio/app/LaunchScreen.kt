@@ -162,19 +162,30 @@ private fun LoadingContent() {
                 size = 96.dp,
                 cornerRadius = 24.dp,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val brandName = stringResource(Res.string.app_brand_name)
+            if (brandName == "NavPlay") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Nav",
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        letterSpacing = (-1.0).sp,
+                    )
+                    Text(
+                        text = "Play",
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = NavPlayOttColors.BrandCyan,
+                        letterSpacing = (-1.0).sp,
+                    )
+                }
+            } else {
                 Text(
-                    text = "Nav",
+                    text = brandName,
                     fontSize = 36.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
-                    letterSpacing = (-1.0).sp,
-                )
-                Text(
-                    text = "Play",
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = NavPlayOttColors.BrandCyan,
                     letterSpacing = (-1.0).sp,
                 )
             }

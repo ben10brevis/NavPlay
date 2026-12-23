@@ -11,7 +11,11 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.Build
 import kotlin.math.roundToInt
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import android.os.Handler
 import android.os.Looper
 import android.util.Rational
@@ -49,6 +53,7 @@ internal object PlayerPictureInPictureManager {
         isPlaying: Boolean,
         videoSize: IntSize,
     ) {
+        ensureLabelsLoaded()
         sessionState = SessionState(
             isActive = isActive,
             isPlaying = isPlaying,
@@ -61,6 +66,9 @@ internal object PlayerPictureInPictureManager {
         sessionState = SessionState()
         lastAppliedSessionState = null
         wasInPictureInPictureMode = false
+        pausePlaybackCallback = null
+        togglePlaybackCallback = null
+        seekByCallback = null
         clearPendingPictureInPictureExitCheck()
         applyPictureInPictureParams(activity, requireStarted = false)
     }
@@ -220,8 +228,22 @@ internal object PlayerPictureInPictureManager {
     private const val MaxPictureInPictureAspectRatio = 2.39
     private const val MinPictureInPictureAspectRatio = 1.0 / MaxPictureInPictureAspectRatio
 
-    private val pipPlayLabel: String by lazy { runBlocking { getString(Res.string.action_play) } }
-    private val pipPauseLabel: String by lazy { runBlocking { getString(Res.string.compose_action_pause) } }
+    private val labelScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val labelsLoadStarted = AtomicBoolean(false)
+
+    @Volatile
+    private var pipPlayLabel: String = "Play"
+
+    @Volatile
+    private var pipPauseLabel: String = "Pause"
+
+    private fun ensureLabelsLoaded() {
+        if (!labelsLoadStarted.compareAndSet(false, true)) return
+        labelScope.launch {
+            runCatching { getString(Res.string.action_play) }.getOrNull()?.let { pipPlayLabel = it }
+            runCatching { getString(Res.string.compose_action_pause) }.getOrNull()?.let { pipPauseLabel = it }
+        }
+    }
 }
 
 internal class PipRemoteActionReceiver : BroadcastReceiver() {

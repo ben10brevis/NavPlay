@@ -80,7 +80,9 @@ object ProfileRepository {
     private val _state = MutableStateFlow(ProfileState())
     val state: StateFlow<ProfileState> = _state.asStateFlow()
 
+    @kotlin.concurrent.Volatile
     private var activeProfileIndex: Int = 1
+    @kotlin.concurrent.Volatile
     private var loadedCacheForUserId: String? = null
 
     val activeProfileId: Int get() = activeProfileIndex

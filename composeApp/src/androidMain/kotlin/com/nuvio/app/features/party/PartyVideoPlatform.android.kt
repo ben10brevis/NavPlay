@@ -66,6 +66,11 @@ internal actual object PartyVideoPlatform {
         permissionRequester = requestPermission
     }
 
+    fun clearPermissionRequester() {
+        permissionRequester = null
+        pendingCallback = null
+    }
+
     fun onPermissionResult(granted: Boolean) {
         val cb = pendingCallback
         pendingCallback = null

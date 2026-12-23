@@ -178,11 +178,13 @@ fun NuvioScreenHeader(
         return
     }
     val resolvedTopPadding = topPadding ?: if (includeStatusBarPadding) statusBarTop else NuvioTokens.Space.none
-    val headerScrim = Brush.verticalGradient(
-        0.0f to tokens.colors.background.copy(alpha = 0.88f),
-        0.65f to tokens.colors.background.copy(alpha = 0.48f),
-        1.0f to Color.Transparent,
-    )
+    val headerScrim = remember(tokens.colors.background) {
+        Brush.verticalGradient(
+            0.0f to tokens.colors.background.copy(alpha = 0.88f),
+            0.65f to tokens.colors.background.copy(alpha = 0.48f),
+            1.0f to Color.Transparent,
+        )
+    }
     Box(
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -280,7 +282,7 @@ fun NuvioIconActionButton(
     GlassSurface(
         modifier = modifier
             .size(NuvioTokens.Space.s40)
-            .liquidTouch(onClick = onClick),
+            .liquidTouch(enforceMinTouchTarget = true, contentDescription = contentDescription, onClick = onClick),
         shape = CircleShape,
         useBackdropBlur = false,
     ) {
@@ -332,7 +334,7 @@ fun NuvioBackButton(
             .clip(shape)
             .background(pillFill, shape)
             .border(0.85.dp, rimColor, shape)
-            .liquidTouch(contentDescription = contentDescription, onClick = onClick),
+            .liquidTouch(enforceMinTouchTarget = true, contentDescription = contentDescription, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -377,7 +379,7 @@ fun NuvioPrimaryButton(
                     text = animatedText,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (enabled) Color.White else tokens.colors.textDisabled,
+                    color = if (enabled) tokens.colors.onAccent else tokens.colors.textDisabled,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -398,9 +400,9 @@ fun NuvioInputField(
 ) {
     val tokens = MaterialTheme.nuvio
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val containerColor = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.Elevated else Color.White
-    val focusedBorder = com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandBlue
-    val unfocusedBorder = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.BorderSubtle else tokens.colors.borderDefault
+    val containerColor = if (isDark) tokens.colors.surfaceElevated else tokens.colors.surface
+    val focusedBorder = tokens.colors.accent
+    val unfocusedBorder = if (isDark) tokens.colors.borderSubtle else tokens.colors.borderDefault
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,

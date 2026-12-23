@@ -3,9 +3,15 @@ package com.nuvio.app.core.ui.appearance
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.nuvio.app.core.ui.NativeTabBridge
 import com.nuvio.app.features.profiles.ProfileRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -20,6 +26,8 @@ object AppearanceSettingsRepository {
     private val _settings = MutableStateFlow(AppearanceSettings.Default)
     val settings: StateFlow<AppearanceSettings> = _settings.asStateFlow()
 
+    private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var persistJob: Job? = null
     private var hasLoaded = false
 
     fun ensureLoaded() {
@@ -32,6 +40,7 @@ object AppearanceSettingsRepository {
     }
 
     fun clearLocalState() {
+        persistJob?.cancel()
         hasLoaded = false
         _settings.value = AppearanceSettings.Default
         publishNativeAccent(AppearanceSettings.Default)
@@ -70,12 +79,13 @@ object AppearanceSettingsRepository {
         ensureLoaded()
         val sanitized = newSettings.sanitized()
         _settings.value = sanitized
-        persist(sanitized)
+        persist(sanitized, immediate = true)
         publishNativeAccent(sanitized)
     }
 
     fun resetToDefault() {
         ensureLoaded()
+        persistJob?.cancel()
         val profileId = ProfileRepository.activeProfileId
         AppearanceSettingsStorage.clearPayload(profileId)
         _settings.value = AppearanceSettings.Default
@@ -91,7 +101,7 @@ object AppearanceSettingsRepository {
         ensureLoaded()
         return decodeAppearanceBackupJson(rawJson).onSuccess { imported ->
             _settings.value = imported
-            persist(imported)
+            persist(imported, immediate = true)
             publishNativeAccent(imported)
         }
     }
@@ -110,10 +120,19 @@ object AppearanceSettingsRepository {
         publishNativeAccent(loaded)
     }
 
-    private fun persist(value: AppearanceSettings) {
+    private fun persist(value: AppearanceSettings, immediate: Boolean = false) {
         val profileId = ProfileRepository.activeProfileId
-        val encoded = json.encodeToString(value)
-        AppearanceSettingsStorage.savePayload(encoded, profileId)
+        persistJob?.cancel()
+        if (immediate) {
+            val encoded = json.encodeToString(value)
+            AppearanceSettingsStorage.savePayload(encoded, profileId)
+            return
+        }
+        persistJob = persistScope.launch {
+            delay(250L)
+            val encoded = json.encodeToString(value)
+            AppearanceSettingsStorage.savePayload(encoded, profileId)
+        }
     }
 
     private fun publishNativeAccent(settings: AppearanceSettings) {

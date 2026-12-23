@@ -30,7 +30,7 @@ internal class SharedPreferencesUsenetStatsStorage(context: Context) : UsenetSta
 
     override fun load(): String? = preferences.getString(KEY, null)
     override fun save(value: String) { preferences.edit().putString(KEY, value).apply() }
-    override fun clear() { preferences.edit().remove(KEY).commit() }
+    override fun clear() { preferences.edit().remove(KEY).apply() }
     override fun loadPreference(name: String): String? = preferences.getString(name, null)
     override fun savePreference(name: String, value: String) { preferences.edit().putString(name, value).apply() }
     @Volatile override var generation = 0
@@ -38,7 +38,7 @@ internal class SharedPreferencesUsenetStatsStorage(context: Context) : UsenetSta
 
     /** An account reset: the counts and the chosen filters go. They hold no credential and are shared by profiles. */
     fun clearAll() {
-        preferences.edit().clear().commit()
+        preferences.edit().clear().apply()
         generation += 1
     }
 

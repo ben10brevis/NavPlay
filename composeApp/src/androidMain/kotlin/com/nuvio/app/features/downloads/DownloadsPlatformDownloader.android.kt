@@ -18,9 +18,12 @@ internal actual object DownloadsPlatformDownloader {
     private var appContext: Context? = null
     private var downloadScheduler: AndroidDownloadScheduler? = null
     private val observerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun initialize(context: Context) {
-        scheduler(context)
+        val app = context.applicationContext
+        scheduler(app)
+        ioScope.launch { cleanupOrphanedSubtitleDirectories(app) }
     }
 
     @Synchronized
@@ -72,7 +75,32 @@ internal actual object DownloadsPlatformDownloader {
     actual fun removeFile(localFileUri: String?): Boolean {
         if (localFileUri.isNullOrBlank()) return false
         val file = localFileUri.toLocalFileOrNull() ?: return false
-        return runCatching { file.delete() }.getOrDefault(false)
+        ioScope.launch {
+            runCatching {
+                file.delete()
+                val subtitlesDir = File("${file.absolutePath}.subtitles")
+                if (subtitlesDir.isDirectory) {
+                    subtitlesDir.deleteRecursively()
+                }
+            }
+        }
+        return true
+    }
+
+    private fun cleanupOrphanedSubtitleDirectories(context: Context) {
+        runCatching {
+            val dir = resolveAndroidDownloadsDirectory(context)
+            if (!dir.isDirectory) return
+            dir.listFiles { candidate -> candidate.isDirectory && candidate.name.endsWith(".subtitles") }
+                ?.forEach { subDir ->
+                    val baseName = subDir.name.removeSuffix(".subtitles")
+                    val mediaFile = File(dir, baseName)
+                    val partFile = File(dir, "$baseName.part")
+                    if (!mediaFile.exists() && !partFile.exists()) {
+                        subDir.deleteRecursively()
+                    }
+                }
+        }
     }
 
     actual fun removePartialFile(destinationFileName: String): Boolean {

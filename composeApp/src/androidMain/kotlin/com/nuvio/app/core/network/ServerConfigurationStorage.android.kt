@@ -41,16 +41,22 @@ internal actual object ServerConfigurationStorage {
     }
 
     actual fun saveCustom(configuration: ServerConfiguration): Boolean =
-        preferences
-            ?.edit()
-            ?.putBoolean(customEnabledKey, true)
-            ?.putString(backendUrlKey, configuration.backendUrl)
-            ?.putString(publishableKey, configuration.publishableKey)
-            ?.putBoolean(emailPasswordAuthKey, configuration.capabilities.emailPasswordAuth)
-            ?.putBoolean(tvLoginKey, configuration.capabilities.tvLogin)
-            ?.putBoolean(watchPartyKey, configuration.capabilities.watchParty)
-            ?.putString(discoveryUrlKey, configuration.discoveryUrl)
-            ?.commit() == true
+        preferences?.let { prefs ->
+            prefs.edit()
+                .putBoolean(customEnabledKey, true)
+                .putString(backendUrlKey, configuration.backendUrl)
+                .putString(publishableKey, configuration.publishableKey)
+                .putBoolean(emailPasswordAuthKey, configuration.capabilities.emailPasswordAuth)
+                .putBoolean(tvLoginKey, configuration.capabilities.tvLogin)
+                .putBoolean(watchPartyKey, configuration.capabilities.watchParty)
+                .putString(discoveryUrlKey, configuration.discoveryUrl)
+                .apply()
+            true
+        } ?: false
 
-    actual fun useOfficial(): Boolean = preferences?.edit()?.clear()?.commit() == true
+    actual fun useOfficial(): Boolean =
+        preferences?.let { prefs ->
+            prefs.edit().clear().apply()
+            true
+        } ?: false
 }

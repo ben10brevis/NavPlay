@@ -299,18 +299,20 @@ class AppUpdaterController internal constructor(
             updateChannel = preferences.channel.value,
             update = AppUpdate(
                 tag = "9.9.9",
-                title = "Nuvio 9.9.9",
+                title = "NavPlay 9.9.9",
                 notes = """
-                    A local preview of the new update experience.
+                    ## NavPlay Mobile v9.9.9
 
-                    - The banner pushes the app content down.
-                    - Download progress fills the banner with the primary accent.
-                    - Release notes live behind the info button.
+                    A major stability, playback intelligence, and visual craft update.
+
+                    ### Smarter Playback & Source Selection
+                    - **Audio & quality auto-matching:** Filter and sort streams by preferred audio language and video quality.
+                    - **Software Update Dialog:** Clean glassmorphic update popup with formatted release notes and download progress.
                 """.trimIndent(),
                 releaseUrl = null,
-                assetName = "Nuvio-debug-preview.apk",
+                assetName = "NavPlay-debug-preview.apk",
                 assetUrl = "debug://update-preview",
-                assetSizeBytes = 185L * 1024L * 1024L,
+                assetSizeBytes = 42L * 1024L * 1024L,
             ),
             isUpdateAvailable = true,
             showDialog = true,

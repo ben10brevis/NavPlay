@@ -117,7 +117,6 @@ private fun CompactToolbar(
     val colors = MaterialTheme.nuvio.colors
     val nativeBar = nativeNavigationBarVisible()
     val showMonth = viewMode == CalendarViewMode.MONTH && state.daysByDate.isNotEmpty()
-    if (nativeBar && !showMonth) return
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,

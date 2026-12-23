@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import com.nuvio.app.core.storage.ProfileScopedKey
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -71,7 +72,9 @@ internal actual object SimklAuthStorage {
         val scopedKey = ProfileScopedKey.of(key)
         val stored = preferences?.getString(scopedKey, null) ?: return null
         return runCatching { decrypt(stored) }
-            .onFailure { preferences?.edit()?.remove(scopedKey)?.apply() }
+            .onFailure { error ->
+                Log.w("SimklAuthStorage", "Failed to decrypt $key; preserving stored token", error)
+            }
             .getOrNull()
     }
 

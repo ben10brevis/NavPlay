@@ -8,6 +8,9 @@ import com.nuvio.app.core.diagnostics.SentryNetworkBreadcrumbInterceptor
 import com.nuvio.app.core.network.NetworkErrorInterceptor
 import com.nuvio.app.features.streams.redactedForLogs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -48,22 +51,28 @@ object SubtitleFileCache {
         if (subtitles.isEmpty()) return null
         val context = appContext ?: return null
 
-        // Clean old cached subtitles before downloading new ones
-        clearCache()
+        // Clean old cached subtitles off the caller thread before downloading new ones
+        withContext(Dispatchers.IO) {
+            clearCache()
+        }
 
-        val cached = subtitles.mapNotNull { input ->
-            try {
-                val localUri = downloadToCache(context, input)
-                if (localUri != null) {
-                    input.copy(url = localUri.toString())
-                } else {
-                    Log.w(TAG, "Failed to download subtitle: ${input.name}")
-                    null
+        val cached = coroutineScope {
+            subtitles.mapIndexed { index, input ->
+                async(Dispatchers.IO) {
+                    try {
+                        val localUri = downloadToCache(context, input, index)
+                        if (localUri != null) {
+                            input.copy(url = localUri.toString())
+                        } else {
+                            Log.w(TAG, "Failed to download subtitle: ${input.name}")
+                            null
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Error caching subtitle: ${input.name}", e)
+                        null
+                    }
                 }
-            } catch (e: Exception) {
-                Log.w(TAG, "Error caching subtitle: ${input.name}", e)
-                null
-            }
+            }.awaitAll().filterNotNull()
         }
 
         return cached.ifEmpty { null }
@@ -72,11 +81,13 @@ object SubtitleFileCache {
     /**
      * Downloads a single subtitle file and returns a content:// URI.
      */
-    private suspend fun downloadToCache(context: Context, input: SubtitleInput): Uri? =
+    private suspend fun downloadToCache(context: Context, input: SubtitleInput, index: Int): Uri? =
         withContext(Dispatchers.IO) {
             val dir = cacheDir ?: return@withContext null
             val extension = guessExtension(input.url)
-            val filename = sanitizeFilename("${input.lang}_${input.name}.$extension")
+            val baseName = sanitizeFilename("${input.lang}_${input.name}", maxLength = 72)
+            val urlHash = input.url.hashCode().toUInt().toString(16)
+            val filename = "${baseName}_${index}_${urlHash}.$extension"
             val file = File(dir, filename)
 
             try {
@@ -133,8 +144,8 @@ object SubtitleFileCache {
         }
     }
 
-    private fun sanitizeFilename(name: String): String {
+    private fun sanitizeFilename(name: String, maxLength: Int = 100): String {
         return name.replace(Regex("[^a-zA-Z0-9._\\-]"), "_")
-            .take(100) // Limit filename length
+            .take(maxLength) // Limit filename length before appending suffix/extension
     }
 }

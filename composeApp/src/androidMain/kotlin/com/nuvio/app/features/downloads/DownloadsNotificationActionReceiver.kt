@@ -18,8 +18,10 @@ class DownloadsNotificationActionReceiver : BroadcastReceiver() {
             when (action) {
                 actionPause -> scheduler.pause(transfer.item.fileName)
                 actionResume -> if (transfer.item.status == DownloadStatus.Paused || transfer.item.status == DownloadStatus.Failed) {
-                    scheduler.enqueue(transfer.item)
-                    DownloadsRepository.reattachBackgroundDownload(downloadId)
+                    DownloadsStorage.initialize(context.applicationContext)
+                    DownloadsPlatformDownloader.initialize(context.applicationContext)
+                    DownloadsRepository.ensureLoaded()
+                    DownloadsRepository.resumeDownload(downloadId)
                 }
                 actionCancel -> {
                     scheduler.remove(transfer.item.fileName)

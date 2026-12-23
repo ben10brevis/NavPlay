@@ -2,24 +2,22 @@ package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
 
-import androidx.compose.ui.graphics.drawscope.clipPath
+val LocalCardDepthStyle = staticCompositionLocalOf { CardDepthStyleUiState() }
 
 @Composable
-fun rememberCardDepthStyleUiState(): CardDepthStyleUiState {
-    CardDepthStyleRepository.ensureLoaded()
-    val uiState by CardDepthStyleRepository.uiState.collectAsState()
-    return uiState
-}
+fun rememberCardDepthStyleUiState(): CardDepthStyleUiState = LocalCardDepthStyle.current
 
 @Composable
 fun Modifier.nuvioCardDepth(
@@ -27,7 +25,7 @@ fun Modifier.nuvioCardDepth(
     surface: NuvioCardDepthSurface,
     fallbackBorderAlpha: Float = 0f,
 ): Modifier {
-    val state = rememberCardDepthStyleUiState()
+    val state = LocalCardDepthStyle.current
     if (!state.isEnabledFor(surface)) {
         return if (fallbackBorderAlpha > 0f) {
             border(
@@ -58,46 +56,55 @@ fun Modifier.cardDepthVisual(
     val sheen = sheenStrength.coerceIn(0f, 100f) / 100f
     val coverage = edgeCoverage.coerceIn(0f, 100f) / 100f
 
-    val withEdge = if (edgeTop > 0f) {
-        border(
-            width = 1.dp,
-            brush = Brush.verticalGradient(
+    if (edgeTop <= 0f && sheen <= 0f) return this
+
+    return drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val shapePath = if (sheen > 0f) outline.toPath() else null
+        val edgeStrokePx = 1.dp.toPx()
+        val edgeBrush = if (edgeTop > 0f) {
+            Brush.verticalGradient(
                 colors = listOf(
                     Color.White.copy(alpha = edgeTop),
                     Color.White.copy(alpha = edgeTop * (0.33f + 0.67f * coverage)),
                     Color.White.copy(alpha = edgeTop * coverage),
                 ),
-            ),
-            shape = shape,
-        )
-    } else {
-        this
-    }
+            )
+        } else {
+            null
+        }
+        val sheenHeight = if (sheen > 0f) size.height * 0.22f else 0f
+        val sheenBrush = if (sheen > 0f && sheenHeight > 0f) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = sheen),
+                    Color.Transparent,
+                ),
+                startY = 0f,
+                endY = sheenHeight,
+            )
+        } else {
+            null
+        }
 
-    return if (sheen > 0f) {
-        withEdge.drawWithContent {
+        onDrawWithContent {
             drawContent()
-            val sheenHeight = size.height * 0.22f
-            if (sheenHeight > 0f) {
-                val outline = shape.createOutline(size, layoutDirection, this)
-                val shapePath = outline.toPath()
+            if (sheenBrush != null && shapePath != null && sheenHeight > 0f) {
                 clipPath(shapePath) {
                     drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = sheen),
-                                Color.Transparent,
-                            ),
-                            startY = 0f,
-                            endY = sheenHeight,
-                        ),
+                        brush = sheenBrush,
                         size = Size(size.width, sheenHeight),
                     )
                 }
             }
+            if (edgeBrush != null) {
+                drawOutline(
+                    outline = outline,
+                    brush = edgeBrush,
+                    style = Stroke(width = edgeStrokePx),
+                )
+            }
         }
-    } else {
-        withEdge
     }
 }
 

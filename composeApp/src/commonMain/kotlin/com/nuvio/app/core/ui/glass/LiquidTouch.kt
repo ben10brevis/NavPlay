@@ -91,20 +91,22 @@ fun Modifier.liquidTouch(
     pressScale: Float = LiquidTokens.Motion.TouchPressScale,
     clipShape: Shape? = null,
     showWave: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     val appearance = LocalAppearanceSettings.current
     val animationsEnabled = appearance.animationsEnabled
-    val hapticsEnabled = appearance.hapticFeedbackEnabled
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val resolvedInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
+    val isPressed by resolvedInteractionSource.collectIsPressedAsState()
 
     var touchPoint by remember { mutableStateOf(Offset.Zero) }
     var componentCenter by remember { mutableStateOf(Offset.Zero) }
     var hasTouchPoint by remember { mutableStateOf(false) }
     var lastNormalizedTouch by remember { mutableStateOf(Offset.Zero) }
+    var waveOrigin by remember { mutableStateOf(Offset.Zero) }
+    val waveProgress = remember { Animatable(0f) }
 
     val scaleTarget = if (isPressed && enabled) pressScale else 1f
     val animatedPressScale by animateFloatAsState(
@@ -140,7 +142,7 @@ fun Modifier.liquidTouch(
 
     val clickModifier = if (onLongClick != null) {
         Modifier.combinedClickable(
-            interactionSource = interactionSource,
+            interactionSource = resolvedInteractionSource,
             indication = null,
             enabled = enabled,
             role = role,
@@ -157,7 +159,7 @@ fun Modifier.liquidTouch(
         )
     } else {
         Modifier.clickable(
-            interactionSource = interactionSource,
+            interactionSource = resolvedInteractionSource,
             indication = null,
             enabled = enabled,
             role = role,
@@ -172,7 +174,7 @@ fun Modifier.liquidTouch(
     this
         .then(minTargetModifier)
         .then(semanticsModifier)
-        .pointerInput(enabled, animationsEnabled) {
+        .pointerInput(enabled, animationsEnabled, showWave) {
             if (!enabled) return@pointerInput
             awaitPointerEventScope {
                 while (true) {
@@ -180,8 +182,21 @@ fun Modifier.liquidTouch(
                     val change = event.changes.firstOrNull() ?: continue
                     componentCenter = Offset(size.width * 0.5f, size.height * 0.5f)
                     if (change.pressed) {
+                        val wasPressed = hasTouchPoint
                         touchPoint = change.position
                         hasTouchPoint = true
+                        if (!wasPressed) {
+                            waveOrigin = change.position
+                            if (animationsEnabled && showWave) {
+                                scope.launch {
+                                    waveProgress.snapTo(0f)
+                                    waveProgress.animateTo(
+                                        targetValue = 1f,
+                                        animationSpec = tween(durationMillis = 450),
+                                    )
+                                }
+                            }
+                        }
                         if (componentCenter.x > 0f && componentCenter.y > 0f) {
                             lastNormalizedTouch = Offset(
                                 x = ((change.position.x - componentCenter.x) / componentCenter.x).coerceIn(-1f, 1f),
@@ -214,6 +229,59 @@ fun Modifier.liquidTouch(
                     rotationX = 0f
                     rotationY = 0f
                 }
+            }
+        }
+        .drawWithContent {
+            drawContent()
+            if (!animationsEnabled || !enabled) return@drawWithContent
+            val progress = waveProgress.value
+            val bloomAlpha = glowAlpha.coerceIn(0f, 1f)
+            val showBloom = hasTouchPoint && bloomAlpha > 0.01f
+            val showRippleWave = showWave && progress in 0.001f..0.999f
+            if (!showBloom && !showRippleWave) return@drawWithContent
+            val drawOverlay: DrawScope.() -> Unit = {
+                if (showBloom) {
+                    val bloomRadius = (size.maxDimension * 0.62f).coerceAtLeast(1f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accent.copy(alpha = 0.24f * bloomAlpha),
+                                secondaryAccent.copy(alpha = 0.12f * bloomAlpha),
+                                Color.Transparent,
+                            ),
+                            center = touchPoint,
+                            radius = bloomRadius,
+                        ),
+                        center = touchPoint,
+                        radius = bloomRadius,
+                    )
+                }
+                if (showRippleWave) {
+                    val maxRadius = hypot(size.width, size.height).coerceAtLeast(1f)
+                    val currentRadius = (maxRadius * (0.12f + 0.88f * progress)).coerceAtLeast(1f)
+                    val waveAlpha = (1f - progress) * 0.28f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                accent.copy(alpha = waveAlpha),
+                                secondaryAccent.copy(alpha = waveAlpha * 0.6f),
+                                Color.Transparent,
+                            ),
+                            center = waveOrigin,
+                            radius = currentRadius,
+                        ),
+                        center = waveOrigin,
+                        radius = currentRadius,
+                    )
+                }
+            }
+            if (clipShape != null) {
+                val outline = clipShape.createOutline(size, layoutDirection, this)
+                val path = Path().apply { addOutline(outline) }
+                clipPath(path) { drawOverlay() }
+            } else {
+                clipRect { drawOverlay() }
             }
         }
         .then(clickModifier)

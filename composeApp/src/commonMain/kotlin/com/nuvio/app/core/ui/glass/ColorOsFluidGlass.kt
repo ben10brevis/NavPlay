@@ -47,7 +47,7 @@ fun Modifier.colorOsLiveBlurGlass(
     val style = LocalGlassStyle.current
     val lg = appearance.liquidGlass
     val blurWanted = !isDesktopPlatform &&
-        (forceLiveBlur ?: (appearance.playerControlsLiveBlurEnabled && appearance.liveBlurEverywhereEnabled))
+        (forceLiveBlur ?: (appearance.playerControlsLiveBlurEnabled || appearance.liveBlurEverywhereEnabled))
     val resolvedBlurDp = if (lg.backgroundBlur > 0.005f) {
         (lg.backgroundBlur * 20f).dp
     } else {
@@ -81,32 +81,47 @@ fun Modifier.colorOsLiveBlurGlass(
         Modifier
     }
 
-    val specularBorder = if (style.enabled && lg.edgeGlow > 0.02f) {
-        val rimAlpha = (0.34f * lg.edgeGlow * (0.5f + 0.5f * lg.glassStrength)).coerceIn(0.04f, 0.52f)
-        Modifier.border(
-            width = borderWidth,
-            brush = Brush.linearGradient(
+    val rimAlpha = if (style.enabled && lg.edgeGlow > 0.02f) {
+        (0.34f * lg.edgeGlow * (0.5f + 0.5f * lg.glassStrength)).coerceIn(0.04f, 0.52f)
+    } else {
+        0f
+    }
+    val rimBrush = remember(rimAlpha) {
+        if (rimAlpha > 0f) {
+            Brush.linearGradient(
                 colors = listOf(
                     Color.White.copy(alpha = rimAlpha),
                     Color.White.copy(alpha = rimAlpha * 0.25f),
                     Color.White.copy(alpha = rimAlpha * 0.65f),
                 ),
-            ),
+            )
+        } else {
+            null
+        }
+    }
+    val specularBorder = if (rimBrush != null) {
+        Modifier.border(
+            width = borderWidth,
+            brush = rimBrush,
             shape = shape,
         )
     } else {
         Modifier
     }
 
+    val fillBrush = remember(tintColor, effectiveAlpha) {
+        Brush.verticalGradient(
+            colors = listOf(
+                tintColor.copy(alpha = effectiveAlpha),
+                tintColor.copy(alpha = (effectiveAlpha + 0.08f).coerceAtMost(0.92f)),
+            ),
+        )
+    }
+
     return this
         .then(blurModifier)
         .background(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    tintColor.copy(alpha = effectiveAlpha),
-                    tintColor.copy(alpha = (effectiveAlpha + 0.08f).coerceAtMost(0.92f)),
-                ),
-            ),
+            brush = fillBrush,
             shape = shape,
         )
         .then(specularBorder)

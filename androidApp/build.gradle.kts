@@ -30,6 +30,18 @@ val releaseStorePassword = localProps.getProperty("NUVIO_RELEASE_STORE_PASSWORD"
 val releaseKeyAlias = localProps.getProperty("NUVIO_RELEASE_KEY_ALIAS")?.takeIf { it.isNotBlank() }
 val releaseKeyPassword = localProps.getProperty("NUVIO_RELEASE_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
 val releaseKeystore = releaseStoreFile?.let(rootProject::file)
+val hasReleaseSigning = releaseKeystore != null &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+if (releaseStoreFile != null) {
+    require(releaseKeystore?.exists() == true) {
+        "NUVIO_RELEASE_STORE_FILE is set to '$releaseStoreFile' but the file does not exist."
+    }
+    require(hasReleaseSigning) {
+        "NUVIO_RELEASE_STORE_FILE is set, but NUVIO_RELEASE_STORE_PASSWORD, NUVIO_RELEASE_KEY_ALIAS, or NUVIO_RELEASE_KEY_PASSWORD is missing."
+    }
+}
 fun envOrLocalProperty(key: String): String? =
     providers.environmentVariable(key).orNull?.trim()?.takeIf { it.isNotBlank() }
         ?: localProps.getProperty(key)?.trim()?.takeIf { it.isNotBlank() }
@@ -67,7 +79,7 @@ android {
 
     signingConfigs {
         create("release") {
-            if (releaseKeystore != null && releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null) {
+            if (hasReleaseSigning) {
                 storeFile = releaseKeystore
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
@@ -124,8 +136,9 @@ android {
             )
         }
         jniLibs {
-            // Also extracts the Usenet engine to nativeLibraryDir, where it can be executed.
-            useLegacyPackaging = true
+            // Full builds include libnuvio_usenet.so, which must be extracted to nativeLibraryDir
+            // so it can be executed directly; lite builds omit it and use uncompressed modern packaging.
+            useLegacyPackaging = !isLiteBuild
             // Packaged exactly as published, so its checksum stays verifiable.
             if (!isLiteBuild) {
                 keepDebugSymbols += "**/libnuvio_usenet.so"
@@ -196,9 +209,12 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "../composeApp/proguard-rules.pro",
             )
-            signingConfig = if (releaseKeystore != null && releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null) {
+            signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
+                if (buildsReleaseApks) {
+                    logger.warn("Building release APK without a release keystore; falling back to debug signing.")
+                }
                 signingConfigs.getByName("debug")
             }
             ndk {

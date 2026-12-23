@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit
 
 private val sharedApiOkHttpClient: OkHttpClient by lazy {
     OkHttpClient.Builder()
+        .dns(IPv4FirstDns())
         .connectionPool(ConnectionPool(16, 2, TimeUnit.MINUTES))
         .dispatcher(Dispatcher().apply {
             maxRequests = 64
@@ -17,7 +18,7 @@ private val sharedApiOkHttpClient: OkHttpClient by lazy {
         })
         .followRedirects(false)
         .followSslRedirects(false)
-        .retryOnConnectionFailure(false)
+        .retryOnConnectionFailure(true)
         .addInterceptor(NetworkErrorInterceptor())
         .build()
 }

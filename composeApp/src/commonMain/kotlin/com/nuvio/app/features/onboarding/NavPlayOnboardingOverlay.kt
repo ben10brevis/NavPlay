@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.auth.AuthStorage
+import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.features.profiles.NavPlayAvatarBadge
 import com.nuvio.app.features.profiles.NavPlayDefaultAvatars
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,8 +126,8 @@ private val onboardingStepSpecs = listOf(
     ),
     OnboardingStepSpec(
         title = "Fast Downloads & External Apps",
-        description = "We switched you to Library! Tap the Download icon on any stream card for 4x Multi-Connection In-App Download or auto-redirect to FDM / 1DM / ADM.",
-        targetLabel = "Top-right Downloads icon in Library, or Settings -> Watch -> Downloads & Storage",
+        description = "We switched you to the Downloads tab! Tap the Download icon on any stream card for 4x Multi-Connection In-App Download or auto-redirect to FDM / 1DM / ADM.",
+        targetLabel = "Downloads Tab in the navigation bar, or Settings -> Watch -> Downloads & Storage",
         targetIcon = Icons.Rounded.Download,
         actionLabel = "Open Downloads",
         previewPills = listOf("4x Turbo", "FDM / 1DM", "Downloads/NavPlay"),
@@ -152,6 +155,7 @@ fun NavPlayOnboardingOverlay(
     modifier: Modifier = Modifier,
 ) {
     if (!visible) return
+    PlatformBackHandler(enabled = true, onBack = onDismiss)
     var stepIndex by remember { mutableIntStateOf(0) }
     val step = onboardingStepSpecs[stepIndex]
     val total = onboardingStepSpecs.size
@@ -186,6 +190,7 @@ fun NavPlayOnboardingOverlay(
                     ),
                 )
                 .border(BorderStroke(1.25.dp, accentBrush), cardShape)
+                .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

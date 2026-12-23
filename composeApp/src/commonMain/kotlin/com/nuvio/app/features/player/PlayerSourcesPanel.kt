@@ -45,22 +45,43 @@ fun PlayerSourcesPanel(
     val tokens = MaterialTheme.nuvio
     var sourceSearchQuery by remember(contentTitle, currentSeason, currentEpisode) { mutableStateOf("") }
     var sourceLanguage by remember(contentTitle, currentSeason, currentEpisode) { mutableStateOf<String?>(null) }
-    val sourceGroups = remember(streamsUiState, sourceSearchQuery, sourceLanguage) {
-        streamsUiState.copy(searchQuery = "", selectedLanguage = null).filteredGroups.mapNotNull { group ->
+    var sourceQuality by remember(contentTitle, currentSeason, currentEpisode) { mutableStateOf<String?>(null) }
+    var sourceSort by remember(contentTitle, currentSeason, currentEpisode) {
+        mutableStateOf(com.nuvio.app.features.streams.StreamSortOption.BEST_MATCH)
+    }
+    val baseStreams = remember(streamsUiState) {
+        streamsUiState.copy(
+            searchQuery = "",
+            selectedLanguage = null,
+            selectedQuality = null,
+            selectedSort = com.nuvio.app.features.streams.StreamSortOption.BEST_MATCH,
+        ).filteredGroups.flatMap { it.streams }
+    }
+    val sourceGroups = remember(streamsUiState, sourceSearchQuery, sourceLanguage, sourceQuality, sourceSort) {
+        streamsUiState.copy(
+            searchQuery = "",
+            selectedLanguage = null,
+            selectedQuality = null,
+            selectedSort = com.nuvio.app.features.streams.StreamSortOption.BEST_MATCH,
+        ).filteredGroups.mapNotNull { group ->
             val matching = StreamSearchAndLanguageMatcher.filterAndSortStreams(
                 streams = group.streams,
                 searchQuery = sourceSearchQuery,
                 selectedLanguage = sourceLanguage,
+                selectedQuality = sourceQuality,
+                selectedSort = sourceSort,
             )
             if (matching.isEmpty() && !group.isLoading) null else group.copy(streams = matching)
         }
     }
-    val visibleStreamsState = remember(streamsUiState, sourceGroups) {
+    val visibleStreamsState = remember(streamsUiState, sourceGroups, sourceLanguage, sourceQuality, sourceSort) {
         streamsUiState.copy(
             groups = sourceGroups,
             selectedFilter = null,
             searchQuery = "",
-            selectedLanguage = null,
+            selectedLanguage = sourceLanguage,
+            selectedQuality = sourceQuality,
+            selectedSort = sourceSort,
         )
     }
     val contentLabel = if (currentSeason != null && currentEpisode != null) {
@@ -119,6 +140,17 @@ fun PlayerSourcesPanel(
                 selectedLanguage = sourceLanguage,
                 onSearchQueryChange = { sourceSearchQuery = it },
                 onLanguageSelected = { sourceLanguage = it },
+                availableStreams = baseStreams,
+                selectedQuality = sourceQuality,
+                onQualitySelected = { sourceQuality = it },
+                selectedSort = sourceSort,
+                onSortSelected = { sourceSort = it },
+                onClearAllFilters = {
+                    sourceSearchQuery = ""
+                    sourceLanguage = null
+                    sourceQuality = null
+                    sourceSort = com.nuvio.app.features.streams.StreamSortOption.BEST_MATCH
+                },
             )
 
             Spacer(Modifier.height(10.dp))

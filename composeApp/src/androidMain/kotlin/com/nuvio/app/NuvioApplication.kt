@@ -15,10 +15,12 @@ import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.size.Precision
 import coil3.svg.SvgDecoder
+import com.nuvio.app.core.diagnostics.SentryInitializer
 import com.nuvio.app.core.network.NetworkErrorInterceptor
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
 import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
 import com.nuvio.app.features.servers.silo.SiloArtworkInterceptor
+import com.nuvio.app.features.settings.SentrySettingsStorage
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +29,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -40,9 +43,36 @@ open class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
     private val appInitScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    private val sharedImageConnectionPool = ConnectionPool(24, 2, TimeUnit.MINUTES)
+
+    val sharedImageOkHttpClient: OkHttpClient by lazy {
+        val imageDispatcher = Dispatcher().apply {
+            maxRequests = 64
+            maxRequestsPerHost = 24
+        }
+        OkHttpClient.Builder()
+            .dispatcher(imageDispatcher)
+            .connectionPool(sharedImageConnectionPool)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .addInterceptor(NetworkErrorInterceptor())
+            .build()
+    }
+
+    private val sharedImageKtorClient: HttpClient by lazy {
+        HttpClient(OkHttp) {
+            engine {
+                preconfigured = sharedImageOkHttpClient
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         val appContext = applicationContext
+        SentrySettingsStorage.initialize(appContext)
+        SentryInitializer.start(this)
         appInitScope.launch {
             prewarmSharedPreferences(appContext)
             cleanupOrphanedNavTuneArtifacts(appContext)
@@ -82,12 +112,6 @@ open class NuvioApplication : Application(), SingletonImageLoader.Factory {
     protected open fun coil3.ComponentRegistry.Builder.registerExtraComponents() {}
 
     override fun newImageLoader(context: android.content.Context): ImageLoader {
-        val imageDispatcher = Dispatcher().apply {
-            maxRequests = 64
-            maxRequestsPerHost = 24
-        }
-        val imageConnectionPool = ConnectionPool(24, 2, TimeUnit.MINUTES)
-
         return ImageLoader.Builder(context)
             .crossfade(150)
             .precision(Precision.INEXACT)
@@ -112,20 +136,7 @@ open class NuvioApplication : Application(), SingletonImageLoader.Factory {
                 add(SvgDecoder.Factory())
                 add(
                     KtorNetworkFetcherFactory(
-                        httpClient = {
-                            HttpClient(OkHttp) {
-                                engine {
-                                    config {
-                                        dispatcher(imageDispatcher)
-                                        connectionPool(imageConnectionPool)
-                                        connectTimeout(15, TimeUnit.SECONDS)
-                                        readTimeout(20, TimeUnit.SECONDS)
-                                        writeTimeout(15, TimeUnit.SECONDS)
-                                    }
-                                    addInterceptor(NetworkErrorInterceptor())
-                                }
-                            }
-                        },
+                        httpClient = { sharedImageKtorClient },
                         cacheStrategy = { CacheControlCacheStrategy() },
                     ),
                 )

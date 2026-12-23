@@ -19,6 +19,8 @@ object SentryInitializer {
     )
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    internal val lifecycleLock = Any()
+
     @Volatile
     private var started = false
 
@@ -26,8 +28,10 @@ object SentryInitializer {
     private var active = false
 
     fun start(application: Application) {
-        if (started || !SentrySettingsRepository.isSupported) return
-        started = true
+        synchronized(lifecycleLock) {
+            if (started || !SentrySettingsRepository.isSupported) return
+            started = true
+        }
         SentrySettingsRepository.ensureLoaded()
         applyEnabled(application, SentrySettingsRepository.enabled.value)
         scope.launch {
@@ -37,7 +41,7 @@ object SentryInitializer {
         }
     }
 
-    private fun applyEnabled(application: Application, enabled: Boolean) {
+    private fun applyEnabled(application: Application, enabled: Boolean) = synchronized(lifecycleLock) {
         if (!enabled) {
             if (Sentry.isEnabled()) {
                 Sentry.close()

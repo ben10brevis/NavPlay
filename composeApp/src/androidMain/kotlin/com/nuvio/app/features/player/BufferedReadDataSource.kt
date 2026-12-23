@@ -29,7 +29,13 @@ internal class BufferedReadDataSource(
         if (length == 0) return 0
         if (position == limit) {
             if (endOfInput) return C.RESULT_END_OF_INPUT
-            if (length >= buffer.size) return delegate.read(target, offset, length)
+            if (length >= buffer.size) {
+                val read = delegate.read(target, offset, length)
+                if (read == C.RESULT_END_OF_INPUT) {
+                    endOfInput = true
+                }
+                return read
+            }
             val filled = delegate.read(buffer, 0, buffer.size)
             if (filled == C.RESULT_END_OF_INPUT) {
                 endOfInput = true

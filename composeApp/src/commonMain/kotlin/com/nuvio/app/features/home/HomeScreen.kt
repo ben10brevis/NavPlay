@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -1042,7 +1043,7 @@ fun HomeScreen(
         }
 
         val floatMobileHeaderOverHero = maxWidth < 600.dp && showHeroSlot
-        var homeQuickFilter by remember { mutableStateOf(com.nuvio.app.features.home.components.HomeQuickFilter.ALL) }
+        var homeQuickFilter by rememberSaveable { mutableStateOf(com.nuvio.app.features.home.components.HomeQuickFilter.ALL) }
         var showBrowseSheet by remember { mutableStateOf(false) }
         val activeProfileName by ProfileRepository.state.collectMappedAsState { it.activeProfile?.name?.takeIf(String::isNotBlank) }
         val libraryItemsState by remember {
@@ -1123,22 +1124,32 @@ fun HomeScreen(
         }
         val bottomNavOverlayPad = com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding.current
 
-        NuvioScreen(
+        val screenMaxWidth = maxWidth
+        val screenMaxHeight = maxHeight
+        @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = homeUiState.isLoading && homeUiState.sections.isNotEmpty(),
+            onRefresh = {
+                HomeRepository.refresh(addons = addonsListState.addons, force = true)
+            },
             modifier = Modifier.fillMaxSize().then(heroStretchModifier),
+        ) {
+        NuvioScreen(
+            modifier = Modifier.fillMaxSize(),
             horizontalPadding = 0.dp,
             topPadding = if (showHeroSlot) 0.dp else null,
             listState = homeListState,
         ) {
             // When mobile hero is visible, the hero artwork bleeds top-to-middle from y=0 behind
             // the floating header overlay; otherwise keep the header as a scrolled list item.
-            if (!floatMobileHeaderOverHero && maxWidth < 600.dp) {
+            if (!floatMobileHeaderOverHero && screenMaxWidth < 600.dp) {
                 item(key = "navplay_mobile_home_header", contentType = "navplay_header") {
                     NavPlayMobileHomeHeader(
                         onSearchClick = onSearchClick,
                         onLiveClick = onLiveClick,
                     )
                 }
-            } else if (maxWidth >= 600.dp) {
+            } else if (screenMaxWidth >= 600.dp) {
                 item(key = "navplay_home_top_header", contentType = "navplay_header") {
                     NavPlayHomeTopHeader(
                         horizontalPadding = homeSectionPadding,
@@ -1162,13 +1173,13 @@ fun HomeScreen(
                         when {
                             isLoading -> HomeSkeletonHero(
                                 modifier = Modifier,
-                                viewportHeight = maxHeight,
+                                viewportHeight = screenMaxHeight,
                             )
 
                             filteredHeroCandidates.isNotEmpty() -> HomeHeroSection(
                                 items = homeHeroState.items,
                                 modifier = Modifier,
-                                viewportHeight = maxHeight,
+                                viewportHeight = screenMaxHeight,
                                 listState = homeListState,
                                 stretchPx = { heroStretchState.stretchPx },
                                 showImdbRating = homeHeroState.showImdbRating,
@@ -1200,7 +1211,7 @@ fun HomeScreen(
 
                             else -> HomeHeroReservedSpace(
                                 modifier = Modifier,
-                                viewportHeight = maxHeight,
+                                viewportHeight = screenMaxHeight,
                             )
                         }
                     }
@@ -1432,6 +1443,7 @@ fun HomeScreen(
                 }
             }
         }
+        }
 
         if (floatMobileHeaderOverHero) {
             val headerScrolled by remember {
@@ -1448,8 +1460,8 @@ fun HomeScreen(
             )
         }
 
-        // Floating category switcher pill above the curved bottom navigation bar (shown on scroll so Hero/Continue Watching title stay unobstructed)
-        if (maxWidth < 600.dp) {
+        // Floating category switcher pill above the bottom navigation bar (shown on scroll on both phones and tablets/landscape)
+        run {
             val showFloatingCategoryPill by remember(homeListState) {
                 derivedStateOf {
                     homeListState.firstVisibleItemIndex > 0 || homeListState.firstVisibleItemScrollOffset > 140

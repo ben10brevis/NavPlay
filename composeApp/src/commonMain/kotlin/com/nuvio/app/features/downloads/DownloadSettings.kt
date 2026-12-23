@@ -30,7 +30,7 @@ data class DownloadSettings(
 ) {
     fun sanitized(): DownloadSettings = copy(
         parallelConnections = when (parallelConnections) {
-            1, 2, 4, 8, 16, 32, 64 -> parallelConnections
+            1, 2, 4, 8 -> parallelConnections
             else -> 8
         },
     )

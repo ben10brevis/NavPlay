@@ -181,6 +181,7 @@ private fun NavPlayHomeProfilePill(
             lastDirection = if (delta >= 0) 1 else -1
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             ProfileRepository.selectProfile(nextProfile.profileIndex)
+            com.nuvio.app.core.sync.SyncManager.pullAllForProfile(nextProfile.profileIndex)
         }
     }
 

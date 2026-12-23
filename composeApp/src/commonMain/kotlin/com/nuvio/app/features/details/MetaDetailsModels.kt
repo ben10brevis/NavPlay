@@ -113,6 +113,8 @@ data class MetaVideo(
 )
 
 data class MetaDetailsUiState(
+    val type: String? = null,
+    val id: String? = null,
     val isLoading: Boolean = false,
     val meta: MetaDetails? = null,
     val errorMessage: String? = null,

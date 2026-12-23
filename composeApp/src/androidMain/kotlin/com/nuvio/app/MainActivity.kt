@@ -8,12 +8,16 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.SystemBarStyle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.lang.ref.WeakReference
 import com.nuvio.app.core.auth.AuthStorage
 import com.nuvio.app.core.network.ServerConfigurationStorage
-import com.nuvio.app.core.diagnostics.SentryInitializer
 import com.nuvio.app.core.deeplink.handleAppUrl
 import com.nuvio.app.core.storage.PlatformLocalAccountDataCleaner
 import com.nuvio.app.core.sync.SyncClientIdentityStorage
@@ -109,11 +113,7 @@ open class MainActivity : AppCompatActivity() {
         ThemeSettingsStorage.initialize(applicationContext)
         com.nuvio.app.core.ui.appearance.AppearanceSettingsStorage.initialize(applicationContext)
         AppIconPlatform.initialize(applicationContext)
-        SentrySettingsStorage.initialize(applicationContext)
-        SentryInitializer.start(application)
         super.onCreate(savedInstanceState)
-        AutoSyncPreferencesAndroid.initialize(applicationContext) // AutoSync hook
-        AudioSyncFallback.initialize(applicationContext)
         window.setBackgroundDrawableResource(R.color.nuvio_background)
         applyMaxRefreshRate()
         pipRemoteActionReceiver = PipRemoteActionReceiver.register(this)
@@ -124,8 +124,6 @@ open class MainActivity : AppCompatActivity() {
         ServerConfigurationStorage.initialize(applicationContext)
         LibraryStorage.initialize(applicationContext)
         WatchedStorage.initialize(applicationContext)
-        MetaScreenSettingsStorage.initialize(applicationContext)
-        com.nuvio.app.features.shuffle.EpisodeShuffleStorage.initialize(applicationContext)
         HomeCatalogSettingsStorage.initialize(applicationContext)
         PlayerSettingsStorage.initialize(applicationContext)
         PlayerTrackPreferenceStorage.initialize(applicationContext)
@@ -133,58 +131,35 @@ open class MainActivity : AppCompatActivity() {
         P2pStreamingEngine.initialize(applicationContext)
         UsenetPlatform.initialize(applicationContext)
         ExternalPlayerPlatform.initialize(applicationContext)
-        com.nuvio.app.features.downloads.ExternalDownloaderPlatform.initialize(applicationContext)
         SubtitleFileCache.initialize(applicationContext)
         ProfileStorage.initialize(applicationContext)
         AvatarStorage.initialize(applicationContext)
         ProfilePinCacheStorage.initialize(applicationContext)
-        MemberAssetStorage.initialize(applicationContext)
-        DiscoverSelectionStorage.initialize(applicationContext)
-        SearchHistoryStorage.initialize(applicationContext)
-        SeasonViewModeStorage.initialize(applicationContext)
-        PosterCardStyleStorage.initialize(applicationContext)
-        CustomPosterUrlStorage.initialize(applicationContext)
-        CardDepthStyleStorage.initialize(applicationContext)
         DebridSettingsStorage.initialize(applicationContext)
         TmdbSettingsStorage.initialize(applicationContext)
-        MdbListSettingsStorage.initialize(applicationContext)
         TraktAuthStorage.initialize(applicationContext)
-        TraktCommentsStorage.initialize(applicationContext)
-        TraktLibraryStorage.initialize(applicationContext)
         TraktSettingsStorage.initialize(applicationContext)
-        PlatformMdbListAuthPersistence.initialize(applicationContext)
         ServerStorage.initialize(applicationContext)
-        PlatformMdbListSyncStorage.initialize(applicationContext)
         SimklAuthStorage.initialize(applicationContext)
-        SimklSyncStorage.initialize(applicationContext)
         LibraryDisplaySettingsStorage.initialize(applicationContext)
         ContinueWatchingPreferencesStorage.initialize(applicationContext)
-        ResumePromptStorage.initialize(applicationContext)
-        ContinueWatchingEnrichmentStorage.initialize(applicationContext)
-        EpisodeReleaseNotificationsStorage.initialize(applicationContext)
-        CalendarStorage.initialize(applicationContext)
         WatchProgressStorage.initialize(applicationContext)
-        StreamLinkCacheStorage.initialize(applicationContext)
         StreamBadgeSettingsStorage.initialize(applicationContext)
-        BingeGroupCacheStorage.initialize(applicationContext)
-        PluginStorage.initialize(applicationContext)
-        CollectionMobileSettingsStorage.initialize(applicationContext)
-        CollectionStorage.initialize(applicationContext)
-        DownloadsStorage.initialize(applicationContext)
-        com.nuvio.app.features.downloads.DownloadSettingsStorage.initialize(applicationContext)
-        com.nuvio.app.features.downloads.DownloadPermissionPlatform.initialize(applicationContext) { perms ->
-            downloadPermissionLauncher.launch(perms)
-        }
-        com.nuvio.app.features.party.PartyVoicePlatform.initialize(applicationContext) {
-            voicePermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
-        }
-        com.nuvio.app.features.party.PartyVideoPlatform.initialize(applicationContext) {
-            cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA)
-        }
-        DownloadsPlatformDownloader.initialize(applicationContext)
-        DownloadsLiveStatusPlatform.initialize(applicationContext)
-        com.nuvio.app.features.settings.StorageDiagnosticsPlatform.initialize(applicationContext)
-        AndroidAppUpdaterPlatform.initialize(applicationContext)
+        val downloadLauncherRef = WeakReference(downloadPermissionLauncher)
+        com.nuvio.app.features.downloads.DownloadPermissionPlatform.initialize(
+            applicationContext,
+            createDownloadLauncherCallback(downloadLauncherRef),
+        )
+        val voiceLauncherRef = WeakReference(voicePermissionLauncher)
+        com.nuvio.app.features.party.PartyVoicePlatform.initialize(
+            applicationContext,
+            createPermissionLauncherCallback(voiceLauncherRef, android.Manifest.permission.RECORD_AUDIO),
+        )
+        val cameraLauncherRef = WeakReference(cameraPermissionLauncher)
+        com.nuvio.app.features.party.PartyVideoPlatform.initialize(
+            applicationContext,
+            createPermissionLauncherCallback(cameraLauncherRef, android.Manifest.permission.CAMERA),
+        )
         PlatformLocalAccountDataCleaner.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
@@ -194,6 +169,43 @@ open class MainActivity : AppCompatActivity() {
 
         setContent {
             App()
+        }
+
+        val appContext = applicationContext
+        lifecycleScope.launch(Dispatchers.IO) {
+            AutoSyncPreferencesAndroid.initialize(appContext)
+            AudioSyncFallback.initialize(appContext)
+            MetaScreenSettingsStorage.initialize(appContext)
+            com.nuvio.app.features.shuffle.EpisodeShuffleStorage.initialize(appContext)
+            com.nuvio.app.features.downloads.ExternalDownloaderPlatform.initialize(appContext)
+            MemberAssetStorage.initialize(appContext)
+            DiscoverSelectionStorage.initialize(appContext)
+            SearchHistoryStorage.initialize(appContext)
+            SeasonViewModeStorage.initialize(appContext)
+            PosterCardStyleStorage.initialize(appContext)
+            CustomPosterUrlStorage.initialize(appContext)
+            CardDepthStyleStorage.initialize(appContext)
+            MdbListSettingsStorage.initialize(appContext)
+            TraktCommentsStorage.initialize(appContext)
+            TraktLibraryStorage.initialize(appContext)
+            PlatformMdbListAuthPersistence.initialize(appContext)
+            PlatformMdbListSyncStorage.initialize(appContext)
+            SimklSyncStorage.initialize(appContext)
+            ResumePromptStorage.initialize(appContext)
+            ContinueWatchingEnrichmentStorage.initialize(appContext)
+            EpisodeReleaseNotificationsStorage.initialize(appContext)
+            CalendarStorage.initialize(appContext)
+            StreamLinkCacheStorage.initialize(appContext)
+            BingeGroupCacheStorage.initialize(appContext)
+            PluginStorage.initialize(appContext)
+            CollectionMobileSettingsStorage.initialize(appContext)
+            CollectionStorage.initialize(appContext)
+            DownloadsStorage.initialize(appContext)
+            com.nuvio.app.features.downloads.DownloadSettingsStorage.initialize(appContext)
+            DownloadsPlatformDownloader.initialize(appContext)
+            DownloadsLiveStatusPlatform.initialize(appContext)
+            com.nuvio.app.features.settings.StorageDiagnosticsPlatform.initialize(appContext)
+            AndroidAppUpdaterPlatform.initialize(appContext)
         }
     }
 
@@ -217,6 +229,8 @@ open class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        com.nuvio.app.features.party.PartyVoicePlatform.clearPermissionRequester()
+        com.nuvio.app.features.party.PartyVideoPlatform.clearPermissionRequester()
         EpisodeReleaseNotificationPlatform.unbindActivity(this)
         val receiver = pipRemoteActionReceiver
         if (receiver != null) {
@@ -268,5 +282,20 @@ open class MainActivity : AppCompatActivity() {
         val appUrl = (intent?.dataString ?: intent?.getStringExtra(LinkActivity.EXTRA_LINK))?.trim().orEmpty()
         if (appUrl.isBlank()) return
         handleAppUrl(appUrl)
+    }
+
+    private companion object {
+        fun createDownloadLauncherCallback(
+            launcherRef: WeakReference<ActivityResultLauncher<Array<String>>>,
+        ): (Array<String>) -> Unit = { perms ->
+            launcherRef.get()?.launch(perms)
+        }
+
+        fun createPermissionLauncherCallback(
+            launcherRef: WeakReference<ActivityResultLauncher<String>>,
+            permission: String,
+        ): () -> Unit = {
+            launcherRef.get()?.launch(permission)
+        }
     }
 }

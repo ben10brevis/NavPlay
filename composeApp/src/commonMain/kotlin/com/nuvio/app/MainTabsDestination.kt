@@ -35,7 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -138,6 +137,14 @@ internal fun MainTabsDestination(
                         ),
                     )
                 }
+                add(
+                    FloatingNavigationItem(
+                        selected = selectedTab == AppScreenTab.Library,
+                        onClick = { onTabSelected(AppScreenTab.Library) },
+                        icon = Icons.Rounded.Bookmarks,
+                        label = libraryLabel,
+                    ),
+                )
                 if (!isDesktopPlatform && appearance.navBarShowLiveTab) {
                     add(
                         FloatingNavigationItem(
@@ -177,10 +184,9 @@ internal fun MainTabsDestination(
                 )
             }
 
+        val navBarTop = appearance.navBarPosition == com.nuvio.app.core.ui.appearance.NavPlayNavBarPosition.TOP
         Scaffold(
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(if (initialHomeReady) 1f else 0f),
+            modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
@@ -189,7 +195,7 @@ internal fun MainTabsDestination(
         ) { innerPadding ->
             Box(modifier = Modifier.fillMaxSize()) {
                 CompositionLocalProvider(
-                    LocalNuvioBottomNavigationOverlayPadding provides if (useNativeBottomTabs) 49.dp else if (!isTabletLayout) 86.dp else 0.dp,
+                    LocalNuvioBottomNavigationOverlayPadding provides if (useNativeBottomTabs) 49.dp else if (!navBarTop) 86.dp else 0.dp,
                     LocalNuvioNavBarScrollState provides navBarScrollState,
                     LocalNavPlayHazeState provides null,
                 ) {
@@ -212,30 +218,12 @@ internal fun MainTabsDestination(
                     )
                 }
 
-                if (isTabletLayout && !useNativeBottomTabs) {
-                    val tabletNavBarScrollState = remember { NuvioNavBarScrollState().apply { collapse() } }
-                    FloatingNavigationBar(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .widthIn(max = 520.dp),
-                        scrollState = tabletNavBarScrollState,
-                        hazeState = navBarHazeState,
-                        contentPadding = PaddingValues(
-                            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 10.dp,
-                            bottom = 8.dp,
-                        ),
-                        compactSize = true,
-                        items = floatingNavigationItems,
-                        glowEnabled = navBarGlowEnabled,
-                    )
-                }
-
-                if (!isTabletLayout && !useNativeBottomTabs) {
-                    val navBarTop = appearance.navBarPosition == com.nuvio.app.core.ui.appearance.NavPlayNavBarPosition.TOP
+                if (!useNativeBottomTabs) {
                     AnimatedVisibility(
                         visible = navBarTop || !hideBottomNavForSearchIme,
                         modifier = Modifier
                             .align(if (navBarTop) Alignment.TopCenter else Alignment.BottomCenter)
+                            .then(if (isTabletLayout) Modifier.widthIn(max = 520.dp) else Modifier)
                             .then(if (navBarTop) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier),
                         enter = fadeIn(tween(180)) + slideInVertically(
                             animationSpec = spring(
@@ -254,8 +242,9 @@ internal fun MainTabsDestination(
                                 scrollState = navBarScrollState,
                                 hazeState = navBarHazeState,
                                 contentPadding = PaddingValues(top = 8.dp),
+                                compactSize = effectiveNavBarStyle == NavBarStyle.COMPACT || !appearance.showNavBarLabels,
                                 items = floatingNavigationItems,
-                                glowEnabled = navBarGlowEnabled,
+                                glowEnabled = appearance.liquidGlass.activeLensGlow > 0.01f && navBarGlowEnabled,
                             )
                         } else {
                             FloatingNavigationBar(

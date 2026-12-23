@@ -7,14 +7,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -90,13 +90,13 @@ private fun buildColorScheme(
         )
     } else {
         lightColorScheme(
-            primary = com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentBlue,
-            onPrimary = Color.White,
-            primaryContainer = com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentViolet.copy(alpha = 0.14f),
+            primary = palette.secondary,
+            onPrimary = palette.onSecondary,
+            primaryContainer = palette.secondary.copy(alpha = 0.14f),
             onPrimaryContainer = com.nuvio.app.core.ui.glass.LiquidTokens.Colors.LavenderLightOnSurface,
-            secondary = com.nuvio.app.core.ui.glass.LiquidTokens.Colors.AccentCyan,
-            onSecondary = com.nuvio.app.core.ui.glass.LiquidTokens.Colors.LavenderLightOnSurface,
-            background = com.nuvio.app.core.ui.glass.LiquidTokens.Colors.LavenderLightBackground,
+            secondary = palette.secondaryVariant,
+            onSecondary = palette.onSecondaryVariant,
+            background = palette.background,
             onBackground = com.nuvio.app.core.ui.glass.LiquidTokens.Colors.LavenderLightOnSurface,
             surface = com.nuvio.app.core.ui.glass.LiquidTokens.Colors.LavenderLightSurface,
             onSurface = com.nuvio.app.core.ui.glass.LiquidTokens.Colors.LavenderLightOnSurface,
@@ -139,143 +139,21 @@ private fun NavPlayFontWeight.adjust(defaultWeight: FontWeight): FontWeight = wh
     }
 }
 
-private val JetBrainsSans: FontFamily
-    @Composable
-    get() = FontFamily(
-        Font(Res.font.jetbrains_sans_bold, FontWeight.Bold, FontStyle.Normal),
-        Font(Res.font.jetbrains_sans_semibold, FontWeight.SemiBold, FontStyle.Normal),
-        Font(Res.font.jetbrains_sans_regular, FontWeight.Normal, FontStyle.Normal),
-    )
-
-private val NuvioTypography: Typography
-    @Composable
-    get() = Typography(
-        displayLarge = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.pageDisplay,
-            lineHeight = NuvioTokens.LineHeight.pageDisplay,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = NuvioTokens.LetterSpacing.pageDisplay,
-        ),
-        headlineLarge = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.headline,
-            lineHeight = NuvioTokens.LineHeight.headline,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = NuvioTokens.LetterSpacing.headline,
-        ),
-        titleLarge = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.titleSm,
-            lineHeight = NuvioTokens.LineHeight.materialTitleLarge,
-            fontWeight = FontWeight.SemiBold,
-        ),
-        titleMedium = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.bodyLg,
-            lineHeight = NuvioTokens.LineHeight.bodyMd,
-            fontWeight = FontWeight.SemiBold,
-        ),
-        bodyLarge = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.bodyApp,
-            lineHeight = NuvioTokens.LineHeight.bodyApp,
-            fontWeight = FontWeight.Normal,
-        ),
-        bodyMedium = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.bodyMd,
-            lineHeight = NuvioTokens.LineHeight.bodyMd,
-            fontWeight = FontWeight.Normal,
-        ),
-        labelLarge = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.bodyMd,
-            lineHeight = NuvioTokens.LineHeight.bodySm,
-            fontWeight = FontWeight.SemiBold,
-        ),
-        labelMedium = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.labelSm,
-            lineHeight = NuvioTokens.LineHeight.labelXs,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = NuvioTokens.LetterSpacing.label,
-        ),
-    )
-
-private val NuvioTypeTokens: NuvioTypeScale
-    @Composable
-    get() = NuvioTypeScale(
-        labelXs = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.labelXs,
-            lineHeight = NuvioTokens.LineHeight.labelXs,
-            fontWeight = FontWeight.SemiBold,
-        ),
-        labelSm = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.labelSm,
-            lineHeight = NuvioTokens.LineHeight.labelSm,
-            fontWeight = FontWeight.SemiBold,
-        ),
-        bodySm = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.bodySm,
-            lineHeight = NuvioTokens.LineHeight.bodySm,
-            fontWeight = FontWeight.Normal,
-        ),
-        bodyMd = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.bodyMd,
-            lineHeight = NuvioTokens.LineHeight.bodyMd,
-            fontWeight = FontWeight.Normal,
-        ),
-        bodyLg = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.bodyLg,
-            lineHeight = NuvioTokens.LineHeight.bodyLg,
-            fontWeight = FontWeight.Normal,
-        ),
-        titleSm = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.titleSm,
-            lineHeight = NuvioTokens.LineHeight.titleSm,
-            fontWeight = FontWeight.SemiBold,
-        ),
-        titleMd = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.titleMd,
-            lineHeight = NuvioTokens.LineHeight.titleMd,
-            fontWeight = FontWeight.SemiBold,
-        ),
-        titleLg = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.titleLg,
-            lineHeight = NuvioTokens.LineHeight.titleLg,
-            fontWeight = FontWeight.SemiBold,
-        ),
-        displaySm = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.displaySm,
-            lineHeight = NuvioTokens.LineHeight.displaySm,
-            fontWeight = FontWeight.Bold,
-        ),
-        displayMd = TextStyle(
-            fontFamily = JetBrainsSans,
-            fontSize = NuvioTokens.Type.displayMd,
-            lineHeight = NuvioTokens.LineHeight.displayMd,
-            fontWeight = FontWeight.Bold,
-        ),
-    )
-
 @Composable
-private fun rememberNavPlayFontFamily(choice: NavPlayFontChoice): FontFamily =
-    when (choice) {
-        NavPlayFontChoice.JETBRAINS_SANS -> JetBrainsSans
+private fun rememberNavPlayFontFamily(choice: NavPlayFontChoice): FontFamily {
+    val boldFont = Font(Res.font.jetbrains_sans_bold, FontWeight.Bold, FontStyle.Normal)
+    val semiboldFont = Font(Res.font.jetbrains_sans_semibold, FontWeight.SemiBold, FontStyle.Normal)
+    val regularFont = Font(Res.font.jetbrains_sans_regular, FontWeight.Normal, FontStyle.Normal)
+    val jetBrainsSans = remember(boldFont, semiboldFont, regularFont) {
+        FontFamily(boldFont, semiboldFont, regularFont)
+    }
+    return when (choice) {
+        NavPlayFontChoice.JETBRAINS_SANS -> jetBrainsSans
         NavPlayFontChoice.SYSTEM_SANS -> FontFamily.SansSerif
         NavPlayFontChoice.SYSTEM_SERIF -> FontFamily.Serif
         NavPlayFontChoice.MONOSPACE -> FontFamily.Monospace
     }
+}
 
 private fun navPlayTypography(
     fontFamily: FontFamily,
@@ -400,10 +278,6 @@ private fun navPlayTypeTokens(
     ),
 )
 
-private val NuvioRippleConfiguration = RippleConfiguration(
-    color = Color.Black,
-)
-
 @Composable
 fun NuvioTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -427,15 +301,21 @@ fun NuvioTheme(
         null
     }
 
-    val palette = remember(appTheme, customThemeColors, appearance, isDark, dynamicScheme) {
+    val baseThemePalette = remember(appTheme, customThemeColors) {
+        ThemeColors.getColorPalette(appTheme, customThemeColors)
+    }
+    val palette = remember(appTheme, baseThemePalette, appearance, isDark, useAmoled, dynamicScheme) {
+        val useAppThemePalette = appTheme != AppTheme.WHITE
         val primary = when {
             dynamicScheme != null -> dynamicScheme.primary
+            useAppThemePalette -> baseThemePalette.secondary
             appearance.accentPreset == com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.ICY_BLUE &&
                 !appearance.allowAccentOverrideInOtt -> com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandBlue
             else -> appearance.resolvedPrimaryAccentColor()
         }
         val secondary = when {
             dynamicScheme != null -> dynamicScheme.secondary
+            useAppThemePalette -> baseThemePalette.secondaryVariant
             appearance.accentPreset == com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.ICY_BLUE &&
                 !appearance.allowAccentOverrideInOtt -> com.nuvio.app.core.ui.ott.NavPlayOttColors.BrandViolet
             else -> appearance.resolvedSecondaryAccentColor()
@@ -445,27 +325,30 @@ fun NuvioTheme(
             customBgColor != null -> customBgColor
             !isDark -> Color(0xFFF2F4FB)
             useAmoled -> Color.Black
+            useAppThemePalette -> baseThemePalette.background
             else -> com.nuvio.app.core.ui.ott.NavPlayOttColors.Background
         }
         val elevated = when {
             !isDark -> Color(0xFFFFFFFF)
             useAmoled -> Color(0xFF0A0A0A)
+            useAppThemePalette -> baseThemePalette.backgroundElevated
             else -> com.nuvio.app.core.ui.ott.NavPlayOttColors.BackgroundSecondary
         }
         val card = when {
             !isDark -> Color(0xFFEAF0FA)
             useAmoled -> Color(0xFF121212)
+            useAppThemePalette -> baseThemePalette.backgroundCard
             else -> com.nuvio.app.core.ui.ott.NavPlayOttColors.Card
         }
         ThemeColorPalette(
             secondary = primary,
             secondaryVariant = secondary,
-            accentGradient = listOf(primary, secondary),
-            nativeAccentHex = appearance.customAccentHex,
-            onSecondary = contentColorFor(primary),
-            onSecondaryVariant = contentColorFor(secondary),
-            focusRing = secondary,
-            focusBackground = primary.copy(alpha = 0.22f),
+            accentGradient = if (useAppThemePalette) baseThemePalette.accentGradient else listOf(primary, secondary),
+            nativeAccentHex = if (useAppThemePalette) baseThemePalette.nativeAccentHex else appearance.customAccentHex,
+            onSecondary = if (useAppThemePalette && dynamicScheme == null) baseThemePalette.onSecondary else contentColorFor(primary),
+            onSecondaryVariant = if (useAppThemePalette && dynamicScheme == null) baseThemePalette.onSecondaryVariant else contentColorFor(secondary),
+            focusRing = if (useAppThemePalette) baseThemePalette.focusRing else secondary,
+            focusBackground = if (useAppThemePalette) baseThemePalette.focusBackground else primary.copy(alpha = 0.22f),
             background = bg,
             backgroundElevated = elevated,
             backgroundCard = card,
@@ -496,16 +379,17 @@ fun NuvioTheme(
         if (isDark) {
             withCustomBg
         } else {
+            val lightBg = if (customBgColorActive) paletteCustomBg else Color(0xFFF2F4FB)
             withCustomBg.copy(
                 colors = baseTokens.colors.copy(
-                    background = Color(0xFFF2F4FB),
+                    background = lightBg,
                     surface = Color(0xFFFFFFFF),
                     surfaceElevated = Color(0xFFFFFFFF),
                     surfaceCard = Color(0xFFF9FBFF),
                     surfaceSheet = Color(0xFFFCFDFE),
                     surfaceDialog = Color(0xFFFCFDFE),
                     surfacePopover = Color(0xFFF7F9FD),
-                    nativeChrome = Color(0xFFF2F4FB),
+                    nativeChrome = lightBg,
                     textPrimary = Color(0xFF0B1220),
                     textSecondary = Color(0xFF334155),
                     textMuted = Color(0xFF64748B),
@@ -548,6 +432,8 @@ fun NuvioTheme(
     val rootHazeState = remember(glassBackdropActive) {
         if (!isDesktopPlatform && glassBackdropActive) HazeState(initialBlurEnabled = true) else null
     }
+    CardDepthStyleRepository.ensureLoaded()
+    val cardDepthStyle by CardDepthStyleRepository.uiState.collectAsState()
     CompositionLocalProvider(
         LocalDensity provides scaledDensity,
         LocalNuvioThemeTokens provides tokens,
@@ -561,6 +447,7 @@ fun NuvioTheme(
         LocalAppearanceSettings provides appearance,
         LocalAnimationTokens provides animationTokens,
         LocalGlassStyle provides glassStyle,
+        LocalCardDepthStyle provides cardDepthStyle,
         LocalNavPlayHazeState provides (rootHazeState ?: LocalNavPlayHazeState.current),
         com.nuvio.app.core.ui.ott.LocalOttExperience provides ottExperience,
         com.nuvio.app.core.ui.ott.LocalOttThemeTokens provides ottTokens,
@@ -573,35 +460,25 @@ fun NuvioTheme(
                 Box(
                     modifier = androidx.compose.ui.Modifier
                         .fillMaxSize()
+                        .hazeSource(rootHazeState)
                         .background(palette.background),
                 ) {
-                    Box(
-                        modifier = androidx.compose.ui.Modifier
-                            .fillMaxSize()
-                            .hazeSource(rootHazeState),
-                    ) {
+                    if (hasCustomBgImage) {
+                        AsyncImage(
+                            model = appearance.customBackgroundImageUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+                        )
                         Box(
                             modifier = androidx.compose.ui.Modifier
                                 .fillMaxSize()
-                                .background(palette.background),
-                        )
-                        if (hasCustomBgImage) {
-                            AsyncImage(
-                                model = appearance.customBackgroundImageUrl,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                            )
-                            Box(
-                                modifier = androidx.compose.ui.Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        palette.background.copy(
-                                            alpha = (1f - appearance.customBackgroundImageOpacity).coerceIn(0.15f, 0.90f),
-                                        ),
+                                .background(
+                                    palette.background.copy(
+                                        alpha = (1f - appearance.customBackgroundImageOpacity).coerceIn(0.15f, 0.90f),
                                     ),
-                            )
-                        }
+                                ),
+                        )
                     }
                     SkeletonAnimationProvider(content = content)
                 }

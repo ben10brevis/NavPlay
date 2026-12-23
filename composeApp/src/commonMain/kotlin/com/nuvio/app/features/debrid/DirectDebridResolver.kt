@@ -79,6 +79,10 @@ object DirectDebridPlaybackResolver {
             val result = deferred.await()
             if (ownsResolve && result is DirectDebridResolveResult.Success) {
                 mutex.withLock {
+                    if (resolvedCache.size >= 256) {
+                        val oldestKey = resolvedCache.entries.minByOrNull { it.value.cachedAtMs }?.key
+                        if (oldestKey != null) resolvedCache.remove(oldestKey)
+                    }
                     resolvedCache[cacheKey] = CachedDirectDebridResolve(
                         result = result,
                         cachedAtMs = epochMs(),

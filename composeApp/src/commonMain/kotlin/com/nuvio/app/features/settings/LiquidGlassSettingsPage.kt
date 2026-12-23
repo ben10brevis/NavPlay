@@ -159,6 +159,102 @@ internal fun LazyListScope.liquidGlassSettingsContent(
                     contentDescriptionText = "Enable Liquid Glass",
                 )
             }
+            SettingsGroupDivider(isTablet = isTablet)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalPad, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Quick Presets",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = tokens.colors.textPrimary,
+                    fontWeight = FontWeight.Medium,
+                )
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GlassChip(
+                        label = "iOS Clear",
+                        selected = false,
+                        onClick = {
+                            AppearanceSettingsRepository.update {
+                                it.copy(
+                                    reduceTransparency = false,
+                                    liquidGlass = it.liquidGlass.copy(
+                                        enabled = true,
+                                        glassStrength = 0.78f,
+                                        backgroundBlur = 0.72f,
+                                        transparency = 0.84f,
+                                        edgeGlow = 0.70f,
+                                        refraction = 0.65f,
+                                        dynamicEffectsEnabled = true,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                    GlassChip(
+                        label = "Frosted Studio",
+                        selected = false,
+                        onClick = {
+                            AppearanceSettingsRepository.update {
+                                it.copy(
+                                    reduceTransparency = false,
+                                    liquidGlass = it.liquidGlass.copy(
+                                        enabled = true,
+                                        glassStrength = 0.90f,
+                                        backgroundBlur = 0.92f,
+                                        transparency = 0.66f,
+                                        edgeGlow = 0.45f,
+                                        refraction = 0.40f,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                    GlassChip(
+                        label = "AMOLED Crisp",
+                        selected = false,
+                        onClick = {
+                            AppearanceSettingsRepository.update {
+                                it.copy(
+                                    themeMode = com.nuvio.app.core.ui.appearance.NavPlayThemeMode.AMOLED_BLACK,
+                                    liquidGlass = it.liquidGlass.copy(
+                                        enabled = true,
+                                        glassStrength = 0.55f,
+                                        backgroundBlur = 0.35f,
+                                        transparency = 0.78f,
+                                        edgeGlow = 0.85f,
+                                        refraction = 0.30f,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                    GlassChip(
+                        label = "Battery Saver",
+                        selected = false,
+                        onClick = {
+                            AppearanceSettingsRepository.update {
+                                it.copy(
+                                    reduceTransparency = true,
+                                    liveBlurEverywhereEnabled = false,
+                                    playerControlsLiveBlurEnabled = false,
+                                    liquidGlass = it.liquidGlass.copy(
+                                        enabled = false,
+                                        backgroundBlur = 0f,
+                                        dynamicEffectsEnabled = false,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
         }
     }
 
@@ -497,7 +593,16 @@ internal fun LazyListScope.liquidGlassSettingsContent(
                             GlassChip(
                                 label = label,
                                 selected = selectedNavBarStyle == style,
-                                onClick = { ThemeSettingsRepository.setNavBarStyle(style) },
+                                onClick = {
+                                ThemeSettingsRepository.setNavBarStyle(style)
+                                val mappedAppearance = when (style) {
+                                    NavBarStyle.LIQUID, NavBarStyle.ADAPTIVE -> com.nuvio.app.core.ui.appearance.NavPlayNavBarAppearance.LIQUID_GLASS
+                                    NavBarStyle.EXPANDED -> com.nuvio.app.core.ui.appearance.NavPlayNavBarAppearance.FLOATING_GLASS
+                                    NavBarStyle.COMPACT -> com.nuvio.app.core.ui.appearance.NavPlayNavBarAppearance.COMPACT_PILL
+                                    NavBarStyle.CLASSIC -> com.nuvio.app.core.ui.appearance.NavPlayNavBarAppearance.CLASSIC_DOCK
+                                }
+                                AppearanceSettingsRepository.update { it.copy(navBarAppearance = mappedAppearance) }
+                            },
                             )
                         }
                     }
@@ -565,14 +670,14 @@ internal fun LazyListScope.liquidGlassSettingsContent(
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = tokens.colors.onAccent,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Reset to Default",
                             style = MaterialTheme.typography.labelLarge,
-                            color = Color.White,
+                            color = tokens.colors.onAccent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -601,7 +706,7 @@ internal fun LazyListScope.liquidGlassSettingsContent(
                         },
                         variant = GlassButtonStyle.ACCENT_GRADIENT,
                     ) {
-                        Text("Reset", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("Reset", color = tokens.colors.onAccent, fontWeight = FontWeight.SemiBold)
                     }
                 },
             ) {

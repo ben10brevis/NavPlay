@@ -140,7 +140,6 @@ private fun buildAddonHttpClient(cache: Cache? = null): OkHttpClient =
         }
         .addInterceptor(NetworkErrorInterceptor())
         .addInterceptor(SentryNetworkBreadcrumbInterceptor())
-        .proxy(Proxy.NO_PROXY)
         .apply {
             if (cache != null) {
                 cache(cache)
@@ -231,15 +230,21 @@ private suspend fun executeTextRequest(
         builder.method(normalizedMethod, null)
     }.build()
 
-    AddonHttpClientProvider.get().newCall(request).execute().use { response ->
-        val payload = readResponseBody(response.body)
-        if (!response.isSuccessful) {
-            error(runBlocking { getString(Res.string.network_request_failed_http, response.code) })
+    val call = AddonHttpClientProvider.get().newCall(request)
+    val cancelHandle = coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion { call.cancel() }
+    try {
+        call.execute().use { response ->
+            val payload = readResponseBody(response.body)
+            if (!response.isSuccessful) {
+                error("HTTP request failed with status ${response.code}")
+            }
+            if (payload.isBlank()) {
+                throw IllegalStateException("Empty response body")
+            }
+            payload
         }
-        if (payload.isBlank()) {
-            throw IllegalStateException(runBlocking { getString(Res.string.network_empty_response_body) })
-        }
-        payload
+    } finally {
+        cancelHandle?.dispose()
     }
 }
 

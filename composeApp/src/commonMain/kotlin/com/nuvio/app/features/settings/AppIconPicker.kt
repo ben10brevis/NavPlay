@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -179,14 +180,14 @@ private fun AppIconPickerContent(
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
-    val access by remember {
+    LaunchedEffect(Unit) {
         MemberAccessRepository.ensureStarted()
-        MemberAccessRepository.access
-    }.collectAsStateWithLifecycle()
+    }
+    val access by MemberAccessRepository.access.collectAsStateWithLifecycle()
     val icons = AppIconOption.entries.filter { icon ->
         icon == state.selected || icon.entitlement?.let(access.entitlements::includes) ?: true
     }
-    val horizontalPadding = if (columns == 4) tokens.spacing.dialogPadding else tokens.spacing.screenHorizontal
+    val horizontalPadding = tokens.spacing.screenHorizontal
     Column(
         modifier = modifier
             .fillMaxWidth()

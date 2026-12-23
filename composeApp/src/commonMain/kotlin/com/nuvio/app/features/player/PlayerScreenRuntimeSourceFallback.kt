@@ -117,6 +117,9 @@ internal fun PlayerScreenRuntime.tryNextUsenetReleaseAfterError(message: String?
 internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: String?): Boolean {
     if (sourceFallbackJob?.isActive == true) return true
     val settings = playerSettingsUiState
+    if (settings.streamAutoPlayMode == com.nuvio.app.features.streams.StreamAutoPlayMode.MANUAL) return false
+    val sourceAutoSelected = activeSourceUrl.isNotBlank() && activeSourceUrl == autoSelectedSourceUrl
+    if (!sourceAutoSelected) return false
     if (initialLoadCompleted) return false
     val failedUrl = activeSourceUrl
     if (failedUrl.isBlank()) return false

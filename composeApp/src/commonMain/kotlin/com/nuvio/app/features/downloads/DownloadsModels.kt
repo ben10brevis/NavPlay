@@ -2,14 +2,18 @@ package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.player.SubtitleAddonRequest
 import com.nuvio.app.features.streams.StreamSubtitle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.downloads_enqueue_missing_url
 import nuvio.composeapp.generated.resources.downloads_enqueue_replaced
 import nuvio.composeapp.generated.resources.downloads_enqueue_started
 import nuvio.composeapp.generated.resources.downloads_enqueue_unsupported_format
 import org.jetbrains.compose.resources.getString
+import kotlin.concurrent.Volatile
 
 @Serializable
 enum class DownloadStatus {
@@ -93,12 +97,45 @@ enum class DownloadEnqueueResult {
     MissingUrl,
     UnsupportedFormat;
 
-    fun toastMessage(): String = runBlocking {
-        when (this@DownloadEnqueueResult) {
-            Started -> getString(Res.string.downloads_enqueue_started)
-            Replaced -> getString(Res.string.downloads_enqueue_replaced)
-            MissingUrl -> getString(Res.string.downloads_enqueue_missing_url)
-            UnsupportedFormat -> getString(Res.string.downloads_enqueue_unsupported_format)
+    fun toastMessage(): String = DownloadEnqueueStrings.messageFor(this)
+}
+
+internal object DownloadEnqueueStrings {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @Volatile
+    private var startedMessage: String = "Download started"
+
+    @Volatile
+    private var replacedMessage: String = "Replaced existing download"
+
+    @Volatile
+    private var missingUrlMessage: String = "Download URL is missing"
+
+    @Volatile
+    private var unsupportedFormatMessage: String = "Unsupported download format"
+
+    @Volatile
+    private var preloadStarted = false
+
+    fun preload() {
+        if (preloadStarted) return
+        preloadStarted = true
+        scope.launch {
+            runCatching { startedMessage = getString(Res.string.downloads_enqueue_started) }
+            runCatching { replacedMessage = getString(Res.string.downloads_enqueue_replaced) }
+            runCatching { missingUrlMessage = getString(Res.string.downloads_enqueue_missing_url) }
+            runCatching { unsupportedFormatMessage = getString(Res.string.downloads_enqueue_unsupported_format) }
+        }
+    }
+
+    fun messageFor(result: DownloadEnqueueResult): String {
+        preload()
+        return when (result) {
+            DownloadEnqueueResult.Started -> startedMessage
+            DownloadEnqueueResult.Replaced -> replacedMessage
+            DownloadEnqueueResult.MissingUrl -> missingUrlMessage
+            DownloadEnqueueResult.UnsupportedFormat -> unsupportedFormatMessage
         }
     }
 }

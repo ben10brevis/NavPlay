@@ -144,6 +144,7 @@ fun SearchScreen(
 ) {
     val focusRequester = remember { FocusRequester() }
     var isSearchFocused by remember { mutableStateOf(false) }
+    val screenActive = com.nuvio.app.core.ui.LocalScreenActive.current
 
     ScreenActivityEffect(listState) { screenActive ->
         if (!screenActive) {
@@ -328,6 +329,10 @@ fun SearchScreen(
         val keyboardController = LocalSoftwareKeyboardController.current
         val isImeVisible = WindowInsets.ime.getBottom(density) > 0
 
+        com.nuvio.app.core.ui.PlatformBackHandler(enabled = screenActive && query.isNotBlank()) {
+            query = ""
+        }
+
         CompositionLocalProvider(LocalNavPlayHazeState provides searchHazeState) {
             Box(modifier = Modifier.fillMaxSize()) {
             NuvioScreen(
@@ -335,6 +340,7 @@ fun SearchScreen(
                 listState = listState,
                 modifier = Modifier
                     .fillMaxSize()
+                    .imePadding()
                     .hazeSource(state = searchHazeState),
             ) {
         stickyHeader {
@@ -606,30 +612,40 @@ private fun SearchRecentSection(
                     modifier = Modifier
                         .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.94f, maxTiltDegrees = 1.2f)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.10f))
-                        .liquidTouch{ onSearchPress(recentQuery) }
-                        .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                        .background(Color.White.copy(alpha = 0.10f)),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = recentQuery,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            textDirection = TextDirection.Content,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(Res.string.compose_search_remove_recent_search),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    Box(
                         modifier = Modifier
-                            .size(14.dp)
-                            .liquidTouch{ onRemoveSearch(recentQuery) },
-                    )
+                            .liquidTouch(onClick = { onSearchPress(recentQuery) })
+                            .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = recentQuery,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                textDirection = TextDirection.Content,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .liquidTouch(onClick = { onRemoveSearch(recentQuery) }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(Res.string.compose_search_remove_recent_search),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             }
         }

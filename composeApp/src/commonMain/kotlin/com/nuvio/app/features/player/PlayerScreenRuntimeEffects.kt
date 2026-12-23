@@ -360,26 +360,28 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         if (!playbackSnapshot.isLoading) loadChaptersIfNeeded()
     }
 
+    val allInitialTrackPrefsApplied =
+        trackPreferenceRestoreApplied && preferredAudioSelectionApplied && preferredSubtitleSelectionApplied
     LaunchedEffect(
         playerController,
-        playbackSnapshot.isLoading,
-        preferredAudioSelectionApplied,
-        preferredSubtitleSelectionApplied,
-        trackPreferenceRestoreApplied,
+        playerControllerSourceUrl,
+        allInitialTrackPrefsApplied,
         addonSubtitles,
         isLoadingAddonSubtitles,
     ) {
-        if (playerController == null || playbackSnapshot.isLoading) {
+        if (playerController == null) {
             return@LaunchedEffect
         }
-        if (trackPreferenceRestoreApplied && preferredAudioSelectionApplied && preferredSubtitleSelectionApplied) {
+        if (allInitialTrackPrefsApplied) {
             // Addon subtitles usually arrive after the first selection pass; one of them may rank higher.
             if (addonSubtitles.isNotEmpty() && !isLoadingAddonSubtitles) refreshTracks()
             return@LaunchedEffect
         }
 
         repeat(10) {
-            refreshTracks()
+            if (!playbackSnapshot.isLoading) {
+                refreshTracks()
+            }
             if (trackPreferenceRestoreApplied && preferredAudioSelectionApplied && preferredSubtitleSelectionApplied) {
                 return@LaunchedEffect
             }

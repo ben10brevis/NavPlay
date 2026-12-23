@@ -162,7 +162,7 @@ actual fun PlatformPlayerSurface(
         playbackMediaItemFromUrl(sourceUrl, sanitizePlaybackResponseHeaders(sourceResponseHeaders), normalizeStreamType(streamType))
             .localConfiguration?.mimeType == MimeTypes.APPLICATION_M3U8
     }
-    val requestedEngine = if (clearKeysNeedExoPlayer) {
+    val requestedEngine = if (clearKeysNeedExoPlayer || useYoutubeChunkedPlayback) {
         AndroidPlaybackEngine.ExoPlayer
     } else {
         playbackEngine ?: playerSettings.androidPlaybackEngine
@@ -1018,17 +1018,24 @@ private fun ExoPlayerSurface(
         }
     }
 
+    var wasPausedBeforeBackgroundStop by remember(exoPlayer) { mutableStateOf(false) }
     DisposableEffect(exoPlayer, lifecycleOwner) {
         val activity = context.findActivity()
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> exoPlayer.playWhenReady = latestPlayWhenReady.value
+                Lifecycle.Event.ON_START -> {
+                    if (!wasPausedBeforeBackgroundStop) {
+                        exoPlayer.playWhenReady = latestPlayWhenReady.value
+                    }
+                    wasPausedBeforeBackgroundStop = false
+                }
                 Lifecycle.Event.ON_STOP -> {
                     val isInPictureInPicture =
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity?.isInPictureInPictureMode == true
                     val isFinishing = activity?.isFinishing == true
                     val hasActiveNowPlayingSession = nowPlayingController.isActive
                     if ((!isInPictureInPicture && !hasActiveNowPlayingSession) || isFinishing) {
+                        wasPausedBeforeBackgroundStop = !exoPlayer.playWhenReady
                         exoPlayer.pause()
                     }
                 }
@@ -1412,12 +1419,31 @@ private fun ExoPlayerSurface(
                 }
             },
             update = { playerView ->
-                playerView.player = exoPlayer
-                playerView.useController = useNativeController
-                playerView.resizeMode = resizeMode.toExoResizeMode()
+                if (playerView.player !== exoPlayer) {
+                    playerView.player = exoPlayer
+                    sidecarController.bindSubtitleView(playerView.subtitleView)
+                }
+                if (playerView.useController != useNativeController) {
+                    playerView.useController = useNativeController
+                }
+                val targetResizeMode = resizeMode.toExoResizeMode()
+                if (playerView.resizeMode != targetResizeMode) {
+                    playerView.resizeMode = targetResizeMode
+                }
                 playerViewRef = playerView
-                sidecarController.bindSubtitleView(playerView.subtitleView)
                 syncPlayerViewKeepScreenOn()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val frameRate = exoPlayer.videoFormat?.frameRate ?: 0f
+                    val surfaceView = playerView.videoSurfaceView as? android.view.SurfaceView
+                    if (frameRate > 0f && surfaceView?.holder?.surface?.isValid == true) {
+                        runCatching {
+                            surfaceView.holder.surface.setFrameRate(
+                                frameRate,
+                                android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                            )
+                        }
+                    }
+                }
                 playerView.syncLibassOverlay(
                     player = exoPlayer,
                     enabled = useLibass,
@@ -1427,6 +1453,11 @@ private fun ExoPlayerSurface(
                 if (subtitleStyleGuard.shouldApply(playerView, currentSubtitleStyle, pipVideoHeightPx)) {
                     playerView.applySubtitleStyle(currentSubtitleStyle, pipVideoHeightPx)
                 }
+            },
+            onRelease = { playerView ->
+                playerView.releaseLibassOverlay()
+                playerView.player = null
+                sidecarController.bindSubtitleView(null)
             },
         )
         StyledSubtitleOverlay(subtitlePresenter.cues, currentSubtitleStyle)
@@ -1507,6 +1538,7 @@ private fun LibmpvPlayerSurface(
         onDispose { audioFocus.abandon() }
     }
 
+    var wasMpvPausedBeforeStop by remember { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner, nowPlayingController) {
         val activity = context.findActivity()
         val observer = LifecycleEventObserver { _, event ->
@@ -1514,7 +1546,10 @@ private fun LibmpvPlayerSurface(
             when (event) {
                 Lifecycle.Event.ON_START -> {
                     isForeground.set(true)
-                    view.setPaused(!latestPlayWhenReady.value)
+                    if (!wasMpvPausedBeforeStop) {
+                        view.setPaused(!latestPlayWhenReady.value)
+                    }
+                    wasMpvPausedBeforeStop = false
                 }
                 Lifecycle.Event.ON_STOP -> {
                     isForeground.set(false)
@@ -1523,6 +1558,8 @@ private fun LibmpvPlayerSurface(
                     val isFinishing = activity?.isFinishing == true
                     val hasActiveNowPlayingSession = nowPlayingController?.isActive == true
                     if ((!isInPictureInPicture && !hasActiveNowPlayingSession) || isFinishing) {
+                        val snap = view.currentPlaybackSnapshot()
+                        wasMpvPausedBeforeStop = !snap.isPlaying && !snap.isLoading
                         view.setPaused(true)
                     }
                 }
@@ -1803,7 +1840,7 @@ private fun LibmpvPlayerSurface(
             latestOnSnapshot.value(snapshot)
             nowPlayingController?.syncPlayback(snapshot)
             view.keepScreenOn = snapshot.isPlaying || snapshot.isLoading
-            delay(if (snapshot.isLoading) 100L else 250L)
+            delay(if (snapshot.isLoading) 250L else 500L)
         }
     }
 

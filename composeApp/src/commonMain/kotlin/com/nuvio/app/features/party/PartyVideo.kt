@@ -211,9 +211,9 @@ object PartyVideo {
                 }
             }
             is PartyVideoPacket.Frame -> {
-                val bitmap = PartyVideoPlatform.decodeImage(packet.jpegBytes) ?: return
-                scope.launch {
+                scope.launch(Dispatchers.Default) {
                     if (activePartyId != partyId) return@launch
+                    val bitmap = PartyVideoPlatform.decodeImage(packet.jpegBytes) ?: return@launch
                     val prevSeq = lastRemoteSeq[packet.memberId] ?: -1L
                     if (packet.seq in 1..prevSeq) return@launch
                     lastRemoteSeq[packet.memberId] = packet.seq

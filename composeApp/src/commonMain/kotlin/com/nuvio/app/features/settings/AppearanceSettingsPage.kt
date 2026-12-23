@@ -8,6 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -197,8 +202,9 @@ internal fun LazyListScope.appearanceSettingsContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .padding(4.dp),
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                        .padding(4.dp)
+                        .selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     val options = listOf(
@@ -213,7 +219,14 @@ internal fun LazyListScope.appearanceSettingsContent(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(if (isSelected) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                                .background(
+                                    if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                    else Color.Transparent,
+                                )
+                                .semantics {
+                                    this.selected = isSelected
+                                    this.role = Role.Tab
+                                }
                                 .liquidTouch {
                                     onAmoledToggle(targetMode == com.nuvio.app.core.ui.appearance.NavPlayThemeMode.AMOLED_BLACK)
                                     AppearanceSettingsRepository.update {
@@ -227,7 +240,7 @@ internal fun LazyListScope.appearanceSettingsContent(
                                 text = label,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -272,10 +285,7 @@ internal fun LazyListScope.appearanceSettingsContent(
                 isTablet = isTablet,
                 onCheckedChange = { reduced ->
                     AppearanceSettingsRepository.update {
-                        it.copy(
-                            reduceTransparency = reduced,
-                            liveBlurEverywhereEnabled = !reduced,
-                        )
+                        it.copy(reduceTransparency = reduced)
                     }
                 },
             )
@@ -402,8 +412,9 @@ internal fun LazyListScope.appearanceSettingsContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(Color.White.copy(alpha = 0.06f))
-                            .padding(4.dp),
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                            .padding(4.dp)
+                            .selectableGroup(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         com.nuvio.app.core.ui.appearance.NavPlayHapticStrength.entries
@@ -414,7 +425,14 @@ internal fun LazyListScope.appearanceSettingsContent(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clip(androidx.compose.foundation.shape.CircleShape)
-                                        .background(if (isSelected) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                                        .background(
+                                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                            else Color.Transparent,
+                                        )
+                                        .semantics {
+                                            this.selected = isSelected
+                                            this.role = Role.Tab
+                                        }
                                         .liquidTouch {
                                             AppearanceSettingsRepository.update {
                                                 it.copy(hapticFeedbackEnabled = true, hapticStrength = strength)
@@ -427,7 +445,7 @@ internal fun LazyListScope.appearanceSettingsContent(
                                         text = strength.label,
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
@@ -526,8 +544,8 @@ internal fun LazyListScope.appearanceSettingsContent(
                                 .fillMaxWidth()
                                 .profileCardRatioModifier(appearance.profileCardRatio, maxHeightDp = 280)
                                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-                                .background(Color.White.copy(alpha = 0.06f))
-                                .border(0.75.dp, Color.White.copy(alpha = 0.14f), androidx.compose.foundation.shape.RoundedCornerShape(18.dp)),
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.RoundedCornerShape(18.dp)),
                         ) {
                             ProfileCardEffectBackdrop(
                                 effect = appearance.profileCardEffect,
@@ -617,7 +635,7 @@ internal fun LazyListScope.appearanceSettingsContent(
                         text = "Profile Tab Ratio",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White.copy(alpha = 0.88f),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
 
                     androidx.compose.foundation.lazy.LazyRow(
@@ -650,12 +668,12 @@ internal fun LazyListScope.appearanceSettingsContent(
                             Text(
                                 text = "Vertical Framing (Face Focus)",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = Color.White.copy(alpha = 0.88f),
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
                                 text = "$focusPercent%",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color.White.copy(alpha = 0.72f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         androidx.compose.material3.Slider(

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
+import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.EnterImmersivePlayerMode
 import com.nuvio.app.features.player.PlatformPlayerSurface
 import com.nuvio.app.features.player.PlayerEngineController
@@ -102,10 +103,21 @@ private fun TrailerPlaybackSurface(
 
     LaunchedEffect(controller, snapshot.isLoading, snapshot.durationMs, restoringPosition) {
         val player = controller
-        if (restoringPosition && player != null && !snapshot.isLoading && snapshot.durationMs > 0L &&
+        if (restoringPosition && player != null && !snapshot.isLoading &&
             presentationId == state.presentationId
         ) {
-            player.seekTo(resumePositionMs.coerceAtMost(snapshot.durationMs))
+            if (snapshot.durationMs > 0L) {
+                player.seekTo(resumePositionMs.coerceAtMost(snapshot.durationMs))
+                restoringPosition = false
+            } else {
+                kotlinx.coroutines.delay(1500L)
+                restoringPosition = false
+            }
+        }
+    }
+    LaunchedEffect(restoringPosition) {
+        if (restoringPosition) {
+            kotlinx.coroutines.delay(4000L)
             restoringPosition = false
         }
     }
@@ -122,6 +134,7 @@ private fun TrailerPlaybackSurface(
         playWhenReady = state.playWhenReady && !restoringPosition && !state.snapshot.isEnded &&
             presentationId == state.presentationId,
         resizeMode = resizeMode,
+        playbackEngine = AndroidPlaybackEngine.ExoPlayer,
         useNativeController = false,
         onControllerReady = {
             controller = it
@@ -131,7 +144,10 @@ private fun TrailerPlaybackSurface(
             snapshot = it
             if (!restoringPosition && presentationId == state.presentationId) state.snapshot = it
         },
-        onError = { if (presentationId == state.presentationId) state.error = it },
+        onError = {
+            restoringPosition = false
+            if (presentationId == state.presentationId) state.error = it
+        },
     )
     if (restoringPosition) {
         Box(Modifier.fillMaxSize().background(Color.Black))

@@ -103,54 +103,21 @@ fun AppUpdaterHost(
     }
 
     val update = state.update
-    val showBanner = state.showDialog && update != null
+    val showPopup = state.showDialog && update != null
 
-    Column(modifier = modifier) {
-        AnimatedVisibility(
-            visible = showBanner,
-            enter = expandVertically(
-                expandFrom = Alignment.Top,
-                animationSpec = tween(durationMillis = 300),
-            ) + fadeIn(animationSpec = tween(durationMillis = 180)),
-            exit = shrinkVertically(
-                shrinkTowards = Alignment.Top,
-                animationSpec = tween(durationMillis = 240),
-            ) + fadeOut(animationSpec = tween(durationMillis = 150)),
-        ) {
-            update?.let { availableUpdate ->
-                AppUpdateBanner(
-                    state = state,
-                    update = availableUpdate,
-                    onDownload = controller::downloadUpdate,
-                    onInstall = controller::installDownloadedUpdate,
-                    onShowReleaseNotes = { showReleaseNotes = true },
-                    onDismiss = controller::dismissDialog,
-                )
-            }
-        }
+    Box(modifier = modifier) {
+        content()
+    }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .then(
-                    if (showBanner) {
-                        Modifier.consumeWindowInsets(WindowInsets.statusBars)
-                    } else {
-                        Modifier
-                    },
-                ),
-        ) {
-            content()
-            if (showBanner && update?.isForced == true) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.48f))
-                        .liquidTouch{ },
-                )
-            }
-        }
+    if (showPopup && update != null) {
+        SoftwareUpdateDialog(
+            state = state,
+            update = update,
+            onDownload = controller::downloadUpdate,
+            onInstall = controller::installDownloadedUpdate,
+            onRemindLater = controller::dismissDialog,
+            onSkipVersion = controller::ignoreThisVersion,
+        )
     }
 
     if (showReleaseNotes && update != null) {

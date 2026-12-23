@@ -268,7 +268,9 @@ internal class NewznabClient(
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
-                if (continuation.isActive) continuation.resumeWithException(IOException("Could not reach indexer"))
+                if (continuation.isActive) {
+                    continuation.resumeWithException(IOException("Could not reach indexer", e))
+                }
             }
             override fun onResponse(call: Call, response: Response) {
                 try {

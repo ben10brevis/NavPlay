@@ -60,6 +60,8 @@ internal fun LibrarySavedControls(
     onYearSelected: (String?) -> Unit,
     onWatchedFilterSelected: (LibraryWatchedFilter) -> Unit,
     onSortSelected: (LibrarySortOption) -> Unit,
+    hasActiveFilters: Boolean = false,
+    onClearAllFilters: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val sortOptions = availableLibrarySortOptions(sourceMode)
@@ -127,6 +129,19 @@ internal fun LibrarySavedControls(
                         ?.let(onSortSelected)
                 },
             )
+
+            val anyFilterActive = hasActiveFilters ||
+                verticalProjection.selectedType != null ||
+                verticalProjection.selectedGenre != null ||
+                verticalProjection.selectedYear != null ||
+                watchedFilter != LibraryWatchedFilter.ALL
+            if (anyFilterActive && onClearAllFilters != null) {
+                com.nuvio.app.core.ui.ott.OttFilterChip(
+                    label = "Clear all filters",
+                    selected = false,
+                    onClick = onClearAllFilters,
+                )
+            }
         }
 
         if (layoutMode == LibraryLayoutMode.VERTICAL) {

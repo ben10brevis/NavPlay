@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -430,6 +431,13 @@ internal fun LazyListScope.navPlayAppearanceStudioSections(
                             selected = settings.navBarAppearance == navStyle,
                             onClick = {
                                 AppearanceSettingsRepository.update { it.copy(navBarAppearance = navStyle) }
+                                val mappedNavStyle = when (navStyle) {
+                                    NavPlayNavBarAppearance.LIQUID_GLASS -> com.nuvio.app.features.settings.NavBarStyle.LIQUID
+                                    NavPlayNavBarAppearance.FLOATING_GLASS -> com.nuvio.app.features.settings.NavBarStyle.EXPANDED
+                                    NavPlayNavBarAppearance.COMPACT_PILL -> com.nuvio.app.features.settings.NavBarStyle.COMPACT
+                                    NavPlayNavBarAppearance.CLASSIC_DOCK -> com.nuvio.app.features.settings.NavBarStyle.CLASSIC
+                                }
+                                com.nuvio.app.features.settings.ThemeSettingsRepository.setNavBarStyle(mappedNavStyle)
                             },
                         )
                     }
@@ -1071,12 +1079,30 @@ private fun CustomAccentColorEditor(
             .padding(horizontal = horizontalPad, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            text = "Custom Accent Mixer",
-            style = MaterialTheme.typography.bodyLarge,
-            color = tokens.colors.textPrimary,
-            fontWeight = FontWeight.Medium,
-        )
+        val bgLum = tokens.colors.background.luminance()
+        val accentLum = currentPrimary.luminance()
+        val contrastRatio = (maxOf(bgLum, accentLum) + 0.05f) / (minOf(bgLum, accentLum) + 0.05f)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Custom Accent Mixer",
+                style = MaterialTheme.typography.bodyLarge,
+                color = tokens.colors.textPrimary,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                text = if (contrastRatio < 3.0f) {
+                    "Low contrast (${((contrastRatio * 10).roundToInt() / 10f)}:1)"
+                } else {
+                    "Contrast ${((contrastRatio * 10).roundToInt() / 10f)}:1"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (contrastRatio < 3.0f) Color(0xFFF59E0B) else tokens.colors.textMuted,
+            )
+        }
         Text(
             text = "Hue (${hue.roundToInt()}°)",
             style = MaterialTheme.typography.labelMedium,

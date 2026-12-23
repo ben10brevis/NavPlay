@@ -294,8 +294,8 @@ internal fun Modifier.activeLiquidLensEffect(
             cornerRadiusPx = (radius * 2f).roundToInt() / 2f,
             liftAmount = (lift * 40f).roundToInt() / 40f,
             travelSpeed = (speed * 20f).roundToInt() / 20f,
-            refractionStrength = refractionStrength,
-            specStrength = specStrength,
+            refractionStrength = (refractionStrength * 50f).roundToInt() / 50f,
+            specStrength = (specStrength * 50f).roundToInt() / 50f,
             glowArgb = glowArgb,
             isLightMode = isLightMode,
         )
@@ -424,19 +424,19 @@ private fun RefractedGlassBar(
                     widthPx = boxW.roundToInt(),
                     heightPx = boxH.roundToInt(),
                     density = density,
-                    cornerRadiusPx = resolvedCornerRadiusPx,
-                    shape1 = resolvedShape1,
-                    shape2 = resolvedShape2,
-                    radius2Px = resolvedRadius2Px,
-                    blendKPx = resolvedBlendKPx,
-                    specStrength = specStrength,
+                    cornerRadiusPx = (resolvedCornerRadiusPx * 2f).roundToInt() / 2f,
+                    shape1 = resolvedShape1?.quantized(),
+                    shape2 = resolvedShape2?.quantized(),
+                    radius2Px = (resolvedRadius2Px * 2f).roundToInt() / 2f,
+                    blendKPx = (resolvedBlendKPx * 2f).roundToInt() / 2f,
+                    specStrength = (specStrength * 50f).roundToInt() / 50f,
                     isClear = isClear,
                     isLightMode = isLightMode,
-                    satFactor = satFactor,
-                    refractionStrength = refractionStrength,
-                    glassStrength = glassStrength,
-                    dimAmount = dimAmount,
-                    blurRadiusPx = with(densityObj) { blurRadiusDp.toPx() },
+                    satFactor = (satFactor * 50f).roundToInt() / 50f,
+                    refractionStrength = (refractionStrength * 50f).roundToInt() / 50f,
+                    glassStrength = (glassStrength * 50f).roundToInt() / 50f,
+                    dimAmount = (dimAmount * 50f).roundToInt() / 50f,
+                    blurRadiusPx = (with(densityObj) { blurRadiusDp.toPx() } * 2f).roundToInt() / 2f,
                 )
                 if (key != effectCache.lastKey || effectCache.lastEffect == null) {
                     val shader = effectCache.shader
@@ -475,13 +475,24 @@ private fun RefractedGlassBar(
     )
 }
 
+private fun Rect.quantized(): Rect = Rect(
+    left = (left * 2f).roundToInt() / 2f,
+    top = (top * 2f).roundToInt() / 2f,
+    right = (right * 2f).roundToInt() / 2f,
+    bottom = (bottom * 2f).roundToInt() / 2f,
+)
+
 private fun Modifier.barBackdrop(
     hazeState: HazeState,
     isDark: Boolean,
     blurRadiusDp: Dp,
-): Modifier = hazeEffect(state = hazeState) {
-    blurRadius = blurRadiusDp
-    backgroundColor = if (isDark) DarkGlassSurfaceColor else LightGlassSurfaceColor
-    tints = listOf(HazeTint(Color.Transparent))
-    noiseFactor = 0f
+): Modifier = if (blurRadiusDp <= 0.dp) {
+    this
+} else {
+    hazeEffect(state = hazeState) {
+        blurRadius = blurRadiusDp
+        backgroundColor = if (isDark) DarkGlassSurfaceColor else LightGlassSurfaceColor
+        tints = listOf(HazeTint(Color.Transparent))
+        noiseFactor = 0f
+    }
 }

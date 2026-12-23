@@ -219,6 +219,12 @@ internal fun TabletStreamsLayout(
                                 selectedLanguage = uiState.selectedLanguage,
                                 onSearchQueryChange = StreamsRepository::setSearchQuery,
                                 onLanguageSelected = StreamsRepository::selectLanguageFilter,
+                                availableStreams = uiState.groups.flatMap { it.streams },
+                                selectedQuality = uiState.selectedQuality,
+                                onQualitySelected = StreamsRepository::selectQualityFilter,
+                                selectedSort = uiState.selectedSort,
+                                onSortSelected = StreamsRepository::selectSortOption,
+                                onClearAllFilters = StreamsRepository::clearSourceFilters,
                                 modifier = Modifier.padding(horizontal = 0.dp, vertical = 4.dp),
                             )
 

@@ -242,7 +242,7 @@ internal fun HomeBrowseSheet(
                                             accentGradient = listOf(Color(0xFF191D2A), Color(0xFF12151E)),
                                             onClick = {
                                                 onDismiss()
-                                                onOpenSearch()
+                                                onOpenGenreSearch(addon.displayTitle)
                                             },
                                             modifier = Modifier.weight(1f),
                                         )

@@ -34,12 +34,13 @@ internal object AndroidKeystoreCipher {
         keyGenerator.init(spec)
         keyGenerator.generateKey()
     }.onFailure {
-        Log.w(TAG, "Keystore key unavailable; falling back", it)
+        Log.w(TAG, "Keystore key unavailable", it)
     }.getOrNull()
 
     fun encrypt(plaintext: String): String {
-        val key = getOrCreateKey() ?: return plaintext
-        return runCatching {
+        val key = getOrCreateKey()
+            ?: throw IllegalStateException("AndroidKeyStore key unavailable for encryption")
+        return try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.ENCRYPT_MODE, key)
             val iv = cipher.iv
@@ -48,9 +49,10 @@ internal object AndroidKeystoreCipher {
             System.arraycopy(iv, 0, combined, 0, iv.size)
             System.arraycopy(ciphertext, 0, combined, iv.size, ciphertext.size)
             PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP)
-        }.onFailure {
-            Log.w(TAG, "Encryption failed; storing raw fallback", it)
-        }.getOrDefault(plaintext)
+        } catch (error: Throwable) {
+            Log.e(TAG, "Encryption failed", error)
+            throw IllegalStateException("AndroidKeyStore encryption failed", error)
+        }
     }
 
     fun decrypt(stored: String?): String? {

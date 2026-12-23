@@ -92,6 +92,7 @@ import com.nuvio.app.core.ui.NuvioPosterZoomActionOverlay
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioToastHost
+import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.PosterZoomAnchor
 import com.nuvio.app.core.ui.PosterZoomAnchorHolder
 import com.nuvio.app.core.ui.PosterZoomOverlayAction
@@ -290,7 +291,6 @@ internal fun MainAppContent(
         var requestedSearchQuery by remember { mutableStateOf<String?>(null) }
         val homeScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val searchScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
-        val searchListState = rememberLazyListState()
         val libraryScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val settingsRootActionRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val currentRoute = navBackStack.lastOrNull() as? AppRoute
@@ -344,6 +344,7 @@ internal fun MainAppContent(
             }
         }
         val activeProfileIndex by ProfileRepository.state.collectMappedAsState { it.activeProfile?.profileIndex }
+        val searchListState = key(activeProfileIndex) { rememberLazyListState() }
     val playerSettingsUiState by remember {
         PlayerSettingsRepository.ensureLoaded()
         PlayerSettingsRepository.uiState
@@ -411,7 +412,7 @@ internal fun MainAppContent(
         0
     }
     var initialHomeReady by rememberSaveable(ownsAppRuntime, appContentGeneration) {
-        mutableStateOf(!ownsAppRuntime)
+        mutableStateOf(true)
     }
     var offlineLaunchRouteHandled by rememberSaveable { mutableStateOf(false) }
     var networkToastBaselineReady by rememberSaveable { mutableStateOf(false) }
@@ -566,7 +567,6 @@ internal fun MainAppContent(
         if (!ownsAppRuntime) return@LaunchedEffect
         runCatching { NetworkStatusRepository.ensureStarted() }
         runCatching { EpisodeReleaseNotificationsRepository.refreshAsync() }
-        kotlinx.coroutines.delay(if (isDesktopPlatform) 1_000L else 1_200L)
         initialHomeReady = true
     }
 
@@ -1506,13 +1506,7 @@ internal fun MainAppContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
-                        if (selectedPosterActionTarget != null || selectedContinueWatchingZoomAnchor != null) {
-                            Modifier.hazeSource(state = posterOverlayHazeState)
-                        } else {
-                            Modifier
-                        },
-                    )
+                    .hazeSource(state = posterOverlayHazeState)
                     .background(MaterialTheme.nuvio.colors.background),
             ) {
             val verticalBarPadding = LocalVerticalBarPadding.current
@@ -1871,12 +1865,12 @@ internal fun MainAppContent(
                                 },
                                 onInitialHomeContentRendered = { initialHomeReady = true },
                                 onSearchClick = {
-                                    selectedTab = AppScreenTab.Search
+                                    activateTab(AppScreenTab.Search)
                                     searchFocusRequestCount += 1
                                 },
                                 onGenreSearchClick = { genre ->
                                     requestedSearchQuery = genre
-                                    selectedTab = AppScreenTab.Search
+                                    activateTab(AppScreenTab.Search)
                                     searchFocusRequestCount += 1
                                 },
                                 onRequestedSearchQueryConsumed = {
@@ -2145,6 +2139,10 @@ internal fun MainAppContent(
             }
 
             selectedPosterActionTarget?.let { posterActionTarget ->
+                PlatformBackHandler(enabled = true) {
+                    selectedPosterActionTarget = null
+                    selectedPosterAnchor = null
+                }
                 key(posterActionTarget) {
                     val preview = posterActionTarget.preview
                     val isSaved = LibraryRepository.isSaved(preview.id, preview.type)
@@ -2329,6 +2327,11 @@ internal fun MainAppContent(
                 }
             }
 
+            PlatformBackHandler(enabled = selectedContinueWatchingForActions != null) {
+                selectedContinueWatchingForActions = null
+                selectedContinueWatchingZoomAnchor = null
+            }
+
             selectedContinueWatchingForActions?.let { item ->
                 selectedContinueWatchingZoomAnchor?.let { anchor ->
                     key(item.videoId, anchor) {
@@ -2407,6 +2410,11 @@ internal fun MainAppContent(
                         )
                     }
                 }
+            }
+
+            PlatformBackHandler(enabled = selectedContinueWatchingForActions != null) {
+                selectedContinueWatchingForActions = null
+                selectedContinueWatchingZoomAnchor = null
             }
 
             NuvioContinueWatchingActionSheet(
@@ -2574,6 +2582,10 @@ internal fun MainAppContent(
                     kotlinx.coroutines.delay(1200)
                     profileSwitchLoading = false
                 }
+            }
+
+            PlatformBackHandler(enabled = resumePromptItem != null) {
+                resumePromptItem = null
             }
 
             NuvioFloatingPrompt(

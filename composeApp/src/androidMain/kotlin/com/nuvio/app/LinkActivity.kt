@@ -9,16 +9,27 @@ class LinkActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         intent?.dataString?.let { link ->
-            startActivity(
-                Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_LAUNCHER)
-                    component = AppIconPlatform.currentLauncherComponent(this@LinkActivity)
-                    putExtra(EXTRA_LINK, link)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-                },
-            )
+            AppIconPlatform.initialize(applicationContext)
+            val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+                component = AppIconPlatform.currentLauncherComponent(this@LinkActivity)
+                putExtra(EXTRA_LINK, link)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            runCatching {
+                startActivity(launcherIntent)
+            }.getOrElse {
+                startActivity(
+                    Intent(this@LinkActivity, MainActivity::class.java).apply {
+                        putExtra(EXTRA_LINK, link)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    },
+                )
+            }
         }
         finish()
     }
