@@ -373,60 +373,92 @@ private fun Composer() {
             haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
         }
     }
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, bottom = if (keyboardOpen) 8.dp else 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Bottom,
+            .padding(top = 6.dp, bottom = if (keyboardOpen) 8.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        BasicTextField(
-            value = text,
-            onValueChange = { value ->
-                if (value.length == text.length + 1 && value.count { it == '\n' } > text.count { it == '\n' }) {
-                    send()
-                } else {
-                    text = value.take(PartyChat.MAX_LENGTH)
-                    PartyChat.draft.value = text
-                }
-            },
-            modifier = Modifier.weight(1f),
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                color = tokens.colors.textPrimary,
-                textDirection = TextDirection.Content,
-            ),
-            cursorBrush = SolidColor(tokens.colors.accent),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Sentences,
-                imeAction = ImeAction.Send,
-            ),
-            keyboardActions = KeyboardActions(onSend = { send() }),
-            maxLines = 4,
-            decorationBox = { field ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            QUICK_PARTY_REACTIONS.forEach { emoji ->
                 Box(
                     modifier = Modifier
-                        .heightIn(min = CONTROL_SIZE)
-                        .clip(RoundedCornerShape(CONTROL_SIZE / 2))
-                        .background(Color(0xFF111A2C).copy(alpha = 0.72f))
-                        .border(0.85.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(CONTROL_SIZE / 2))
-                        .padding(horizontal = 16.dp, vertical = 11.dp),
-                    contentAlignment = Alignment.CenterStart,
+                        .clip(CircleShape)
+                        .background(tokens.colors.surfaceCard.copy(alpha = 0.72f))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                        .liquidTouch {
+                            PartyChat.send(emoji)
+                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    if (text.isEmpty()) {
-                        Text(
-                            text = stringResource(Res.string.party_chat_placeholder),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = tokens.colors.textMuted,
-                            maxLines = 1,
-                        )
-                    }
-                    field()
+                    Text(
+                        text = emoji,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
-            },
-        )
-        SendButton(enabled = canSend, onClick = send)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            BasicTextField(
+                value = text,
+                onValueChange = { value ->
+                    if (value.length == text.length + 1 && value.count { it == '\n' } > text.count { it == '\n' }) {
+                        send()
+                    } else {
+                        text = value.take(PartyChat.MAX_LENGTH)
+                        PartyChat.draft.value = text
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    color = tokens.colors.textPrimary,
+                    textDirection = TextDirection.Content,
+                ),
+                cursorBrush = SolidColor(tokens.colors.accent),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Send,
+                ),
+                keyboardActions = KeyboardActions(onSend = { send() }),
+                maxLines = 4,
+                decorationBox = { field ->
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = CONTROL_SIZE)
+                            .clip(RoundedCornerShape(CONTROL_SIZE / 2))
+                            .background(Color(0xFF111A2C).copy(alpha = 0.72f))
+                            .border(0.85.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(CONTROL_SIZE / 2))
+                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (text.isEmpty()) {
+                            Text(
+                                text = stringResource(Res.string.party_chat_placeholder),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = tokens.colors.textMuted,
+                                maxLines = 1,
+                            )
+                        }
+                        field()
+                    }
+                },
+            )
+            SendButton(enabled = canSend, onClick = send)
+        }
     }
 }
+
+private val QUICK_PARTY_REACTIONS = listOf("😂", "🔥", "❤️", "😱", "👏")
 
 @Composable
 private fun SendButton(
