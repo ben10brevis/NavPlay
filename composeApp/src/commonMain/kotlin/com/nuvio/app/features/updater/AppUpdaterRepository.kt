@@ -139,8 +139,7 @@ internal object AppUpdaterRepository {
             isLiteAsset == isLiteBuild
         }
         if (variantAssets.isEmpty()) return null
-        val preferredAssets = variantAssets.filter { it.name.contains("navtune", ignoreCase = true) }
-            .ifEmpty { variantAssets }
+        val preferredAssets = variantAssets
         for (abi in supportedAbis) {
             preferredAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }?.let { return it }
         }

@@ -237,6 +237,40 @@ internal fun LazyListScope.liquidGlassSettingsContent(
                             AppearanceSettingsRepository.updateLiquidGlass { it.copy(backgroundBlur = v) }
                         },
                     )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "Low Power / Crisp Solid (0% Blur)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.nuvio.colors.textPrimary,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = "Disables backdrop blur for smoother scrolling & lower GPU battery draw",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.nuvio.colors.textMuted,
+                            )
+                        }
+                        LiquidGlassToggle(
+                            checked = lg.backgroundBlur <= 0.001f,
+                            enabled = enabled,
+                            onCheckedChange = { lowPower ->
+                                AppearanceSettingsRepository.updateLiquidGlass {
+                                    it.copy(backgroundBlur = if (lowPower) 0f else 0.45f)
+                                }
+                            },
+                            contentDescriptionText = "Low Power Crisp Solid",
+                        )
+                    }
                     LiquidGlassSlider(
                         label = "Reflection",
                         value = lg.refraction,

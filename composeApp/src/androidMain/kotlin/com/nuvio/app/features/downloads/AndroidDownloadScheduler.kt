@@ -7,6 +7,7 @@ import android.content.Context
 import android.net.Network
 import android.os.Build
 import android.os.PersistableBundle
+import android.os.StatFs
 import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
@@ -223,6 +224,18 @@ internal class AndroidDownloadScheduler(val context: Context) {
             val existingComplete = destination.isFile &&
                 destination.length() > 0L &&
                 (transfer.item.totalBytes == null || destination.length() == transfer.item.totalBytes)
+            if (!existingComplete) {
+                val alreadyOnDisk = measurePartialDownloadedBytes(directory, fileName)
+                val requiredBytes = transfer.item.totalBytes?.let { (it - alreadyOnDisk).coerceAtLeast(0L) + 32L * 1024L * 1024L }
+                    ?: (64L * 1024L * 1024L)
+                val availableBytes = runCatching {
+                    directory.mkdirs()
+                    StatFs(directory.absolutePath).availableBytes
+                }.getOrDefault(Long.MAX_VALUE)
+                if (availableBytes < requiredBytes) {
+                    throw IOException("Insufficient storage space")
+                }
+            }
             val partial = if (existingComplete) destination else transferAndroidDownload(
                 item = transfer.item,
                 directory = directory,

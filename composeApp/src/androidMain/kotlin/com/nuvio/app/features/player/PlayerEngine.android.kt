@@ -767,6 +767,11 @@ private fun ExoPlayerSurface(
                 exoPlayer.play()
             }
         }
+        PlayerPictureInPictureManager.registerSeekByCallback { deltaMs ->
+            val duration = exoPlayer.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+            val target = (exoPlayer.currentPosition + deltaMs).coerceIn(0L, duration)
+            exoPlayer.seekTo(target)
+        }
 
         fun reportPlayerError(error: PlaybackException) {
             if (
@@ -784,7 +789,9 @@ private fun ExoPlayerSurface(
                 latestOnError.value(null)
                 return
             }
-            latestOnError.value(runBlocking { error.toDisplayMessage() })
+            coroutineScope.launch {
+                latestOnError.value(error.toDisplayMessage())
+            }
         }
 
         val listener = object : Player.Listener {
@@ -1000,6 +1007,7 @@ private fun ExoPlayerSurface(
         onDispose {
             PlayerPictureInPictureManager.registerPausePlaybackCallback(null)
             PlayerPictureInPictureManager.registerTogglePlaybackCallback(null)
+            PlayerPictureInPictureManager.registerSeekByCallback(null)
             exoPlayer.removeListener(listener)
             exoPlayer.removeAnalyticsListener(usenetStartupListener)
             playerViewRef?.keepScreenOn = false
@@ -1722,9 +1730,18 @@ private fun LibmpvPlayerSurface(
                 }
             }
         }
+        PlayerPictureInPictureManager.registerSeekByCallback { deltaMs ->
+            coroutineScope.launch {
+                val snapshot = view.snapshot()
+                val duration = snapshot.durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
+                val target = (snapshot.positionMs + deltaMs).coerceIn(0L, duration)
+                view.seekToMs(target)
+            }
+        }
         onDispose {
             PlayerPictureInPictureManager.registerPausePlaybackCallback(null)
             PlayerPictureInPictureManager.registerTogglePlaybackCallback(null)
+            PlayerPictureInPictureManager.registerSeekByCallback(null)
             view.keepScreenOn = false
         }
     }

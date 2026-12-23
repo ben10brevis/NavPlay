@@ -26,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Scaffold
@@ -233,15 +232,6 @@ internal fun MainTabsDestination(
 
                 if (!isTabletLayout && !useNativeBottomTabs) {
                     val navBarTop = appearance.navBarPosition == com.nuvio.app.core.ui.appearance.NavPlayNavBarPosition.TOP
-                    if (!navBarTop && !hideBottomNavForSearchIme) {
-                        com.nuvio.app.features.navtune.NavTuneMiniPlayer(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(
-                                    bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 88.dp,
-                                ),
-                        )
-                    }
                     AnimatedVisibility(
                         visible = navBarTop || !hideBottomNavForSearchIme,
                         modifier = Modifier
@@ -282,8 +272,6 @@ internal fun MainTabsDestination(
                         }
                     }
                 }
-
-                com.nuvio.app.features.navtune.NavTuneFullPlayerOverlay()
             }
         }
     }

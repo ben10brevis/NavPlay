@@ -72,6 +72,9 @@ open class NuvioApplication : Application(), SingletonImageLoader.Factory {
                                     config {
                                         dispatcher(imageDispatcher)
                                         connectionPool(imageConnectionPool)
+                                        connectTimeout(15, TimeUnit.SECONDS)
+                                        readTimeout(20, TimeUnit.SECONDS)
+                                        writeTimeout(15, TimeUnit.SECONDS)
                                     }
                                     addInterceptor(NetworkErrorInterceptor())
                                 }

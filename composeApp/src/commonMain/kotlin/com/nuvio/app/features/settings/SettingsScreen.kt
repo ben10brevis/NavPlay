@@ -1,7 +1,6 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.build.AppFeaturePolicy
-import com.nuvio.app.features.navtune.navTuneSettingsContent
 import com.nuvio.app.isDesktopPlatform
 
 import androidx.compose.foundation.layout.Arrangement
@@ -127,7 +126,6 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
         SettingsPage.PlaybackVideo -> !isDesktopPlatform
         SettingsPage.PlaybackBuffer -> !isIos && !isDesktopPlatform
         SettingsPage.CustomizationDeveloper -> !isDesktopPlatform
-        SettingsPage.NavTune -> false
         else -> true
     }
 
@@ -725,9 +723,6 @@ private fun MobileSettingsScreen(
                     page = page,
                     onPageChange = onPageChange,
                 )
-                SettingsPage.NavTune -> navTuneSettingsContent(
-                    isTablet = false,
-                )
                 SettingsPage.Streams -> streamsSettingsContent(
                     isTablet = false,
                 )
@@ -1183,9 +1178,6 @@ private fun TabletSettingsScreen(
                         onPageChange = ::openInlinePage,
                     )
                     SettingsPage.Streams -> streamsSettingsContent(
-                        isTablet = true,
-                    )
-                    SettingsPage.NavTune -> navTuneSettingsContent(
                         isTablet = true,
                     )
                     SettingsPage.CustomizationDeveloper -> customizationDeveloperSettingsContent(

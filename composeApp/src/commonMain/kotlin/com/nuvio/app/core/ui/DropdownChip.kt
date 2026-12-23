@@ -163,7 +163,7 @@ private fun NuvioDropdownOptionsSheet(
                     .fillMaxWidth()
                     .heightIn(max = tokens.breakpoints.largePhone),
             ) {
-                items(options) { option ->
+                items(options, key = { it.key }) { option ->
                     NuvioBottomSheetActionRow(
                         title = option.label,
                         onClick = { onSelected(option) },

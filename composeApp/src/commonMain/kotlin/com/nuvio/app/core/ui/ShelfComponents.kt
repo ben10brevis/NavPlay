@@ -133,7 +133,10 @@ fun <T> NuvioShelfSection(
                     }
                 }
             } else {
-                items(entries) { entry ->
+                items(
+                    items = entries.withDuplicateSafeLazyKeys { it.hashCode() },
+                    key = { entry -> entry.lazyKey },
+                ) { keyedEntry ->
                     if (useItemAnimation) {
                         Box(
                             modifier = Modifier.animateItem(
@@ -142,10 +145,10 @@ fun <T> NuvioShelfSection(
                                 placementSpec = spring(stiffness = 340f, dampingRatio = 0.82f),
                             ),
                         ) {
-                            itemContent(entry)
+                            itemContent(keyedEntry.value)
                         }
                     } else {
-                        itemContent(entry)
+                        itemContent(keyedEntry.value)
                     }
                 }
             }

@@ -23,6 +23,9 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
 internal const val PIP_ACTION_TOGGLE_PLAY_PAUSE = "com.nuvio.app.action.PIP_TOGGLE_PLAY_PAUSE"
+internal const val PIP_ACTION_SEEK_BACKWARD = "com.nuvio.app.action.PIP_SEEK_BACKWARD"
+internal const val PIP_ACTION_SEEK_FORWARD = "com.nuvio.app.action.PIP_SEEK_FORWARD"
+private const val PIP_SEEK_DELTA_MS = 10_000L
 
 internal object PlayerPictureInPictureManager {
     private data class SessionState(
@@ -38,6 +41,7 @@ internal object PlayerPictureInPictureManager {
     private var pendingPictureInPictureExitCheck: Runnable? = null
     private var pausePlaybackCallback: (() -> Unit)? = null
     private var togglePlaybackCallback: (() -> Unit)? = null
+    private var seekByCallback: ((Long) -> Unit)? = null
 
     fun updateSession(
         activity: Activity,
@@ -70,6 +74,10 @@ internal object PlayerPictureInPictureManager {
 
     fun registerTogglePlaybackCallback(callback: (() -> Unit)?) {
         togglePlaybackCallback = callback
+    }
+
+    fun registerSeekByCallback(callback: ((Long) -> Unit)?) {
+        seekByCallback = callback
     }
 
     fun onUserLeaveHint(activity: Activity): Boolean {
@@ -108,6 +116,10 @@ internal object PlayerPictureInPictureManager {
         if (context is Activity) {
             applyPictureInPictureParams(context)
         }
+    }
+
+    fun seekByViaRemoteAction(deltaMs: Long) {
+        seekByCallback?.invoke(deltaMs)
     }
 
     private fun applyPictureInPictureParams(activity: Activity, requireStarted: Boolean = true) {
@@ -165,12 +177,28 @@ internal object PlayerPictureInPictureManager {
         val iconRes = if (isPlaying) R.drawable.ic_player_pause else R.drawable.ic_player_play
         val title = if (isPlaying) pipPauseLabel else pipPlayLabel
 
-        val toggleIntent = Intent(PIP_ACTION_TOGGLE_PLAY_PAUSE).setPackage(activity.packageName)
         val flags = android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+
+        val rewindIntent = Intent(PIP_ACTION_SEEK_BACKWARD).setPackage(activity.packageName)
+        val rewindPendingIntent = android.app.PendingIntent.getBroadcast(activity, REQUEST_CODE_REWIND, rewindIntent, flags)
+        val rewindIcon = Icon.createWithResource(activity, R.drawable.ic_pip_rewind_10)
+        rewindIcon.setTint(android.graphics.Color.WHITE)
+
+        val toggleIntent = Intent(PIP_ACTION_TOGGLE_PLAY_PAUSE).setPackage(activity.packageName)
         val pendingIntent = android.app.PendingIntent.getBroadcast(activity, REQUEST_CODE_TOGGLE, toggleIntent, flags)
         val icon = Icon.createWithResource(activity, iconRes)
         icon.setTint(android.graphics.Color.WHITE)
-        return listOf(RemoteAction(icon, title, title, pendingIntent))
+
+        val forwardIntent = Intent(PIP_ACTION_SEEK_FORWARD).setPackage(activity.packageName)
+        val forwardPendingIntent = android.app.PendingIntent.getBroadcast(activity, REQUEST_CODE_FORWARD, forwardIntent, flags)
+        val forwardIcon = Icon.createWithResource(activity, R.drawable.ic_pip_forward_10)
+        forwardIcon.setTint(android.graphics.Color.WHITE)
+
+        return listOf(
+            RemoteAction(rewindIcon, "Rewind 10s", "Rewind 10 seconds", rewindPendingIntent),
+            RemoteAction(icon, title, title, pendingIntent),
+            RemoteAction(forwardIcon, "Forward 10s", "Forward 10 seconds", forwardPendingIntent),
+        )
     }
 
     private fun clearPendingPictureInPictureExitCheck() {
@@ -187,6 +215,8 @@ internal object PlayerPictureInPictureManager {
     }
 
     private const val REQUEST_CODE_TOGGLE = 1
+    private const val REQUEST_CODE_REWIND = 2
+    private const val REQUEST_CODE_FORWARD = 3
     private const val MaxPictureInPictureAspectRatio = 2.39
     private const val MinPictureInPictureAspectRatio = 1.0 / MaxPictureInPictureAspectRatio
 
@@ -197,13 +227,20 @@ internal object PlayerPictureInPictureManager {
 internal class PipRemoteActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         if (context == null) return
-        if (intent?.action != PIP_ACTION_TOGGLE_PLAY_PAUSE) return
-        PlayerPictureInPictureManager.toggleViaRemoteAction(context)
+        when (intent?.action) {
+            PIP_ACTION_TOGGLE_PLAY_PAUSE -> PlayerPictureInPictureManager.toggleViaRemoteAction(context)
+            PIP_ACTION_SEEK_BACKWARD -> PlayerPictureInPictureManager.seekByViaRemoteAction(-PIP_SEEK_DELTA_MS)
+            PIP_ACTION_SEEK_FORWARD -> PlayerPictureInPictureManager.seekByViaRemoteAction(PIP_SEEK_DELTA_MS)
+        }
     }
 
     companion object {
         fun register(context: Context): PipRemoteActionReceiver {
-            val filter = IntentFilter(PIP_ACTION_TOGGLE_PLAY_PAUSE)
+            val filter = IntentFilter().apply {
+                addAction(PIP_ACTION_TOGGLE_PLAY_PAUSE)
+                addAction(PIP_ACTION_SEEK_BACKWARD)
+                addAction(PIP_ACTION_SEEK_FORWARD)
+            }
             val receiver = PipRemoteActionReceiver()
             androidx.core.content.ContextCompat.registerReceiver(
                 context,

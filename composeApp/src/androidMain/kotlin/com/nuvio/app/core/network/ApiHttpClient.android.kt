@@ -3,6 +3,24 @@ package com.nuvio.app.core.network
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
+
+private val sharedApiOkHttpClient: OkHttpClient by lazy {
+    OkHttpClient.Builder()
+        .connectionPool(ConnectionPool(16, 2, TimeUnit.MINUTES))
+        .dispatcher(Dispatcher().apply {
+            maxRequests = 64
+            maxRequestsPerHost = 16
+        })
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .retryOnConnectionFailure(false)
+        .addInterceptor(NetworkErrorInterceptor())
+        .build()
+}
 
 internal actual fun createApiHttpClient(): HttpClient = HttpClient(OkHttp) {
     followRedirects = false
@@ -13,11 +31,6 @@ internal actual fun createApiHttpClient(): HttpClient = HttpClient(OkHttp) {
         socketTimeoutMillis = 30_000
     }
     engine {
-        config {
-            followRedirects(false)
-            followSslRedirects(false)
-            retryOnConnectionFailure(false)
-        }
-        addInterceptor(NetworkErrorInterceptor())
+        preconfigured = sharedApiOkHttpClient
     }
 }

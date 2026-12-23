@@ -17,7 +17,7 @@ import java.net.URI
 internal actual object DownloadsPlatformDownloader {
     private var appContext: Context? = null
     private var downloadScheduler: AndroidDownloadScheduler? = null
-    private val observerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val observerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     fun initialize(context: Context) {
         scheduler(context)

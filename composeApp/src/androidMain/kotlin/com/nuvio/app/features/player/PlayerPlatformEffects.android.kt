@@ -86,7 +86,22 @@ actual fun HidePlayerSystemBars() {
 }
 
 @Composable
-actual fun EnterImmersivePlayerMode(keepScreenAwake: Boolean) = Unit
+actual fun EnterImmersivePlayerMode(keepScreenAwake: Boolean) {
+    val activity = LocalContext.current.findActivity() ?: return
+    val view = LocalView.current
+    val window = (view.parent as? DialogWindowProvider)?.window ?: activity.window
+
+    DisposableEffect(window, keepScreenAwake) {
+        if (keepScreenAwake) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+}
 
 @Composable
 actual fun ManagePlayerPictureInPicture(

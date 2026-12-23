@@ -303,13 +303,6 @@ internal fun LazyListScope.settingsRootContent(
                     )
                     DirectMediaSettingsRows()
                     OttSettingsRow(
-                        title = "NavTune Music",
-                        subtitle = "Audio quality, equalizer, crossfade & lyrics",
-                        icon = Icons.Outlined.MusicNote,
-                        badgeText = "Music",
-                        onClick = { onPageClick(SettingsPage.NavTune) },
-                    )
-                    OttSettingsRow(
                         title = "Audio & Subtitles",
                         subtitle = "Preferred languages, tracks & styling",
                         icon = Icons.Outlined.Subtitles,

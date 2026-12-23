@@ -139,7 +139,10 @@ internal fun LazyListScope.discoverContent(
                     )
                 }
                 val remaining = state.items.drop(3)
-                items(count = (remaining.size + columns - 1) / columns) { rowIndex ->
+                items(
+                    count = (remaining.size + columns - 1) / columns,
+                    key = { rowIndex -> "discover_remaining_row_${columns}_$rowIndex" },
+                ) { rowIndex ->
                     val firstIndex = rowIndex * columns
                     PosterGridRow(
                         items = remaining.subList(firstIndex, minOf(firstIndex + columns, remaining.size)),
@@ -152,7 +155,10 @@ internal fun LazyListScope.discoverContent(
                     )
                 }
             } else {
-                items(count = (state.items.size + columns - 1) / columns) { rowIndex ->
+                items(
+                    count = (state.items.size + columns - 1) / columns,
+                    key = { rowIndex -> "discover_grid_row_${columns}_$rowIndex" },
+                ) { rowIndex ->
                     val firstIndex = rowIndex * columns
                     PosterGridRow(
                         items = state.items.subList(firstIndex, minOf(firstIndex + columns, state.items.size)),

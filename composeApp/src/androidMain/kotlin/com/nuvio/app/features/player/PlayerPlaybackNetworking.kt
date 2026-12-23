@@ -61,7 +61,7 @@ internal object PlayerPlaybackNetworking {
 
     internal val userAgentFallbackInterceptor: Interceptor = UserAgentFallbackInterceptor()
 
-    private val sslContext: SSLContext by lazy {
+    private val loopbackSslContext: SSLContext by lazy {
         SSLContext.getInstance("TLS").apply {
             init(null, arrayOf<TrustManager>(trustAllManager), SecureRandom())
         }
@@ -70,8 +70,6 @@ internal object PlayerPlaybackNetworking {
     internal val playbackHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .dns(IPv4FirstDns())
-            .sslSocketFactory(sslContext.socketFactory, trustAllManager)
-            .hostnameVerifier(playbackHostnameVerifier)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
@@ -191,8 +189,9 @@ internal object PlayerPlaybackNetworking {
         range: String?,
     ): HttpURLConnection {
         return (URL(url).openConnection() as HttpURLConnection).apply {
-            if (this is HttpsURLConnection) {
-                sslSocketFactory = sslContext.socketFactory
+            val host = url.toHttpUrlOrNull()?.host.orEmpty()
+            if (this is HttpsURLConnection && isPrivateOrLoopbackHost(host)) {
+                sslSocketFactory = loopbackSslContext.socketFactory
                 hostnameVerifier = playbackHostnameVerifier
             }
             instanceFollowRedirects = true
@@ -319,6 +318,17 @@ internal object PlayerPlaybackNetworking {
     private fun isLoopbackHost(host: String): Boolean = when (host.lowercase(Locale.ROOT)) {
         "127.0.0.1", "localhost", "::1", "[::1]" -> true
         else -> false
+    }
+
+    private fun isPrivateOrLoopbackHost(host: String): Boolean {
+        val lower = host.lowercase(Locale.ROOT)
+        if (isLoopbackHost(lower) || lower.endsWith(".local")) return true
+        if (lower.startsWith("192.168.") || lower.startsWith("10.")) return true
+        if (lower.startsWith("172.")) {
+            val second = lower.removePrefix("172.").substringBefore('.').toIntOrNull()
+            if (second != null && second in 16..31) return true
+        }
+        return false
     }
 
     private fun withDefaultUserAgent(headers: Map<String, String>): Map<String, String> {

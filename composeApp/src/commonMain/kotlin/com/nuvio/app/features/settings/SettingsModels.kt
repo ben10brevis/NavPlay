@@ -140,11 +140,6 @@ internal enum class SettingsPage(
         category = SettingsCategory.Watch,
         parentPage = Playback,
     ),
-    NavTune(
-        titleRes = Res.string.compose_settings_page_playback,
-        category = SettingsCategory.Watch,
-        parentPage = Root,
-    ),
     Appearance(
         titleRes = Res.string.settings_appearance_title,
         category = SettingsCategory.Look,
@@ -321,7 +316,6 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Notifications -> Icons.Rounded.Notifications
         SettingsPage.Privacy -> Icons.Rounded.Lock
         SettingsPage.Storage -> Icons.Rounded.Storage
-        SettingsPage.NavTune -> Icons.Rounded.MusicNote
         SettingsPage.AudioSubtitles -> Icons.Default.Subtitles
         SettingsPage.DownloadsSettings -> Icons.Rounded.Storage
         SettingsPage.WatchPartySettings -> Icons.Default.Hub
