@@ -85,20 +85,32 @@ fun DialogSurface(
         ),
     )
     BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
+        val dialogShape = RoundedCornerShape(com.nuvio.app.core.ui.ott.NavPlayOttDimens.DialogCornerRadius)
         Surface(
             modifier = modifier
                 .fillMaxWidth()
                 .widthIn(max = tokens.components.dialogMaxWidth),
-            shape = RoundedCornerShape(com.nuvio.app.core.ui.ott.NavPlayOttDimens.DialogCornerRadius),
-            color = dialogBg,
+            shape = dialogShape,
+            color = Color.Transparent,
             contentColor = tokens.colors.textPrimary,
             shadowElevation = 20.dp,
             border = BorderStroke(0.75.dp, rimBrush),
         ) {
-            Column(
-                modifier = Modifier.padding(tokens.spacing.dialogPadding),
-                verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
-            ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface(
+                    modifier = Modifier.matchParentSize(),
+                    shape = dialogShape,
+                    tintAlpha = if (isDark) 0.72f else 0.86f,
+                    cornerRadius = com.nuvio.app.core.ui.ott.NavPlayOttDimens.DialogCornerRadius,
+                    material = com.nuvio.app.core.ui.glass.GlassMaterialMode.REGULAR,
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(dialogBg.copy(alpha = if (glassStyle.enabled) 0.44f else 1f))
+                        .padding(tokens.spacing.dialogPadding),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
+                ) {
                 if (title != null) {
                     Text(
                         text = title,
@@ -114,6 +126,7 @@ fun DialogSurface(
                     )
                 }
                 content()
+                }
             }
         }
     }

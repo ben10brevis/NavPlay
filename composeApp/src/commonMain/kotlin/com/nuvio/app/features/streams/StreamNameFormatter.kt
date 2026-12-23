@@ -34,6 +34,18 @@ internal object StreamNameFormatter {
     private val REGEX_DTS_HD = Regex("""\bdts[\s._-]?(hd|ma|x)\b""", RegexOption.IGNORE_CASE)
     private val REGEX_5_1 = Regex("""\b(eac3|ddp|dd\+|5\.1|7\.1)\b""", RegexOption.IGNORE_CASE)
 
+    private val REGEX_DUAL_AUDIO = Regex("""\b(dual[\s._-]?audio|multi[\s._-]?audio|multi)\b""", RegexOption.IGNORE_CASE)
+    private val REGEX_BLURAY = Regex("""\b(blu[\s._-]?ray|bdrip|brrip)\b""", RegexOption.IGNORE_CASE)
+    private val REGEX_WEBDL = Regex("""\b(web[\s._-]?dl|webrip)\b""", RegexOption.IGNORE_CASE)
+
+    private val LANGUAGE_TAGS = listOf(
+        Regex("""\b(hindi|hin)\b""", RegexOption.IGNORE_CASE) to "HI",
+        Regex("""\b(tamil|tam)\b""", RegexOption.IGNORE_CASE) to "TA",
+        Regex("""\b(telugu|tel)\b""", RegexOption.IGNORE_CASE) to "TE",
+        Regex("""\b(japanese|jpn|jap)\b""", RegexOption.IGNORE_CASE) to "JA",
+        Regex("""\b(english|eng)\b""", RegexOption.IGNORE_CASE) to "EN",
+    )
+
     private val REGEX_WHITESPACE = Regex("""[ \t]+""")
     private val REGEX_MULTI_NEWLINE = Regex("""\n{2,}""")
 
@@ -92,6 +104,19 @@ internal object StreamNameFormatter {
                 REGEX_DTS_HD.containsMatchIn(combined) -> add("DTS-HD")
                 REGEX_5_1.containsMatchIn(combined) -> add("5.1")
             }
+            if (REGEX_DUAL_AUDIO.containsMatchIn(combined)) {
+                add("Multi-Audio")
+            }
+            when {
+                REGEX_BLURAY.containsMatchIn(combined) -> add("BluRay")
+                REGEX_WEBDL.containsMatchIn(combined) -> add("WEB-DL")
+            }
+            for ((regex, code) in LANGUAGE_TAGS) {
+                if (regex.containsMatchIn(combined)) {
+                    add(code)
+                    break
+                }
+            }
             val urlLower = stream.playableDirectUrl?.lowercase().orEmpty()
             when {
                 ".m3u8" in urlLower -> add("Adaptive HLS")
@@ -135,7 +160,7 @@ internal object StreamNameFormatter {
             serverLabel = serverLabel,
             cleanSubtitle = cleanSubtitle,
             qualityTag = qualityTag,
-            techTags = techTags.distinct().take(5),
+            techTags = techTags.distinct().take(7),
         )
     }
 

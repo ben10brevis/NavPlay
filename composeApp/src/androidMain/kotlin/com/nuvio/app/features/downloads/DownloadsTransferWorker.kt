@@ -11,6 +11,10 @@ import kotlinx.coroutines.CancellationException
 
 class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
+        DownloadsStorage.initialize(applicationContext)
+        DownloadSettingsStorage.initialize(applicationContext)
+        DownloadsPlatformDownloader.initialize(applicationContext)
+        DownloadsRepository.ensureLoaded()
         val scheduler = DownloadsPlatformDownloader.scheduler(applicationContext)
         val fileName = inputData.getString(AndroidDownloadScheduler.FILE_NAME) ?: return Result.failure()
         val generation = inputData.getString(AndroidDownloadScheduler.GENERATION) ?: return Result.failure()

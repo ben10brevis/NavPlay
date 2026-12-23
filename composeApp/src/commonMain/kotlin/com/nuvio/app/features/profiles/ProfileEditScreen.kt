@@ -286,7 +286,7 @@ fun ProfileEditScreen(
                     isSaving = true
                     scope.launch {
                         val avatarColorHex = visibleAvatarItem?.bgColor ?: fallbackColorHex
-                        if (isNew) {
+                        if (isNew || currentProfile == null) {
                             ProfileRepository.createProfile(
                                 name = name,
                                 avatarColorHex = avatarColorHex,
@@ -296,7 +296,7 @@ fun ProfileEditScreen(
                             )
                         } else {
                             ProfileRepository.updateProfile(
-                                profileIndex = currentProfile!!.profileIndex,
+                                profileIndex = currentProfile.profileIndex,
                                 name = name,
                                 avatarColorHex = avatarColorHex,
                                 avatarId = if (customAvatarUrl == null) selectedAvatarId else null,

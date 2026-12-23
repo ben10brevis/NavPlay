@@ -41,7 +41,10 @@ import java.util.concurrent.TimeUnit
  */
 open class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
-    private val appInitScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val appInitExceptionHandler = kotlinx.coroutines.CoroutineExceptionHandler { _, throwable ->
+        android.util.Log.w("NuvioApplication", "Background init failed", throwable)
+    }
+    private val appInitScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + appInitExceptionHandler)
 
     private val sharedImageConnectionPool = ConnectionPool(24, 2, TimeUnit.MINUTES)
 
@@ -106,6 +109,15 @@ open class NuvioApplication : Application(), SingletonImageLoader.Factory {
                     ?.forEach { target -> target.deleteRecursively() }
             }
             markerPrefs.edit().putBoolean("navtune_cleanup_v1", true).apply()
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            runCatching {
+                coil3.SingletonImageLoader.get(applicationContext).memoryCache?.clear()
+            }
         }
     }
 

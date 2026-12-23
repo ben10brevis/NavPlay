@@ -1186,20 +1186,27 @@ internal fun PlayerSeekBar(
 ) {
     val seekDurationMs = durationMs.coerceAtLeast(1L)
     val seekDescription = stringResource(Res.string.player_seek_position)
-    val seekState = remember(seekDurationMs) { SliderState(trackRange = 0f..seekDurationMs.toFloat()) }
-    seekState.value = displayedPositionMs.coerceIn(0L, seekDurationMs).toFloat()
+    val currentFraction = (displayedPositionMs.coerceIn(0L, seekDurationMs).toFloat() / seekDurationMs.toFloat()).coerceIn(0f, 1f)
+    val chapterFractions = remember(chapters, durationMs) {
+        if (durationMs <= 0L) emptyList()
+        else chapters.mapNotNull { ch ->
+            val f = ch.startMs.toFloat() / durationMs.toFloat()
+            f.takeIf { it > 0f && it < 1f }
+        }
+    }
     Column(modifier = modifier) {
-        Slider(
+        LiquidGlassSlider(
+            value = currentFraction,
+            onValueChange = { fraction -> onScrubChange((fraction * seekDurationMs).toLong()) },
+            onValueChangeFinished = { fraction -> onScrubFinished((fraction * seekDurationMs).toLong().coerceIn(0L, seekDurationMs)) },
+            enabled = durationMs > 0L,
+            touchHeight = metrics.sliderTouchHeight,
+            showHandleAlways = true,
+            chapterFractions = chapterFractions,
+            semanticDescription = seekDescription,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(metrics.sliderTouchHeight)
-                .graphicsLayer(scaleY = metrics.sliderScaleY)
-                .semantics { contentDescription = seekDescription },
-            state = seekState,
-            onValueChange = { value -> onScrubChange(value.toLong()) },
-            onValueChangeFinished = { onScrubFinished(displayedPositionMs.coerceIn(0L, seekDurationMs)) },
-            enabled = durationMs > 0L,
-            track = { sliderState -> PlayerProgressTrack(sliderState, chapters, durationMs) },
+                .graphicsLayer(scaleY = metrics.sliderScaleY),
         )
         Row(
             modifier = Modifier
@@ -1327,17 +1334,16 @@ internal fun LockedPlayerOverlay(
                 .padding(bottom = metrics.sliderBottomOffset),
         ) {
             if (useLegacyLayout) {
-                Slider(
+                val lockedFraction = (displayedPositionMs.coerceIn(0L, durationMs).toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                LiquidGlassSlider(
+                    value = lockedFraction,
+                    onValueChange = {},
+                    enabled = false,
+                    touchHeight = metrics.sliderTouchHeight,
+                    showHandleAlways = false,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(metrics.sliderTouchHeight)
                         .graphicsLayer(scaleY = metrics.sliderScaleY),
-                    value = displayedPositionMs.coerceIn(0L, durationMs).toFloat(),
-                    onValueChange = {},
-                    onValueChangeFinished = {},
-                    valueRange = 0f..durationMs.toFloat(),
-                    enabled = false,
-                    colors = sliderColors,
                 )
                 Row(
                     modifier = Modifier

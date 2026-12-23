@@ -112,19 +112,15 @@ internal fun AppEnvironment(content: @Composable () -> Unit) {
                 .build()
         }
     }
-    val selectedTheme by remember {
+    androidx.compose.runtime.LaunchedEffect(Unit) {
         ThemeSettingsRepository.ensureLoaded()
-        ThemeSettingsRepository.selectedTheme
-    }.collectAsStateWithLifecycle()
-    val amoledEnabled by remember {
-        ThemeSettingsRepository.amoledEnabled
-    }.collectAsStateWithLifecycle()
+        AppearanceSettingsRepository.ensureLoaded()
+    }
+    val selectedTheme by ThemeSettingsRepository.selectedTheme.collectAsStateWithLifecycle()
+    val amoledEnabled by ThemeSettingsRepository.amoledEnabled.collectAsStateWithLifecycle()
 
     val customThemeColors by ThemeSettingsRepository.customThemeColors.collectAsStateWithLifecycle()
-    val appearanceSettings by remember {
-        AppearanceSettingsRepository.ensureLoaded()
-        AppearanceSettingsRepository.settings
-    }.collectAsStateWithLifecycle()
+    val appearanceSettings by AppearanceSettingsRepository.settings.collectAsStateWithLifecycle()
 
     NuvioTheme(
         appTheme = selectedTheme,

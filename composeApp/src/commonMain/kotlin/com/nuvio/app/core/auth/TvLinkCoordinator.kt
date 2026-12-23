@@ -49,7 +49,8 @@ object TvLinkCoordinator {
         return sessionId to secret
     }
 
-    suspend fun approveTvSession(sessionId: String, secret: String): Result<Unit> = runCatching {
+    suspend fun approveTvSession(sessionId: String, secret: String): Result<Unit> =
+        com.nuvio.app.core.concurrent.suspendRunCatching {
         val session = SupabaseProvider.client.auth.currentSessionOrNull()
             ?: error("Sign in to your NavPlay account first.")
         val refreshToken = session.refreshToken.takeIf { it.isNotBlank() }

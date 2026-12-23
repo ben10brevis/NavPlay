@@ -48,7 +48,7 @@ private suspend fun requestSeasonRatings(
     val resolvedBaseUrl = baseUrl.trim().trimEnd('/')
     if (resolvedBaseUrl.isBlank()) return emptyList()
 
-    return runCatching {
+    return com.nuvio.app.core.concurrent.suspendRunCatching {
         val response = httpRequestRaw(
             method = "GET",
             url = "$resolvedBaseUrl/api/shows/$showId/season-ratings",

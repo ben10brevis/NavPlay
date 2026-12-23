@@ -58,4 +58,18 @@ class StreamNameFormatterTest {
         assertTrue(chip?.contains("Instant") == true)
         assertEquals(4, StreamNameFormatter.qualityRank(stream))
     }
+
+    @Test
+    fun `extracts multi audio and language tags`() {
+        val stream = StreamItem(
+            name = "UHDMovies 1080p",
+            description = "Movie.2025.1080p.WEB-DL.Dual.Audio.Hindi.English.HEVC",
+            addonName = "UHDMovies",
+            addonId = "plugin:uhdmovies",
+        )
+        val formatted = StreamNameFormatter.format(stream)
+        assertTrue("Multi-Audio" in formatted.techTags)
+        assertTrue("WEB-DL" in formatted.techTags)
+        assertTrue("HI" in formatted.techTags)
+    }
 }

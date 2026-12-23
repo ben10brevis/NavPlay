@@ -48,7 +48,7 @@ internal object AppHaptics {
         val type = when (appearance.hapticStrength) {
             NavPlayHapticStrength.OFF -> return
             NavPlayHapticStrength.LIGHT -> HapticFeedbackType.TextHandleMove
-            NavPlayHapticStrength.MEDIUM -> HapticFeedbackType.LongPress
+            NavPlayHapticStrength.MEDIUM -> HapticFeedbackType.TextHandleMove
             NavPlayHapticStrength.STRONG -> HapticFeedbackType.LongPress
         }
         haptics.performHapticFeedback(type)
@@ -258,14 +258,13 @@ fun Modifier.liquidTouch(
                 }
                 if (showRippleWave) {
                     val maxRadius = hypot(size.width, size.height).coerceAtLeast(1f)
-                    val currentRadius = (maxRadius * (0.12f + 0.88f * progress)).coerceAtLeast(1f)
-                    val waveAlpha = (1f - progress) * 0.28f
+                    val currentRadius = (maxRadius * (0.08f + 0.92f * progress)).coerceAtLeast(1f)
+                    val waveAlpha = (1f - progress) * 0.55f
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color.Transparent,
-                                accent.copy(alpha = waveAlpha),
-                                secondaryAccent.copy(alpha = waveAlpha * 0.6f),
+                                Color.White.copy(alpha = waveAlpha * 0.24f),
+                                accent.copy(alpha = waveAlpha * 0.16f),
                                 Color.Transparent,
                             ),
                             center = waveOrigin,
@@ -274,6 +273,23 @@ fun Modifier.liquidTouch(
                         center = waveOrigin,
                         radius = currentRadius,
                     )
+                    drawCircle(
+                        color = Color.White.copy(alpha = waveAlpha * 0.72f),
+                        center = waveOrigin,
+                        radius = currentRadius,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()),
+                    )
+                    if (progress > 0.14f) {
+                        val p2 = ((progress - 0.14f) / 0.86f).coerceIn(0f, 1f)
+                        val r2 = (maxRadius * (0.08f + 0.85f * p2)).coerceAtLeast(1f)
+                        val a2 = (1f - p2) * 0.36f
+                        drawCircle(
+                            color = Color.White.copy(alpha = a2),
+                            center = waveOrigin,
+                            radius = r2,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1.dp.toPx()),
+                        )
+                    }
                 }
             }
             if (clipShape != null) {

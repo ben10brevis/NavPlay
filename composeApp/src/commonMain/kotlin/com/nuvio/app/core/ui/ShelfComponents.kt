@@ -134,7 +134,7 @@ fun <T> NuvioShelfSection(
                 }
             } else {
                 items(
-                    items = entries.withDuplicateSafeLazyKeys { it.hashCode() },
+                    items = entries.withDuplicateSafeLazyKeys { it.toString() },
                     key = { entry -> entry.lazyKey },
                 ) { keyedEntry ->
                     if (useItemAnimation) {
@@ -262,15 +262,15 @@ fun NuvioPosterCard(
         ) {
             if (imageUrl != null) {
                 val platformContext = coil3.compose.LocalPlatformContext.current
-                val hasFallback = !fallbackImageUrl.isNullOrBlank() && fallbackImageUrl != imageUrl
-                val imageModel = remember(imageUrl, fallbackImageUrl, platformContext) {
-                    if (hasFallback) {
+                val fallback = fallbackImageUrl?.takeIf { it.isNotBlank() && it != imageUrl }
+                val imageModel = remember(imageUrl, fallback, platformContext) {
+                    if (fallback != null) {
                         coil3.request.ImageRequest.Builder(platformContext)
                             .data(imageUrl)
                             .size(420, 630)
                             .precision(coil3.size.Precision.INEXACT)
                             .memoryCacheKeyExtras(
-                                mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to fallbackImageUrl!!)
+                                mapOf(com.nuvio.app.core.poster.CustomPosterFallbackInterceptor.FALLBACK_URL_KEY to fallback)
                             )
                             .build()
                     } else {

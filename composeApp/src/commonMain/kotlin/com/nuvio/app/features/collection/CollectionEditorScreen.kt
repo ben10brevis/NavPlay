@@ -1118,7 +1118,10 @@ private fun TmdbSourcePickerScreen(
                 item {
                     PickerSectionLabel(stringResource(Res.string.collections_editor_tmdb_search_results))
                 }
-                itemsIndexed(state.tmdbCompanyResults) { _, result ->
+                itemsIndexed(
+                    items = state.tmdbCompanyResults,
+                    key = { index, result -> "company_${result.id}_$index" },
+                ) { _, result ->
                     val title = result.name ?: stringResource(Res.string.collections_editor_tmdb_company_fallback, result.id)
                     val movieSuffix = stringResource(Res.string.collections_editor_tmdb_movies)
                     val seriesSuffix = stringResource(Res.string.collections_editor_tmdb_series)
@@ -1151,7 +1154,10 @@ private fun TmdbSourcePickerScreen(
                 item {
                     PickerSectionLabel(stringResource(Res.string.collections_editor_tmdb_search_results))
                 }
-                itemsIndexed(state.tmdbCollectionResults) { _, result ->
+                itemsIndexed(
+                    items = state.tmdbCollectionResults,
+                    key = { index, result -> "collection_${result.id}_$index" },
+                ) { _, result ->
                     val title = result.name ?: stringResource(Res.string.collections_editor_tmdb_collection_fallback, result.id)
                     PickerOptionRow(
                         title = title,

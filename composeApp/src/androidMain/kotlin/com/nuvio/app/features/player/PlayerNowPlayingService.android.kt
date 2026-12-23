@@ -19,12 +19,21 @@ internal const val NOW_PLAYING_TAG = "NuvioNowPlaying"
 internal const val NOW_PLAYING_CHANNEL_ID = "nuvio_playback"
 internal const val NOW_PLAYING_NOTIFICATION_ID = 0x4E55
 private const val ACTION_START_FOREGROUND = "com.nuvio.app.nowplaying.START_FOREGROUND"
+private const val ACTION_DETACH_FOREGROUND = "com.nuvio.app.nowplaying.DETACH_FOREGROUND"
 private const val EXTRA_START_NOTIFICATION = "com.nuvio.app.nowplaying.START_NOTIFICATION"
 
 class PlayerNowPlayingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_DETACH_FOREGROUND) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_DETACH)
+            }
+            PlayerNowPlayingServiceController.onServiceDestroyed()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (intent?.action != ACTION_START_FOREGROUND) {
             stopSelf(startId)
             return START_NOT_STICKY
@@ -77,9 +86,9 @@ class PlayerNowPlayingService : Service() {
     }
 
     companion object {
-        internal fun publish(context: Context, notification: Notification) {
+        internal fun publish(context: Context, notification: Notification, isOngoing: Boolean = true) {
             if (!AppFeaturePolicy.mediaPlaybackForegroundServiceEnabled) return
-            PlayerNowPlayingServiceController.publish(context.applicationContext, notification)
+            PlayerNowPlayingServiceController.publish(context.applicationContext, notification, isOngoing)
         }
 
         internal fun hide(context: Context) {
@@ -93,6 +102,7 @@ private sealed interface PlayerNowPlayingServiceCommand {
     data class Publish(
         val context: Context,
         val notification: Notification,
+        val isOngoing: Boolean,
     ) : PlayerNowPlayingServiceCommand
 
     data class Hide(val context: Context) : PlayerNowPlayingServiceCommand
@@ -108,9 +118,9 @@ private object PlayerNowPlayingServiceController {
         consume = ::execute,
     )
 
-    fun publish(context: Context, notification: Notification) {
+    fun publish(context: Context, notification: Notification, isOngoing: Boolean) {
         PlayerNowPlayingServiceState.notification = notification
-        commands.dispatch(PlayerNowPlayingServiceCommand.Publish(context, notification))
+        commands.dispatch(PlayerNowPlayingServiceCommand.Publish(context, notification, isOngoing))
     }
 
     fun hide(context: Context) {
@@ -131,18 +141,29 @@ private object PlayerNowPlayingServiceController {
 
     private fun publishNow(command: PlayerNowPlayingServiceCommand.Publish) {
         if (PlayerNowPlayingServiceState.notification !== command.notification) return
-        if (startRequested.compareAndSet(false, true)) {
-            val intent = Intent(command.context, PlayerNowPlayingService::class.java)
-                .setAction(ACTION_START_FOREGROUND)
-                .putExtra(EXTRA_START_NOTIFICATION, command.notification)
-            val started = runCatching {
-                startPlaybackService(command.context, intent)
+        if (command.isOngoing) {
+            if (startRequested.compareAndSet(false, true)) {
+                val intent = Intent(command.context, PlayerNowPlayingService::class.java)
+                    .setAction(ACTION_START_FOREGROUND)
+                    .putExtra(EXTRA_START_NOTIFICATION, command.notification)
+                val started = runCatching {
+                    startPlaybackService(command.context, intent)
+                }.onFailure { error ->
+                    Log.w(NOW_PLAYING_TAG, "Unable to start playback service", error)
+                }.isSuccess
+                if (!started) {
+                    startRequested.set(false)
+                    return
+                }
+            }
+        } else if (startRequested.compareAndSet(true, false)) {
+            runCatching {
+                command.context.startService(
+                    Intent(command.context, PlayerNowPlayingService::class.java)
+                        .setAction(ACTION_DETACH_FOREGROUND),
+                )
             }.onFailure { error ->
-                Log.w(NOW_PLAYING_TAG, "Unable to start playback service", error)
-            }.isSuccess
-            if (!started) {
-                startRequested.set(false)
-                return
+                Log.w(NOW_PLAYING_TAG, "Unable to detach playback service", error)
             }
         }
         if (PlayerNowPlayingServiceState.notification !== command.notification) return

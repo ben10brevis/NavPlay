@@ -1009,7 +1009,10 @@ private fun <T> DebridSingleChoiceDialog(
                 .heightIn(max = 420.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(options) { option ->
+            items(
+                items = options,
+                key = { option -> option.toString() },
+            ) { option ->
                 DialogOption(
                     text = label(option),
                     selected = option == selectedValue,
@@ -1044,7 +1047,10 @@ private fun <T> DebridMultiChoiceDialog(
                 .heightIn(max = 420.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(values) { option ->
+            items(
+                items = values,
+                key = { option -> option.toString() },
+            ) { option ->
                 val selected = option in draft
                 DialogOption(
                     text = label(option),

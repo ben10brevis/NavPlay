@@ -212,9 +212,9 @@ private fun IntroDbApiKeyDialog(
             modifier = Modifier.fillMaxWidth(),
             isError = errorMessage != null,
         )
-        if (errorMessage != null) {
+        errorMessage?.let { msg ->
             Text(
-                text = errorMessage!!,
+                text = msg,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(start = 4.dp)

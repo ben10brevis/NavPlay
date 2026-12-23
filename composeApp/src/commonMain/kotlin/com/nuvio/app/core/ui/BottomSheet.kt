@@ -95,17 +95,29 @@ fun NuvioModalBottomSheet(
             dragHandle = null,
         ) {
             CompositionLocalProvider(LocalBottomInsetsConsumed provides true) {
-                Column(
+                Box(
                     modifier = modifier
                         .padding(horizontal = NuvioTokens.Space.s6, vertical = NuvioTokens.Space.s6)
                         .clip(resolvedSheetShape)
-                        .background(sheetBg)
                         .border(0.75.dp, rimBrush, resolvedSheetShape),
                 ) {
-                    if (showDragHandle) {
-                        NuvioBottomSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
+                    com.nuvio.app.core.ui.glass.TrueLiquidGlassSurface(
+                        modifier = Modifier.matchParentSize(),
+                        shape = resolvedSheetShape,
+                        tintAlpha = if (isDark) 0.72f else 0.84f,
+                        cornerRadius = com.nuvio.app.core.ui.ott.NavPlayOttDimens.SheetCornerRadius,
+                        material = com.nuvio.app.core.ui.glass.GlassMaterialMode.REGULAR,
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(sheetBg.copy(alpha = if (glassStyle.enabled) 0.42f else 1f)),
+                    ) {
+                        if (showDragHandle) {
+                            NuvioBottomSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
+                        }
+                        content()
                     }
-                    content()
                 }
             }
         }

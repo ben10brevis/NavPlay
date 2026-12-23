@@ -134,6 +134,7 @@ internal fun MainTabsDestination(
                             onClick = { onTabSelected(AppScreenTab.Search) },
                             drawable = Res.drawable.sidebar_search,
                             label = searchLabel,
+                            isSearch = true,
                         ),
                     )
                 }
@@ -197,7 +198,7 @@ internal fun MainTabsDestination(
                 CompositionLocalProvider(
                     LocalNuvioBottomNavigationOverlayPadding provides if (useNativeBottomTabs) 49.dp else if (!navBarTop) 86.dp else 0.dp,
                     LocalNuvioNavBarScrollState provides navBarScrollState,
-                    LocalNavPlayHazeState provides null,
+                    LocalNavPlayHazeState provides navBarHazeState,
                 ) {
                     AppTabHost(
                         selectedTab = selectedTab,
@@ -206,7 +207,7 @@ internal fun MainTabsDestination(
                         actions = tabActions,
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (isTabletLayout || effectiveNavBarStyle != NavBarStyle.CLASSIC) Modifier.hazeSource(state = navBarHazeState) else Modifier)
+                            .hazeSource(state = navBarHazeState)
                             .then(
                                 if (effectiveNavBarStyle == NavBarStyle.LIQUID || effectiveNavBarStyle == NavBarStyle.ADAPTIVE) {
                                     Modifier.nestedScroll(navBarScrollState.nestedScrollConnection)

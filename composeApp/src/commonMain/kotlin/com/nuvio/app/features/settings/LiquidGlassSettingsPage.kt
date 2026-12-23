@@ -178,6 +178,26 @@ internal fun LazyListScope.liquidGlassSettingsContent(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     GlassChip(
+                        label = "True Water",
+                        selected = false,
+                        onClick = {
+                            AppearanceSettingsRepository.update {
+                                it.copy(
+                                    reduceTransparency = false,
+                                    liquidGlass = it.liquidGlass.copy(
+                                        enabled = true,
+                                        glassStrength = 0.86f,
+                                        backgroundBlur = 0.72f,
+                                        transparency = 0.88f,
+                                        edgeGlow = 0.88f,
+                                        refraction = 0.78f,
+                                        dynamicEffectsEnabled = true,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                    GlassChip(
                         label = "iOS Clear",
                         selected = false,
                         onClick = {

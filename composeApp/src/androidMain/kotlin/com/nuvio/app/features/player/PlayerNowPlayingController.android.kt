@@ -294,7 +294,7 @@ internal class AndroidPlayerNowPlayingController(
             snapshot = snapshot,
             artwork = artworkNotificationIcon?.takeIf { !it.isRecycled },
         )
-        PlayerNowPlayingService.publish(appContext, notification)
+        PlayerNowPlayingService.publish(appContext, notification, isOngoing = snapshot.isPlaying)
     }
 
     private fun loadArtwork(urlString: String?) {

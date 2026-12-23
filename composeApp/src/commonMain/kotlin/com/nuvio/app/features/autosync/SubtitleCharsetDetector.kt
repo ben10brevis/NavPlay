@@ -135,7 +135,9 @@ internal object SubtitleCharsetDetector {
                 if (hebrewChars >= 10) {
                     return hebrewCandidate
                 }
-            } catch (_: Exception) {}
+            } catch (error: Exception) {
+                co.touchlab.kermit.Logger.withTag("SubtitleCharsetDetector").d(error) { "Windows-1252 to Windows-1255 recovery skipped" }
+            }
         }
 
         return text

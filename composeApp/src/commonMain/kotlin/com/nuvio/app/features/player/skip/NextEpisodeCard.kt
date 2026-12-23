@@ -123,7 +123,23 @@ fun NextEpisodeCard(
                 .widthIn(max = if (stillWatchingCountdownSec != null) 360.dp else 292.dp)
                 .graphicsLayer { translationX = animatedOffsetX }
                 .clip(shape)
-                .background(Color(0xFF0B0E18).copy(alpha = cardAlpha))
+                .background(
+                    if (appearance.glassEnabled) {
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.14f),
+                                Color(0xFF0B0E18).copy(alpha = cardAlpha * 0.85f),
+                            ),
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF0B0E18).copy(alpha = cardAlpha),
+                                Color(0xFF0B0E18).copy(alpha = cardAlpha),
+                            ),
+                        )
+                    },
+                )
                 .border(
                     width = 0.75.dp,
                     brush = if (appearance.glassEnabled) glassStyle.borderGradient else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.16f))),

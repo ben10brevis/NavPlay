@@ -100,15 +100,31 @@ private fun SettingsCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val shape = RoundedCornerShape(14.dp)
-    val fill = if (isDark) MaterialTheme.colorScheme.surface else Color.White
-    val border = if (isDark) com.nuvio.app.core.ui.ott.NavPlayOttColors.BorderSubtle else Color(0xFF0F172A).copy(alpha = 0.08f)
+    val glassStyle = com.nuvio.app.core.ui.glass.LocalGlassStyle.current
+    val shape = RoundedCornerShape(18.dp)
+    val fillBrush = if (glassStyle.enabled && isDark) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.08f),
+                Color.White.copy(alpha = 0.03f),
+            ),
+        )
+    } else if (isDark) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surface),
+        )
+    } else {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.92f), Color(0xFFF8FAFC).copy(alpha = 0.86f)),
+        )
+    }
+    val border = if (isDark) Color.White.copy(alpha = if (glassStyle.enabled) 0.18f else 0.08f) else Color(0xFF0F172A).copy(alpha = 0.08f)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(fill)
-            .border(0.6.dp, border, shape),
+            .background(fillBrush)
+            .border(0.75.dp, border, shape),
         content = content,
     )
 }

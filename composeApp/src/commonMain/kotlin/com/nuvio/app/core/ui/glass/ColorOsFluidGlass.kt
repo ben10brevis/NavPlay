@@ -67,9 +67,10 @@ fun Modifier.colorOsLiveBlurGlass(
         (tintAlpha * (0.45f + 0.55f * (1f - lg.transparency))).coerceIn(0.12f, 0.84f)
     }
 
-    val blurModifier = if (canBlur) {
+    val activeHazeState = hazeState
+    val blurModifier = if (canBlur && activeHazeState != null) {
         Modifier.hazeEffect(
-            state = hazeState!!,
+            state = activeHazeState,
             style = HazeStyle(
                 backgroundColor = tintColor,
                 tints = listOf(HazeTint(tintColor.copy(alpha = effectiveAlpha * 0.45f))),

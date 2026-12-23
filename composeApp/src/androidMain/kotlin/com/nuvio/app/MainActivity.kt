@@ -167,15 +167,25 @@ open class MainActivity : AppCompatActivity() {
             handleIncomingAppIntent(intent)
         }
 
+        val appContext = applicationContext
+        DownloadsStorage.initialize(appContext)
+        com.nuvio.app.features.downloads.DownloadSettingsStorage.initialize(appContext)
+        DownloadsPlatformDownloader.initialize(appContext)
+        DownloadsLiveStatusPlatform.initialize(appContext)
+        PluginStorage.initialize(appContext)
+        MetaScreenSettingsStorage.initialize(appContext)
+        ResumePromptStorage.initialize(appContext)
+        CalendarStorage.initialize(appContext)
+        CollectionStorage.initialize(appContext)
+        CollectionMobileSettingsStorage.initialize(appContext)
+
         setContent {
             App()
         }
 
-        val appContext = applicationContext
         lifecycleScope.launch(Dispatchers.IO) {
             AutoSyncPreferencesAndroid.initialize(appContext)
             AudioSyncFallback.initialize(appContext)
-            MetaScreenSettingsStorage.initialize(appContext)
             com.nuvio.app.features.shuffle.EpisodeShuffleStorage.initialize(appContext)
             com.nuvio.app.features.downloads.ExternalDownloaderPlatform.initialize(appContext)
             MemberAssetStorage.initialize(appContext)
@@ -191,19 +201,10 @@ open class MainActivity : AppCompatActivity() {
             PlatformMdbListAuthPersistence.initialize(appContext)
             PlatformMdbListSyncStorage.initialize(appContext)
             SimklSyncStorage.initialize(appContext)
-            ResumePromptStorage.initialize(appContext)
             ContinueWatchingEnrichmentStorage.initialize(appContext)
             EpisodeReleaseNotificationsStorage.initialize(appContext)
-            CalendarStorage.initialize(appContext)
             StreamLinkCacheStorage.initialize(appContext)
             BingeGroupCacheStorage.initialize(appContext)
-            PluginStorage.initialize(appContext)
-            CollectionMobileSettingsStorage.initialize(appContext)
-            CollectionStorage.initialize(appContext)
-            DownloadsStorage.initialize(appContext)
-            com.nuvio.app.features.downloads.DownloadSettingsStorage.initialize(appContext)
-            DownloadsPlatformDownloader.initialize(appContext)
-            DownloadsLiveStatusPlatform.initialize(appContext)
             com.nuvio.app.features.settings.StorageDiagnosticsPlatform.initialize(appContext)
             AndroidAppUpdaterPlatform.initialize(appContext)
         }

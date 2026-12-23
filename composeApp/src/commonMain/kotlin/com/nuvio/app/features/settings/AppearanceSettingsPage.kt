@@ -585,7 +585,10 @@ internal fun LazyListScope.appearanceSettingsContent(
                     androidx.compose.foundation.lazy.LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(com.nuvio.app.core.ui.appearance.NavPlayProfileCardEffect.entries) { fx ->
+                        items(
+                            items = com.nuvio.app.core.ui.appearance.NavPlayProfileCardEffect.entries,
+                            key = { it.name },
+                        ) { fx ->
                             val selected = appearance.profileCardEffect == fx
                             com.nuvio.app.core.ui.glass.GlassChip(
                                 label = fx.displayName,
@@ -641,7 +644,10 @@ internal fun LazyListScope.appearanceSettingsContent(
                     androidx.compose.foundation.lazy.LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(com.nuvio.app.core.ui.appearance.NavPlayProfileCardRatio.entries) { ratio ->
+                        items(
+                            items = com.nuvio.app.core.ui.appearance.NavPlayProfileCardRatio.entries,
+                            key = { it.name },
+                        ) { ratio ->
                             val selected = appearance.profileCardRatio == ratio
                             com.nuvio.app.core.ui.glass.GlassChip(
                                 label = ratio.displayName,

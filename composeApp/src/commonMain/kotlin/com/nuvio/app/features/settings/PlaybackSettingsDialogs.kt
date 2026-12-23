@@ -42,7 +42,10 @@ internal fun LanguageSelectionDialog(
                 .heightIn(max = 420.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(options) { option ->
+            items(
+                items = options,
+                key = { option -> option.value.toString() },
+            ) { option ->
                 val isSelected = option.value == selectedValue
                 DialogOption(
                     text = option.label,
@@ -89,7 +92,10 @@ internal fun <T> SettingsChoiceDialog(
                 .weight(1f, fill = false),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(options) { option ->
+            items(
+                items = options,
+                key = { option -> option.toString() },
+            ) { option ->
                 val isSelected = option == selected
                 val optionDescription = description(option)
                 DialogOption(

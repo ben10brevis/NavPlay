@@ -307,12 +307,12 @@ private fun ExoPlayerSurface(
     }
     val latestSubtitleDelayMs = rememberUpdatedState(subtitleDelayMs)
     // Read by the loading and playback threads; outlives player rebuilds of the same surface.
-    val audioDelayUs = remember { AtomicLong(0L) }
+    val audioDelayUs = remember(playerSourceKey) { AtomicLong(0L) }
     // Read by the playback thread's audio sink; every rebuilt player picks up the current gain.
-    val audioAmplificationDb = remember { AtomicInteger(AUDIO_AMPLIFICATION_MIN_DB) }
-    val centerMixLevelDb = remember { AtomicInteger(0) }
+    val audioAmplificationDb = remember(playerSourceKey) { AtomicInteger(AUDIO_AMPLIFICATION_MIN_DB) }
+    val centerMixLevelDb = remember(playerSourceKey) { AtomicInteger(0) }
     // Starts at the saved level so the first audio of the session already has it.
-    val nightMode = remember { AtomicReference(playerSettings.nightMode) }
+    val nightMode = remember(playerSourceKey) { AtomicReference(playerSettings.nightMode) }
     // The current player's FFmpeg audio renderer, for center mix changes during playback.
     val ffmpegAudioRenderer = remember { AtomicReference<FfmpegAudioRenderer?>(null) }
     val latestExternalSubtitleMimeType = rememberUpdatedState(selectedExternalSubtitleMimeType)
@@ -714,10 +714,20 @@ private fun ExoPlayerSurface(
     val pendingAudioTrackSelection = remember { mutableListOf<TrackSelectionSnapshot>() }
     var subtitleSelectionJob by remember { mutableStateOf<Job?>(null) }
     val isInPip = rememberIsInPictureInPicture()
+    var exoVideoSize by remember(exoPlayer) { mutableStateOf(exoPlayer.videoSize) }
+    androidx.compose.runtime.DisposableEffect(exoPlayer) {
+        val listener = object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                exoVideoSize = videoSize
+            }
+        }
+        exoPlayer.addListener(listener)
+        onDispose { exoPlayer.removeListener(listener) }
+    }
     // Player size outside PiP, so PiP subtitles keep the full-screen size relative to the video.
     var playerSizeOutsidePip by remember { mutableStateOf(IntSize.Zero) }
     val pipVideoHeightPx by rememberUpdatedState(
-        if (isInPip) displayedVideoHeightPx(playerSizeOutsidePip, exoPlayer.videoSize) ?: 0f else null,
+        if (isInPip) displayedVideoHeightPx(playerSizeOutsidePip, exoVideoSize) ?: 0f else null,
     )
 
     val sidecarController = remember(exoPlayer, coroutineScope) {

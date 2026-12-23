@@ -49,8 +49,8 @@ fun GlassPlayerControls(
     // Clear water Liquid Glass for media player (blur = 0 to keep video crisp)
     GlassSurface(
         modifier = modifier.liquidGlassInteractive(maxOffsetDp = 4f, pressScale = 0.97f, maxTiltDegrees = 1.5f),
-        hazeState = null,
-        useBackdropBlur = false,
+        hazeState = hazeState,
+        useBackdropBlur = hazeState != null,
         shape = RoundedCornerShape(36.dp),
         tintColor = Color.White,
         tintAlpha = appearance.playerGlassOpacity.coerceIn(0.10f, 0.24f),
@@ -67,7 +67,7 @@ fun GlassPlayerControls(
                     contentDescription = "Rewind 10s",
                     size = secondarySize,
                     iconSize = secondarySize * 0.48f,
-                    hazeState = null,
+                    hazeState = hazeState,
                 )
             }
             GlassIconButton(

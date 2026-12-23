@@ -365,7 +365,7 @@ private fun LegacyAddonLiveScreen(
             if (filteredItems.size > 1) {
                 item(key = "live_list_heading") {
                     OttSectionHeader(
-                        title = if (selectedCategory == null) "Live Now & Channels" else selectedCategory!!.label,
+                        title = selectedCategory?.label ?: "Live Now & Channels",
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }

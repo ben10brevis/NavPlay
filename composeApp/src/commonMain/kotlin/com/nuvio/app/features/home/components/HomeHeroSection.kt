@@ -237,14 +237,22 @@ fun HomeHeroSection(
                 // Soft ambient artwork wash behind the twin top pills & card deck
                 val ambientUrl = currentItem.banner ?: currentItem.poster
                 if (!ambientUrl.isNullOrBlank()) {
+                    val ambientPlatformContext = coil3.compose.LocalPlatformContext.current
+                    val ambientRequest = remember(ambientUrl, ambientPlatformContext) {
+                        coil3.request.ImageRequest.Builder(ambientPlatformContext)
+                            .data(ambientUrl)
+                            .size(48, 48)
+                            .precision(coil3.size.Precision.INEXACT)
+                            .build()
+                    }
                     AsyncImage(
-                        model = ambientUrl,
+                        model = ambientRequest,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(topHeaderClearance + cardHeight * 0.60f)
-                            .blur(40.dp)
+                            .blur(16.dp)
                             .alpha(0.32f),
                     )
                     Box(
@@ -350,30 +358,40 @@ fun HomeHeroSection(
                                         else -> append(item.type.replaceFirstChar { it.uppercase() })
                                     }
                                 }
-                                Row(
+                                Box(
                                     modifier = Modifier
                                         .align(Alignment.TopStart)
                                         .padding(14.dp)
                                         .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.62f))
-                                        .border(0.6.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(
+                                                    Color.White.copy(alpha = 0.18f),
+                                                    Color.Black.copy(alpha = 0.42f),
+                                                ),
+                                            ),
+                                        )
+                                        .border(0.8.dp, Color.White.copy(alpha = 0.28f), CircleShape)
                                         .padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.LocalFireDepartment,
-                                        contentDescription = null,
-                                        tint = NavPlayOttColors.BrandCyan,
-                                        modifier = Modifier.size(13.dp),
-                                    )
-                                    Text(
-                                        text = topPillText,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.LocalFireDepartment,
+                                            contentDescription = null,
+                                            tint = NavPlayOttColors.BrandCyan,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                        Text(
+                                            text = topPillText,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
 
                                 // Top-right subtle NavPlay watermark
@@ -468,10 +486,18 @@ fun HomeHeroSection(
                                                 modifier = Modifier
                                                     .size(44.dp)
                                                     .clip(CircleShape)
-                                                    .background(Color.Black.copy(alpha = 0.56f))
+                                                    .background(
+                                                        Brush.radialGradient(
+                                                            listOf(
+                                                                Color.White.copy(alpha = 0.24f),
+                                                                Color.White.copy(alpha = 0.08f),
+                                                                Color.Black.copy(alpha = 0.35f),
+                                                            ),
+                                                        ),
+                                                    )
                                                     .border(
                                                         1.dp,
-                                                        if (isSaved) NavPlayOttColors.BrandCyan else Color.White.copy(alpha = 0.55f),
+                                                        if (isSaved) NavPlayOttColors.BrandCyan else Color.White.copy(alpha = 0.34f),
                                                         CircleShape,
                                                     )
                                                     .liquidTouch(enabled = onAddClick != null || onItemClick != null) {
@@ -490,7 +516,16 @@ fun HomeHeroSection(
                                                 modifier = Modifier
                                                     .size(52.dp)
                                                     .clip(CircleShape)
-                                                    .background(Color.White)
+                                                    .background(
+                                                        Brush.radialGradient(
+                                                            listOf(
+                                                                Color.White.copy(alpha = 0.98f),
+                                                                Color(0xFFEAF5FF).copy(alpha = 0.88f),
+                                                                Color(0xFFD7EEFF).copy(alpha = 0.92f),
+                                                            ),
+                                                        ),
+                                                    )
+                                                    .border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape)
                                                     .liquidTouch(enabled = onItemClick != null) {
                                                         onItemClick?.invoke(item)
                                                     },
