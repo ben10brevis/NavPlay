@@ -538,10 +538,10 @@ fun NuvioTheme(
     val glassStyle = rememberNavPlayGlassStyle(appearance = appearance, isDark = isDark)
 
     val density = LocalDensity.current
-    val scaledDensity = remember(density.density, appearance.textScale, appearance.uiDensityScale) {
+    val scaledDensity = remember(density.density, density.fontScale, appearance.textScale, appearance.uiDensityScale) {
         Density(
             density = density.density * appearance.uiDensityScale,
-            fontScale = appearance.textScale,
+            fontScale = density.fontScale * appearance.textScale,
         )
     }
     val glassBackdropActive = appearance.glassEnabled && !appearance.reduceTransparency

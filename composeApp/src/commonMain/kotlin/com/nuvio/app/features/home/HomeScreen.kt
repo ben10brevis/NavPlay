@@ -147,6 +147,7 @@ fun HomeScreen(
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     onFirstCatalogRendered: (() -> Unit)? = null,
     onSearchClick: (() -> Unit)? = null,
+    onGenreSearchClick: ((String) -> Unit)? = null,
     onLiveClick: (() -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) {
@@ -1048,6 +1049,11 @@ fun HomeScreen(
             com.nuvio.app.features.library.LibraryRepository.ensureLoaded()
             com.nuvio.app.features.library.LibraryRepository.uiState
         }.collectAsStateWithLifecycle()
+        val libraryItemKeys = remember(libraryItemsState.items) {
+            libraryItemsState.items.mapTo(HashSet(libraryItemsState.items.size)) {
+                "${it.type.lowercase()}|${it.id}"
+            }
+        }
         val addonsListState by AddonRepository.uiState.collectAsStateWithLifecycle()
         val discoveredGenres = remember(homeUiState.sections, regionalContent) {
             (homeUiState.sections + regionalContent?.sections.orEmpty())
@@ -1073,7 +1079,48 @@ fun HomeScreen(
                 }
             }
         }
-        val continueWatchingTitle = activeProfileName?.let { "Continue Watching for $it" }
+        val top10Source = remember(regionalContent, effectiveHeroItems, homeUiState.sections, homeQuickFilter) {
+            (
+                regionalContent?.sections.orEmpty().flatMap { it.items } +
+                    effectiveHeroItems +
+                    homeUiState.sections.flatMap { it.items }
+                )
+                .filter(matchesQuickFilter)
+                .distinctBy { it.stableKey() }
+                .take(10)
+        }
+        val prioritizedSectionEntries = remember(keyedEnabledHomeItems, sectionsMap, homeQuickFilter, appearance.contentRegion) {
+            buildMap {
+                keyedEnabledHomeItems.forEach { keyedSettingsItem ->
+                    val settingsItem = keyedSettingsItem.value
+                    if (!settingsItem.isCollection) {
+                        val section = sectionsMap[settingsItem.key]
+                        if (section != null && section.items.isNotEmpty()) {
+                            put(
+                                settingsItem.key,
+                                HomeRegionalTmdbService.prioritizeAddonItemsForRegion(
+                                    items = section.items.filter(matchesQuickFilter),
+                                    region = appearance.contentRegion,
+                                ).take(HOME_CATALOG_PREVIEW_LIMIT),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val continueWatchingTitle = activeProfileName?.let {
+            stringResource(Res.string.home_continue_watching_for, it)
+        }
+        val watchlistAddedText = stringResource(Res.string.home_watchlist_added)
+        val watchlistRemovedText = stringResource(Res.string.home_watchlist_removed)
+        val top10Title = when (homeQuickFilter) {
+            com.nuvio.app.features.home.components.HomeQuickFilter.MOVIES ->
+                stringResource(Res.string.home_top_10_movies_today)
+            com.nuvio.app.features.home.components.HomeQuickFilter.SERIES ->
+                stringResource(Res.string.home_top_10_series_today)
+            com.nuvio.app.features.home.components.HomeQuickFilter.ALL ->
+                stringResource(Res.string.home_top_10_today)
+        }
         val bottomNavOverlayPad = com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding.current
 
         NuvioScreen(
@@ -1127,7 +1174,7 @@ fun HomeScreen(
                                 showImdbRating = homeHeroState.showImdbRating,
                                 showMdbListRatings = homeHeroState.showMdbListRatings,
                                 isItemSaved = { item ->
-                                    libraryItemsState.items.any { it.id == item.id && it.type.equals(item.type, ignoreCase = true) }
+                                    "${item.type.lowercase()}|${item.id}" in libraryItemKeys
                                 },
                                 onItemClick = onPosterClick,
                                 onDownloadClick = onDownloadClick,
@@ -1146,7 +1193,7 @@ fun HomeScreen(
                                     )
                                     com.nuvio.app.features.library.LibraryRepository.toggleLocalSaved(libItem)
                                     com.nuvio.app.core.ui.NuvioToastController.show(
-                                        if (!wasSaved) "Added to Watchlist" else "Removed from Watchlist",
+                                        if (!wasSaved) watchlistAddedText else watchlistRemovedText,
                                     )
                                 },
                             )
@@ -1305,22 +1352,10 @@ fun HomeScreen(
                     }
 
                     // JioHotstar-inspired Top 10 Ranked Section backed by real loaded catalog/hero items
-                    val top10Source = (
-                        regionalContent?.sections.orEmpty().flatMap { it.items } +
-                            effectiveHeroItems +
-                            homeUiState.sections.flatMap { it.items }
-                        )
-                        .filter(matchesQuickFilter)
-                        .distinctBy { it.stableKey() }
-                        .take(10)
                     if (top10Source.size >= 3) {
                         item(key = "navplay_top_10_ranked", contentType = "top10") {
                             com.nuvio.app.features.home.components.HomeTop10Section(
-                                title = when (homeQuickFilter) {
-                                    com.nuvio.app.features.home.components.HomeQuickFilter.MOVIES -> "Top 10 Movies Today"
-                                    com.nuvio.app.features.home.components.HomeQuickFilter.SERIES -> "Top 10 Series Today"
-                                    com.nuvio.app.features.home.components.HomeQuickFilter.ALL -> "Top 10 Today"
-                                },
+                                title = top10Title,
                                 items = top10Source,
                                 sectionPadding = homeSectionPadding,
                                 watchedKeys = watchedUiState.watchedKeys,
@@ -1371,10 +1406,7 @@ fun HomeScreen(
                         } else {
                             val section = sectionsMap[settingsItem.key]
                             if (section != null && section.items.isNotEmpty()) {
-                                val filteredEntries = HomeRegionalTmdbService.prioritizeAddonItemsForRegion(
-                                    items = section.items.filter(matchesQuickFilter),
-                                    region = appearance.contentRegion,
-                                ).take(HOME_CATALOG_PREVIEW_LIMIT)
+                                val filteredEntries = prioritizedSectionEntries[settingsItem.key].orEmpty()
                                 if (filteredEntries.isNotEmpty()) {
                                     item(key = keyedSettingsItem.lazyKey, contentType = "catalog") {
                                         HomeCatalogRowSection(
@@ -1456,7 +1488,9 @@ fun HomeScreen(
             },
             onOpenSearch = { onSearchClick?.invoke() },
             onOpenLive = { onLiveClick?.invoke() },
-            onOpenGenreSearch = { _ -> onSearchClick?.invoke() },
+            onOpenGenreSearch = { genre ->
+                onGenreSearchClick?.invoke(genre) ?: onSearchClick?.invoke()
+            },
         )
     }
 }

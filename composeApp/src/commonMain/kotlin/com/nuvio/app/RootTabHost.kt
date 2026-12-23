@@ -28,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.compose.rememberLifecycleOwner
+import kotlinx.coroutines.launch
 import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.appearance.LocalAnimationTokens
 
@@ -97,23 +98,15 @@ private fun RootTabPane(
             enterScale.snapTo(0.972f)
             enterAlpha.snapTo(0.76f)
             enterOffsetY.snapTo(8f)
-            enterScale.animateTo(1f, anim.iosSpring())
+            kotlinx.coroutines.coroutineScope {
+                launch { enterAlpha.animateTo(1f, anim.fadeTween(baseMs = 190)) }
+                launch { enterOffsetY.animateTo(0f, anim.iosSpring()) }
+                enterScale.animateTo(1f, anim.iosSpring())
+            }
         } else {
             enterScale.snapTo(1f)
             enterAlpha.snapTo(1f)
             enterOffsetY.snapTo(0f)
-        }
-    }
-    LaunchedEffect(active, anim.isMotionActive) {
-        if (!hasRenderedOnce) return@LaunchedEffect
-        if (active && anim.isMotionActive) {
-            enterAlpha.animateTo(1f, anim.fadeTween(baseMs = 190))
-        }
-    }
-    LaunchedEffect(active, anim.isMotionActive) {
-        if (!hasRenderedOnce) return@LaunchedEffect
-        if (active && anim.isMotionActive) {
-            enterOffsetY.animateTo(0f, anim.iosSpring())
         }
     }
 

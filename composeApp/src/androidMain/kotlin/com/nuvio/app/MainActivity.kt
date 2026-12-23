@@ -80,7 +80,9 @@ open class MainActivity : AppCompatActivity() {
     private var pipRemoteActionReceiver: PipRemoteActionReceiver? = null
     private val downloadPermissionLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
-    ) { _ -> }
+    ) { results ->
+        com.nuvio.app.features.downloads.DownloadPermissionPlatform.onPermissionsResult(results)
+    }
     private val voicePermissionLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
     ) { granted ->

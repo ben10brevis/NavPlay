@@ -1699,8 +1699,13 @@ fun MetaDetailsScreen(
                                                 comments = comments + newComments
                                                 commentsCurrentPage = result.currentPage
                                                 commentsPageCount = result.pageCount
-                                            } catch (_: Exception) { }
-                                            isCommentsLoadingMore = false
+                                            } catch (e: Exception) {
+                                                NuvioToastController.show(
+                                                    e.message ?: getString(Res.string.details_comments_load_more_failed),
+                                                )
+                                            } finally {
+                                                isCommentsLoadingMore = false
+                                            }
                                         }
                                     }
                                 },

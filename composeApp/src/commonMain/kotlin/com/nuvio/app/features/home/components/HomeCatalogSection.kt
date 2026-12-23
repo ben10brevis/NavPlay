@@ -26,6 +26,9 @@ import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watching.application.WatchingState
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.home_see_all
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun HomeCatalogRowSection(
@@ -109,7 +112,7 @@ private fun HomeCatalogRowSectionContent(
                     )
                     if (onViewAllClick != null) {
                         GlassChip(
-                            label = "See all",
+                            label = stringResource(Res.string.home_see_all),
                             onClick = onViewAllClick,
                         )
                     }

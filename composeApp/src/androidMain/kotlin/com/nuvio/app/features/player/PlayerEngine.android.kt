@@ -37,7 +37,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import com.nuvio.app.features.streams.redactedForLogs
 import com.nuvio.app.features.usenet.UsenetPlayback
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import androidx.lifecycle.LifecycleEventObserver
@@ -2788,8 +2790,13 @@ private class NuvioLibmpvView(
                 val language = node.nodeString("lang") ?: normalizeLanguageCode(rawLabel)
                 val languageLabel = language.takeIf { isSubtitle }?.let(::languageLabelResForCode)
                 val label = rawLabel?.takeIf { it.isNotBlank() }
-                    ?: languageLabel?.let { runBlocking { getString(it) } }
-                    ?: runBlocking { getString(Res.string.compose_player_track_number, index + 1) }
+                    ?: languageLabel?.let {
+                        resolveCachedPlayerString(
+                            it,
+                            fallback = language.orEmpty().uppercase().ifBlank { "Track ${index + 1}" },
+                        )
+                    }
+                    ?: resolveCachedTrackNumberLabel(index + 1)
                 LibmpvTrack(
                     id = id,
                     label = label,
@@ -3317,7 +3324,7 @@ private fun ExoPlayer.extractAudioTracks(context: Context): List<AudioTrack> {
         if (group.type != C.TRACK_TYPE_AUDIO) continue
         val format = group.mediaTrackGroup.getFormat(0)
         val label = trackNameProvider.getTrackName(format).takeIf { it.isNotBlank() }
-            ?: runBlocking { getString(Res.string.compose_player_track_number, idx + 1) }
+            ?: resolveCachedTrackNumberLabel(idx + 1)
         tracks.add(
             AudioTrack(
                 index = idx,
@@ -3331,6 +3338,44 @@ private fun ExoPlayer.extractAudioTracks(context: Context): List<AudioTrack> {
     }
     return tracks
 }
+
+private object PlayerTrackLabelCache {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val strings = java.util.concurrent.ConcurrentHashMap<org.jetbrains.compose.resources.StringResource, String>()
+    private val inFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<org.jetbrains.compose.resources.StringResource>()
+    private val trackNumberLabels = java.util.concurrent.ConcurrentHashMap<Int, String>()
+    private val trackNumberInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+
+    fun get(res: org.jetbrains.compose.resources.StringResource, fallback: String): String {
+        strings[res]?.let { return it }
+        if (inFlight.add(res)) {
+            scope.launch {
+                runCatching { getString(res) }.getOrNull()?.let { strings[res] = it }
+            }
+        }
+        return fallback
+    }
+
+    fun getTrackNumber(number: Int): String {
+        trackNumberLabels[number]?.let { return it }
+        if (trackNumberInFlight.add(number)) {
+            scope.launch {
+                runCatching { getString(Res.string.compose_player_track_number, number) }
+                    .getOrNull()
+                    ?.let { trackNumberLabels[number] = it }
+            }
+        }
+        return "Track $number"
+    }
+}
+
+private fun resolveCachedPlayerString(
+    res: org.jetbrains.compose.resources.StringResource,
+    fallback: String,
+): String = PlayerTrackLabelCache.get(res, fallback)
+
+private fun resolveCachedTrackNumberLabel(number: Int): String =
+    PlayerTrackLabelCache.getTrackNumber(number)
 
 private fun ExoPlayer.applySubtitleTrackPreferences(
     preferredLanguage: String,

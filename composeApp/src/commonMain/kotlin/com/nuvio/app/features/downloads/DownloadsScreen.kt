@@ -52,6 +52,7 @@ import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.glass.GlassButton
 import com.nuvio.app.core.ui.glass.GlassCard
 import com.nuvio.app.core.ui.glass.GlassChip
+import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.features.watched.WatchedRepository
@@ -63,6 +64,14 @@ import nuvio.composeapp.generated.resources.action_delete_confirm_message
 import nuvio.composeapp.generated.resources.compose_settings_root_downloads_title
 import nuvio.composeapp.generated.resources.downloads_delete_message
 import nuvio.composeapp.generated.resources.downloads_delete_title
+import nuvio.composeapp.generated.resources.downloads_filter_all
+import nuvio.composeapp.generated.resources.downloads_filter_completed
+import nuvio.composeapp.generated.resources.downloads_filter_downloading
+import nuvio.composeapp.generated.resources.downloads_filtered_empty_message
+import nuvio.composeapp.generated.resources.downloads_filtered_empty_title
+import nuvio.composeapp.generated.resources.downloads_search_action
+import nuvio.composeapp.generated.resources.downloads_search_placeholder
+import nuvio.composeapp.generated.resources.downloads_settings_action
 import nuvio.composeapp.generated.resources.downloads_empty_message
 import nuvio.composeapp.generated.resources.downloads_empty_title
 import nuvio.composeapp.generated.resources.downloads_episodes
@@ -118,6 +127,7 @@ fun DownloadsScreen(
         { item: DownloadItem -> item.watchStatus(watchProgressState) }
     }
     val openDownloadsDirectoryFailedText = stringResource(Res.string.downloads_open_directory_failed)
+    val hazeState = LocalNavPlayHazeState.current
     val selectedShowTitle = remember(selectedShowId, uiState.items) {
         selectedShowId?.let { showId ->
             uiState.items.firstOrNull { it.isEpisode && it.parentMetaId == showId }?.title
@@ -149,20 +159,20 @@ fun DownloadsScreen(
                             if (!showSearchBar) searchQuery = ""
                         },
                         icon = Icons.Rounded.Search,
-                        contentDescription = "Search downloads",
+                        contentDescription = stringResource(Res.string.downloads_search_action),
                         size = 38.dp,
                         iconSize = 19.dp,
                         selected = showSearchBar,
-                        hazeState = null,
+                        hazeState = hazeState,
                     )
                     GlassIconButton(
                         onClick = { showDownloadSettings = !showDownloadSettings },
                         icon = Icons.Rounded.Tune,
-                        contentDescription = "Download Settings",
+                        contentDescription = stringResource(Res.string.downloads_settings_action),
                         size = 38.dp,
                         iconSize = 19.dp,
                         selected = showDownloadSettings,
-                        hazeState = null,
+                        hazeState = hazeState,
                     )
                     GlassIconButton(
                         onClick = {
@@ -174,7 +184,7 @@ fun DownloadsScreen(
                         contentDescription = stringResource(Res.string.downloads_open_directory),
                         size = 38.dp,
                         iconSize = 19.dp,
-                        hazeState = null,
+                        hazeState = hazeState,
                     )
                 },
             )
@@ -204,16 +214,20 @@ fun DownloadsScreen(
                         LiquidGlassSearchBar(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = "Search downloads...",
-                            hazeState = null,
+                            placeholder = stringResource(Res.string.downloads_search_placeholder),
+                            hazeState = hazeState,
                         )
                     }
                     LiquidGlassSegmentedControl(
-                        options = listOf("All", "Downloading", "Completed"),
+                        options = listOf(
+                            stringResource(Res.string.downloads_filter_all),
+                            stringResource(Res.string.downloads_filter_downloading),
+                            stringResource(Res.string.downloads_filter_completed),
+                        ),
                         selectedIndex = selectedFilterIndex.coerceIn(0, 2),
                         onSelect = { selectedFilterIndex = it },
                         modifier = Modifier.fillMaxWidth(),
-                        hazeState = null,
+                        hazeState = hazeState,
                     )
                 }
             }
@@ -231,6 +245,7 @@ fun DownloadsScreen(
             }
             downloadsRootContent(
                 items = filteredItems,
+                isFiltered = uiState.items.isNotEmpty() && (normalizedQuery.isNotBlank() || selectedFilterIndex != 0),
                 speeds = speeds,
                 watchStatusOf = watchStatusOf,
                 onPlay = onOpenDownload,
@@ -278,6 +293,7 @@ fun DownloadsScreen(
 
 private fun LazyListScope.downloadsRootContent(
     items: List<DownloadItem>,
+    isFiltered: Boolean,
     speeds: Map<String, Long>,
     watchStatusOf: (DownloadItem) -> DownloadWatchStatus,
     onPlay: (DownloadItem) -> Unit,
@@ -287,8 +303,12 @@ private fun LazyListScope.downloadsRootContent(
     if (items.isEmpty()) {
         item(key = "empty") {
             DownloadsEmptyState(
-                title = stringResource(Res.string.downloads_empty_title),
-                message = stringResource(Res.string.downloads_empty_message),
+                title = stringResource(
+                    if (isFiltered) Res.string.downloads_filtered_empty_title else Res.string.downloads_empty_title,
+                ),
+                message = stringResource(
+                    if (isFiltered) Res.string.downloads_filtered_empty_message else Res.string.downloads_empty_message,
+                ),
             )
         }
         return

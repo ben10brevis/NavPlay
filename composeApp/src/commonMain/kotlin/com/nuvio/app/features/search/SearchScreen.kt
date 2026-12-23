@@ -138,6 +138,8 @@ fun SearchScreen(
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     searchFocusRequestCount: Int = 0,
+    requestedQuery: String? = null,
+    onRequestedQueryConsumed: () -> Unit = {},
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -174,6 +176,13 @@ fun SearchScreen(
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(requestedQuery) {
+        val nextQuery = requestedQuery?.trim().orEmpty()
+        if (nextQuery.isNotEmpty()) {
+            query = nextQuery
+            onRequestedQueryConsumed()
+        }
+    }
     var lastRequestedQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var observedOfflineState by remember { mutableStateOf(false) }
     val discoverInFocus by remember(query, listState) {

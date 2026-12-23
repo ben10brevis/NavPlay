@@ -56,6 +56,7 @@ internal data class AppTabState(
     val libraryDisintegrationRequest: DisintegrationRequest<String>? = null,
     val continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     val requestedSettingsPageName: String? = null,
+    val requestedSearchQuery: String? = null,
 )
 
 internal data class AppTabRequests(
@@ -102,6 +103,8 @@ internal data class AppTabActions(
     val onRequestedSettingsPageConsumed: () -> Unit = {},
     val onInitialHomeContentRendered: () -> Unit = {},
     val onSearchClick: (() -> Unit)? = null,
+    val onGenreSearchClick: ((String) -> Unit)? = null,
+    val onRequestedSearchQueryConsumed: () -> Unit = {},
     val onLiveClick: (() -> Unit)? = null,
 )
 
@@ -136,6 +139,7 @@ internal fun AppTabHost(
                         onFolderClick = actions.onFolderClick,
                         onFirstCatalogRendered = actions.onInitialHomeContentRendered,
                         onSearchClick = actions.onSearchClick,
+                        onGenreSearchClick = actions.onGenreSearchClick,
                         onLiveClick = actions.onLiveClick,
                     )
                 }
@@ -148,6 +152,8 @@ internal fun AppTabHost(
                     onPosterClick = actions.onPosterClick,
                     onPosterLongClick = actions.onPosterLongClick,
                     searchFocusRequestCount = state.searchFocusRequestCount,
+                    requestedQuery = state.requestedSearchQuery,
+                    onRequestedQueryConsumed = actions.onRequestedSearchQueryConsumed,
                     scrollToTopRequests = requests.searchScrollToTopRequests,
                 )
             }

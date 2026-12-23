@@ -287,6 +287,7 @@ internal fun MainAppContent(
         val coroutineScope = rememberCoroutineScope()
         var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
         var searchFocusRequestCount by remember { mutableStateOf(0) }
+        var requestedSearchQuery by remember { mutableStateOf<String?>(null) }
         val homeScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val searchScrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val searchListState = rememberLazyListState()
@@ -1660,6 +1661,7 @@ internal fun MainAppContent(
                             libraryDisintegrationRequests.current,
                             continueWatchingDisintegrationRequests.current,
                             requestedSettingsPageName,
+                            requestedSearchQuery,
                         ) {
                             AppTabState(
                                 searchListState = searchListState,
@@ -1671,6 +1673,7 @@ internal fun MainAppContent(
                                 libraryDisintegrationRequest = libraryDisintegrationRequests.current,
                                 continueWatchingDisintegrationRequest = continueWatchingDisintegrationRequests.current,
                                 requestedSettingsPageName = requestedSettingsPageName,
+                                requestedSearchQuery = requestedSearchQuery,
                             )
                         },
                         actions = { isTabletLayout ->
@@ -1870,6 +1873,14 @@ internal fun MainAppContent(
                                 onSearchClick = {
                                     selectedTab = AppScreenTab.Search
                                     searchFocusRequestCount += 1
+                                },
+                                onGenreSearchClick = { genre ->
+                                    requestedSearchQuery = genre
+                                    selectedTab = AppScreenTab.Search
+                                    searchFocusRequestCount += 1
+                                },
+                                onRequestedSearchQueryConsumed = {
+                                    requestedSearchQuery = null
                                 },
                                 onLiveClick = {
                                     activateTab(AppScreenTab.Live)
