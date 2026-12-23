@@ -66,7 +66,7 @@ val isLiteBuild = providers.gradleProperty("navplay.lite")
     .getOrElse(false)
 val isUniversalApkBuild = providers.gradleProperty("navplay.universalApk")
     .map(String::toBooleanStrict)
-    .getOrElse(buildsReleaseApks)
+    .getOrElse(false)
 val abiFilter = providers.gradleProperty("navplay.abiFilter")
     .orNull
     ?.trim()
@@ -96,6 +96,15 @@ android {
         versionCode = releaseAppVersionCode
         versionName = releaseAppVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        if (abiFilter != null) {
+            ndk {
+                abiFilters += abiFilter
+            }
+        } else if (isUniversalApkBuild) {
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
+        }
     }
 
     flavorDimensions += "distribution"
@@ -128,10 +137,17 @@ android {
                 "/META-INF/{AL2.0,LGPL2.1}",
                 "/META-INF/INDEX.LIST",
                 "/META-INF/*.version",
+                "/META-INF/*.kotlin_module",
+                "/META-INF/com/android/build/gradle/app-metadata.properties",
+                "/META-INF/CHANGES",
+                "/META-INF/README*",
                 "/META-INF/DEPENDENCIES",
                 "/META-INF/LICENSE*",
                 "/META-INF/NOTICE*",
                 "/META-INF/io.netty.versions.properties",
+                "/*.properties",
+                "/kotlin/**/*.kotlin_builtins",
+                "/kotlin/**/*.kotlin_metadata",
                 "DebugProbesKt.bin",
             )
         }
@@ -147,10 +163,10 @@ android {
             excludes += listOf("lib/*/libsherpa-onnx-c-api.so", "lib/*/libsherpa-onnx-cxx-api.so")
             if (abiFilter != null) {
                 val allAbis = listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
-                excludes += allAbis.filter { it != abiFilter }.map { "lib/$it/*" }
+                excludes += allAbis.filter { it != abiFilter }.map { "**/$it/**" }
             } else if (isUniversalApkBuild && !isLiteBuild) {
                 // Universal APKs target real ARM devices; omit emulator-only x86/x86_64 native libs to cut size.
-                excludes += listOf("lib/x86/*", "lib/x86_64/*")
+                excludes += listOf("**/x86/**", "**/x86_64/**")
             }
             pickFirsts += listOf(
                 "lib/*/libffmpegJNI.so",
@@ -184,18 +200,18 @@ android {
         }
     }
 
-    androidResources {
-        noCompress += "cvr"
-        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.onnx"
-    }
-
     splits {
         abi {
             isEnable = !isUniversalApkBuild && abiFilter == null
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            include("armeabi-v7a", "arm64-v8a")
             isUniversalApk = false
         }
+    }
+
+    androidResources {
+        noCompress += "cvr"
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.onnx"
     }
 
     buildTypes {

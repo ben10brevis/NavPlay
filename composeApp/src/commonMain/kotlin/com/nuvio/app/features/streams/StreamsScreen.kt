@@ -1024,6 +1024,7 @@ private fun LazyListScope.streamSection(
                     stream = stream,
                 )
             },
+            contentType = { _, _ -> "stream_card" },
         ) { _, stream ->
             val isSelectable = stream.isSelectableForPlayback(debridEnabled)
             val isUnsupportedTorrentStream =

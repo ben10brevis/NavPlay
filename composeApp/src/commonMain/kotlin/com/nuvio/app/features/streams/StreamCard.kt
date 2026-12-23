@@ -89,6 +89,17 @@ internal fun StreamCard(
     outlined: Boolean = false,
     onDownloadClick: (() -> Unit)? = null,
 ) {
+    val formatted = remember(
+        stream.name,
+        stream.title,
+        stream.description,
+        stream.url,
+        stream.sourceName,
+        stream.addonName,
+        stream.behaviorHints.filename,
+    ) {
+        StreamNameFormatter.format(stream)
+    }
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val glassStyle = LocalGlassStyle.current
     val appearance = LocalAppearanceSettings.current
@@ -97,7 +108,8 @@ internal fun StreamCard(
     val cardShape = RoundedCornerShape(14.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
     val labelBadges = stream.badges.filter { it.isLabelBadge() }
-    val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
+    val showFallbackTechTags = labelBadges.isEmpty() && formatted.techTags.isNotEmpty()
+    val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() || showFallbackTechTags ||
         (showFileSizeBadges && stream.behaviorHints.videoSize != null)
     val cardContainerBrush = when {
         !isDark -> if (isCurrent) {
@@ -169,6 +181,8 @@ internal fun StreamCard(
                 StreamCardBadgeRow(
                     badgeImages = badgeImages,
                     labelBadges = labelBadges,
+                    techTags = if (showFallbackTechTags) formatted.techTags else emptyList(),
+                    qualityTag = if (showFallbackTechTags) formatted.qualityTag else null,
                     stream = stream,
                     showFileSizeBadges = showFileSizeBadges,
                 )
@@ -177,6 +191,7 @@ internal fun StreamCard(
 
             StreamNameWithInstantService(
                 stream = stream,
+                displayTitle = formatted.displayTitle,
                 appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
             ) {
                 if (isCurrent && !currentLabel.isNullOrBlank()) {
@@ -196,7 +211,7 @@ internal fun StreamCard(
                 }
             }
 
-            val subtitle = stream.streamSubtitle
+            val subtitle = formatted.cleanSubtitle
             if (!subtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -206,6 +221,8 @@ internal fun StreamCard(
                         lineHeight = 18.sp,
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -214,6 +231,8 @@ internal fun StreamCard(
                 StreamCardBadgeRow(
                     badgeImages = badgeImages,
                     labelBadges = labelBadges,
+                    techTags = if (showFallbackTechTags) formatted.techTags else emptyList(),
+                    qualityTag = if (showFallbackTechTags) formatted.qualityTag else null,
                     stream = stream,
                     showFileSizeBadges = showFileSizeBadges,
                 )
@@ -271,7 +290,7 @@ internal fun StreamCardSkeleton(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(Color.White.copy(alpha = 0.05f))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
@@ -285,6 +304,8 @@ internal fun StreamCardSkeleton(modifier: Modifier = Modifier) {
 private fun StreamCardBadgeRow(
     badgeImages: List<StreamBadge>,
     labelBadges: List<StreamBadge>,
+    techTags: List<String>,
+    qualityTag: String?,
     stream: StreamItem,
     showFileSizeBadges: Boolean,
     modifier: Modifier = Modifier,
@@ -294,8 +315,14 @@ private fun StreamCardBadgeRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        if (qualityTag != null) {
+            StreamTechPill(text = qualityTag, highlighted = true)
+        }
         labelBadges.forEach { badge ->
             StreamLabelBadge(badge = badge)
+        }
+        techTags.forEach { tag ->
+            StreamTechPill(text = tag, highlighted = false)
         }
         badgeImages.forEach { badge ->
             StreamBadgeImage(badge = badge)
@@ -307,8 +334,40 @@ private fun StreamCardBadgeRow(
 }
 
 @Composable
+private fun StreamTechPill(
+    text: String,
+    highlighted: Boolean,
+) {
+    val bgColor = if (highlighted) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    }
+    val fgColor = if (highlighted) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(bgColor)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = text,
+            color = fgColor,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 private fun StreamNameWithInstantService(
     stream: StreamItem,
+    displayTitle: String,
     appendInstantServiceToDefaultName: Boolean,
     trailingContent: @Composable RowScope.() -> Unit = {},
 ) {
@@ -319,12 +378,13 @@ private fun StreamNameWithInstantService(
         letterSpacing = 0.sp,
     )
     val instantLabel = if (appendInstantServiceToDefaultName) {
-        stream.instantServiceLabel()
+        StreamNameFormatter.instantChipLabel(stream)
     } else {
         null
     }
     val showInstantLabel = instantLabel != null
-    val visibleState = remember(stream.streamLabel) {
+    val transitionKey = stream.url ?: stream.infoHash ?: stream.clientResolve?.infoHash ?: displayTitle
+    val visibleState = remember(transitionKey) {
         MutableTransitionState(showInstantLabel)
     }
     visibleState.targetState = showInstantLabel
@@ -334,16 +394,18 @@ private fun StreamNameWithInstantService(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stream.streamLabel,
+            text = displayTitle,
             modifier = Modifier.weight(1f, fill = false),
             style = nameStyle,
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
         AnimatedVisibility(
             visibleState = visibleState,
-            enter = fadeIn(animationSpec = tween(durationMillis = 260)) +
+            enter = fadeIn(animationSpec = tween(durationMillis = 220)) +
                 expandHorizontally(
-                    animationSpec = tween(durationMillis = 260),
+                    animationSpec = tween(durationMillis = 220),
                     expandFrom = Alignment.Start,
                 ),
             exit = fadeOut(animationSpec = tween(durationMillis = 120)) +
@@ -353,11 +415,8 @@ private fun StreamNameWithInstantService(
                 ),
             label = "streamNameInstantService",
         ) {
-            Text(
-                text = " ${instantLabel.orEmpty()}",
-                style = nameStyle,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Spacer(modifier = Modifier.width(6.dp))
+            StreamTechPill(text = instantLabel.orEmpty(), highlighted = true)
         }
         trailingContent()
     }
