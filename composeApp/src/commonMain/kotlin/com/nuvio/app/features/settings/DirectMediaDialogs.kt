@@ -61,6 +61,7 @@ internal fun NetworkStreamDialog(
     var authorizationInput by remember { mutableStateOf("") }
     var showAdvanced by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var parsedPlaylist by remember { mutableStateOf<List<M3uPlaylistEntry>>(emptyList()) }
 
     val recentStreams = RecentNetworkStreamsStore.items
 
@@ -72,9 +73,9 @@ internal fun NetworkStreamDialog(
         }
         val resolvedTitle = titleInput.trim().ifBlank { deriveTitleFromStreamUrl(normalizedUrl) }
         val headers = buildMap {
-            userAgentInput.trim().takeIf { it.isNotEmpty() }?.let { put("User-Agent", it) }
-            refererInput.trim().takeIf { it.isNotEmpty() }?.let { put("Referer", it) }
-            authorizationInput.trim().takeIf { it.isNotEmpty() }?.let { put("Authorization", it) }
+            sanitizeHeaderValue(userAgentInput).takeIf { it.isNotEmpty() }?.let { put("User-Agent", it) }
+            sanitizeHeaderValue(refererInput).takeIf { it.isNotEmpty() }?.let { put("Referer", it) }
+            sanitizeHeaderValue(authorizationInput).takeIf { it.isNotEmpty() }?.let { put("Authorization", it) }
         }
         RecentNetworkStreamsStore.record(
             url = normalizedUrl,
@@ -106,8 +107,18 @@ internal fun NetworkStreamDialog(
         ) {
             OutlinedTextField(
                 value = urlInput,
-                onValueChange = {
-                    urlInput = it
+                onValueChange = { next ->
+                    if (next.contains('\n') && (next.contains("#EXTM3U", ignoreCase = true) || next.contains("#EXTINF", ignoreCase = true))) {
+                        val entries = parseM3uPlaylist(next)
+                        if (entries.isNotEmpty()) {
+                            parsedPlaylist = entries
+                            urlInput = entries.first().url
+                            if (titleInput.isBlank()) titleInput = entries.first().title
+                            errorMessage = null
+                            return@OutlinedTextField
+                        }
+                    }
+                    urlInput = next
                     if (errorMessage != null) errorMessage = null
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -137,6 +148,16 @@ internal fun NetworkStreamDialog(
                             IconButton(onClick = {
                                 val clip = clipboardManager.getText()?.text?.trim().orEmpty()
                                 if (clip.isNotEmpty()) {
+                                    if (clip.contains('\n') && (clip.contains("#EXTM3U", ignoreCase = true) || clip.contains("#EXTINF", ignoreCase = true))) {
+                                        val entries = parseM3uPlaylist(clip)
+                                        if (entries.isNotEmpty()) {
+                                            parsedPlaylist = entries
+                                            urlInput = entries.first().url
+                                            if (titleInput.isBlank()) titleInput = entries.first().title
+                                            errorMessage = null
+                                            return@IconButton
+                                        }
+                                    }
                                     urlInput = clip
                                     errorMessage = null
                                 }
@@ -218,6 +239,48 @@ internal fun NetworkStreamDialog(
                         label = { Text("Authorization") },
                         singleLine = true,
                     )
+                }
+            }
+
+            if (parsedPlaylist.isNotEmpty()) {
+                Text(
+                    text = "Playlist Items (${parsedPlaylist.size})",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    parsedPlaylist.take(15).forEach { entry ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    urlInput = entry.url
+                                    titleInput = entry.title
+                                    errorMessage = null
+                                },
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text(
+                                    text = entry.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = entry.url,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

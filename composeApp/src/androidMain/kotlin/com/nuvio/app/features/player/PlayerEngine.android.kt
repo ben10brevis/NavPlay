@@ -402,6 +402,7 @@ private fun ExoPlayerSurface(
         }
         val media = if (
             localSource ||
+            !hasSufficientCacheDiskSpace(context) ||
             !useVodCacheForSource(
                 vodCacheEnabled = playerSettings.vodCacheEnabled,
                 youtubeChunked = useYoutubeChunkedPlayback,
@@ -2138,6 +2139,9 @@ private class NuvioLibmpvView(
 
     private fun loadCurrentSourceNow(playWhenReady: Boolean, resumePositionMs: Long = 0L) {
         val sourceUrl = currentSourceUrl ?: return
+        val cacheBytes = if (isLocalPlaybackSource(sourceUrl)) 16L * 1024L * 1024L else libmpvCacheBytes()
+        mpv.setOptionString("demuxer-max-bytes", "$cacheBytes").logIfMpvError("demuxer-max-bytes")
+        mpv.setOptionString("demuxer-max-back-bytes", "$cacheBytes").logIfMpvError("demuxer-max-back-bytes")
         startupAttemptId.incrementAndGet()
         applyRequestHeadersNow(currentRequestHeaders)
         // Global like the headers, so it is set again (or cleared) before every file.
@@ -2224,7 +2228,9 @@ private class NuvioLibmpvView(
 
     private fun resolveContentUriForMpv(uriString: String): String {
         val uri = Uri.parse(uriString)
-        val pfd = runCatching { context.contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
+        val pfd = runCatching { context.contentResolver.openFileDescriptor(uri, "r") }
+            .onFailure { Log.w(TAG, "Unable to open content FD for libmpv: ${it.message}") }
+            .getOrNull()
             ?: return uriString
         val realPath = runCatching { Os.readlink("/proc/self/fd/${pfd.fd}") }
             .getOrNull()
@@ -2235,7 +2241,9 @@ private class NuvioLibmpvView(
             runCatching { pfd.close() }
             return realPath
         }
-        return "fdclose://${pfd.detachFd()}"
+        return runCatching { "fdclose://${pfd.detachFd()}" }
+            .onFailure { runCatching { pfd.close() } }
+            .getOrDefault(uriString)
     }
 
     fun setPaused(paused: Boolean) {
@@ -3817,6 +3825,13 @@ private fun isLocalPlaybackSource(value: String): Boolean {
         trimmed.startsWith("file:", ignoreCase = true) ||
         trimmed.startsWith("/")
 }
+
+private const val MIN_VOD_CACHE_FREE_BYTES = 512L * 1024L * 1024L
+
+private fun hasSufficientCacheDiskSpace(context: Context): Boolean = runCatching {
+    val stat = android.os.StatFs(context.cacheDir.absolutePath)
+    stat.availableBytes >= MIN_VOD_CACHE_FREE_BYTES
+}.getOrDefault(true)
 
 private fun diagnosticPlayerMessage(value: String?): String =
     value?.replace('\n', ' ')?.replace('\r', ' ')?.take(160) ?: "none"

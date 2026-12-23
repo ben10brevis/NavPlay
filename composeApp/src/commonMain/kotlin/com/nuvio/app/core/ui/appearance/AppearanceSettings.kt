@@ -231,6 +231,8 @@ data class AppearanceSettings(
     val profileCardEffect: NavPlayProfileCardEffect = NavPlayProfileCardEffect.NONE,
     val profileCardRatio: NavPlayProfileCardRatio = NavPlayProfileCardRatio.COMPACT,
     val profileCardFocalY: Float = 0.15f,
+    val profileCardFocalByEffect: Map<String, Float> = emptyMap(),
+    val customProfileCardImageUri: String = "",
 
     // Background customization (Developer)
     val customBackgroundEnabled: Boolean = false,
@@ -325,6 +327,15 @@ data class AppearanceSettings(
     val hiddenHomeSections: Set<String> = emptySet(),
     val homeSectionDensity: NavPlayRowDensity = NavPlayRowDensity.STANDARD,
 ) {
+    fun resolvedProfileCardFocalY(effect: NavPlayProfileCardEffect = profileCardEffect): Float {
+        profileCardFocalByEffect[effect.name]?.let { return it.coerceIn(0f, 1f) }
+        return when (effect) {
+            NavPlayProfileCardEffect.THOR -> profileCardFocalY.coerceIn(0f, 1f)
+            NavPlayProfileCardEffect.SPIDERMAN -> 0.34f
+            else -> 0.50f
+        }
+    }
+
     fun sanitized(): AppearanceSettings = copy(
         ottExperience = NavPlayOttExperience.NAVPLAY,
         customBackgroundHex = normalizeHexColorOrDefault(customBackgroundHex, "#0B0E17"),

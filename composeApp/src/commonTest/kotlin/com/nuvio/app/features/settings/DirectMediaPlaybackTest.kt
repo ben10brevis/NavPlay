@@ -47,4 +47,26 @@ class DirectMediaPlaybackTest {
         assertEquals("BigBuckBunny", deriveTitleFromStreamUrl("https://example.com/videos/BigBuckBunny.mp4?token=123"))
         assertEquals("stream.example.com", deriveTitleFromStreamUrl("https://stream.example.com/live/playlist.m3u8"))
     }
+
+    @Test
+    fun sanitizeHeaderValue_stripsNewlinesAndControlChars() {
+        assertEquals("Mozilla/5.0", sanitizeHeaderValue("  Mozilla/5.0\r\n\u0007 "))
+    }
+
+    @Test
+    fun parseM3uPlaylist_parsesExtInfEntries() {
+        val m3u = """
+            #EXTM3U
+            #EXTINF:-1,Channel One
+            https://example.com/ch1.m3u8
+            #EXTINF:-1,Channel Two
+            http://example.com/ch2.ts
+        """.trimIndent()
+        val entries = parseM3uPlaylist(m3u)
+        assertEquals(2, entries.size)
+        assertEquals("Channel One", entries[0].title)
+        assertEquals("https://example.com/ch1.m3u8", entries[0].url)
+        assertEquals("Channel Two", entries[1].title)
+        assertEquals("http://example.com/ch2.ts", entries[1].url)
+    }
 }

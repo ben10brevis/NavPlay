@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,9 +33,13 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.appearance.NavPlayProfileCardEffect
 import com.nuvio.app.core.ui.appearance.NavPlayProfileCardRatio
@@ -65,34 +70,56 @@ internal fun ProfileCardEffectBackdrop(
     effect: NavPlayProfileCardEffect,
     animationsEnabled: Boolean,
     modifier: Modifier = Modifier,
-    focalY: Float = LocalAppearanceSettings.current.profileCardFocalY,
+    focalY: Float = LocalAppearanceSettings.current.resolvedProfileCardFocalY(effect),
+    customImageUri: String = LocalAppearanceSettings.current.customProfileCardImageUri,
 ) {
     if (effect == NavPlayProfileCardEffect.NONE) return
+    val screenActive = LocalScreenActive.current
+    val shouldAnimate = animationsEnabled && screenActive
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val platformContext = LocalPlatformContext.current
 
-    if (effect == NavPlayProfileCardEffect.THOR || effect == NavPlayProfileCardEffect.SPIDERMAN) {
-        val resourcePath = if (effect == NavPlayProfileCardEffect.THOR) {
-            "files/thor_thunder_fx.webp"
-        } else {
-            "files/spiderman_fx.webp"
+    if (effect == NavPlayProfileCardEffect.THOR ||
+        effect == NavPlayProfileCardEffect.SPIDERMAN ||
+        (effect == NavPlayProfileCardEffect.CUSTOM && customImageUri.isNotBlank())
+    ) {
+        val modelData: Any = when (effect) {
+            NavPlayProfileCardEffect.THOR -> Res.getUri("files/thor_thunder_fx.webp")
+            NavPlayProfileCardEffect.SPIDERMAN -> Res.getUri("files/spiderman_fx.webp")
+            else -> customImageUri
         }
-        val borderColor = if (effect == NavPlayProfileCardEffect.THOR) {
-            Color(0xFF60A5FA).copy(alpha = 0.65f)
-        } else {
-            Color(0xFFEF4444).copy(alpha = 0.72f)
-        }
-        val effectiveFocalY = if (effect == NavPlayProfileCardEffect.SPIDERMAN && kotlin.math.abs(focalY - 0.15f) < 0.001f) {
-            0.34f
-        } else {
-            focalY
+        val borderColor = when (effect) {
+            NavPlayProfileCardEffect.THOR -> Color(0xFF60A5FA).copy(alpha = 0.65f)
+            NavPlayProfileCardEffect.SPIDERMAN -> Color(0xFFEF4444).copy(alpha = 0.72f)
+            else -> LocalAppearanceSettings.current.resolvedPrimaryAccentColor().copy(alpha = 0.70f)
         }
         val cropAlignment = BiasAlignment(
             horizontalBias = 0f,
-            verticalBias = (effectiveFocalY.coerceIn(0f, 1f) * 2f - 1f),
+            verticalBias = (focalY.coerceIn(0f, 1f) * 2f - 1f),
         )
+        val imageRequest = remember(modelData, platformContext) {
+            ImageRequest.Builder(platformContext)
+                .data(modelData)
+                .size(720, 480)
+                .build()
+        }
+        val scrimColors = if (isDarkTheme) {
+            listOf(
+                Color.Black.copy(alpha = 0.64f),
+                Color.Black.copy(alpha = 0.18f),
+                Color.Black.copy(alpha = 0.36f),
+            )
+        } else {
+            listOf(
+                Color.Black.copy(alpha = 0.74f),
+                Color.Black.copy(alpha = 0.32f),
+                Color.Black.copy(alpha = 0.48f),
+            )
+        }
         Box(modifier = modifier) {
-            if (animationsEnabled) {
+            if (shouldAnimate || effect == NavPlayProfileCardEffect.CUSTOM) {
                 AsyncImage(
-                    model = Res.getUri(resourcePath),
+                    model = imageRequest,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     alignment = cropAlignment,
@@ -102,15 +129,7 @@ internal fun ProfileCardEffectBackdrop(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Black.copy(alpha = 0.64f),
-                                Color.Black.copy(alpha = 0.18f),
-                                Color.Black.copy(alpha = 0.36f),
-                            ),
-                        ),
-                    ),
+                    .background(Brush.horizontalGradient(colors = scrimColors)),
             )
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawRoundRect(
@@ -182,7 +201,8 @@ internal fun ProfileCardOuterLightningOverlay(
     burstTrigger: Int = 0,
     modifier: Modifier = Modifier,
 ) {
-    if (!animationsEnabled) return
+    val screenActive = LocalScreenActive.current
+    if (!animationsEnabled || !screenActive) return
     if (effect != NavPlayProfileCardEffect.THOR && effect != NavPlayProfileCardEffect.SPIDERMAN) return
 
     val burstAnim = remember { Animatable(0f) }

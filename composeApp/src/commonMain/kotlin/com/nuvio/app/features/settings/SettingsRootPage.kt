@@ -584,7 +584,8 @@ private fun MySpaceTopHeaderSection(
                     ProfileCardEffectBackdrop(
                         effect = appearance.profileCardEffect,
                         animationsEnabled = appearance.animationsEnabled,
-                        focalY = appearance.profileCardFocalY,
+                        focalY = appearance.resolvedProfileCardFocalY(),
+                        customImageUri = appearance.customProfileCardImageUri,
                         modifier = Modifier.matchParentSize(),
                     )
                     Row(

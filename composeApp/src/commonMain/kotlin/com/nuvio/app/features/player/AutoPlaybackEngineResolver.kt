@@ -41,10 +41,17 @@ internal fun resolveAutoPlaybackEngine(
         isJapan(country)
     if (isAnimationFromJapan) return AndroidPlaybackEngine.Libmpv
 
+    if (LIBMPV_PREFERRED_CONTAINER_REGEX.containsMatchIn(streamFilename.orEmpty()) ||
+        LIBMPV_PREFERRED_CONTAINER_REGEX.containsMatchIn(contentTitle.orEmpty())
+    ) {
+        return AndroidPlaybackEngine.Libmpv
+    }
+
     return AndroidPlaybackEngine.ExoPlayer
 }
 
 private val HDR_OR_DOLBY_VISION_REGEX = Regex("""(?i)\b(hdr|hdr10\+?|dv|dolby\s*vision)\b""")
+private val LIBMPV_PREFERRED_CONTAINER_REGEX = Regex("""(?i)\.(avi|wmv|flv|rmvb|rm|vob|m2ts|mts|divx|asf|ogv)(\b|$)""")
 
 // TMDB enrichment rewrites `country` as comma-joined ISO codes ("US, GB"), addon metadata as
 // full names ("Japan") — match whole comma-separated tokens.

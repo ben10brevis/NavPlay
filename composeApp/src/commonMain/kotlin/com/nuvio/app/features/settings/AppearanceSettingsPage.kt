@@ -532,7 +532,8 @@ internal fun LazyListScope.appearanceSettingsContent(
                             ProfileCardEffectBackdrop(
                                 effect = appearance.profileCardEffect,
                                 animationsEnabled = appearance.animationsEnabled,
-                                focalY = appearance.profileCardFocalY,
+                                focalY = appearance.resolvedProfileCardFocalY(),
+                                customImageUri = appearance.customProfileCardImageUri,
                                 modifier = Modifier.matchParentSize(),
                             )
                             androidx.compose.foundation.layout.Column(
@@ -578,6 +579,40 @@ internal fun LazyListScope.appearanceSettingsContent(
                         }
                     }
 
+                    if (appearance.profileCardEffect == com.nuvio.app.core.ui.appearance.NavPlayProfileCardEffect.CUSTOM) {
+                        val pickCustomCardMedia = rememberLocalVideoPicker(
+                            onPicked = { picked ->
+                                AppearanceSettingsRepository.update {
+                                    it.copy(customProfileCardImageUri = picked.uri)
+                                }
+                            },
+                            onError = { message ->
+                                com.nuvio.app.core.ui.NuvioToastController.show(message)
+                            },
+                        )
+                        androidx.compose.foundation.layout.Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            com.nuvio.app.core.ui.glass.GlassChip(
+                                label = if (appearance.customProfileCardImageUri.isBlank()) "Choose Custom GIF / Image" else "Change Custom Media",
+                                selected = appearance.customProfileCardImageUri.isNotBlank(),
+                                onClick = pickCustomCardMedia,
+                            )
+                            if (appearance.customProfileCardImageUri.isNotBlank()) {
+                                com.nuvio.app.core.ui.glass.GlassChip(
+                                    label = "Clear",
+                                    selected = false,
+                                    onClick = {
+                                        AppearanceSettingsRepository.update {
+                                            it.copy(customProfileCardImageUri = "")
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+
                     Text(
                         text = "Profile Tab Ratio",
                         style = MaterialTheme.typography.labelLarge,
@@ -601,9 +636,12 @@ internal fun LazyListScope.appearanceSettingsContent(
                     }
 
                     if (appearance.profileCardEffect == com.nuvio.app.core.ui.appearance.NavPlayProfileCardEffect.THOR ||
-                        appearance.profileCardEffect == com.nuvio.app.core.ui.appearance.NavPlayProfileCardEffect.SPIDERMAN
+                        appearance.profileCardEffect == com.nuvio.app.core.ui.appearance.NavPlayProfileCardEffect.SPIDERMAN ||
+                        (appearance.profileCardEffect == com.nuvio.app.core.ui.appearance.NavPlayProfileCardEffect.CUSTOM &&
+                            appearance.customProfileCardImageUri.isNotBlank())
                     ) {
-                        val focusPercent = (appearance.profileCardFocalY.coerceIn(0f, 1f) * 100).toInt()
+                        val currentFocal = appearance.resolvedProfileCardFocalY()
+                        val focusPercent = (currentFocal * 100).toInt()
                         androidx.compose.foundation.layout.Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -621,9 +659,16 @@ internal fun LazyListScope.appearanceSettingsContent(
                             )
                         }
                         androidx.compose.material3.Slider(
-                            value = appearance.profileCardFocalY.coerceIn(0f, 1f),
+                            value = currentFocal,
                             onValueChange = { value ->
-                                AppearanceSettingsRepository.update { it.copy(profileCardFocalY = value) }
+                                AppearanceSettingsRepository.update { prev ->
+                                    val updatedMap = prev.profileCardFocalByEffect.toMutableMap()
+                                    updatedMap[prev.profileCardEffect.name] = value.coerceIn(0f, 1f)
+                                    prev.copy(
+                                        profileCardFocalY = if (prev.profileCardEffect == com.nuvio.app.core.ui.appearance.NavPlayProfileCardEffect.THOR) value else prev.profileCardFocalY,
+                                        profileCardFocalByEffect = updatedMap,
+                                    )
+                                }
                             },
                             valueRange = 0f..1f,
                         )

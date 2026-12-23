@@ -1529,6 +1529,9 @@ internal fun MainAppContent(
                         navController.navigate(DetailRoute(type = type, id = id, title = title))
                     },
                     com.nuvio.app.features.settings.LocalDirectMediaLauncher provides { request ->
+                        val directVideoId = "direct:${request.sourceUrl.hashCode()}"
+                        val resumeEntry = WatchProgressRepository.progressForVideo(directVideoId)
+                            ?.takeIf { it.isResumable }
                         val playerLaunch = PlayerLaunch(
                             profileId = activePlaybackProfileId,
                             title = request.title,
@@ -1538,9 +1541,11 @@ internal fun MainAppContent(
                             streamSubtitle = request.subtitle,
                             providerName = if (request.isLocalFile) "Local Device" else "Network Stream",
                             contentType = "movie",
-                            videoId = null,
-                            parentMetaId = "",
+                            videoId = directVideoId,
+                            parentMetaId = directVideoId,
                             parentMetaType = "movie",
+                            initialPositionMs = resumeEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L,
+                            initialProgressFraction = resumeEntry?.progressFraction?.takeIf { it > 0f },
                             sourceFilename = request.filename,
                         )
                         val launchId = PlayerLaunchStore.put(playerLaunch)

@@ -25,7 +25,7 @@ internal data class RecentNetworkStream(
 )
 
 internal object RecentNetworkStreamsStore {
-    private const val MAX_RECENT = 5
+    private const val MAX_RECENT = 10
     val items = mutableStateListOf<RecentNetworkStream>()
 
     fun record(url: String, title: String, headers: Map<String, String>) {
@@ -100,4 +100,40 @@ internal fun deriveTitleFromStreamUrl(url: String): String {
     }
     val host = afterScheme.substringBefore('/').substringBefore(':').trim()
     return host.ifBlank { "Network Stream" }
+}
+
+internal fun sanitizeHeaderValue(raw: String): String =
+    raw.replace("\r", "")
+        .replace("\n", "")
+        .filter { ch -> ch >= ' ' && ch != '\u007F' }
+        .trim()
+
+internal data class M3uPlaylistEntry(
+    val title: String,
+    val url: String,
+)
+
+internal fun parseM3uPlaylist(content: String): List<M3uPlaylistEntry> {
+    val lines = content.lines()
+    val entries = mutableListOf<M3uPlaylistEntry>()
+    var pendingTitle: String? = null
+    for (rawLine in lines) {
+        val line = rawLine.trim()
+        if (line.isEmpty()) continue
+        if (line.startsWith("#EXTINF:", ignoreCase = true)) {
+            pendingTitle = line.substringAfter(',', "").trim().takeIf { it.isNotEmpty() }
+        } else if (!line.startsWith("#")) {
+            val normalized = normalizeNetworkStreamUrl(line)
+            if (normalized != null) {
+                entries.add(
+                    M3uPlaylistEntry(
+                        title = pendingTitle ?: deriveTitleFromStreamUrl(normalized),
+                        url = normalized,
+                    ),
+                )
+            }
+            pendingTitle = null
+        }
+    }
+    return entries
 }
