@@ -108,10 +108,10 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         releasePending = true
         pressTarget = 0.0
         // Fluid iOS 27 optical lens swell & lift when jumping across tabs (peaks during travel, settles back cleanly)
-        val travelFraction = (distance.coerceAtMost(2.0) / 2.0)
+        val travelFraction = (distance.coerceIn(0.5, 2.0) / 1.5).coerceIn(0.45, 1.0)
         if (distance > 0.15 && motionIntensity > 0.05) {
-            shapeTarget = 1.0 + (0.22 * motionIntensity * travelFraction)
-            liftTarget = (0.88 * motionIntensity * travelFraction).coerceIn(0.0, 1.0)
+            shapeTarget = 1.0 + (0.26 * motionIntensity * travelFraction)
+            liftTarget = (0.95 * motionIntensity * travelFraction).coerceIn(0.0, 1.0)
         } else {
             shapeTarget = 1.0
             liftTarget = 0.0
@@ -209,7 +209,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
             position = position.value.toFloat(),
             pillScaleX = (scaleX.value * (1.0 + travelStretch) / (1 - (speed * 0.55).coerceIn(-0.18, 0.18))).toFloat(),
             pillScaleY = (scaleY.value * (1.0 + travelStretch * 0.35) * (1 - (speed * 0.18).coerceIn(-0.14, 0.14))).toFloat(),
-            contentScale = (1 + (0.16 * motionIntensity) * press.value + (0.04 * motionIntensity) * travelMagnitude).toFloat(),
+            contentScale = (1 + (0.16 * motionIntensity) * press.value + (0.08 * motionIntensity) * activeLift.coerceIn(0f, 1f)).toFloat(),
             panelOffset = jellyPanelOffset(panel.value, width) * motionIntensity.toFloat(),
             trackScale = trackPress.value.toFloat(),
             trackScaleX = trackX.value.toFloat(),
