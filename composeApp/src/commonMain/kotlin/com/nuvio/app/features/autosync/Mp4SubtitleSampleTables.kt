@@ -314,8 +314,8 @@ internal object Mp4SubtitleSampleTables {
             if (i == nextSynchronizationSampleIndex) {
                 keyFrames[i] = true
                 remainingSynchronizationSamples--
-                if (remainingSynchronizationSamples > 0) {
-                    nextSynchronizationSampleIndex = stss!!.readUnsignedIntToInt() - 1
+                if (remainingSynchronizationSamples > 0 && stss != null) {
+                    nextSynchronizationSampleIndex = stss.readUnsignedIntToInt() - 1
                 }
             }
 

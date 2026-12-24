@@ -238,13 +238,17 @@ internal class SpotAudioSyncEngine(
     }
 
     fun setContent(type: String?, videoId: String?) {
-        val key = if (type.isNullOrBlank() || videoId.isNullOrBlank()) null else "$type|$videoId"
+        val cleanType = type?.takeIf { it.isNotBlank() }
+        val cleanVideoId = videoId?.takeIf { it.isNotBlank() }
+        val key = if (cleanType == null || cleanVideoId == null) null else "$cleanType|$cleanVideoId"
         if (key == contentKey) return
         contentKey = key
         fallbackCandidates = emptyList()
         fallbackState = FallbackState.Idle
         synchronized(referenceLock) { fallbackListeners.clear() }
-        if (key != null && enabled) loadFallbackCandidates(key, type!!, videoId!!)
+        if (key != null && enabled && cleanType != null && cleanVideoId != null) {
+            loadFallbackCandidates(key, cleanType, cleanVideoId)
+        }
     }
 
     fun prepareRecognizer() {
@@ -613,7 +617,8 @@ internal class SpotAudioSyncEngine(
         handover = Handover(winner.key, winner.model, winner.method)
         try {
             requestSwitch(winner.key)
-        } catch (_: Throwable) {
+        } catch (error: Throwable) {
+            log("subtitle switch failed for ${winner.key}: ${error.message}")
         }
     }
 

@@ -237,6 +237,48 @@ internal fun LazyListScope.liquidGlassSettingsContent(
                         },
                     )
                     GlassChip(
+                        label = "Tinted Abyss",
+                        selected = false,
+                        onClick = {
+                            AppearanceSettingsRepository.update {
+                                it.copy(
+                                    reduceTransparency = false,
+                                    accentPreset = com.nuvio.app.core.ui.appearance.NavPlayAccentPreset.ICY_BLUE,
+                                    liquidGlass = it.liquidGlass.copy(
+                                        enabled = true,
+                                        glassStrength = 0.88f,
+                                        backgroundBlur = 0.80f,
+                                        transparency = 0.76f,
+                                        edgeGlow = 0.82f,
+                                        refraction = 0.84f,
+                                        dynamicEffectsEnabled = true,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                    GlassChip(
+                        label = "Midnight OLED",
+                        selected = false,
+                        onClick = {
+                            AppearanceSettingsRepository.update {
+                                it.copy(
+                                    reduceTransparency = false,
+                                    themeMode = com.nuvio.app.core.ui.appearance.NavPlayThemeMode.AMOLED_BLACK,
+                                    liquidGlass = it.liquidGlass.copy(
+                                        enabled = true,
+                                        glassStrength = 0.70f,
+                                        backgroundBlur = 0.50f,
+                                        transparency = 0.86f,
+                                        edgeGlow = 0.90f,
+                                        refraction = 0.55f,
+                                        dynamicEffectsEnabled = true,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                    GlassChip(
                         label = "AMOLED Crisp",
                         selected = false,
                         onClick = {

@@ -85,12 +85,24 @@ internal fun GlassBarSurface(
     morphGeometry: ((totalWidthPx: Float, totalHeightPx: Float, density: Float) -> GlassMorphGeometry)? = null,
 ) {
     val appearance = LocalAppearanceSettings.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val powerThrottled = remember(context) {
+        runCatching {
+            val pm = context.getSystemService(android.os.PowerManager::class.java)
+            val saveMode = pm?.isPowerSaveMode == true
+            val thermalHigh = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                (pm?.currentThermalStatus ?: android.os.PowerManager.THERMAL_STATUS_NONE) >= android.os.PowerManager.THERMAL_STATUS_SEVERE
+            saveMode || thermalHigh
+        }.getOrDefault(false)
+    }
     val lg = appearance.liquidGlass
     val isDark = forceDark || MaterialTheme.colorScheme.background.luminance() < 0.5f
     val useGlass = appearance.glassEnabled && lg.enabled && !appearance.reduceTransparency
     val effectiveGlow = if (useGlass) glowStrength * lg.edgeGlow else 0f
     val resolvedTintAlpha = tintAlpha ?: (1f - lg.transparency)
-    val blurRadiusDp = if (useGlass && material != GlassMaterialMode.CLEAR && lg.backgroundBlur > 0.005f) {
+    val blurRadiusDp = if (powerThrottled) {
+        0.dp
+    } else if (useGlass && material != GlassMaterialMode.CLEAR && lg.backgroundBlur > 0.005f) {
         (lg.backgroundBlur * 22f).dp
     } else if (useGlass && material == GlassMaterialMode.CLEAR && lg.backgroundBlur > 0.005f) {
         (lg.backgroundBlur * 18f).dp
@@ -98,7 +110,7 @@ internal fun GlassBarSurface(
         0.dp
     }
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && useGlass && hazeState?.blurEnabled == true) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && useGlass && !powerThrottled && hazeState?.blurEnabled == true) {
         RefractedGlassBar(
             hazeState = hazeState,
             modifier = modifier,

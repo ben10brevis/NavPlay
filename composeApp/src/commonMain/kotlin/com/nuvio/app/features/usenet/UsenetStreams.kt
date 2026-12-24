@@ -68,8 +68,9 @@ internal class UsenetStreamSource(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             // Like an addon that failed: the other sources keep going.
+            co.touchlab.kermit.Logger.withTag("UsenetStreams").w(error) { "Usenet stream search failed for $addonName" }
         }
         val final = last
         if (final == null || final.isLoading) {

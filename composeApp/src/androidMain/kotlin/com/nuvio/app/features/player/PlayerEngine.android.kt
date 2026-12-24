@@ -113,6 +113,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 private const val TAG = "NuvioPlayer"
 private const val PLAYER_DIAGNOSTIC_TAG = "NuvioPlayerDiag"
+private val mpvAssetsPrewarmed = AtomicBoolean(false)
 
 private class PlaybackDiagnostics {
     var prepareStartedAtMs: Long = 0L
@@ -1961,6 +1962,18 @@ private fun LibmpvPlayerSurface(
         }
     }
 
+    val mpvContext = LocalContext.current
+    LaunchedEffect(mpvContext) {
+        if (!mpvAssetsPrewarmed.get()) {
+            withContext(Dispatchers.IO) {
+                if (mpvAssetsPrewarmed.compareAndSet(false, true)) {
+                    runCatching { Utils.copyAssets(mpvContext.applicationContext) }
+                        .onFailure { mpvAssetsPrewarmed.set(false) }
+                }
+            }
+        }
+    }
+
     Box(modifier = modifier) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -1974,7 +1987,9 @@ private fun LibmpvPlayerSurface(
                     layoutParams = android.view.ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
                     keepScreenOn = false
                     runCatching {
-                        Utils.copyAssets(viewContext)
+                        if (mpvAssetsPrewarmed.compareAndSet(false, true)) {
+                            Utils.copyAssets(viewContext)
+                        }
                         initialize(viewContext.filesDir.path, viewContext.cacheDir.path)
                     }.onFailure { error ->
                         Log.e(TAG, "Failed to initialize libmpv", error)

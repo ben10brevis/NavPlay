@@ -20,7 +20,7 @@ import dev.chrisbanes.haze.HazeState
 @Immutable
 data class GlassStyle(
     val enabled: Boolean = true,
-    val blurRadius: Dp = 0.dp,
+    val blurRadius: Dp = 18.dp,
     val backgroundTint: Color = Color(0xFF0A0D16),
     val tintOpacity: Float = 0.22f,
     val saturation: Float = 1.25f,
@@ -65,7 +65,7 @@ fun rememberNavPlayGlassStyle(
     return remember(appearance, isDark, primaryAccent, secondaryAccent) {
         val lg = appearance.liquidGlass
         val effectiveGlass = appearance.glassEnabled && lg.enabled && !appearance.reduceTransparency
-        // Background Blur defaults to 0% -> 0.dp so underlying content stays razor-sharp unless user adds blur
+        // Background blur scales smoothly from 0.dp up to 28.dp based on LiquidGlassSettings.backgroundBlur
         val blur = if (effectiveGlass && lg.backgroundBlur > 0.005f) {
             (lg.backgroundBlur * 28f).dp
         } else {

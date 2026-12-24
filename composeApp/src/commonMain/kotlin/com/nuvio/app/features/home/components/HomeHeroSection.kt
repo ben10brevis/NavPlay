@@ -426,7 +426,18 @@ fun HomeHeroSection(
                                         modifier = Modifier
                                             .align(Alignment.BottomCenter)
                                             .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                                            .padding(horizontal = 10.dp, vertical = 10.dp)
+                                            .clip(RoundedCornerShape(22.dp))
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color.White.copy(alpha = 0.14f),
+                                                        Color.Black.copy(alpha = 0.50f),
+                                                    ),
+                                                ),
+                                            )
+                                            .border(0.85.dp, Color.White.copy(alpha = 0.26f), RoundedCornerShape(22.dp))
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.Bottom,
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {

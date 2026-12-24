@@ -297,7 +297,7 @@ private fun AboutApplicationUpdatesSection(
                 Text(
                     text = when {
                         isChecking && latestUpdate == null -> "Checking for updates..."
-                        isUpdateAvailable && latestUpdate != null -> "Update available: ${latestUpdate!!.tag}"
+                        isUpdateAvailable && latestUpdate != null -> "Update available: ${latestUpdate?.tag.orEmpty()}"
                         else -> "NavPlay is up to date"
                     },
                     color = Color.White,

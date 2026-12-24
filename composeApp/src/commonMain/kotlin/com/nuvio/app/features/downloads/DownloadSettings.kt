@@ -27,12 +27,15 @@ data class DownloadSettings(
     val wifiOnly: Boolean = false,
     val askWhereToSave: Boolean = true,
     val autoDeleteWatched: Boolean = false,
+    val autoDownloadNextEpisodes: Int = 0,
+    val chargingOnly: Boolean = false,
 ) {
     fun sanitized(): DownloadSettings = copy(
         parallelConnections = when (parallelConnections) {
-            1, 2, 4, 8 -> parallelConnections
+            1, 2, 4, 8, 16, 32, 64 -> parallelConnections
             else -> 8
         },
+        autoDownloadNextEpisodes = autoDownloadNextEpisodes.coerceIn(0, 3),
     )
 }
 

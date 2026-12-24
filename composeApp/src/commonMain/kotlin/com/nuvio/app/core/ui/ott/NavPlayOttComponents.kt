@@ -354,21 +354,24 @@ fun OttFilterChip(
         animationSpec = LiquidGlassPhysics.Springs.Press.toFloatSpec(intensity = glassStyle.animationIntensity),
         label = "ottChipScale",
     )
-    val bg by animateColorAsState(
-        targetValue = if (selected) {
-            NavPlayOttColors.BrandBlue.copy(alpha = 0.24f)
-        } else {
-            Color.White.copy(alpha = if (glassStyle.enabled) 0.08f else 0.14f)
-        },
-        animationSpec = tween(160),
-        label = "ottChipBg",
-    )
+    val bgBrush = if (selected) {
+        Brush.radialGradient(
+            listOf(
+                Color.White.copy(alpha = 0.34f),
+                NavPlayOttColors.BrandCyan.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.12f),
+            ),
+        )
+    } else {
+        val alpha = if (glassStyle.enabled) 0.08f else 0.14f
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = alpha), Color.White.copy(alpha = alpha * 0.7f)))
+    }
     val borderBrush = if (selected) {
         Brush.linearGradient(
             listOf(
-                Color.White.copy(alpha = 0.56f),
-                NavPlayOttColors.BrandCyan.copy(alpha = 0.48f),
-                NavPlayOttColors.BrandBlue.copy(alpha = 0.30f),
+                Color.White.copy(alpha = 0.72f),
+                NavPlayOttColors.BrandCyan.copy(alpha = 0.45f),
+                Color.White.copy(alpha = 0.24f),
             ),
         )
     } else {
@@ -395,7 +398,7 @@ fun OttFilterChip(
                 alpha = if (enabled) 1f else 0.45f
             }
             .clip(shape)
-            .background(bg)
+            .background(bgBrush)
             .border(BorderStroke(if (selected) 0.9.dp else 0.7.dp, borderBrush), shape)
             .liquidTouch(enabled = enabled, role = Role.Button, onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -712,10 +715,7 @@ fun OttSearchField(
             .background(Color.White.copy(alpha = if (glassStyle.enabled) 0.11f else 0.14f))
             .border(BorderStroke(if (isFocused) 1.1.dp else 0.75.dp, borderColor), shape)
             .liquidFieldFocusRing(focused = isFocused)
-            .clickable(
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                indication = null,
-            ) {
+            .liquidTouch(showWave = false) {
                 resolvedFocusRequester.requestFocus()
                 keyboardController?.show()
             }

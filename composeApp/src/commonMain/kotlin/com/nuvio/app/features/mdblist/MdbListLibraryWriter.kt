@@ -107,7 +107,8 @@ internal class MdbListLibraryWriter(
             withContext(NonCancellable) {
                 try {
                     sync.mutate(scope) { previous -> previous.copy(library = previous.library?.copy(invalidated = true)) to Unit }
-                } catch (_: Exception) {
+                } catch (cleanupError: Exception) {
+                    co.touchlab.kermit.Logger.withTag("MdbListLibraryWriter").w(cleanupError) { "Failed to invalidate MDBList library cache" }
                 }
             }
             throw error

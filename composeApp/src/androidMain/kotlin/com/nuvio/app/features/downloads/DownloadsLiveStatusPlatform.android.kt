@@ -48,6 +48,8 @@ internal actual object DownloadsLiveStatusPlatform {
     private val capsulePosterCache = LruCache<Int, Bitmap>(POSTER_CACHE_MAX_ENTRIES)
     private val posterInFlight = ConcurrentHashMap.newKeySet<String>()
     private val speedById = ConcurrentHashMap<String, SpeedSample>()
+    private val lastNotifyAtMsById = ConcurrentHashMap<String, Long>()
+    private const val PROGRESS_NOTIFY_MIN_INTERVAL_MS = 750L
 
     @Volatile private var pauseActionLabel: String = "Pause"
     @Volatile private var resumeActionLabel: String = "Resume"
@@ -147,12 +149,21 @@ internal actual object DownloadsLiveStatusPlatform {
         val manager = NotificationManagerCompat.from(context)
         if (item.status == DownloadStatus.Completed) {
             speedById.remove(item.id)
+            lastNotifyAtMsById.remove(item.id)
             manager.cancel(notificationId(item.id))
             manager.cancel(notificationId("inactive:${item.id}"))
             manager.notify(notificationId("completed:${item.id}"), buildNotification(context, item))
         } else {
             val active = item.status == DownloadStatus.Downloading
-            if (!active) speedById.remove(item.id)
+            if (active) {
+                val nowMs = SystemClock.elapsedRealtime()
+                val prevMs = lastNotifyAtMsById[item.id] ?: 0L
+                if (nowMs - prevMs < PROGRESS_NOTIFY_MIN_INTERVAL_MS) return
+                lastNotifyAtMsById[item.id] = nowMs
+            } else {
+                speedById.remove(item.id)
+                lastNotifyAtMsById.remove(item.id)
+            }
             manager.cancel(notificationId(if (active) "inactive:${item.id}" else item.id))
             manager.notify(notificationId(if (active) item.id else "inactive:${item.id}"), buildNotification(context, item))
         }
@@ -529,7 +540,8 @@ internal actual object DownloadsLiveStatusPlatform {
                             }
                         }
                     }
-                } catch (_: Throwable) {
+                } catch (error: Throwable) {
+                    android.util.Log.d("DownloadsLiveStatus", "Failed caching poster bitmap for $url", error)
                 } finally {
                     posterInFlight.remove(url)
                 }

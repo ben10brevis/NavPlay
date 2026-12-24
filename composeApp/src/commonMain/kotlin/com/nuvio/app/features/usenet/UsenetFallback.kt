@@ -153,8 +153,9 @@ internal class UsenetFallbackSession(
                 return result
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 // Recorded by prepareCandidate; the next distinct release is tried within the budget.
+                co.touchlab.kermit.Logger.withTag("UsenetFallback").d(error) { "Usenet candidate failed; trying next" }
             }
         }
     }

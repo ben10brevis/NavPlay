@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui.appearance
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import com.nuvio.app.core.ui.ott.NavPlayOttExperience
 import kotlinx.serialization.Serializable
@@ -223,6 +224,7 @@ enum class NavPlayHapticStrength(val label: String) {
     STRONG("Strong"),
 }
 
+@Immutable
 @Serializable
 data class AppearanceSettings(
     // Theme

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search
 
+import androidx.compose.runtime.Immutable
 import com.nuvio.app.features.catalog.CatalogTarget
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.HomeCatalogSection
@@ -11,6 +12,7 @@ enum class SearchEmptyStateReason {
     RequestFailed,
 }
 
+@Immutable
 data class SearchUiState(
     val isLoading: Boolean = false,
     val sections: List<HomeCatalogSection> = emptyList(),

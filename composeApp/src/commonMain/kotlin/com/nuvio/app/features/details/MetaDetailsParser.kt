@@ -1,10 +1,10 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.core.i18n.cachedResourceString
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamProxyHeaders
 import com.nuvio.app.features.streams.normalizeStreamType
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -339,7 +339,7 @@ internal object MetaDetailsParser {
                 return@mapNotNull MetaTrailer(
                     id = ytId,
                     key = ytId,
-                    name = name ?: runBlocking { getString(Res.string.generic_trailer) },
+                    name = name ?: cachedResourceString("generic_trailer", "Trailer") { getString(Res.string.generic_trailer) },
                     site = "YouTube",
                     thumbnail = thumbnail,
                 )
@@ -351,7 +351,7 @@ internal object MetaDetailsParser {
             MetaTrailer(
                 id = url,
                 key = url,
-                name = name ?: runBlocking { getString(Res.string.generic_trailer) },
+                name = name ?: cachedResourceString("generic_trailer", "Trailer") { getString(Res.string.generic_trailer) },
                 site = "Direct",
                 url = url,
                 thumbnail = thumbnail,
@@ -377,10 +377,11 @@ internal object MetaDetailsParser {
                 key = normalizedKey,
                 name = trailer.string("name")?.takeIf(String::isNotBlank)
                     ?: streamNamesByYouTubeKey[normalizedKey]
-                    ?: runBlocking { getString(Res.string.generic_trailer) },
+                    ?: cachedResourceString("generic_trailer", "Trailer") { getString(Res.string.generic_trailer) },
                 site = trailer.string("site")?.takeIf(String::isNotBlank) ?: "YouTube",
                 size = trailer.int("size"),
-                type = trailer.string("type")?.takeIf(String::isNotBlank) ?: runBlocking { getString(Res.string.generic_trailer) },
+                type = trailer.string("type")?.takeIf(String::isNotBlank)
+                    ?: cachedResourceString("generic_trailer", "Trailer") { getString(Res.string.generic_trailer) },
                 official = trailer.boolean("official") == true,
                 publishedAt = trailer.string("published_at") ?: trailer.string("publishedAt"),
                 seasonNumber = trailer.int("seasonNumber") ?: trailer.int("season_number"),
@@ -397,7 +398,7 @@ internal object MetaDetailsParser {
         return MetaTrailer(
             id = url,
             key = url,
-            name = name ?: runBlocking { getString(Res.string.generic_trailer) },
+            name = name ?: cachedResourceString("generic_trailer", "Trailer") { getString(Res.string.generic_trailer) },
             site = "Direct",
             type = string("type")?.takeIf(String::isNotBlank) ?: "Trailer",
             url = url,
@@ -421,7 +422,7 @@ internal object MetaDetailsParser {
             val streamData = obj["streamData"] as? JsonObject
             val addonName = streamData?.string("addon")
                 ?: obj.string("name")
-                ?: runBlocking { getString(Res.string.source_embedded) }
+                ?: cachedResourceString("source_embedded", "Embedded") { getString(Res.string.source_embedded) }
             StreamItem(
                 name = obj.string("name"),
                 description = obj.string("description") ?: obj.string("title"),

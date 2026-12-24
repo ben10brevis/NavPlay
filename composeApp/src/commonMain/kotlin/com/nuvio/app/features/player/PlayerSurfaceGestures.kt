@@ -163,6 +163,7 @@ internal fun Modifier.playerSurfaceDragGestures(
 
             var totalDx = 0f
             var totalDy = 0f
+            var weightedSeekDx = 0f
             var gestureMode: PlayerGestureMode? = null
             var verticalGestureActivationDy = 0f
             val horizontalSeekBaselineMs = currentPositionMsState.value
@@ -232,13 +233,20 @@ internal fun Modifier.playerSurfaceDragGestures(
 
                 when (gestureMode) {
                     PlayerGestureMode.HorizontalSeek -> {
+                        val verticalOffsetFraction = abs(totalDy) / height
+                        val precisionFactor = when {
+                            verticalOffsetFraction >= 0.28f -> 0.25f
+                            verticalOffsetFraction >= 0.14f -> 0.50f
+                            else -> 1.0f
+                        }
+                        weightedSeekDx += delta.x * precisionFactor
                         val sensitivitySeconds = when {
                             currentDurationMsState.value >= 3_600_000L -> 120f
                             currentDurationMsState.value >= 1_800_000L -> 90f
                             else -> 60f
                         }
                         val previewOffsetMs =
-                            ((totalDx / width) * sensitivitySeconds * 1000f).roundToLong()
+                            ((weightedSeekDx / width) * sensitivitySeconds * 1000f).roundToLong()
                         val unclampedPreviewMs = horizontalSeekBaselineMs + previewOffsetMs
                         horizontalSeekPreviewMs = currentDurationMsState.value
                             .takeIf { it > 0L }

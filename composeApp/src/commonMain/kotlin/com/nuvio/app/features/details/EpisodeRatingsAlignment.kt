@@ -58,8 +58,8 @@ internal fun alignEpisodeRatings(
         return buildAlignedRatings(byNumber, addonAired.zip(externalAired))
     }
 
-    val addonByDay = addonRegular.filter { it.day != null }.groupBy { it.day!! }
-    val externalByDay = externalRegular.filter { it.day != null }.groupBy { it.day!! }
+    val addonByDay = addonRegular.mapNotNull { ep -> ep.day?.let { it to ep } }.groupBy({ it.first }, { it.second })
+    val externalByDay = externalRegular.mapNotNull { ep -> ep.day?.let { it to ep } }.groupBy({ it.first }, { it.second })
     if (addonByDay.isEmpty() || externalByDay.isEmpty()) return byNumber
 
     val matches = addonByDay.flatMap { (day, sameDayAddon) ->

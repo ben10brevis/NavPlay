@@ -56,14 +56,17 @@ internal class NewznabClient(
 
     /** Caps cost an API hit on most indexers and rarely change; [live] skips the cache and any cooldown. */
     suspend fun capabilities(indexer: UsenetIndexer, live: Boolean = false): NewznabCapabilities {
-        val cached = states.get(indexer)?.takeIf { it.caps != null }
-        if (!live && cached != null && now() - cached.capsFetchedAt < CAPS_TTL_MS) return cached.caps!!
+        val state = states.get(indexer)
+        val cachedCaps = state?.caps
+        if (!live && state != null && cachedCaps != null && now() - state.capsFetchedAt < CAPS_TTL_MS) {
+            return cachedCaps
+        }
         val caps = try {
             request(indexer, NewznabProtocol.apiUrl(indexer, "caps").build(), live, parse = NewznabProtocol::capabilities)
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             // An expired copy still describes the indexer better than failing the search.
-            if (!live && cached != null) return cached.caps!! else throw e
+            if (!live && cachedCaps != null) return cachedCaps else throw e
         }
         states.update(indexer) { it.copy(caps = caps, capsFetchedAt = now()) }
         return caps

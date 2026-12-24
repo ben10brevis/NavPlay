@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import androidx.compose.runtime.Immutable
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.servers.ServerPlaybackTarget
 import com.nuvio.app.features.usenet.UsenetRepository
@@ -13,6 +14,7 @@ data class StreamSubtitle(
     val headers: Map<String, String>? = null
 )
 
+@Immutable
 data class StreamItem(
     val name: String? = null,
     val title: String? = null,
@@ -348,6 +350,7 @@ enum class StreamSortOption(val label: String) {
     LANGUAGE_MATCH("Language Match"),
 }
 
+@Immutable
 data class StreamsUiState(
     val requestToken: String? = null,
     val autoPlayDecided: Boolean = false,

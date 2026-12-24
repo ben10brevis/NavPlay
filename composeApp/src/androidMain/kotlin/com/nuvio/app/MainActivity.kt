@@ -207,6 +207,37 @@ open class MainActivity : AppCompatActivity() {
             BingeGroupCacheStorage.initialize(appContext)
             com.nuvio.app.features.settings.StorageDiagnosticsPlatform.initialize(appContext)
             AndroidAppUpdaterPlatform.initialize(appContext)
+            registerDynamicAppShortcuts(appContext)
+        }
+    }
+
+    private fun registerDynamicAppShortcuts(context: android.content.Context) {
+        runCatching {
+            fun shortcutIntent(url: String): Intent = Intent(context, LinkActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                data = android.net.Uri.parse(url)
+            }
+            val shortcuts = listOf(
+                androidx.core.content.pm.ShortcutInfoCompat.Builder(context, "navplay_search")
+                    .setShortLabel("Search")
+                    .setLongLabel("Search Movies & Series")
+                    .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(context, android.R.drawable.ic_menu_search))
+                    .setIntent(shortcutIntent("navplay://search"))
+                    .build(),
+                androidx.core.content.pm.ShortcutInfoCompat.Builder(context, "navplay_downloads")
+                    .setShortLabel("Downloads")
+                    .setLongLabel("Offline Downloads")
+                    .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(context, android.R.drawable.stat_sys_download_done))
+                    .setIntent(shortcutIntent("navplay://downloads"))
+                    .build(),
+                androidx.core.content.pm.ShortcutInfoCompat.Builder(context, "navplay_library")
+                    .setShortLabel("Library")
+                    .setLongLabel("Watchlist & Library")
+                    .setIcon(androidx.core.graphics.drawable.IconCompat.createWithResource(context, android.R.drawable.ic_menu_agenda))
+                    .setIntent(shortcutIntent("navplay://library"))
+                    .build(),
+            )
+            androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts)
         }
     }
 

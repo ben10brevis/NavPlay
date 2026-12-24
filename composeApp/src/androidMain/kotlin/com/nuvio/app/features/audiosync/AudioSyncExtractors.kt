@@ -147,9 +147,9 @@ private class AudioTapTrackOutput(
             val currentFormat = format
             val usable = currentFormat != null && size > 0 && sampleStart >= start && timeUs != C.TIME_UNSET &&
                 cryptoData == null && flags and UNSUPPORTED_FLAGS == 0
-            if (usable) {
+            if (usable && currentFormat != null) {
                 try {
-                    sink.onSample(currentFormat!!, timeUs, pending, sampleStart, size)
+                    sink.onSample(currentFormat, timeUs, pending, sampleStart, size)
                 } catch (_: Throwable) {
                     // Never let sync analysis disturb playback.
                 }

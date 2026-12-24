@@ -98,18 +98,14 @@ fun DownloadsScreen(
     onNavigateToShow: ((showId: String, title: String) -> Unit)? = null,
     onBackFromShow: (() -> Unit)? = null,
 ) {
-    val uiState by remember {
+    LaunchedEffect(Unit) {
         DownloadsRepository.ensureLoaded()
-        DownloadsRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val watchProgressState by remember {
         WatchProgressRepository.ensureLoaded()
-        WatchProgressRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val watchedState by remember {
         WatchedRepository.ensureLoaded()
-        WatchedRepository.uiState
-    }.collectAsStateWithLifecycle()
+    }
+    val uiState by DownloadsRepository.uiState.collectAsStateWithLifecycle()
+    val watchProgressState by WatchProgressRepository.uiState.collectAsStateWithLifecycle()
+    val watchedState by WatchedRepository.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(uiState.completedItems.size) {
         DownloadsRepository.markCompletedSeen()
     }
@@ -712,6 +708,48 @@ private fun DownloadSettingsPanel(
                 )
             }
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Auto-Delete Watched",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        "Remove completed downloads after watching",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                LiquidGlassToggle(
+                    checked = settings.autoDeleteWatched,
+                    onCheckedChange = { checked -> onUpdateSettings { it.copy(autoDeleteWatched = checked) } },
+                    contentDescriptionText = "Auto-Delete Watched",
+                )
+            }
+
+            Text(
+                text = "Smart Offline Episodes (Auto-Queue Next)",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(0 to "Off", 1 to "Next 1", 2 to "Next 2", 3 to "Next 3").forEach { (count, label) ->
+                    GlassChip(
+                        label = label,
+                        selected = settings.autoDownloadNextEpisodes == count,
+                        onClick = { onUpdateSettings { it.copy(autoDownloadNextEpisodes = count) } },
+                    )
+                }
+            }
+
             if (!hasPermissions) {
                 GlassButton(
                     onClick = onRequestPermissions,
@@ -749,6 +787,58 @@ private fun DownloadSettingsPanel(
                     }
                 }
             }
+
+            var storageSnapshot by remember {
+                mutableStateOf(com.nuvio.app.features.settings.StorageDiagnosticsPlatform.inspect())
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Storage & Cache Breakdown",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Image Cache: ${formatDownloadStorageBytes(storageSnapshot.imageCacheBytes)}  •  " +
+                        "Video Cache: ${formatDownloadStorageBytes(storageSnapshot.videoCacheBytes)}  •  " +
+                        "Free: ${formatDownloadStorageBytes(storageSnapshot.freeDeviceBytes)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GlassButton(
+                        onClick = {
+                            com.nuvio.app.features.settings.StorageDiagnosticsPlatform.clearImageCache()
+                            storageSnapshot = com.nuvio.app.features.settings.StorageDiagnosticsPlatform.inspect()
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Clear Image Cache", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    GlassButton(
+                        onClick = {
+                            com.nuvio.app.features.settings.StorageDiagnosticsPlatform.clearVideoCache()
+                            storageSnapshot = com.nuvio.app.features.settings.StorageDiagnosticsPlatform.inspect()
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Clear Video Cache", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
         }
+    }
+}
+
+private fun formatDownloadStorageBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 MB"
+    val mb = bytes / (1024.0 * 1024.0)
+    return if (mb >= 1024.0) {
+        val gb = (mb / 1024.0 * 10.0).toLong() / 10.0
+        "$gb GB"
+    } else {
+        "${mb.toLong()} MB"
     }
 }

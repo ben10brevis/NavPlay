@@ -499,11 +499,13 @@ internal class AudioSyncDecoder(
         codecFormat = null
         try {
             current.stop()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            SyncLog.d("codec stop ignored: ${error.message}")
         }
         try {
             current.release()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            SyncLog.d("codec release ignored: ${error.message}")
         }
     }
 

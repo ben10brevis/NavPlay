@@ -154,14 +154,15 @@ internal class UnplayableReleases(
     @Synchronized
     fun sibling(title: String?, servers: List<String>, posted: Long?): SiblingOutcome? {
         val (key, episode) = siblingKey(title) ?: return null
-        val entry = entries[key]?.takeIf { it.episode != null && it.episode != episode } ?: return null
+        val entry = entries[key] ?: return null
+        val entryEpisode = entry.episode?.takeIf { it != episode } ?: return null
         if (entry.providers != providersKey(servers) && entry.kind != BLANK) return null
-        val window = abs(episode - entry.episode!!) * EPISODE_INTERVAL_MS + POSTING_SLACK_MS
+        val window = abs(episode - entryEpisode) * EPISODE_INTERVAL_MS + POSTING_SLACK_MS
         if (posted == null || entry.posted == null || abs(posted - entry.posted) > window) return null
         val age = now() - entry.at
         return when {
-            entry.kind in KINDS && age <= RETENTION_MS -> SiblingOutcome(entry.episode, failed = true, blank = entry.kind == BLANK)
-            entry.kind == PLAYED && age <= PLAYED_MS -> SiblingOutcome(entry.episode, failed = false)
+            entry.kind in KINDS && age <= RETENTION_MS -> SiblingOutcome(entryEpisode, failed = true, blank = entry.kind == BLANK)
+            entry.kind == PLAYED && age <= PLAYED_MS -> SiblingOutcome(entryEpisode, failed = false)
             else -> null
         }
     }

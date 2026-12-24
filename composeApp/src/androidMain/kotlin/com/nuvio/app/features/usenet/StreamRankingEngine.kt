@@ -176,7 +176,10 @@ internal class StreamRankingEngine(val profile: StreamRankingProfile) {
                 StreamRankingOperator.IS -> actual.any { it.lowercase(Locale.ROOT) in values }
                 StreamRankingOperator.IS_NOT -> actual.none { it.lowercase(Locale.ROOT) in values }
                 StreamRankingOperator.CONTAINS -> actual.any { it.contains(source.value, ignoreCase = true) }
-                StreamRankingOperator.MATCHES -> actual.any { regex!!.matcher(it).find() }
+                StreamRankingOperator.MATCHES -> {
+                    val pattern = regex
+                    pattern != null && actual.any { pattern.matcher(it).find() }
+                }
                 else -> false
             }
         }

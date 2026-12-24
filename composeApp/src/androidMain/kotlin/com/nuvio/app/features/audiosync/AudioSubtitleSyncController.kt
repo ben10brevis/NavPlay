@@ -391,7 +391,11 @@ internal class AudioSubtitleSyncController(
             path.endsWith(".m3u8") || path.endsWith(".mpd") -> "not available for playlist streams"
             else -> null
         }
-        spotSource = if (unavailable == null) SpotSource(forSourceKey, uri!!, dataSourceFactory, extractorsFactory) else null
+        spotSource = if (unavailable == null && uri != null) {
+            SpotSource(forSourceKey, uri, dataSourceFactory, extractorsFactory)
+        } else {
+            null
+        }
     }
 
     /**
@@ -661,8 +665,9 @@ internal class AudioSubtitleSyncController(
                 }
                 startRecognition(started)
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             // Executor already shut down: the surface is being released.
+            SyncLog.d("startSession skipped during release: ${error.message}")
         }
     }
 
@@ -852,13 +857,17 @@ internal class AudioSubtitleSyncController(
 
     /** The title being played, used to look up English references when the addons return none. */
     fun setContent(type: String?, videoId: String?) {
-        val key = if (type.isNullOrBlank() || videoId.isNullOrBlank()) null else "$type|$videoId"
+        val cleanType = type?.takeIf { it.isNotBlank() }
+        val cleanVideoId = videoId?.takeIf { it.isNotBlank() }
+        val key = if (cleanType == null || cleanVideoId == null) null else "$cleanType|$cleanVideoId"
         if (key == contentKey) return
         contentKey = key
         fallbackCandidates = emptyList()
         fallbackState = FallbackState.Idle
         fallbackListeners.clear()
-        if (key != null && enabled) loadFallbackCandidates(key, type!!, videoId!!)
+        if (key != null && enabled && cleanType != null && cleanVideoId != null) {
+            loadFallbackCandidates(key, cleanType, cleanVideoId)
+        }
     }
 
     private fun loadFallbackCandidates(key: String, type: String, videoId: String) {
@@ -1356,7 +1365,8 @@ internal class AudioSubtitleSyncController(
     private fun notify(status: AudioSyncStatus) {
         try {
             onStatus(status)
-        } catch (_: Throwable) {
+        } catch (error: Throwable) {
+            SyncLog.w("status callback failed: ${error.message}")
         }
     }
 

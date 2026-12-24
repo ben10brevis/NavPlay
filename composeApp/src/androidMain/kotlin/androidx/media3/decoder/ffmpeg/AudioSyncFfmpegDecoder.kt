@@ -31,7 +31,8 @@ internal class AudioSyncFfmpegDecoder(format: Format) {
         val input = decoder.dequeueInputBuffer() ?: return false
         input.clear()
         input.ensureSpaceForWrite(data.size)
-        input.data!!.put(data)
+        val inputBuffer = input.data ?: return false
+        inputBuffer.put(data)
         input.timeUs = timeUs
         input.flip()
         decoder.queueInputBuffer(input)

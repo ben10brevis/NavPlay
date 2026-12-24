@@ -253,7 +253,7 @@ object TmdbMetadataService {
                     originalName = person.originalName,
                     fallbackEnglishName = englishPerson?.name,
                     preferredLanguage = language,
-                ) ?: runBlocking { getString(Res.string.generic_unknown) },
+                ) ?: getString(Res.string.generic_unknown),
                 biography = biography,
                 birthday = person.birthday?.takeIf { it.isNotBlank() },
                 deathday = person.deathday?.takeIf { it.isNotBlank() },
@@ -502,7 +502,7 @@ object TmdbMetadataService {
             header = header ?: TmdbEntityHeader(
                 id = entityId,
                 kind = entityKind,
-                name = fallbackName?.takeIf { it.isNotBlank() } ?: runBlocking { getString(Res.string.generic_unknown) },
+                name = fallbackName?.takeIf { it.isNotBlank() } ?: getString(Res.string.generic_unknown),
                 logo = null,
                 originCountry = null,
                 secondaryLabel = null,
@@ -634,7 +634,7 @@ object TmdbMetadataService {
                             kind = entityKind,
                             name = it.name?.takeIf { n -> n.isNotBlank() }
                                 ?: fallbackName?.takeIf { n -> n.isNotBlank() }
-                                ?: runBlocking { getString(Res.string.generic_unknown) },
+                                ?: getString(Res.string.generic_unknown),
                             logo = buildImageUrl(it.logoPath, "w500"),
                             originCountry = it.originCountry?.takeIf { c -> c.isNotBlank() },
                             secondaryLabel = it.headquarters?.takeIf { h -> h.isNotBlank() },
@@ -650,7 +650,7 @@ object TmdbMetadataService {
                             kind = entityKind,
                             name = it.name?.takeIf { n -> n.isNotBlank() }
                                 ?: fallbackName?.takeIf { n -> n.isNotBlank() }
-                                ?: runBlocking { getString(Res.string.generic_unknown) },
+                                ?: getString(Res.string.generic_unknown),
                             logo = buildImageUrl(it.logoPath, "w500"),
                             originCountry = it.originCountry?.takeIf { c -> c.isNotBlank() },
                             secondaryLabel = it.headquarters?.takeIf { h -> h.isNotBlank() },
@@ -1375,13 +1375,11 @@ object TmdbMetadataService {
                     allVideos += videos.map { video ->
                         video.toMetaTrailer(
                             seasonNumber = seasonNumber,
-                            displayName = runBlocking {
-                                getString(
-                                    Res.string.trailer_season_label,
-                                    seasonNumber,
-                                    video.name.orEmpty(),
-                                )
-                            },
+                            displayName = getString(
+                                Res.string.trailer_season_label,
+                                seasonNumber,
+                                video.name.orEmpty(),
+                            ),
                         )
                     }
                 }
@@ -1389,6 +1387,7 @@ object TmdbMetadataService {
         }
 
         val preferredLang = language.substringBefore('-').lowercase()
+        val trailerFallbackLabel = getString(Res.string.generic_trailer)
 
         val byCategory = linkedMapOf<String, MutableList<MetaTrailer>>()
         allVideos
@@ -1399,7 +1398,7 @@ object TmdbMetadataService {
             .distinctBy { it.key }
             .forEach { trailer ->
                 byCategory.getOrPut(
-                    trailer.type.ifBlank { runBlocking { getString(Res.string.generic_trailer) } },
+                    trailer.type.ifBlank { trailerFallbackLabel },
                 ) { mutableListOf() }
                     .add(trailer)
             }
@@ -1430,7 +1429,7 @@ object TmdbMetadataService {
             compareBy<String> { category ->
                 when {
                     category.equals(
-                        runBlocking { getString(Res.string.generic_trailer) },
+                        trailerFallbackLabel,
                         ignoreCase = true,
                     ) -> 0
                     byCategory[category].orEmpty().any { it.official } -> 1
@@ -1675,7 +1674,7 @@ private fun buildPeople(
             ) ?: return@mapNotNull null
             MetaPerson(
                 name = name,
-                role = runBlocking { getString(Res.string.person_role_creator) },
+                role = com.nuvio.app.core.i18n.cachedResourceString("person_role_creator", "Creator") { getString(Res.string.person_role_creator) },
                 photo = buildImageUrl(creator.profilePath, "w500"),
                 tmdbId = creator.id,
             )
@@ -1696,7 +1695,7 @@ private fun buildPeople(
             ) ?: return@mapNotNull null
             MetaPerson(
                 name = name,
-                role = runBlocking { getString(Res.string.person_role_director) },
+                role = com.nuvio.app.core.i18n.cachedResourceString("person_role_director", "Director") { getString(Res.string.person_role_director) },
                 photo = buildImageUrl(crew.profilePath, "w500"),
                 tmdbId = crew.id,
             )
@@ -1717,7 +1716,7 @@ private fun buildPeople(
             ) ?: return@mapNotNull null
             MetaPerson(
                 name = name,
-                role = runBlocking { getString(Res.string.person_role_writer) },
+                role = com.nuvio.app.core.i18n.cachedResourceString("person_role_writer", "Writer") { getString(Res.string.person_role_writer) },
                 photo = buildImageUrl(crew.profilePath, "w500"),
                 tmdbId = crew.id,
             )
@@ -1934,7 +1933,8 @@ private fun TmdbVideoResult.toMetaTrailer(
     displayName: String?,
 ): MetaTrailer {
     val videoKey = key?.trim().orEmpty()
-    val videoName = name?.trim().takeUnless { it.isNullOrBlank() } ?: runBlocking { getString(Res.string.generic_trailer) }
+    val trailerLabel = com.nuvio.app.core.i18n.cachedResourceString("generic_trailer", "Trailer") { getString(Res.string.generic_trailer) }
+    val videoName = name?.trim().takeUnless { it.isNullOrBlank() } ?: trailerLabel
     val trailerId = id?.trim().takeUnless { it.isNullOrBlank() } ?: videoKey
     return MetaTrailer(
         id = trailerId,
@@ -1942,7 +1942,7 @@ private fun TmdbVideoResult.toMetaTrailer(
         name = videoName,
         site = site?.trim().takeUnless { it.isNullOrBlank() } ?: "YouTube",
         size = size,
-        type = type?.trim().takeUnless { it.isNullOrBlank() } ?: runBlocking { getString(Res.string.generic_trailer) },
+        type = type?.trim().takeUnless { it.isNullOrBlank() } ?: trailerLabel,
         official = official == true,
         publishedAt = publishedAt,
         seasonNumber = seasonNumber,

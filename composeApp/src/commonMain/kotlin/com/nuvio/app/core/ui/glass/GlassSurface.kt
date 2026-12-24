@@ -54,7 +54,7 @@ fun GlassSurface(
     tintColor: Color = style.backgroundTint,
     tintAlpha: Float = style.tintOpacity,
     elevation: Dp = style.shadowElevation,
-    useBackdropBlur: Boolean = false,
+    useBackdropBlur: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit,

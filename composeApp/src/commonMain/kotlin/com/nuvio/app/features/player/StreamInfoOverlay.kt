@@ -173,15 +173,21 @@ private fun StreamInfoSection(
     title: String,
     content: @Composable () -> Unit,
 ) {
-    Column {
-        Text(
-            text = title.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White.copy(alpha = 0.5f),
-        )
-        Spacer(Modifier.height(4.dp))
-        content()
+    LiquidGlassCapsule(
+        shape = RoundedCornerShape(18.dp),
+        dragMotionEnabled = false,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Column {
+            Text(
+                text = title.uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White.copy(alpha = 0.62f),
+            )
+            Spacer(Modifier.height(6.dp))
+            content()
+        }
     }
 }
 

@@ -623,10 +623,13 @@ object CollectionEditorRepository {
         val metadataSource = sources.firstOrNull {
             it.tmdbId != null && it.tmdbType() in coverMetadataSourceTypes
         }
-        if (metadataSource != null) {
+        val metadataTmdbId = metadataSource?.tmdbId
+        if (metadataSource != null && metadataTmdbId != null) {
             scope.launch {
                 val sourceType = metadataSource.tmdbType()
-                val metadata = runCatching { TmdbCollectionSourceResolver.importMetadata(sourceType, metadataSource.tmdbId!!) }
+                val metadata = com.nuvio.app.core.concurrent.suspendRunCatching {
+                    TmdbCollectionSourceResolver.importMetadata(sourceType, metadataTmdbId)
+                }
                 addTmdbSources(sources, metadata.getOrNull()?.coverImageUrl)
             }
             return
@@ -682,8 +685,10 @@ object CollectionEditorRepository {
                     filters = state.tmdbFilters,
                 )
             }
-            if (sourceType == TmdbCollectionSourceType.LIST || sourceType == TmdbCollectionSourceType.COLLECTION) {
-                val metadata = runCatching { TmdbCollectionSourceResolver.importMetadata(sourceType, id!!) }
+            if ((sourceType == TmdbCollectionSourceType.LIST || sourceType == TmdbCollectionSourceType.COLLECTION) && id != null) {
+                val metadata = com.nuvio.app.core.concurrent.suspendRunCatching {
+                    TmdbCollectionSourceResolver.importMetadata(sourceType, id)
+                }
                 val resolved = metadata.getOrNull()
                 if (metadata.isFailure) {
                     _uiState.value = _uiState.value.copy(

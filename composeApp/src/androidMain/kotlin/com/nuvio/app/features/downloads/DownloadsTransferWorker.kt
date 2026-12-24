@@ -31,7 +31,7 @@ class DownloadsTransferWorker(context: Context, parameters: WorkerParameters) : 
                     ))
                 }
             }
-            val retry = scheduler.execute(transfer) { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
+            val retry = scheduler.awaitOrExecute(transfer) { DownloadsLiveStatusPlatform.notifyTransfer(it.item) }
             scheduler.notifyCurrent(fileName)
             return if (retry) Result.retry() else Result.success()
         } catch (cancelled: CancellationException) {

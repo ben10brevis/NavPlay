@@ -119,6 +119,8 @@ internal fun PlayerControlsShell(
     onLockToggle: () -> Unit,
     sleepTimerRemainingMinutes: Int? = null,
     onCycleSleepTimer: (() -> Unit)? = null,
+    audioOnlyMode: Boolean = false,
+    onToggleAudioOnlyMode: (() -> Unit)? = null,
     onBack: () -> Unit,
     onPartyClick: (() -> Unit)? = null,
     partyActive: Boolean = false,
@@ -440,6 +442,8 @@ internal fun PlayerControlsShell(
                         onVideoSettingsClick = onVideoSettingsClick,
                         sleepTimerRemainingMinutes = sleepTimerRemainingMinutes,
                         onCycleSleepTimer = onCycleSleepTimer,
+                        audioOnlyMode = audioOnlyMode,
+                        onToggleAudioOnlyMode = onToggleAudioOnlyMode,
                         onDismiss = { showPlaybackSettingsMenu = false },
                         onInteraction = onInteraction,
                         modifier = Modifier
@@ -827,7 +831,7 @@ internal fun PlayerCenterControls(
     val appearance = LocalAppearanceSettings.current
     val buttonScale = playerButtonSizeScale(appearance.playerButtonSize)
     val sideSize = (58.dp * buttonScale).coerceIn(48.dp, 72.dp)
-    val playSize = (82.dp * buttonScale).coerceIn(68.dp, 98.dp)
+    val playSize = (90.dp * buttonScale).coerceIn(74.dp, 102.dp)
     val gap = (metrics.centerGap * 0.65f).coerceIn(24.dp, 56.dp)
     val bufferingPercent = if (snapshot.isLoading) {
         (playerLoadingProgressFraction(controllerReady = true, snapshot = snapshot) * 100f)
@@ -1393,6 +1397,7 @@ private fun TimePill(
                 fontSize = fontSize,
                 lineHeight = fontSize * 1.25f,
                 fontWeight = FontWeight.Medium,
+                fontFeatureSettings = "tnum",
             ),
             color = Color.White,
         )

@@ -145,8 +145,8 @@ object ProfileRepository {
                 activeProfile = profiles.find { it.profileIndex == activeProfileIndex }
                     ?: profiles.firstOrNull(),
             )
-            if (_state.value.activeProfile != null) {
-                activeProfileIndex = _state.value.activeProfile!!.profileIndex
+            _state.value.activeProfile?.let { profile ->
+                activeProfileIndex = profile.profileIndex
             }
             persist()
         } catch (e: Throwable) {
@@ -493,8 +493,8 @@ object ProfileRepository {
             isLoaded = true,
             activeProfile = profiles.find { it.profileIndex == activeProfileIndex } ?: profiles.firstOrNull(),
         )
-        if (_state.value.activeProfile != null) {
-            activeProfileIndex = _state.value.activeProfile!!.profileIndex
+        _state.value.activeProfile?.let { profile ->
+            activeProfileIndex = profile.profileIndex
         }
         syncPinCache(profiles)
         persist()

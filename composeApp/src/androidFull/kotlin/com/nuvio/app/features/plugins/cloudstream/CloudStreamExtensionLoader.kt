@@ -288,7 +288,8 @@ internal object CloudStreamExtensionLoader {
                                 val instance = clazz.getDeclaredConstructor().newInstance() as ExtractorApi
                                 fallbackExtractors.add(instance)
                             }
-                        } catch (_: Throwable) {
+                        } catch (error: Throwable) {
+                            Log.d(TAG, "Skipping incompatible extension class $className: ${error.message}")
                         }
                     }
                 } catch (e: Exception) {
@@ -418,11 +419,13 @@ internal object CloudStreamExtensionLoader {
                             return ReflectivePluginWrapper(instance)
                         }
                     }
-                } catch (_: Throwable) {
+                } catch (error: Throwable) {
+                    Log.d(TAG, "Skipping CloudstreamPlugin candidate $className: ${error.message}")
                 }
             }
             dex.close()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.w(TAG, "Failed scanning DEX for CloudstreamPlugin: ${error.message}")
         }
         return null
     }

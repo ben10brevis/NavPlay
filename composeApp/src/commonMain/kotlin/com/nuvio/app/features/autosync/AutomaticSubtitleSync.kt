@@ -2306,8 +2306,9 @@ internal object EmbeddedSubtitleCueStore {
                     }
                 }
 
-                generation = currentGeneration + 1L
-                generations[sourceKey] = generation!!
+                val nextGeneration = currentGeneration + 1L
+                generation = nextGeneration
+                generations[sourceKey] = nextGeneration
                 sources[sourceKey] = linkedMapOf()
             }
             lastSeekTargetMs[sourceKey] = targetTimeMs

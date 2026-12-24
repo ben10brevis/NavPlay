@@ -327,12 +327,13 @@ internal class AsrSyncEngine(
                 // No reference to match words against: recognising is wasted work, unless one is
                 // still downloading (a translated subtitle's English references). Words heard
                 // meanwhile are kept and matched the moment one is added.
-                if (queue.isEmpty() || stt == null || target == null ||
+                val currentStt = stt
+                if (queue.isEmpty() || currentStt == null || target == null ||
                     (references.isEmpty() && !expectingReferences())
                 ) {
                     null
                 } else {
-                    nextSegment().also { queuedSamples -= it.samples.size } to stt!!
+                    nextSegment().also { queuedSamples -= it.samples.size } to currentStt
                 }
             }
             if (next == null) {
@@ -409,8 +410,9 @@ internal class AsrSyncEngine(
         }
         val trustedFine = fine?.takeIf { isTrustedMove(it, coarseShiftMs) }
         val shiftMs = trustedFine?.shiftMs ?: coarseShiftMs
-        val segments = piecewise(targetTrack, bestVotes!!, bestLocals, reference, fit, scale, shiftMs)
-            ?: listOf(SubtitleSyncSegment(0L, scale, shiftMs))
+        val segments = bestVotes?.let { votes ->
+            piecewise(targetTrack, votes, bestLocals, reference, fit, scale, shiftMs)
+        } ?: listOf(SubtitleSyncSegment(0L, scale, shiftMs))
         // Through a bridge, the mapping is only as good as the timing match between the two
         // subtitles, which can be ambiguous (similar line patterns at several offsets or rates).
         // It is confirmed, or moves a confirmed sync, only when the speech timing near it agrees

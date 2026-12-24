@@ -82,6 +82,11 @@ internal actual object DownloadPermissionPlatform {
 
     actual fun currentSaveDirectoryLabel(): String {
         val context = appContext ?: return "Downloads/NavPlay"
+        if (DownloadSettingsRepository.current.saveLocation == DownloadSaveLocation.PUBLIC_DOWNLOADS &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        ) {
+            return "Downloads/NavPlay"
+        }
         return resolveAndroidDownloadsDirectory(context).absolutePath
     }
 }

@@ -1502,16 +1502,22 @@ private fun seriesContentSizing(maxWidthDp: Float): SeriesContentSizing =
 
 private fun Int.label(): String =
     if (this <= 0) {
-        runBlocking { getString(Res.string.episodes_specials) }
+        com.nuvio.app.core.i18n.cachedResourceString("episodes_specials", "Specials") {
+            getString(Res.string.episodes_specials)
+        }
     } else {
-        runBlocking { getString(Res.string.episodes_season, this@label) }
+        com.nuvio.app.core.i18n.cachedResourceString("episodes_season_$this", "Season $this") {
+            getString(Res.string.episodes_season, this@label)
+        }
     }
 
 private fun MetaVideo.episodeBadge(): String =
     when {
         episode != null || season != null ->
             localizedSeasonEpisodeCode(seasonNumber = season, episodeNumber = episode).orEmpty()
-        else -> runBlocking { getString(Res.string.details_episode_badge_file) }
+        else -> com.nuvio.app.core.i18n.cachedResourceString("details_episode_badge_file", "File") {
+            getString(Res.string.details_episode_badge_file)
+        }
     }
 
 private fun MetaVideo.seasonEpisodeKey(): Pair<Int, Int>? {

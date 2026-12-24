@@ -581,8 +581,12 @@ private enum class DebridTemplateField {
 }
 
 private fun templatePreview(value: String, defaultValue: String): String {
-    val defaultFormat = runBlocking { getString(Res.string.settings_debrid_template_default_format) }
-    val originalFormat = runBlocking { getString(Res.string.settings_debrid_template_original_format) }
+    val defaultFormat = com.nuvio.app.core.i18n.cachedResourceString("debrid_template_default", "Default") {
+        getString(Res.string.settings_debrid_template_default_format)
+    }
+    val originalFormat = com.nuvio.app.core.i18n.cachedResourceString("debrid_template_original", "Original") {
+        getString(Res.string.settings_debrid_template_original_format)
+    }
     val trimmed = value.trim()
     if (trimmed.isBlank()) return originalFormat
     if (trimmed == defaultValue.trim()) return defaultFormat

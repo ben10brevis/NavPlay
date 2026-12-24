@@ -15,7 +15,8 @@ internal suspend fun <T> MdbListSyncRepository.write(
     withContext(NonCancellable) {
         try {
             invalidate(scope, buckets)
-        } catch (_: Exception) {
+        } catch (cleanupError: Exception) {
+            co.touchlab.kermit.Logger.withTag("MdbListWriteReconciliation").w(cleanupError) { "Failed to invalidate MDBList scope on cancellation" }
         }
     }
     throw error
@@ -23,7 +24,8 @@ internal suspend fun <T> MdbListSyncRepository.write(
     try {
         invalidate(scope, buckets)
         refreshAsync(TrackingRefreshIntent.INVALIDATED)
-    } catch (_: Exception) {
+    } catch (cleanupError: Exception) {
+        co.touchlab.kermit.Logger.withTag("MdbListWriteReconciliation").w(cleanupError) { "Failed to invalidate MDBList scope after write error" }
     }
     throw error
 }

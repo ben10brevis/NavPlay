@@ -179,7 +179,10 @@ internal class UsenetSidecar(
         val key = preparationKey(stream, season, episode, profileId)
         if (!key.configuration.prefetchResults) return Job().apply { complete() }
         return synchronized(preparationGuard) {
-            if (preparationOwner === owner && preparationKey == key) return@synchronized preparationJob!!
+            val existingJob = preparationJob
+            if (preparationOwner === owner && preparationKey == key && existingJob != null) {
+                return@synchronized existingJob
+            }
             preparationJob?.cancel()
             preparationOwner = owner
             preparationKey = key
@@ -436,7 +439,8 @@ internal class UsenetSidecar(
                         .header("Authorization", "Bearer $token").get().build()
                     // Diagnostics are optional and this holds the session lock: never wait long.
                     http.newBuilder().callTimeout(5, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
-                        if (response.isSuccessful) JSONObject(response.body!!.string()) else null
+                        val bodyStr = response.body?.string()
+                        if (response.isSuccessful && bodyStr != null) JSONObject(bodyStr) else null
                     }
                 }.getOrNull()
             } ?: trace.engine

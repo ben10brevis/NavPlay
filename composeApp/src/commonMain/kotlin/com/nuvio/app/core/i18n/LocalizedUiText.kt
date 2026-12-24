@@ -188,9 +188,27 @@ fun localizedByteUnit(unit: String): String =
 fun localizedPlayerPictureInPicture(): String =
     resourceString("NavPlay is playing in Picture in Picture mode") { getString(Res.string.player_picture_in_picture) }
 
+private val localizedStringCache = mutableMapOf<String, String>()
+private val localizedStringLock = kotlinx.atomicfu.locks.SynchronizedObject()
+
+internal fun cachedResourceString(
+    key: String,
+    fallback: String,
+    provider: suspend () -> String,
+): String {
+    kotlinx.atomicfu.locks.synchronized(localizedStringLock) {
+        localizedStringCache[key]?.let { return it }
+    }
+    val resolved = runCatching {
+        runBlocking { provider() }
+    }.getOrDefault(fallback)
+    kotlinx.atomicfu.locks.synchronized(localizedStringLock) {
+        localizedStringCache[key] = resolved
+    }
+    return resolved
+}
+
 private fun resourceString(
     fallback: String,
     provider: suspend () -> String,
-): String = runCatching {
-    runBlocking { provider() }
-}.getOrDefault(fallback)
+): String = cachedResourceString(key = fallback, fallback = fallback, provider = provider)

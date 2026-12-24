@@ -814,6 +814,16 @@ internal fun MainAppContent(
                         AppDeepLinkRepository.markConsumed(deepLink)
                     }
 
+                    AppDeepLink.Search -> {
+                        activateTab(AppScreenTab.Search)
+                        AppDeepLinkRepository.markConsumed(deepLink)
+                    }
+
+                    AppDeepLink.Library -> {
+                        activateTab(AppScreenTab.Library)
+                        AppDeepLinkRepository.markConsumed(deepLink)
+                    }
+
                     is AppDeepLink.Party -> {
                         appGateController?.appReady?.first { it }
                         navController.navigate(PartyRoute(code = deepLink.code, title = watchPartyTitle)) {

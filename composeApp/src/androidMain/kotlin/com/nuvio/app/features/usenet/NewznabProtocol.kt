@@ -555,7 +555,8 @@ internal object NewznabProtocol {
     private fun moreEpisodes(match: MatchResult, title: String): List<Pair<Int, Boolean>> {
         val first = match.groupValues[2]
         val more = match.groupValues[3]
-        if (CLOCK_NAME.containsMatchIn(title.substring(match.groups[2]!!.range.last + 1))) return emptyList()
+        val groupTwo = match.groups[2] ?: return emptyList()
+        if (CLOCK_NAME.containsMatchIn(title.substring(groupTwo.range.last + 1))) return emptyList()
         var previous = first.toInt()
         val episodes = mutableListOf<Pair<Int, Boolean>>()
         for (next in NEXT_EPISODE.findAll(more)) {

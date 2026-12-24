@@ -25,8 +25,13 @@ internal fun shuffleEpisodeProgress(
     contentId: String,
     entries: Collection<WatchProgressEntry>,
 ): Map<Pair<Int, Int>, WatchProgressEntry> = entries
-    .filter { it.parentMetaId == contentId && it.seasonNumber != null && it.episodeNumber != null }
-    .groupBy { it.seasonNumber!! to it.episodeNumber!! }
+    .mapNotNull { entry ->
+        if (entry.parentMetaId != contentId) return@mapNotNull null
+        val season = entry.seasonNumber ?: return@mapNotNull null
+        val episode = entry.episodeNumber ?: return@mapNotNull null
+        (season to episode) to entry
+    }
+    .groupBy({ it.first }, { it.second })
     .mapValues { (_, progress) -> progress.maxBy { it.lastUpdatedEpochMs } }
 
 internal fun MetaDetails.shufflePrimaryAction(

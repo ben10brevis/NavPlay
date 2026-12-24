@@ -119,38 +119,28 @@ fun LibraryScreen(
     onCalendarClick: (() -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
 ) {
-    val uiState by remember {
+    LaunchedEffect(Unit) {
         LibraryRepository.ensureLoaded()
-        LibraryRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val libraryPosterPattern by remember {
         CustomPosterUrlRepository.ensureLoaded()
-        CustomPosterUrlRepository.pattern
-    }.collectAsStateWithLifecycle()
+        DebridSettingsRepository.ensureLoaded()
+        WatchedRepository.ensureLoaded()
+        LibraryDisplaySettingsRepository.ensureLoaded()
+        ServerRepository.ensureLoaded()
+    }
+    val uiState by LibraryRepository.uiState.collectAsStateWithLifecycle()
+    val libraryPosterPattern by CustomPosterUrlRepository.pattern.collectAsStateWithLifecycle()
     val libraryPosterScreens by CustomPosterUrlRepository.enabledScreens.collectAsStateWithLifecycle()
     val effectivePosterPattern = remember(libraryPosterPattern, libraryPosterScreens) {
         if (CustomPosterScreen.LIBRARY in libraryPosterScreens) libraryPosterPattern else ""
     }
     val cloudUiState by CloudLibraryRepository.uiState.collectAsStateWithLifecycle()
-    val cloudSettings by remember {
-        DebridSettingsRepository.ensureLoaded()
-        DebridSettingsRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val watchedUiState by remember {
-        WatchedRepository.ensureLoaded()
-        WatchedRepository.uiState
-    }.collectAsStateWithLifecycle()
+    val cloudSettings by DebridSettingsRepository.uiState.collectAsStateWithLifecycle()
+    val watchedUiState by WatchedRepository.uiState.collectAsStateWithLifecycle()
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
-    val displaySettings by remember {
-        LibraryDisplaySettingsRepository.ensureLoaded()
-        LibraryDisplaySettingsRepository.uiState
-    }.collectAsStateWithLifecycle()
+    val displaySettings by LibraryDisplaySettingsRepository.uiState.collectAsStateWithLifecycle()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     var observedOfflineState by remember { mutableStateOf(false) }
-    val serversUiState by remember {
-        ServerRepository.ensureLoaded()
-        ServerRepository.uiState
-    }.collectAsStateWithLifecycle()
+    val serversUiState by ServerRepository.uiState.collectAsStateWithLifecycle()
     val hasServers = serversUiState.connections.any { it.enabled }
     var sourceModeName by rememberSaveable { mutableStateOf(LibraryViewMode.Saved.name) }
     val sourceMode = remember(sourceModeName, hasServers) {

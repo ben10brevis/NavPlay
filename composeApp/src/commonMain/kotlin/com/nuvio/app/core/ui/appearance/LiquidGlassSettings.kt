@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui.appearance
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import kotlinx.serialization.Serializable
 
@@ -9,6 +10,7 @@ import kotlinx.serialization.Serializable
  *
  * All 0..1 normalized properties represent 0%..100% user adjustments.
  */
+@Immutable
 @Serializable
 data class LiquidGlassSettings(
     val enabled: Boolean = true,

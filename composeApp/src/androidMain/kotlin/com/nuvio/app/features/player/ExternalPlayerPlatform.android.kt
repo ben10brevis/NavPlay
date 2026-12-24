@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.external_player_android_system
@@ -16,9 +17,15 @@ private const val AndroidSystemPlayerId = "android_system"
 
 internal actual object ExternalPlayerPlatform {
     private var appContext: Context? = null
+    @Volatile
+    private var cachedSystemPlayerLabel: String = "System Player"
+    private val preloadScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
+        preloadScope.launch {
+            runCatching { cachedSystemPlayerLabel = getString(Res.string.external_player_android_system) }
+        }
     }
 
     actual fun defaultPlayerId(): String? = AndroidSystemPlayerId
@@ -26,7 +33,7 @@ internal actual object ExternalPlayerPlatform {
     actual fun availablePlayers(): List<ExternalPlayerApp> {
         val systemChooser = ExternalPlayerApp(
             AndroidSystemPlayerId,
-            runBlocking { getString(Res.string.external_player_android_system) },
+            cachedSystemPlayerLabel,
         )
         val context = appContext ?: return listOf(systemChooser)
         val pm = context.packageManager

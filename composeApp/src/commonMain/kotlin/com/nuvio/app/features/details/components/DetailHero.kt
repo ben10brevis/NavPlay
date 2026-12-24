@@ -296,9 +296,16 @@ fun DetailHero(
                                 Box(
                                     modifier = Modifier
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.14f))
-                                        .border(0.7.dp, Color.White.copy(alpha = 0.24f), CircleShape)
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(
+                                                    Color.White.copy(alpha = 0.22f),
+                                                    Color.White.copy(alpha = 0.08f),
+                                                ),
+                                            ),
+                                        )
+                                        .border(0.85.dp, Color.White.copy(alpha = 0.30f), CircleShape)
+                                        .padding(horizontal = 11.dp, vertical = 5.dp),
                                 ) {
                                     Text(
                                         text = genre,

@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -278,6 +279,14 @@ internal fun LiquidGlassSlider(
                         current = displayFraction,
                         range = 0f..1f,
                     )
+                    if (enabled) {
+                        setProgress { targetValue ->
+                            val clamped = targetValue.coerceIn(0f, 1f)
+                            latestOnValueChange.value(clamped)
+                            latestOnValueChangeFinished.value?.invoke(clamped)
+                            true
+                        }
+                    }
                 }
                 .then(
                     if (enabled) {
@@ -343,11 +352,19 @@ internal fun LiquidGlassSlider(
                         )
                     }
 
-                    // Bright white played progress
+                    // Bright white water-flow played progress with specular highlight
                     val fillW = (size.width * displayFraction).coerceIn(0f, size.width)
                     if (fillW > 0f) {
                         drawRoundRect(
-                            color = Color.White,
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.88f),
+                                    Color.White,
+                                    Color(0xFFD8F3FF),
+                                ),
+                                startX = 0f,
+                                endX = fillW.coerceAtLeast(1f),
+                            ),
                             topLeft = Offset(0f, y),
                             size = Size(fillW, h),
                             cornerRadius = r,
@@ -368,22 +385,42 @@ internal fun LiquidGlassSlider(
                         }
                     }
 
-                    // Draggable handle
+                    // Refractive water-drop thumb
                     val thumbR = thumbRadius.toPx()
                     if (thumbR > 0.1f) {
                         val center = Offset(fillW.coerceIn(thumbR, (size.width - thumbR).coerceAtLeast(thumbR)), size.height / 2f)
                         val gR = glowRadius.toPx()
                         if (gR > 0.1f) {
                             drawCircle(
-                                color = Color.White.copy(alpha = 0.24f),
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.34f),
+                                        Color.Transparent,
+                                    ),
+                                    center = center,
+                                    radius = gR,
+                                ),
                                 radius = gR,
                                 center = center,
                             )
                         }
                         drawCircle(
-                            color = Color.White,
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White,
+                                    Color(0xFFE0F4FF).copy(alpha = 0.92f),
+                                ),
+                                center = Offset(center.x - thumbR * 0.25f, center.y - thumbR * 0.25f),
+                                radius = thumbR * 1.4f,
+                            ),
                             radius = thumbR,
                             center = center,
+                        )
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.85f),
+                            radius = thumbR,
+                            center = center,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx()),
                         )
                     }
                 },

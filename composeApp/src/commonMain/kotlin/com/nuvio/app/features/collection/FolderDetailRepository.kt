@@ -142,7 +142,9 @@ object FolderDetailRepository {
             if (showAll) {
                 add(
                     FolderTab(
-                        label = runBlocking { getString(Res.string.collections_tab_all) },
+                        label = com.nuvio.app.core.i18n.cachedResourceString("collections_tab_all", "All") {
+                            getString(Res.string.collections_tab_all)
+                        },
                         isAllTab = true,
                         isLoading = true,
                     ),
@@ -171,7 +173,10 @@ object FolderDetailRepository {
                 } else if (source.isTrakt) {
                     val mediaType = TmdbCollectionMediaType.fromString(source.mediaType)
                     val type = if (mediaType == TmdbCollectionMediaType.TV) "series" else "movie"
-                    val typeLabel = runBlocking {
+                    val typeLabel = com.nuvio.app.core.i18n.cachedResourceString(
+                        key = if (mediaType == TmdbCollectionMediaType.TV) "trakt_series_list" else "trakt_movie_list",
+                        fallback = if (mediaType == TmdbCollectionMediaType.TV) "Trakt Series List" else "Trakt Movie List",
+                    ) {
                         getString(
                             if (mediaType == TmdbCollectionMediaType.TV) {
                                 Res.string.collections_folder_trakt_series_list
@@ -206,7 +211,12 @@ object FolderDetailRepository {
                                 genre = catalogSource.genre,
                                 showCatalogType = showCatalogType,
                                 withType = { name, type ->
-                                    runBlocking { getString(Res.string.home_catalog_default_title, name, type) }
+                                    com.nuvio.app.core.i18n.cachedResourceString(
+                                        key = "home_catalog_default_title:$name:$type",
+                                        fallback = "$name ($type)",
+                                    ) {
+                                        getString(Res.string.home_catalog_default_title, name, type)
+                                    }
                                 },
                             ),
                             typeLabel = typeLabel,
@@ -243,7 +253,10 @@ object FolderDetailRepository {
                 updateTab(tabIndex) {
                     it.copy(
                         isLoading = false,
-                        error = runBlocking {
+                        error = com.nuvio.app.core.i18n.cachedResourceString(
+                            key = "collections_folder_addon_not_found:${catalogSource?.addonId.orEmpty()}",
+                            fallback = "Addon not found",
+                        ) {
                             getString(Res.string.collections_folder_addon_not_found, catalogSource?.addonId.orEmpty())
                         },
                     )

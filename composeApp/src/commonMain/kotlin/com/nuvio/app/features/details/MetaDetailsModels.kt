@@ -1,8 +1,10 @@
 package com.nuvio.app.features.details
 
+import androidx.compose.runtime.Immutable
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.streams.StreamItem
 
+@Immutable
 data class MetaDetails(
     val id: String,
     val type: String,
@@ -112,6 +114,7 @@ data class MetaVideo(
     val imdbEpisode: Int? = null,
 )
 
+@Immutable
 data class MetaDetailsUiState(
     val type: String? = null,
     val id: String? = null,

@@ -2298,9 +2298,10 @@ internal object AutoSyncTimelineRetimer {
                 ?: return null
         }
 
+        val bestScores = scoresPerScale[bestScaleIndex] ?: return null
         // Compute contiguous coarse tie run directly from scoresPerScale[bestScaleIndex].
         val (tieStartMs, tieEndMs) = findCoarseTieRangeMs(
-            scores = scoresPerScale[bestScaleIndex]!!,
+            scores = bestScores,
             firstOffsetBins = firstOffsetPerScale[bestScaleIndex],
             bestIndex = bestOffsetIndex,
             bestScore = bestScore,
@@ -2339,14 +2340,16 @@ internal object AutoSyncTimelineRetimer {
                 seed.copy(fine = null)
             }
         } ?: if (unitScaleIndex >= 0 && unitBestOffsetIndex >= 0) {
-            val uScores = scoresPerScale[unitScaleIndex]!!
-            val uSeed = buildDelayOnlySearchSeedFromScores(
-                scores = uScores,
-                firstOffsetBins = firstOffsetPerScale[unitScaleIndex],
-                bestIndex = unitBestOffsetIndex,
-                bestScore = unitBestScore,
-            )
-            if (bestScale == 1.0) uSeed.copy(fine = fineBest) else uSeed
+            val uScores = scoresPerScale[unitScaleIndex]
+            val uSeed = uScores?.let {
+                buildDelayOnlySearchSeedFromScores(
+                    scores = it,
+                    firstOffsetBins = firstOffsetPerScale[unitScaleIndex],
+                    bestIndex = unitBestOffsetIndex,
+                    bestScore = unitBestScore,
+                )
+            }
+            if (uSeed != null && bestScale == 1.0) uSeed.copy(fine = fineBest) else uSeed
         } else {
             null
         }

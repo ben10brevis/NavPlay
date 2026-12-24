@@ -388,13 +388,13 @@ internal class PlexProvider(
     }
 
     private fun externalSubtitles(session: ServerSession, part: PartWire): List<StreamSubtitle> =
-        part.streams.filter { stream ->
-            stream.streamType == STREAM_SUBTITLE &&
-                stream.key?.startsWith("/") == true &&
-                stream.codec?.lowercase() in TEXT_SUBTITLES
-        }.map { stream ->
+        part.streams.mapNotNull { stream ->
+            val streamKey = stream.key?.takeIf { it.startsWith("/") } ?: return@mapNotNull null
+            if (stream.streamType != STREAM_SUBTITLE || stream.codec?.lowercase() !in TEXT_SUBTITLES) {
+                return@mapNotNull null
+            }
             StreamSubtitle(
-                url = buildUrl(session.connection.address, stream.key!!),
+                url = buildUrl(session.connection.address, streamKey),
                 language = stream.languageCode?.takeIf { it.isNotBlank() } ?: "und",
                 name = stream.label(),
                 headers = mapOf(PlexClient.TOKEN_HEADER to session.token),

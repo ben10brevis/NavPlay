@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import androidx.compose.runtime.Immutable
 import com.nuvio.app.features.player.SubtitleAddonRequest
 import com.nuvio.app.features.streams.StreamSubtitle
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +24,7 @@ enum class DownloadStatus {
     Failed,
 }
 
+@Immutable
 @Serializable
 data class DownloadItem(
     val id: String,
@@ -81,6 +83,7 @@ data class DownloadItem(
         }
 }
 
+@Immutable
 data class DownloadsUiState(
     val items: List<DownloadItem> = emptyList(),
 ) {

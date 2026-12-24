@@ -62,8 +62,8 @@ internal class AndroidDownloadScheduler(val context: Context) {
         }
 
         if (canRunImmediateDownload(context)) {
-            // Start immediately in-process on Dispatchers.IO for instant FDM/1DM-style responsiveness
-            // instead of waiting for OS JobScheduler/WorkManager deferral.
+            // Start immediately in-process on Dispatchers.IO for instant responsiveness, while
+            // also enqueuing an expedited foreground keeper so Doze/backgrounding doesn't kill it.
             immediateJobs.remove(item.fileName)?.cancel()
             immediateJobs[item.fileName] = cleanupScope.launch {
                 DownloadsLiveStatusPlatform.initialize(context)
@@ -82,10 +82,48 @@ internal class AndroidDownloadScheduler(val context: Context) {
                     notifyCurrent(item.fileName)
                 }
             }
+            if (com.nuvio.app.core.build.AppFeaturePolicy.downloadForegroundServiceEnabled) {
+                scheduleExpeditedKeeper(transfer)
+            }
         } else {
             scheduleBackgroundTransfer(transfer, existing = existing)
         }
         return store.get(item.fileName) ?: transfer
+    }
+
+    private fun scheduleExpeditedKeeper(transfer: AndroidDownloadTransfer) {
+        runCatching {
+            val networkType = if (DownloadSettingsRepository.current.wifiOnly) {
+                NetworkType.UNMETERED
+            } else {
+                NetworkType.CONNECTED
+            }
+            val work = OneTimeWorkRequestBuilder<DownloadsTransferWorker>()
+                .setInputData(workDataOf(FILE_NAME to transfer.item.fileName, GENERATION to transfer.generation))
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(networkType).build())
+                .setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                workName(transfer),
+                ExistingWorkPolicy.REPLACE,
+                work,
+            )
+        }
+    }
+
+    suspend fun awaitOrExecute(
+        transfer: AndroidDownloadTransfer,
+        onProgress: (AndroidDownloadTransfer) -> Unit,
+    ): Boolean {
+        val activeJob = immediateJobs[transfer.item.fileName]
+        if (activeJob != null && activeJob.isActive) {
+            activeJob.join()
+            val latest = store.get(transfer.item.fileName)
+            if (latest == null || latest.generation != transfer.generation || !isActive(latest)) {
+                return false
+            }
+        }
+        return execute(transfer, onProgress = onProgress)
     }
 
     private fun scheduleBackgroundTransfer(transfer: AndroidDownloadTransfer, existing: Boolean) {
@@ -306,6 +344,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                             }
                             File(directory, "${transfer.item.fileName}.part.meta").delete()
                             cancelScheduled(transfer)
+                            exportCompletedToMediaStoreIfNeeded(destination, current.item)
                             val bytes = destination.length()
                             current.copy(item = current.item.copy(
                                 status = DownloadStatus.Completed,
@@ -333,6 +372,31 @@ internal class AndroidDownloadScheduler(val context: Context) {
         } finally {
             inFlightFileNames.remove(fileName)
         }
+    }
+
+    private fun exportCompletedToMediaStoreIfNeeded(sourceFile: File, item: DownloadItem): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        if (DownloadSettingsRepository.current.saveLocation != DownloadSaveLocation.PUBLIC_DOWNLOADS) return null
+        if (!sourceFile.isFile) return null
+        val appPrivateDir = File(context.filesDir, "downloads").absolutePath
+        if (!sourceFile.absolutePath.startsWith(appPrivateDir)) return null
+        return runCatching {
+            val resolver = context.contentResolver
+            val relativePath = "${android.os.Environment.DIRECTORY_DOWNLOADS}/NavPlay"
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, item.fileName)
+                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, relativePath)
+                put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
+            resolver.openOutputStream(uri)?.use { out ->
+                sourceFile.inputStream().use { input -> input.copyTo(out) }
+            }
+            values.clear()
+            values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            uri.toString()
+        }.getOrNull()
     }
 
     fun isActive(transfer: AndroidDownloadTransfer): Boolean = store.get(transfer.item.fileName)?.let {

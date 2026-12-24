@@ -341,7 +341,7 @@ internal object SubtitleAudioAligner {
         cm2: DoubleArray,
         scratch: Scratch,
     ) {
-        val fft = part.fft!!
+        val fft = part.fft ?: return
         val size = fft.size
         val audioRe = part.audioRe
         val audioIm = part.audioIm
@@ -406,7 +406,7 @@ internal object SubtitleAudioAligner {
         c1B: DoubleArray?,
         scratch: Scratch,
     ) {
-        val fft = part.fft!!
+        val fft = part.fft ?: return
         val size = fft.size
         val audioRe = part.audioRe
         val audioIm = part.audioIm

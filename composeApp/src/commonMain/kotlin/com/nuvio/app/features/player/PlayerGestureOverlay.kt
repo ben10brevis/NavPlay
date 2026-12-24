@@ -157,33 +157,36 @@ private fun PlayerGestureFeedback(
                     val secondaryMessage = feedback.secondaryMessageRes?.let {
                         stringResource(it, *feedback.secondaryMessageArgs.toTypedArray())
                     } ?: feedback.secondaryMessage
-                    val shadow = Shadow(Color.Black.copy(alpha = 0.8f), blurRadius = 8f)
-                    Row(
+                    LiquidGlassCapsule(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
                             .padding(horizontal = horizontalSafePadding + horizontalPadding)
                             .padding(top = 40.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     ) {
-                        Text(
-                            text = message,
-                            color = Color.White,
-                            style = MaterialTheme.nuvioTypeScale.bodyLg.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                shadow = shadow,
-                            ),
-                        )
-                        secondaryMessage?.let {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                text = it,
-                                color = feedback.secondaryMessageColor ?: Color.White,
-                                style = MaterialTheme.nuvioTypeScale.bodyMd.copy(
+                                text = message,
+                                color = Color.White,
+                                style = MaterialTheme.nuvioTypeScale.bodyLg.copy(
                                     fontWeight = FontWeight.SemiBold,
-                                    shadow = shadow,
+                                    fontFeatureSettings = "tnum",
                                 ),
                             )
+                            secondaryMessage?.let {
+                                Text(
+                                    text = it,
+                                    color = feedback.secondaryMessageColor ?: Color.White,
+                                    style = MaterialTheme.nuvioTypeScale.bodyMd.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                )
+                            }
                         }
                     }
                 }

@@ -436,6 +436,8 @@ internal fun QualityGlassMenu(
     modifier: Modifier = Modifier,
     sleepTimerRemainingMinutes: Int? = null,
     onCycleSleepTimer: (() -> Unit)? = null,
+    audioOnlyMode: Boolean = false,
+    onToggleAudioOnlyMode: (() -> Unit)? = null,
 ) {
     val supported = qualities.size >= 2
     val accentColor = MaterialTheme.colorScheme.primary
@@ -589,6 +591,8 @@ internal fun ZoomGlassMenu(
     modifier: Modifier = Modifier,
     sleepTimerRemainingMinutes: Int? = null,
     onCycleSleepTimer: (() -> Unit)? = null,
+    audioOnlyMode: Boolean = false,
+    onToggleAudioOnlyMode: (() -> Unit)? = null,
 ) {
     val zoomPresets = remember { listOf(1.0f, 1.15f, 1.25f, 1.5f, 1.75f, 2.0f) }
     val clampedScale = videoZoomScale.coerceIn(1.0f, 2.5f)
@@ -828,6 +832,8 @@ internal fun PlaybackSettingsGlassMenu(
     modifier: Modifier = Modifier,
     sleepTimerRemainingMinutes: Int? = null,
     onCycleSleepTimer: (() -> Unit)? = null,
+    audioOnlyMode: Boolean = false,
+    onToggleAudioOnlyMode: (() -> Unit)? = null,
 ) {
     val appearance = LocalAppearanceSettings.current
     val speeds = remember { listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f) }
@@ -967,6 +973,18 @@ internal fun PlaybackSettingsGlassMenu(
                             onClick = {
                                 onInteraction()
                                 onCycleSleepTimer()
+                            },
+                        )
+                    }
+                    if (onToggleAudioOnlyMode != null) {
+                        PlaybackSettingsMenuRow(
+                            icon = Icons.Rounded.GraphicEq,
+                            label = if (audioOnlyMode) "Audio-Only Mode: On" else "Audio-Only Mode: Off",
+                            highlighted = audioOnlyMode,
+                            onClick = {
+                                onInteraction()
+                                onDismiss()
+                                onToggleAudioOnlyMode()
                             },
                         )
                     }
