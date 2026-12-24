@@ -138,10 +138,11 @@ internal fun PartyPanel(
                 else -> PanelPage.Party
             }
             val crowded = page == PanelPage.Chat && keyboardCrowds(maxHeight)
+            val compactVertical = maxHeight < 520.dp
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 24.dp, end = 24.dp, top = if (crowded) 12.dp else 24.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = if (crowded || compactVertical) 12.dp else 24.dp),
             ) {
                 AnimatedVisibility(
                     visible = !crowded,
@@ -155,14 +156,14 @@ internal fun PartyPanel(
                                 onClick = onDismiss,
                             )
                         }
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(if (compactVertical) 10.dp else 20.dp))
                         if (party != null) {
                             PartyTabs(
                                 chatSelected = showChat,
                                 unread = unread,
                                 onSelect = onShowChatChange,
                             )
-                            Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(if (compactVertical) 8.dp else 14.dp))
                         }
                     }
                 }
@@ -190,31 +191,22 @@ internal fun PartyPanel(
                         else -> {
                             val voiceState by PartyVoice.state.collectAsStateWithLifecycle()
                             val videoState by PartyVideo.state.collectAsStateWithLifecycle()
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                if (voiceState.supported || videoState.supported) {
-                                    PartyVoiceBar(
-                                        voiceState = voiceState,
-                                        videoState = videoState,
-                                        selfMemberId = current.memberId,
-                                        showVideoOptions = true,
-                                        modifier = Modifier.padding(bottom = 14.dp),
-                                    )
-                                }
-                                PartyContent(
-                                    party = current,
-                                    playerMedia = playerMedia,
-                                    behindMs = behindMs,
-                                    onCatchUp = onCatchUp,
-                                    onSwitchParty = onSwitchParty,
-                                    onWatchWithParty = onWatchWithParty,
-                                    onLeave = onLeave,
-                                    onEnd = onEnd,
-                                    onRemove = onRemove,
-                                    onHostOnlyChange = onHostOnlyChange,
-                                    canShareStream = canShareStream,
-                                    onSharingChange = onSharingChange,
-                                )
-                            }
+                            PartyContent(
+                                party = current,
+                                voiceState = voiceState,
+                                videoState = videoState,
+                                playerMedia = playerMedia,
+                                behindMs = behindMs,
+                                onCatchUp = onCatchUp,
+                                onSwitchParty = onSwitchParty,
+                                onWatchWithParty = onWatchWithParty,
+                                onLeave = onLeave,
+                                onEnd = onEnd,
+                                onRemove = onRemove,
+                                onHostOnlyChange = onHostOnlyChange,
+                                canShareStream = canShareStream,
+                                onSharingChange = onSharingChange,
+                            )
                         }
                     }
                 }
@@ -324,6 +316,8 @@ private fun StartContent(
 @Composable
 private fun PartyContent(
     party: ActiveParty,
+    voiceState: PartyVoiceUiState,
+    videoState: PartyVideoUiState,
     playerMedia: PartyMedia,
     behindMs: Long?,
     onCatchUp: () -> Unit,
@@ -343,8 +337,16 @@ private fun PartyContent(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (voiceState.supported || videoState.supported) {
+            PartyVoiceBar(
+                voiceState = voiceState,
+                videoState = videoState,
+                selfMemberId = party.memberId,
+                showVideoOptions = true,
+            )
+        }
         var lastBehindMs by remember { mutableStateOf(0L) }
         if (behindMs != null) lastBehindMs = behindMs
         AnimatedVisibility(
