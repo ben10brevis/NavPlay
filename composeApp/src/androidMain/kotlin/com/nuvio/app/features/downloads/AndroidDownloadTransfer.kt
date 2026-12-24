@@ -58,7 +58,7 @@ private const val DEFAULT_DOWNLOAD_USER_AGENT =
 
 private const val MULTI_CONN_MIN_BYTES = 4L * 1024L * 1024L
 private const val STREAM_BUFFER_BYTES = 1024 * 1024
-private const val MAX_PARALLEL_CONNECTIONS = 8
+private const val MAX_PARALLEL_CONNECTIONS = 64
 
 private enum class ParallelAttemptResult {
     Completed,
@@ -163,6 +163,8 @@ internal suspend fun transferAndroidDownload(
             }
             var offset = preservedOffset ?: (partial.takeIf(File::isFile)?.length() ?: 0L)
             var restarted = false
+            var activeValidator = validator
+            var retriedWithoutIfRange = false
 
             while (true) {
                 ensureActive()
@@ -177,7 +179,7 @@ internal suspend fun transferAndroidDownload(
                     header("Accept-Encoding", "identity")
                     if (offset > 0L) {
                         header("Range", "bytes=$offset-")
-                        validator?.let { header("If-Range", it) }
+                        activeValidator?.let { header("If-Range", it) }
                     }
                 }.build()
                 val call = client.newCall(request)
@@ -189,12 +191,19 @@ internal suspend fun transferAndroidDownload(
                             ?.substringAfter('/')
                             ?.toLongOrNull()
                         if (rangeTotal != null && rangeTotal == offset) {
-                            onHeaders(rangeTotal, validator)
+                            onHeaders(rangeTotal, activeValidator)
                             onProgress(offset, rangeTotal)
                             return@async partial
                         }
                         offset = 0L
                         restarted = true
+                        return@use
+                    }
+                    if (response.code == 200 && offset > 0L && activeValidator != null && !retriedWithoutIfRange) {
+                        // Many streaming CDNs rotate edge ETags and return 200 when If-Range differs;
+                        // retry once with pure Range before falling back to byte 0.
+                        activeValidator = null
+                        retriedWithoutIfRange = true
                         return@use
                     }
                     if (!response.isSuccessful) throw DownloadHttpException(response.code)
@@ -357,6 +366,8 @@ private suspend fun tryParallelRangeDownload(
                 async(Dispatchers.IO) {
                     segmentSemaphore.withPermit {
                         var attempt = 0
+                        var segmentValidator = currentValidator
+                        var retriedSegmentWithoutIfRange = false
                         while (true) {
                             ensureActive()
                             val resumeFrom = segmentCursors[index].get()
@@ -371,14 +382,21 @@ private suspend fun tryParallelRangeDownload(
                                 }
                                 header("Accept-Encoding", "identity")
                                 header("Range", "bytes=$resumeFrom-${seg.end}")
-                                currentValidator?.let { header("If-Range", it) }
+                                segmentValidator?.let { header("If-Range", it) }
                             }.build()
                             val call = client.newCall(req)
                             segmentCalls.add(call)
                             try {
                                 ensureActive()
                                 call.execute().use { response ->
-                                    if (response.code == 200) throw ParallelRangeIgnoredException()
+                                    if (response.code == 200) {
+                                        if (segmentValidator != null && !retriedSegmentWithoutIfRange) {
+                                            segmentValidator = null
+                                            retriedSegmentWithoutIfRange = true
+                                            return@use
+                                        }
+                                        throw ParallelRangeIgnoredException()
+                                    }
                                     if (response.code != 206) throw DownloadHttpException(response.code)
                                     val contentRange = response.header("Content-Range")?.let(::parseDownloadContentRange)
                                     if (contentRange != null && contentRange.first != resumeFrom) {

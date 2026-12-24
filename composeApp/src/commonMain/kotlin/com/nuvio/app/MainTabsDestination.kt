@@ -115,7 +115,6 @@ internal fun MainTabsDestination(
             WindowInsets.ime.getBottom(density) > 0
         val homeLabel = stringResource(Res.string.compose_nav_home)
         val searchLabel = stringResource(Res.string.compose_nav_search)
-        val libraryLabel = stringResource(Res.string.compose_nav_library)
         val liveLabel = stringResource(Res.string.compose_nav_live)
         val profileLabel = "My Space"
         val floatingNavigationItems = buildList {
@@ -138,14 +137,6 @@ internal fun MainTabsDestination(
                         ),
                     )
                 }
-                add(
-                    FloatingNavigationItem(
-                        selected = selectedTab == AppScreenTab.Library,
-                        onClick = { onTabSelected(AppScreenTab.Library) },
-                        icon = Icons.Rounded.Bookmarks,
-                        label = libraryLabel,
-                    ),
-                )
                 if (!isDesktopPlatform && appearance.navBarShowLiveTab) {
                     add(
                         FloatingNavigationItem(

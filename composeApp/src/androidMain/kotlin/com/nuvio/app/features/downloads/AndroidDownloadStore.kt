@@ -30,8 +30,16 @@ internal class AndroidDownloadStore(private val directory: File) {
     fun begin(item: DownloadItem): AndroidDownloadTransfer = synchronized(lock) {
         val previous = get(item.fileName)?.takeIf { it.item.id == item.id }
         if (previous?.item?.status == DownloadStatus.Downloading) return@synchronized previous
+        val preservedDownloadedBytes = maxOf(item.downloadedBytes, previous?.item?.downloadedBytes ?: 0L)
+        val preservedTotalBytes = item.totalBytes ?: previous?.item?.totalBytes
         val transfer = AndroidDownloadTransfer(
-            item = item.copy(status = DownloadStatus.Downloading, errorMessage = null, localFileUri = null),
+            item = item.copy(
+                status = DownloadStatus.Downloading,
+                downloadedBytes = preservedDownloadedBytes,
+                totalBytes = preservedTotalBytes,
+                errorMessage = null,
+                localFileUri = null,
+            ),
             jobId = previous?.jobId ?: ((state.value.values.maxOfOrNull { it.jobId } ?: 0) + 1),
             generation = UUID.randomUUID().toString(),
             validator = previous?.validator,

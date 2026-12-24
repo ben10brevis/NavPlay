@@ -541,33 +541,42 @@ private fun JellyFloatingBarPill(
     val density = LocalDensity.current
     val labelHeight = jellyTabLabelHeight(items, compactSize)
 
-    motion.configureMotion(
-        lensAnimationSpeed = lg.lensAnimationSpeed,
-        lensMovementSmoothness = lg.lensMovementSmoothness,
-        animationIntensity = if (appearance.animationsEnabled) lg.animationIntensity else 0f,
-    )
+    val needsOwnMotion = !(suppressActivePill && suppressLiquidLens && !gesturesEnabled) && items.size > 1
+    if (needsOwnMotion) {
+        motion.configureMotion(
+            lensAnimationSpeed = lg.lensAnimationSpeed,
+            lensMovementSmoothness = lg.lensMovementSmoothness,
+            animationIntensity = if (appearance.animationsEnabled) lg.animationIntensity else 0f,
+        )
 
-    LaunchedEffect(visualSelectedIndex, items.size) {
-        motion.select(visualSelectedIndex)
-    }
-    LaunchedEffect(motion.running) {
-        if (!motion.running) return@LaunchedEffect
-        var previous = withFrameNanos { it }
-        while (motion.running) {
-            withFrameNanos { now ->
-                motion.advance((now - previous) / 1_000_000_000.0)
-                previous = now
+        LaunchedEffect(visualSelectedIndex, items.size) {
+            motion.select(visualSelectedIndex)
+        }
+        LaunchedEffect(motion.running) {
+            if (!motion.running) return@LaunchedEffect
+            var previous = withFrameNanos { it }
+            while (motion.running) {
+                withFrameNanos { now ->
+                    motion.advance((now - previous) / 1_000_000_000.0)
+                    previous = now
+                }
             }
         }
     }
 
     Box(
         modifier = modifier
-            .onSizeChanged {
-                motion.resize(it.width / density.density, it.height / density.density, items.size)
-            }
             .then(
-                if (gesturesEnabled) {
+                if (needsOwnMotion) {
+                    Modifier.onSizeChanged {
+                        motion.resize(it.width / density.density, it.height / density.density, items.size)
+                    }
+                } else {
+                    Modifier
+                },
+            )
+            .then(
+                if (gesturesEnabled && items.size > 1) {
                     Modifier.pointerInput(motion, density, items.size, isRtl) {
                         detectJellyTabGestures(motion, density.density, { currentItems }, { currentIsRtl })
                     }
@@ -672,7 +681,7 @@ private fun JellyFloatingBarPill(
                             JellyTabRow(
                                 items = items,
                                 labelHeight = labelHeight,
-                                labelFraction = labelFractionProvider(),
+                                labelFraction = 1f,
                                 motion = motion,
                                 active = false,
                                 iconSize = iconSize,

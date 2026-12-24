@@ -83,7 +83,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 }
             }
             if (com.nuvio.app.core.build.AppFeaturePolicy.downloadForegroundServiceEnabled) {
-                scheduleExpeditedKeeper(transfer)
+                scheduleExpeditedKeeper(transfer, existing = existing)
             }
         } else {
             scheduleBackgroundTransfer(transfer, existing = existing)
@@ -91,7 +91,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
         return store.get(item.fileName) ?: transfer
     }
 
-    private fun scheduleExpeditedKeeper(transfer: AndroidDownloadTransfer) {
+    private fun scheduleExpeditedKeeper(transfer: AndroidDownloadTransfer, existing: Boolean = false) {
         runCatching {
             val networkType = if (DownloadSettingsRepository.current.wifiOnly) {
                 NetworkType.UNMETERED
@@ -105,7 +105,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 workName(transfer),
-                ExistingWorkPolicy.REPLACE,
+                if (existing) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE,
                 work,
             )
         }
