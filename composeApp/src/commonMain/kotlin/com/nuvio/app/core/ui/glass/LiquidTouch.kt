@@ -1,6 +1,5 @@
 package com.nuvio.app.core.ui.glass
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -39,8 +37,6 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.appearance.AppearanceSettings
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.appearance.NavPlayHapticStrength
-import kotlinx.coroutines.launch
-import kotlin.math.hypot
 
 internal object AppHaptics {
     fun performClick(haptics: HapticFeedback, appearance: AppearanceSettings) {
@@ -71,7 +67,6 @@ internal object AppHaptics {
  *   using `dampingRatio = 0.55f, stiffness = 380f`.
  * - Subtle finger-following tilt and micro-translation toward the touch point.
  * - Radial accent bloom originating at the exact touch point + soft outer glow.
- * - Expanding cyan-to-violet wave that fades out over 450 ms.
  * - Light haptic feedback on press.
  * - Accessibility: `Role.Button`, optional 48dp minimum target, optional contentDescription.
  * - Respects reduced-motion settings (`!appearance.animationsEnabled`): opacity change only.
@@ -90,14 +85,14 @@ fun Modifier.liquidTouch(
     maxShiftPx: Float = 6f,
     pressScale: Float = LiquidTokens.Motion.TouchPressScale,
     clipShape: Shape? = null,
-    showWave: Boolean = true,
+    @Suppress("UNUSED_PARAMETER")
+    showWave: Boolean = false,
     interactionSource: MutableInteractionSource? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     val appearance = LocalAppearanceSettings.current
     val animationsEnabled = appearance.animationsEnabled
     val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
     val resolvedInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
     val isPressed by resolvedInteractionSource.collectIsPressedAsState()
 
@@ -105,8 +100,6 @@ fun Modifier.liquidTouch(
     var componentCenter by remember { mutableStateOf(Offset.Zero) }
     var hasTouchPoint by remember { mutableStateOf(false) }
     var lastNormalizedTouch by remember { mutableStateOf(Offset.Zero) }
-    var waveOrigin by remember { mutableStateOf(Offset.Zero) }
-    val waveProgress = remember { Animatable(0f) }
 
     val scaleTarget = if (isPressed && enabled) pressScale else 1f
     val animatedPressScale by animateFloatAsState(
@@ -174,7 +167,7 @@ fun Modifier.liquidTouch(
     this
         .then(minTargetModifier)
         .then(semanticsModifier)
-        .pointerInput(enabled, animationsEnabled, showWave) {
+        .pointerInput(enabled, animationsEnabled) {
             if (!enabled) return@pointerInput
             awaitPointerEventScope {
                 while (true) {
@@ -182,21 +175,8 @@ fun Modifier.liquidTouch(
                     val change = event.changes.firstOrNull() ?: continue
                     componentCenter = Offset(size.width * 0.5f, size.height * 0.5f)
                     if (change.pressed) {
-                        val wasPressed = hasTouchPoint
                         touchPoint = change.position
                         hasTouchPoint = true
-                        if (!wasPressed) {
-                            waveOrigin = change.position
-                            if (animationsEnabled && showWave) {
-                                scope.launch {
-                                    waveProgress.snapTo(0f)
-                                    waveProgress.animateTo(
-                                        targetValue = 1f,
-                                        animationSpec = tween(durationMillis = 450),
-                                    )
-                                }
-                            }
-                        }
                         if (componentCenter.x > 0f && componentCenter.y > 0f) {
                             lastNormalizedTouch = Offset(
                                 x = ((change.position.x - componentCenter.x) / componentCenter.x).coerceIn(-1f, 1f),
@@ -234,63 +214,24 @@ fun Modifier.liquidTouch(
         .drawWithContent {
             drawContent()
             if (!animationsEnabled || !enabled) return@drawWithContent
-            val progress = waveProgress.value
             val bloomAlpha = glowAlpha.coerceIn(0f, 1f)
             val showBloom = hasTouchPoint && bloomAlpha > 0.01f
-            val showRippleWave = showWave && progress in 0.001f..0.999f
-            if (!showBloom && !showRippleWave) return@drawWithContent
+            if (!showBloom) return@drawWithContent
             val drawOverlay: DrawScope.() -> Unit = {
-                if (showBloom) {
-                    val bloomRadius = (size.maxDimension * 0.62f).coerceAtLeast(1f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                accent.copy(alpha = 0.24f * bloomAlpha),
-                                secondaryAccent.copy(alpha = 0.12f * bloomAlpha),
-                                Color.Transparent,
-                            ),
-                            center = touchPoint,
-                            radius = bloomRadius,
+                val bloomRadius = (size.maxDimension * 0.62f).coerceAtLeast(1f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            accent.copy(alpha = 0.24f * bloomAlpha),
+                            secondaryAccent.copy(alpha = 0.12f * bloomAlpha),
+                            Color.Transparent,
                         ),
                         center = touchPoint,
                         radius = bloomRadius,
-                    )
-                }
-                if (showRippleWave) {
-                    val maxRadius = hypot(size.width, size.height).coerceAtLeast(1f)
-                    val currentRadius = (maxRadius * (0.08f + 0.92f * progress)).coerceAtLeast(1f)
-                    val waveAlpha = (1f - progress) * 0.55f
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = waveAlpha * 0.24f),
-                                accent.copy(alpha = waveAlpha * 0.16f),
-                                Color.Transparent,
-                            ),
-                            center = waveOrigin,
-                            radius = currentRadius,
-                        ),
-                        center = waveOrigin,
-                        radius = currentRadius,
-                    )
-                    drawCircle(
-                        color = Color.White.copy(alpha = waveAlpha * 0.72f),
-                        center = waveOrigin,
-                        radius = currentRadius,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()),
-                    )
-                    if (progress > 0.14f) {
-                        val p2 = ((progress - 0.14f) / 0.86f).coerceIn(0f, 1f)
-                        val r2 = (maxRadius * (0.08f + 0.85f * p2)).coerceAtLeast(1f)
-                        val a2 = (1f - p2) * 0.36f
-                        drawCircle(
-                            color = Color.White.copy(alpha = a2),
-                            center = waveOrigin,
-                            radius = r2,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1.dp.toPx()),
-                        )
-                    }
-                }
+                    ),
+                    center = touchPoint,
+                    radius = bloomRadius,
+                )
             }
             if (clipShape != null) {
                 val outline = clipShape.createOutline(size, layoutDirection, this)
