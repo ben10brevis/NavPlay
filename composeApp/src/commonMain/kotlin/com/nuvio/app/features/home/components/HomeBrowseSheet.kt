@@ -23,7 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.SportsCricket
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tv
@@ -161,8 +161,8 @@ internal fun HomeBrowseSheet(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             BrowseTile(
-                                title = "Live TV",
-                                icon = Icons.Rounded.LiveTv,
+                                title = "Cricket",
+                                icon = Icons.Rounded.SportsCricket,
                                 selected = false,
                                 accentGradient = listOf(Color(0xFF3A1828), Color(0xFF141520)),
                                 onClick = {

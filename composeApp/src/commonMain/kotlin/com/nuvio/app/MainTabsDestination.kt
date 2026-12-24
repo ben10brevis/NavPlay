@@ -26,7 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.SportsCricket
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -142,7 +142,7 @@ internal fun MainTabsDestination(
                         FloatingNavigationItem(
                             selected = selectedTab == AppScreenTab.Live,
                             onClick = { onTabSelected(AppScreenTab.Live) },
-                            icon = Icons.Rounded.LiveTv,
+                            icon = Icons.Rounded.SportsCricket,
                             label = liveLabel,
                         ),
                     )

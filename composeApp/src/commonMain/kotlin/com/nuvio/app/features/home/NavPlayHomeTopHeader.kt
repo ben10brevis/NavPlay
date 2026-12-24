@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.UnfoldMore
@@ -58,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.ott.IplCricketLogoMark
 import com.nuvio.app.core.ui.ott.NavPlayOttColors
 import com.nuvio.app.core.ui.ott.OttBrandLogoMark
 import com.nuvio.app.features.profiles.AvatarRepository
@@ -117,14 +117,9 @@ internal fun NavPlayHomeTopHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.LiveTv,
-                        contentDescription = "Live TV",
-                        tint = NavPlayOttColors.BrandCyan,
-                        modifier = Modifier.size(16.dp),
-                    )
+                    IplCricketLogoMark(size = 18.dp)
                     Text(
-                        text = "Live TV",
+                        text = "Cricket",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
@@ -340,7 +335,7 @@ internal fun NavPlayMobileHomeHeader(
                 )
             }
 
-            // Right Live TV pill
+            // Right Cricket pill (with IPL-style emblem)
             Row(
                 modifier = Modifier
                     .weight(1f)
@@ -354,15 +349,10 @@ internal fun NavPlayMobileHomeHeader(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.LiveTv,
-                    contentDescription = "Live TV",
-                    tint = NavPlayOttColors.BrandCyan,
-                    modifier = Modifier.size(18.dp),
-                )
+                IplCricketLogoMark(size = 22.dp)
                 Spacer(modifier = Modifier.size(7.dp))
                 Text(
-                    text = "Live TV",
+                    text = "Cricket",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
