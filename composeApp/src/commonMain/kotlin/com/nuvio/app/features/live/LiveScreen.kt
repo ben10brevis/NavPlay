@@ -234,8 +234,15 @@ private fun LegacyAddonLiveScreen(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(NavPlayOttColors.Elevated)
-                        .border(0.75.dp, NavPlayOttColors.BorderSubtle, CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.22f),
+                                    Color.White.copy(alpha = 0.08f),
+                                ),
+                            ),
+                        )
+                        .border(0.85.dp, Color.White.copy(alpha = 0.28f), CircleShape)
                         .liquidTouch{ LiveRepository.refresh(forceRefresh = true) },
                     contentAlignment = Alignment.Center,
                 ) {

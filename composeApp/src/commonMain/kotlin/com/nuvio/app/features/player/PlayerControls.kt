@@ -1,14 +1,20 @@
 package com.nuvio.app.features.player
 import com.nuvio.app.core.ui.glass.liquidTouch
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -1315,16 +1321,53 @@ internal fun LockedPlayerOverlay(
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            LiquidGlassButton(
-                onClick = onUnlock,
-                contentDescription = stringResource(Res.string.compose_player_unlock_controls),
-                icon = Icons.Rounded.Lock,
-                size = 78.dp,
-                iconSize = 34.dp,
-            )
+            val holdProgress = remember { Animatable(0f) }
+            val holdScope = androidx.compose.runtime.rememberCoroutineScope()
+            val haptics = LocalHapticFeedback.current
+            Box(
+                modifier = Modifier
+                    .size(88.dp)
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onPress = {
+                                val job = holdScope.launch {
+                                    holdProgress.snapTo(0f)
+                                    holdProgress.animateTo(1f, tween(750))
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onUnlock()
+                                }
+                                tryAwaitRelease()
+                                if (job.isActive) {
+                                    job.cancel()
+                                    holdScope.launch { holdProgress.animateTo(0f, tween(150)) }
+                                }
+                            },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.size(88.dp)) {
+                    if (holdProgress.value > 0.01f) {
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.92f),
+                            startAngle = -90f,
+                            sweepAngle = 360f * holdProgress.value,
+                            useCenter = false,
+                            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                    }
+                }
+                LiquidGlassButton(
+                    onClick = onUnlock,
+                    contentDescription = stringResource(Res.string.compose_player_unlock_controls),
+                    icon = Icons.Rounded.Lock,
+                    size = 78.dp,
+                    iconSize = 34.dp,
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = stringResource(Res.string.compose_player_tap_to_unlock),
+                text = "Hold to unlock",
                 style = MaterialTheme.nuvioTypeScale.bodyMd.copy(fontWeight = FontWeight.SemiBold),
                 color = Color.White.copy(alpha = 0.92f),
             )

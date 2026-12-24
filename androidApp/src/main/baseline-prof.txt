@@ -11373,3 +11373,11 @@ PLnuvio/composeapp/generated/resources/String9_commonMainKt;->meta_section_overv
 PLnuvio/composeapp/generated/resources/String9_commonMainKt;->meta_section_overview_title_delegate$lambda$0()Lorg/jetbrains/compose/resources/StringResource;
 PLnuvio/composeapp/generated/resources/String9_commonMainKt;->meta_section_production_description_delegate$lambda$0()Lorg/jetbrains/compose/resources/StringResource;
 PLnuvio/composeapp/generated/resources/String9_commonMainKt;->meta_section_production_title_delegate$lambda$0()Lorg/jetbrains/compose/resources/StringResource;
+
+# NavPlay iOS 27 Water Liquid Glass & Mobile Player Hot Paths
+HSPLcom/nuvio/app/core/ui/glass/GlassBarSurfaceKt;->GlassBarSurface(**)V
+HSPLcom/nuvio/app/core/ui/FloatingNavigationBar_androidKt;->FloatingNavigationBar(**)V
+HSPLcom/nuvio/app/features/home/components/HomeHeroSectionKt;->HomeHeroSection(**)V
+HSPLcom/nuvio/app/features/player/PlayerControlsKt;->PlayerControlsShell(**)V
+HSPLcom/nuvio/app/features/player/PlayerEngine_androidKt;->PlatformPlayerSurface(**)V
+HSPLcom/nuvio/android/widget/ContinueWatchingWidgetProvider;->onUpdate(**)V

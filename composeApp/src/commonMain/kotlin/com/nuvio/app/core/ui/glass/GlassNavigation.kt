@@ -3,6 +3,7 @@ package com.nuvio.app.core.ui.glass
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -73,16 +74,22 @@ fun GlassTopBar(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    collapsed: Boolean = false,
     onBack: (() -> Unit)? = null,
     hazeState: HazeState? = LocalNavPlayHazeState.current,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val barHorizontalPad by animateDpAsState(
+        targetValue = if (collapsed) 28.dp else 14.dp,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+        label = "glassTopBarPad",
+    )
     GlassSurface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = barHorizontalPad)
             .padding(top = statusTop + 6.dp),
         hazeState = hazeState,
         useBackdropBlur = hazeState != null,

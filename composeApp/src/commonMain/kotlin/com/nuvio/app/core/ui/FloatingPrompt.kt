@@ -87,7 +87,7 @@ fun NuvioFloatingPrompt(
     var promptHeightPx by remember { mutableIntStateOf(0) }
     val actionWithHaptic = remember(hapticFeedback, onAction) {
         {
-            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onAction()
         }
     }
@@ -133,7 +133,7 @@ fun NuvioFloatingPrompt(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = navBarBottom + NuvioTokens.Space.s72)
+                .padding(bottom = navBarBottom + NuvioTokens.Space.s80 + 8.dp)
                 .padding(horizontal = tokens.spacing.screenHorizontal)
                 .offset { IntOffset(0, dragOffsetY.value.roundToInt().coerceAtLeast(0)) }
                 .pointerInput(Unit) {
