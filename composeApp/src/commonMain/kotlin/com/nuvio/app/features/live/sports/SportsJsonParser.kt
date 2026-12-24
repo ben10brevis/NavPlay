@@ -68,22 +68,31 @@ internal object SportsJsonParser {
         val cookieExpireIst = obj.stringOrNull("cookie_expire_ist")
         val keyId = obj.stringOrNull("key_id")
         val key = obj.stringOrNull("key")
-        val customToken = obj.stringOrNull("sonuxs")
+        val (sonuxsClearKeys, customToken) = parseSonuxsField(obj["sonuxs"])
 
-        val clearKeyPairs = buildClearKeyPair(keyId, key)
+        val combinedClearKeys = buildList {
+            buildClearKeyPair(keyId, key)?.let(::add)
+            sonuxsClearKeys?.split(',')?.forEach { pair ->
+                if (pair.isNotBlank()) add(pair)
+            }
+        }.distinct().joinToString(",").ifEmpty { null }
+
         val authConfig = SportsChannelAuthConfig(
             cookie = cookie,
             cookieExpireEpochSeconds = cookieExpireSeconds,
             cookieExpireDisplay = cookieExpireIst,
-            clearKeyPairs = clearKeyPairs,
+            clearKeyPairs = combinedClearKeys,
             customHeaderToken = customToken,
         )
+
+        val resolvedLogoUrl = logoUrl?.takeIf { isValidHttpUrl(it) }
+            ?: resolveOnlineChannelLogoUrl(id, name)
 
         return SportsChannel(
             id = id,
             name = name,
             streamUrl = streamUrl,
-            logoUrl = logoUrl?.takeIf { isValidHttpUrl(it) },
+            logoUrl = resolvedLogoUrl,
             category = category,
             language = resolveLanguage(rawLanguage, name),
             qualityBadge = resolveQualityBadge(rawQuality, name),
@@ -97,6 +106,58 @@ internal object SportsJsonParser {
         val cleanKid = keyId?.trim()?.replace("-", "")?.takeIf { hexRegex.matches(it) } ?: return null
         val cleanKey = key?.trim()?.replace("-", "")?.takeIf { hexRegex.matches(it) } ?: return null
         return "${cleanKid.lowercase()}:${cleanKey.lowercase()}"
+    }
+
+    /**
+     * Parses `sonuxs` which may be either an array/object/string of `kid:key` ClearKey pairs
+     * or a legacy custom User-Agent token string. Returns `(clearKeyPairs, customHeaderToken)`.
+     */
+    internal fun parseSonuxsField(element: JsonElement?): Pair<String?, String?> {
+        if (element == null) return null to null
+        return when (element) {
+            is JsonArray -> {
+                val pairs = element.flatMap { item ->
+                    when (item) {
+                        is JsonPrimitive -> parseClearKeyPairsFromText(item.contentOrNull)
+                        is JsonObject -> listOfNotNull(
+                            buildClearKeyPair(
+                                item.stringOrNull("kid") ?: item.stringOrNull("key_id"),
+                                item.stringOrNull("k") ?: item.stringOrNull("key"),
+                            ),
+                        )
+                        else -> emptyList()
+                    }
+                }.distinct()
+                pairs.joinToString(",").ifEmpty { null } to null
+            }
+            is JsonObject -> {
+                val pairs = element.entries.mapNotNull { (kid, value) ->
+                    buildClearKeyPair(kid, (value as? JsonPrimitive)?.contentOrNull)
+                }.distinct()
+                pairs.joinToString(",").ifEmpty { null } to null
+            }
+            is JsonPrimitive -> {
+                val text = element.contentOrNull?.trim()
+                    ?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                    ?: return null to null
+                val pairs = parseClearKeyPairsFromText(text)
+                if (pairs.isNotEmpty()) {
+                    pairs.joinToString(",") to null
+                } else {
+                    null to text
+                }
+            }
+        }
+    }
+
+    private fun parseClearKeyPairsFromText(text: String?): List<String> {
+        val raw = text?.trim().orEmpty()
+        if (raw.isEmpty()) return emptyList()
+        return raw.split(',', ';').mapNotNull { entry ->
+            val colonIdx = entry.indexOf(':')
+            if (colonIdx <= 0 || colonIdx >= entry.lastIndex) return@mapNotNull null
+            buildClearKeyPair(entry.substring(0, colonIdx), entry.substring(colonIdx + 1))
+        }
     }
 
     internal fun resolveQualityBadge(rawQuality: String?, name: String): SportsQualityBadge? {

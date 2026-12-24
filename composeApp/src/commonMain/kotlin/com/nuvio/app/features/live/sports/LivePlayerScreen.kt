@@ -36,7 +36,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -79,6 +82,7 @@ import coil3.compose.AsyncImage
 import com.nuvio.app.core.network.NetworkStatusRepository
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.glass.LiquidGlassSurface
 import com.nuvio.app.core.ui.glass.liquidTouch
 import com.nuvio.app.core.ui.ott.NavPlayOttColors
 import com.nuvio.app.core.ui.ott.OttSearchField
@@ -96,8 +100,10 @@ import com.nuvio.app.features.player.SubtitleTrack
 import com.nuvio.app.features.player.VideoQualityOption
 import com.nuvio.app.features.player.rememberIsInPictureInPicture
 import com.nuvio.app.features.player.rememberPlayerActionBridge
+import com.nuvio.app.features.player.rememberPlayerGestureController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import kotlin.time.Clock
 
 @Composable
@@ -106,12 +112,22 @@ internal fun LivePlayerScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    LaunchedEffect(Unit) {
+        SportsHubRepository.initialize()
+    }
+
     val hubState by SportsHubRepository.uiState.collectAsStateWithLifecycle()
     val networkState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
 
     var activeChannelId by remember(initialChannelId) { mutableStateOf(initialChannelId) }
-    val channels = hubState.channels
+    val channels = remember(hubState.channels) {
+        val (telugu, others) = hubState.channels.partition {
+            it.language.equals(SportsLanguageFilter.TELUGU.displayName, ignoreCase = true) ||
+                it.name.contains("telugu", ignoreCase = true)
+        }
+        telugu + others
+    }
     val activeChannel = remember(channels, activeChannelId) {
         channels.firstOrNull { it.id == activeChannelId } ?: channels.firstOrNull()
     }
@@ -124,6 +140,7 @@ internal fun LivePlayerScreen(
 
     val isInPip = rememberIsInPictureInPicture()
     val actionBridge = rememberPlayerActionBridge()
+    val gestureController = rememberPlayerGestureController(restoreBrightness = true)
 
     var controller by remember { mutableStateOf<PlayerEngineController?>(null) }
     var snapshot by remember { mutableStateOf(PlayerPlaybackSnapshot()) }
@@ -142,6 +159,16 @@ internal fun LivePlayerScreen(
     var autoRetryCount by remember(activeChannelId) { mutableIntStateOf(0) }
     var controlsInteractionTick by remember { mutableIntStateOf(0) }
     var swipeBannerLabel by remember { mutableStateOf<String?>(null) }
+    var gestureHudKind by remember { mutableStateOf<LiveGestureHudKind?>(null) }
+    var gestureHudLevel by remember { mutableFloatStateOf(0f) }
+    var gestureHudTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(gestureHudTick) {
+        if (gestureHudKind != null) {
+            delay(1200L)
+            gestureHudKind = null
+        }
+    }
 
     fun refreshTracks() {
         val activeController = controller ?: return
@@ -178,6 +205,16 @@ internal fun LivePlayerScreen(
     LaunchedEffect(activeChannel?.id) {
         val channel = activeChannel ?: return@LaunchedEffect
         SportsHubRepository.recordWatched(channel.id)
+    }
+
+    // Clear stale error when channel credentials/URL refresh in the background
+    LaunchedEffect(
+        activeChannel?.id,
+        activeChannel?.streamUrl,
+        activeChannel?.authConfig?.clearKeyPairs,
+        activeChannel?.authConfig?.cookie,
+    ) {
+        rawPlayerError = null
     }
 
     // Clear swipe preview pill after brief display
@@ -292,8 +329,9 @@ internal fun LivePlayerScreen(
             },
         )
 
-        // Gesture layer: tap to toggle controls, vertical swipe to switch channels
-        var dragAccumulator by remember { mutableFloatStateOf(0f) }
+        // Gesture layer: tap to toggle controls, vertical swipe on left/right for Brightness & Volume
+        var activeIsBrightness by remember { mutableStateOf(true) }
+        var gestureLevel by remember { mutableFloatStateOf(0.5f) }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -310,22 +348,66 @@ internal fun LivePlayerScreen(
                         },
                     )
                 }
-                .pointerInput(channels.size, activeChannel.id) {
+                .pointerInput(gestureController, activeChannel.id) {
                     detectVerticalDragGestures(
-                        onDragStart = { dragAccumulator = 0f },
-                        onVerticalDrag = { _, dragAmount ->
-                            dragAccumulator += dragAmount
-                        },
-                        onDragEnd = {
-                            when {
-                                dragAccumulator < -120f -> stepChannel(1)
-                                dragAccumulator > 120f -> stepChannel(-1)
+                        onDragStart = { startOffset ->
+                            activeIsBrightness = startOffset.x < size.width / 2f
+                            gestureLevel = if (activeIsBrightness) {
+                                gestureController?.currentBrightness()?.coerceIn(0f, 1f) ?: 0.5f
+                            } else {
+                                gestureController?.currentVolume()?.fraction?.coerceIn(0f, 1f) ?: 0.5f
                             }
-                            dragAccumulator = 0f
+                            gestureHudKind = if (activeIsBrightness) {
+                                LiveGestureHudKind.BRIGHTNESS
+                            } else {
+                                LiveGestureHudKind.VOLUME
+                            }
+                            gestureHudLevel = gestureLevel
+                            gestureHudTick++
+                        },
+                        onVerticalDrag = { change, dragAmount ->
+                            change.consume()
+                            val sensitivity = (size.height * 0.65f).coerceAtLeast(180f)
+                            gestureLevel = (gestureLevel - dragAmount / sensitivity).coerceIn(0f, 1f)
+                            val applied = if (activeIsBrightness) {
+                                gestureController?.setBrightness(gestureLevel) ?: gestureLevel
+                            } else {
+                                gestureController?.setVolume(gestureLevel)?.fraction ?: gestureLevel
+                            }
+                            gestureHudKind = if (activeIsBrightness) {
+                                LiveGestureHudKind.BRIGHTNESS
+                            } else {
+                                LiveGestureHudKind.VOLUME
+                            }
+                            gestureHudLevel = applied.coerceIn(0f, 1f)
+                            gestureHudTick++
                         },
                     )
                 },
         )
+
+        // Liquid Glass Brightness / Volume Gesture HUD
+        AnimatedVisibility(
+            visible = gestureHudKind != null && !isInPip,
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(220)),
+            modifier = Modifier
+                .align(
+                    if (gestureHudKind == LiveGestureHudKind.BRIGHTNESS) {
+                        Alignment.CenterStart
+                    } else {
+                        Alignment.CenterEnd
+                    },
+                )
+                .padding(horizontal = 24.dp),
+        ) {
+            gestureHudKind?.let { kind ->
+                LiveGestureHudPill(
+                    kind = kind,
+                    level = gestureHudLevel,
+                )
+            }
+        }
 
         // Buffering indicator in center
         if (snapshot.isLoading && rawPlayerError == null && !isInPip) {
@@ -550,7 +632,7 @@ internal fun LivePlayerScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = "Swipe up/down to switch channels",
+                                    text = "Swipe left for Brightness • right for Volume",
                                     color = NavPlayOttColors.TextMuted,
                                     fontSize = 11.sp,
                                     maxLines = 1,
@@ -939,6 +1021,72 @@ private fun LivePlaybackErrorOverlay(
     }
 }
 
+private enum class LiveGestureHudKind {
+    BRIGHTNESS,
+    VOLUME,
+}
+
+@Composable
+private fun LiveGestureHudPill(
+    kind: LiveGestureHudKind,
+    level: Float,
+) {
+    val clamped = level.coerceIn(0f, 1f)
+    val percent = (clamped * 100f).roundToInt()
+    val icon = when (kind) {
+        LiveGestureHudKind.BRIGHTNESS -> Icons.Rounded.BrightnessHigh
+        LiveGestureHudKind.VOLUME -> if (clamped <= 0.01f) {
+            Icons.AutoMirrored.Rounded.VolumeOff
+        } else {
+            Icons.AutoMirrored.Rounded.VolumeUp
+        }
+    }
+    val accent = when (kind) {
+        LiveGestureHudKind.BRIGHTNESS -> Color(0xFFFBBF24)
+        LiveGestureHudKind.VOLUME -> NavPlayOttColors.BrandCyan
+    }
+
+    LiquidGlassSurface(
+        modifier = Modifier.width(56.dp),
+        shape = RoundedCornerShape(28.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = kind.name,
+                tint = accent,
+                modifier = Modifier.size(20.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .width(6.dp)
+                    .height(110.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height((110f * clamped).dp)
+                        .clip(CircleShape)
+                        .background(accent),
+                )
+            }
+            Text(
+                text = "$percent%",
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
 @Composable
 private fun GlassPlayerIconButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -946,21 +1094,23 @@ private fun GlassPlayerIconButton(
     tint: Color = Color.White,
     onClick: () -> Unit,
 ) {
-    Box(
+    LiquidGlassSurface(
         modifier = Modifier
             .size(40.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.12f))
-            .border(0.7.dp, NavPlayOttColors.BorderSubtle, CircleShape)
             .liquidTouch(onClick = onClick),
-        contentAlignment = Alignment.Center,
+        shape = CircleShape,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(20.dp),
-        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
@@ -970,29 +1120,30 @@ private fun GlassPlayerPillButton(
     label: String,
     onClick: () -> Unit,
 ) {
-    Row(
+    LiquidGlassSurface(
         modifier = Modifier
             .height(38.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(Color.White.copy(alpha = 0.12f))
-            .border(0.7.dp, NavPlayOttColors.BorderSubtle, RoundedCornerShape(999.dp))
-            .liquidTouch(onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .liquidTouch(onClick = onClick),
+        shape = RoundedCornerShape(999.dp),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(16.dp),
-        )
-        Text(
-            text = label,
-            color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = label,
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 

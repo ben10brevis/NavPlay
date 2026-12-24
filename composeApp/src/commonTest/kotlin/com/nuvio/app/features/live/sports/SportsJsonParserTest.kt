@@ -109,4 +109,38 @@ class SportsJsonParserTest {
         assertEquals(1, payload.channels.size)
         assertEquals("Channel One", payload.channels.first().name)
     }
+
+    @Test
+    fun parsesSonuxsArrayOfClearKeyPairsWhenKeyIdAndKeyAreNull() {
+        val json = """
+            {
+              "channels": [
+                {
+                  "id": "STEN1",
+                  "name": "Sony Sports 1 HD",
+                  "stream_url": "https://jiotvpllive.cdn.jio.com/bpk-tv/SonySportsTen1HDSTB_BTS/WDVLive/index.mpd",
+                  "cookie": "__hdnea__=sample",
+                  "key_id": null,
+                  "key": null,
+                  "sonuxs": [
+                    "3cd96ce073bb51428a454251943143b8:9cf359bd8e323b05248caacc2b4da6c9",
+                    "4ad1bbe0ba195aceb58a6e5f1ee3cc6f:4804a8a9a97bb14b0488e08942ab85e3",
+                    "3cd96ce073bb51428a454251943143b8:9cf359bd8e323b05248caacc2b4da6c9"
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val payload = SportsJsonParser.parseCatalog(json, 0L).getOrThrow()
+        assertEquals(1, payload.channels.size)
+        val channel = payload.channels.first()
+        assertTrue(channel.authConfig.hasClearKey)
+        assertEquals(
+            "3cd96ce073bb51428a454251943143b8:9cf359bd8e323b05248caacc2b4da6c9," +
+                "4ad1bbe0ba195aceb58a6e5f1ee3cc6f:4804a8a9a97bb14b0488e08942ab85e3",
+            channel.authConfig.clearKeyPairs,
+        )
+        assertNull(channel.authConfig.customHeaderToken)
+    }
 }
