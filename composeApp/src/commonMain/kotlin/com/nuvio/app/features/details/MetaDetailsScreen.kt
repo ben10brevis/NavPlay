@@ -84,6 +84,7 @@ import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.build.TrailerPlaybackMode
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
+import com.nuvio.app.core.deeplink.buildMetaWebShareUrl
 import com.nuvio.app.core.i18n.localizedEpisodeTitle
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.ui.ArtworkBackdrop
@@ -797,10 +798,16 @@ fun MetaDetailsScreen(
                 val titleRatingState by rememberRatingState(titleRatingMedia)
                 val userRatingLabel = titleRatingState.rating?.let { "$it/10" }
                 val onRateClick: () -> Unit = { showTitleRatingSheet = true }
+                val titleImdbId = extractImdbId(meta.id) ?: extractImdbId(id) ?: meta.imdbId
                 val onShareClick: () -> Unit = {
                     val yearPart = meta.releaseInfo?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
-                    clipboardManager.setText(AnnotatedString("${meta.name}$yearPart"))
-                    NuvioToastController.show("Copied details to clipboard")
+                    val shareUrl = buildMetaWebShareUrl(
+                        type = meta.type,
+                        id = meta.id,
+                        imdbId = titleImdbId,
+                    )
+                    clipboardManager.setText(AnnotatedString("${meta.name}$yearPart\n$shareUrl"))
+                    NuvioToastController.show("Share link copied")
                 }
 
                 val resolveTrailer: (MetaTrailer) -> Unit = remember(meta.id, inAppTrailerPlaybackEnabled, uriHandler) {

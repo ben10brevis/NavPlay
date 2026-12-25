@@ -74,4 +74,28 @@ class AppUrlBridgeTest {
     fun `does not treat non-host stremio link as addon install`() {
         assertNull(parseAppDeepLink("stremio://detail/series/tt0944947"))
     }
+
+    @Test
+    fun `builds and parses bingewatch web share links`() {
+        assertEquals(
+            "https://navplay.vercel.app/?id=tt0816692&type=movie",
+            buildMetaWebShareUrl(type = "movie", id = "tmdb:157336", imdbId = "tt0816692"),
+        )
+        assertEquals(
+            AppDeepLink.Meta(type = "movie", id = "tt0816692"),
+            parseAppDeepLink("https://navplay.vercel.app/?id=tt0816692&type=movie"),
+        )
+        assertEquals(
+            AppDeepLink.Meta(type = "movie", id = "tt0816692"),
+            parseAppDeepLink("https://navplay.vercel.app/id=tt0816692"),
+        )
+        assertEquals(
+            AppDeepLink.Meta(type = "series", id = "tt0944947"),
+            parseAppDeepLink("https://bingewatch.vercel.app/series/tt0944947"),
+        )
+        assertEquals(
+            AppDeepLink.Party("742"),
+            parseAppDeepLink("https://navplay.vercel.app/party/742"),
+        )
+    }
 }

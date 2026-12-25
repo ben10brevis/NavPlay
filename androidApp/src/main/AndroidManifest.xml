@@ -135,6 +135,23 @@
                     android:host="nuvio.tv"
                     android:pathPrefix="/party/" />
             </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:scheme="https"
+                    android:host="navplay.vercel.app" />
+                <data
+                    android:scheme="https"
+                    android:host="bingewatch.vercel.app" />
+                <data
+                    android:scheme="https"
+                    android:host="ben10brevis.github.io"
+                    android:pathPrefix="/bingewatch" />
+            </intent-filter>
         </activity>
 
         <activity-alias

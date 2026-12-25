@@ -75,6 +75,14 @@ fun handleAppUrl(url: String) {
     AppDeepLinkRepository.handleUrl(normalizedUrl)
 }
 
+const val NAVPLAY_WEB_BASE_URL = "https://navplay.vercel.app"
+
+private val navPlayWebHosts = setOf(
+    "navplay.vercel.app",
+    "bingewatch.vercel.app",
+    "ben10brevis.github.io",
+)
+
 fun buildMetaDeepLinkUrl(
     type: String,
     id: String,
@@ -83,6 +91,22 @@ fun buildMetaDeepLinkUrl(
     append(type.trim().encodeURLParameter())
     append("&id=")
     append(id.trim().encodeURLParameter())
+}
+
+fun buildMetaWebShareUrl(
+    type: String,
+    id: String,
+    imdbId: String? = null,
+): String {
+    val normalizedType = normalizeDeepLinkMediaType(type).ifBlank { type.trim().lowercase().ifBlank { "movie" } }
+    val resolvedId = imdbId?.trim()?.takeIf(String::isNotBlank) ?: id.trim()
+    return buildString {
+        append(NAVPLAY_WEB_BASE_URL)
+        append("/?id=")
+        append(resolvedId.encodeURLParameter())
+        append("&type=")
+        append(normalizedType.encodeURLParameter())
+    }
 }
 
 fun buildDownloadsDeepLinkUrl(): String = "navplay://downloads"
@@ -100,7 +124,18 @@ internal fun parseAppDeepLink(url: String): AppDeepLink? {
     val host = parsedUrl.host.lowercase()
     val pathSegments = parsedUrl.pathSegments.map(String::trim).filter(String::isNotBlank)
     if (scheme == "https") {
-        return if (host == "nuvio.tv" && pathSegments.firstOrNull() == "party") partyDeepLink(pathSegments.getOrNull(1)) else null
+        if (host == "nuvio.tv" && pathSegments.firstOrNull() == "party") {
+            return partyDeepLink(pathSegments.getOrNull(1))
+        }
+        if (host in navPlayWebHosts) {
+            val segments = if (host == "ben10brevis.github.io" && pathSegments.firstOrNull()?.equals("bingewatch", ignoreCase = true) == true) {
+                pathSegments.drop(1)
+            } else {
+                pathSegments
+            }
+            return parseWebShareDeepLink(parsedUrl, segments)
+        }
+        return null
     }
     if (scheme != "nuvio" && scheme != "navplay") return null
 
@@ -140,13 +175,54 @@ internal fun parseAppDeepLink(url: String): AppDeepLink? {
     }
 }
 
+private fun parseWebShareDeepLink(
+    parsedUrl: Url,
+    segments: List<String>,
+): AppDeepLink? {
+    val first = segments.firstOrNull()?.lowercase()
+    if (first == "party") {
+        return partyDeepLink(segments.getOrNull(1) ?: firstParameter(parsedUrl, "code"))
+    }
+
+    // e.g. https://navplay.vercel.app/?id=tt0816692&type=movie
+    parseMetaFromParameters(parsedUrl, defaultType = "movie")?.let { return it }
+
+    // e.g. https://navplay.vercel.app/id=tt0816692
+    val inlineIdSegment = segments.firstOrNull { it.startsWith("id=", ignoreCase = true) }
+    if (inlineIdSegment != null) {
+        val id = normalizeDeepLinkId(inlineIdSegment.substringAfter("="))
+        if (id.isNotBlank()) {
+            val type = firstParameter(parsedUrl, "type", "mediaType", "media_type")
+                ?.let(::normalizeDeepLinkMediaType)
+                ?.takeIf(String::isNotBlank)
+                ?: "movie"
+            return AppDeepLink.Meta(type = type, id = id)
+        }
+    }
+
+    // e.g. https://navplay.vercel.app/movie/tt0816692 or /meta/movie/tt0816692
+    if (first == "meta" || first == "detail" || first == "details" || first == "open" || first == "watch") {
+        return parseMetaFromPath(segments.drop(1))
+    }
+    val typeFromPath = first?.let(::normalizeDeepLinkMediaType).orEmpty()
+    if (typeFromPath.isNotBlank()) {
+        val id = segments.getOrNull(1)?.let(::normalizeDeepLinkId).orEmpty()
+        if (id.isNotBlank()) return AppDeepLink.Meta(type = typeFromPath, id = id)
+    }
+    return null
+}
+
 private fun partyDeepLink(code: String?): AppDeepLink.Party? =
     code?.let(::normalizePartyCode)?.takeIf { it.length == PARTY_CODE_LENGTH }?.let(AppDeepLink::Party)
 
-private fun parseMetaFromParameters(parsedUrl: Url): AppDeepLink.Meta? {
+private fun parseMetaFromParameters(
+    parsedUrl: Url,
+    defaultType: String = "",
+): AppDeepLink.Meta? {
     val type = firstParameter(parsedUrl, "type", "mediaType", "media_type")
         ?.let(::normalizeDeepLinkMediaType)
-        .orEmpty()
+        ?.takeIf(String::isNotBlank)
+        ?: defaultType
     val id = firstParameter(parsedUrl, "id", "imdb", "imdbId", "imdb_id")
         ?.let(::normalizeDeepLinkId)
         ?: firstParameter(parsedUrl, "tmdb", "tmdbId", "tmdb_id")

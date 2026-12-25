@@ -2,6 +2,7 @@ package com.nuvio.app.features.party
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
+import com.nuvio.app.core.deeplink.NAVPLAY_WEB_BASE_URL
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.auth.AuthStorage
 import com.nuvio.app.core.network.ServerConfigurationRepository
@@ -1428,7 +1429,7 @@ fun isValidPartyCode(input: String): Boolean = normalizePartyCode(input).length 
 fun formatPartyCode(code: String): String = normalizePartyCode(code)
 
 fun partyInviteLink(code: String): String =
-    if (ServerConfigurationRepository.active.value.isCustom) "nuvio://party/$code" else "https://nuvio.tv/party/$code"
+    if (ServerConfigurationRepository.active.value.isCustom) "navplay://party/$code" else "$NAVPLAY_WEB_BASE_URL/party/$code"
 
 const val PARTY_CODE_LENGTH = 3
 private const val PARTY_CODE_ALPHABET = "0123456789"
