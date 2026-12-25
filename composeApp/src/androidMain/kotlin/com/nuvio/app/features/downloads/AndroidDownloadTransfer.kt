@@ -29,16 +29,16 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 private val downloadDispatcher = okhttp3.Dispatcher().apply {
-    maxRequests = 32
-    maxRequestsPerHost = 16
+    maxRequests = 64
+    maxRequestsPerHost = 32
 }
 
 internal val downloadHttpClient = OkHttpClient.Builder()
     .dispatcher(downloadDispatcher)
-    .connectionPool(ConnectionPool(16, 2, TimeUnit.MINUTES))
-    .connectTimeout(60, TimeUnit.SECONDS)
-    .readTimeout(60, TimeUnit.SECONDS)
-    .writeTimeout(60, TimeUnit.SECONDS)
+    .connectionPool(ConnectionPool(32, 2, TimeUnit.MINUTES))
+    .connectTimeout(20, TimeUnit.SECONDS)
+    .readTimeout(30, TimeUnit.SECONDS)
+    .writeTimeout(30, TimeUnit.SECONDS)
     .followRedirects(true)
     .followSslRedirects(true)
     .build()

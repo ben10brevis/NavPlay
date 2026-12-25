@@ -283,6 +283,75 @@ object DownloadsRepository {
         }
     }
 
+    fun enqueueFromLink(
+        url: String,
+        customTitle: String? = null,
+    ): DownloadEnqueueResult {
+        ensureLoaded()
+        val sourceUrl = url.trim()
+        if (sourceUrl.isBlank()) return DownloadEnqueueResult.MissingUrl
+        if (!sourceUrl.isSupportedDownloadUrl()) return DownloadEnqueueResult.UnsupportedFormat
+
+        val now = DownloadsClock.nowEpochMs()
+        val downloadId = nextDownloadId(now)
+        val derivedTitle = customTitle?.trim()?.takeIf { it.isNotBlank() }
+            ?: sourceUrl.titleFromUrl()
+            ?: "Custom Download"
+        val logicalKey = "custom_link|$downloadId"
+        val fileName = buildFileName(
+            title = derivedTitle,
+            seasonNumber = null,
+            episodeNumber = null,
+            episodeTitle = null,
+            fallbackTitle = derivedTitle,
+            sourceUrl = sourceUrl,
+            downloadId = downloadId,
+        )
+
+        val item = DownloadItem(
+            id = downloadId,
+            contentType = "movie",
+            parentMetaId = "custom_link:$downloadId",
+            parentMetaType = "movie",
+            videoId = "custom_link:$downloadId",
+            title = derivedTitle,
+            logo = null,
+            poster = null,
+            background = null,
+            seasonNumber = null,
+            episodeNumber = null,
+            episodeTitle = null,
+            episodeThumbnail = null,
+            streamTitle = derivedTitle,
+            streamSubtitle = sourceUrl,
+            providerName = "Custom Link",
+            providerAddonId = "custom_link",
+            sourceUrl = sourceUrl,
+            sourceHeaders = emptyMap(),
+            sourceResponseHeaders = emptyMap(),
+            subtitleRequests = emptyList(),
+            sourceSubtitles = emptyList(),
+            localFileUri = null,
+            fileName = fileName,
+            status = DownloadStatus.Downloading,
+            downloadedBytes = 0L,
+            totalBytes = null,
+            errorMessage = null,
+            createdAtEpochMs = now,
+            updatedAtEpochMs = now,
+        )
+
+        synchronized(stateLock) {
+            val currentItems = _uiState.value.items.toMutableList()
+            currentItems.removeAll { it.logicalContentKey == logicalKey }
+            currentItems.add(0, item)
+            publish(currentItems)
+            persistLocked(force = true)
+        }
+        startDownload(item)
+        return DownloadEnqueueResult.Started
+    }
+
     fun pauseDownload(downloadId: String) {
         ensureLoaded()
         val item = _uiState.value.items.firstOrNull { it.id == downloadId } ?: return
@@ -670,6 +739,15 @@ private fun String.fileExtensionFromUrl(): String {
     } else {
         "mp4"
     }
+}
+
+private fun String.titleFromUrl(): String? {
+    val withoutQuery = substringBefore('?').substringBefore('#')
+    val lastSegment = withoutQuery.substringAfterLast('/', missingDelimiterValue = "").trim()
+    if (lastSegment.isBlank()) return null
+    val decoded = lastSegment.replace("%20", " ").replace('+', ' ')
+    val base = decoded.substringBeforeLast('.', missingDelimiterValue = decoded).trim()
+    return base.takeIf { it.isNotBlank() }
 }
 
 private fun String.isSupportedDownloadUrl(): Boolean {

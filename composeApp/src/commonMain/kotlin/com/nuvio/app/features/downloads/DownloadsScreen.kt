@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddLink
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Search
@@ -40,8 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioActionLabel
+import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSectionLabel
@@ -114,6 +117,7 @@ fun DownloadsScreen(
     var actionsItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var showDownloadSettings by rememberSaveable { mutableStateOf(false) }
+    var showCustomLinkDialog by rememberSaveable { mutableStateOf(false) }
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedFilterIndex by rememberSaveable { mutableStateOf(0) } // 0=All, 1=Downloading, 2=Completed
@@ -149,6 +153,15 @@ fun DownloadsScreen(
                     onBack
                 },
                 actions = {
+                    GlassIconButton(
+                        onClick = { showCustomLinkDialog = true },
+                        icon = Icons.Rounded.AddLink,
+                        contentDescription = "Download from link",
+                        size = 38.dp,
+                        iconSize = 19.dp,
+                        selected = showCustomLinkDialog,
+                        hazeState = hazeState,
+                    )
                     GlassIconButton(
                         onClick = {
                             showSearchBar = !showSearchBar
@@ -284,6 +297,97 @@ fun DownloadsScreen(
             },
             onDismiss = { deleteItemId = null },
         )
+    }
+
+    if (showCustomLinkDialog) {
+        CustomLinkDownloadDialog(
+            onDismiss = { showCustomLinkDialog = false },
+            onStartDownload = { url, customTitle ->
+                DownloadPermissionPlatform.requestPermissionsIfNeeded()
+                val result = DownloadsRepository.enqueueFromLink(url = url, customTitle = customTitle)
+                NuvioToastController.show(result.toastMessage())
+                if (result == DownloadEnqueueResult.Started || result == DownloadEnqueueResult.Replaced) {
+                    showCustomLinkDialog = false
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun CustomLinkDownloadDialog(
+    onDismiss: () -> Unit,
+    onStartDownload: (url: String, title: String?) -> Unit,
+) {
+    var linkUrl by rememberSaveable { mutableStateOf("") }
+    var linkTitle by rememberSaveable { mutableStateOf("") }
+    var errorText by rememberSaveable { mutableStateOf<String?>(null) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Download by Link",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Paste a direct HTTP/HTTPS video or file link to start an in-app download.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                NuvioInputField(
+                    value = linkUrl,
+                    onValueChange = {
+                        linkUrl = it
+                        errorText = null
+                    },
+                    placeholder = "https://example.com/video.mp4",
+                )
+                NuvioInputField(
+                    value = linkTitle,
+                    onValueChange = { linkTitle = it },
+                    placeholder = "Custom file title (optional)",
+                )
+                if (errorText != null) {
+                    Text(
+                        text = errorText.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                ) {
+                    GlassButton(onClick = onDismiss) {
+                        Text(text = stringResource(Res.string.action_cancel))
+                    }
+                    GlassButton(
+                        onClick = {
+                            val trimmed = linkUrl.trim()
+                            when {
+                                trimmed.isBlank() -> errorText = "Enter a valid HTTP or HTTPS link"
+                                !trimmed.startsWith("http://", ignoreCase = true) &&
+                                    !trimmed.startsWith("https://", ignoreCase = true) -> {
+                                    errorText = "Only HTTP/HTTPS direct links are supported"
+                                }
+                                else -> onStartDownload(trimmed, linkTitle.trim().takeIf { it.isNotBlank() })
+                            }
+                        },
+                    ) {
+                        Text(text = "Download")
+                    }
+                }
+            }
+        }
     }
 }
 

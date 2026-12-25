@@ -306,7 +306,7 @@ internal class AndroidDownloadScheduler(val context: Context) {
                             val requiredBytes = transfer.item.totalBytes?.let { (it - allocatedOnDisk).coerceAtLeast(0L) + 32L * 1024L * 1024L }
                                 ?: (64L * 1024L * 1024L)
                             val availableBytes = runCatching {
-                                directory.mkdirs()
+                                if (!directory.isDirectory) directory.mkdirs()
                                 StatFs(directory.absolutePath).availableBytes
                             }.getOrDefault(Long.MAX_VALUE)
                             if (availableBytes > 0L && availableBytes < requiredBytes) {
