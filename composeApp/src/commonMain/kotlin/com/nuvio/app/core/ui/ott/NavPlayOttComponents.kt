@@ -692,7 +692,6 @@ fun OttSearchField(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val resolvedFocusRequester = focusRequester ?: remember { FocusRequester() }
-    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val glassStyle = LocalGlassStyle.current
     val borderColor by animateColorAsState(
         targetValue = if (isFocused) NavPlayOttColors.BrandCyan.copy(alpha = 0.80f) else Color.White.copy(alpha = (0.28f * glassStyle.borderIntensity).coerceIn(0.10f, 0.36f)),
@@ -701,89 +700,80 @@ fun OttSearchField(
     )
     val shape = CircleShape
 
-    val capsuleHeight by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (isFocused) 54.dp else 48.dp,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 380f),
-        label = "ottSearchHeight",
-    )
-
-    Row(
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = TextStyle(
+            color = NavPlayOttColors.TextPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Normal,
+        ),
+        cursorBrush = SolidColor(NavPlayOttColors.BrandCyan),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSubmit?.invoke() }),
         modifier = modifier
             .fillMaxWidth()
-            .height(capsuleHeight)
-            .clip(shape)
-            .background(Color.White.copy(alpha = if (glassStyle.enabled) 0.11f else 0.14f))
-            .border(BorderStroke(if (isFocused) 1.1.dp else 0.75.dp, borderColor), shape)
-            .liquidFieldFocusRing(focused = isFocused)
-            .liquidTouch(showWave = false) {
-                resolvedFocusRequester.requestFocus()
-                keyboardController?.show()
-            }
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Search,
-            contentDescription = null,
-            tint = if (isFocused) NavPlayOttColors.TextPrimary else NavPlayOttColors.TextSecondary,
-            modifier = Modifier.size(20.dp),
-        )
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            if (value.isEmpty()) {
-                Text(
-                    text = placeholder,
-                    color = NavPlayOttColors.TextMuted,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                textStyle = TextStyle(
-                    color = NavPlayOttColors.TextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Normal,
-                ),
-                cursorBrush = SolidColor(NavPlayOttColors.BrandCyan),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSubmit?.invoke() }),
+            .height(50.dp)
+            .focusRequester(resolvedFocusRequester)
+            .onFocusChanged { state ->
+                isFocused = state.isFocused
+                onFocusChanged?.invoke(state.isFocused)
+            },
+        decorationBox = { innerTextField ->
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(resolvedFocusRequester)
-                    .onFocusChanged { state ->
-                        isFocused = state.isFocused
-                        onFocusChanged?.invoke(state.isFocused)
-                    },
-            )
-        }
-        if (value.isNotEmpty()) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .liquidTouch(onClick = { onValueChange("") }),
-                contentAlignment = Alignment.Center,
+                    .fillMaxSize()
+                    .clip(shape)
+                    .background(Color.White.copy(alpha = if (glassStyle.enabled) 0.11f else 0.14f))
+                    .border(BorderStroke(if (isFocused) 1.1.dp else 0.75.dp, borderColor), shape)
+                    .liquidFieldFocusRing(focused = isFocused)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "Clear",
-                    tint = NavPlayOttColors.TextSecondary,
-                    modifier = Modifier.size(18.dp),
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = if (isFocused) NavPlayOttColors.TextPrimary else NavPlayOttColors.TextSecondary,
+                    modifier = Modifier.size(20.dp),
                 )
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            color = NavPlayOttColors.TextMuted,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    innerTextField()
+                }
+                if (value.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .liquidTouch(onClick = { onValueChange("") }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Clear",
+                            tint = NavPlayOttColors.TextSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                } else if (trailingContent != null) {
+                    trailingContent()
+                }
             }
-        } else if (trailingContent != null) {
-            trailingContent()
-        }
-    }
+        },
+    )
 }
 
 /**

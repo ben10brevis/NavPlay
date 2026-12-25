@@ -383,7 +383,7 @@ fun SearchScreen(
                     )
                 }
             }
-            if (filteredDiscoverState.items.isNotEmpty() && !isImeVisible) {
+            if (filteredDiscoverState.items.isNotEmpty()) {
                 item(key = "trending_searches") {
                     SearchTrendingSection(
                         items = filteredDiscoverState.items.take(5),
@@ -464,8 +464,9 @@ fun SearchScreen(
                     }
 
                     else -> {
+                        val keyedSections = uiState.sections.withDuplicateSafeLazyKeys { section -> section.key }
                         items(
-                            items = uiState.sections.withDuplicateSafeLazyKeys { section -> section.key },
+                            items = keyedSections,
                             key = { section -> section.lazyKey },
                         ) { keyedSection ->
                             val section = keyedSection.value
@@ -610,7 +611,6 @@ private fun SearchRecentSection(
             recentSearches.take(8).forEach { recentQuery ->
                 Row(
                     modifier = Modifier
-                        .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.94f, maxTiltDegrees = 1.2f)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.10f)),
                     verticalAlignment = Alignment.CenterVertically,
