@@ -144,7 +144,7 @@ internal actual fun FloatingNavigationBar(
     val maxSplitGapPx = with(density) { 10.dp.toPx() }
     val configuredCornerPx = with(density) { navCornerRadiusDp.toPx() }
     val capsuleTintAlpha = if (useGlass) {
-        (0.02f + lg.navbarGlassOpacity * 0.78f).coerceIn(0.02f, 0.86f)
+        (0.08f + lg.navbarGlassOpacity * 0.78f).coerceIn(0.08f, 0.86f)
     } else {
         0.94f
     }
@@ -163,6 +163,7 @@ internal actual fun FloatingNavigationBar(
         if (appearance.navBarDynamicIslandEnabled && !compactSize && items.size >= 2) {
             val detachedItem = items.firstOrNull { it.isSearch } ?: items.last()
             val mainItems = items.filterNot { it === detachedItem }
+            val orderedItems = remember(mainItems, detachedItem) { mainItems + detachedItem }
             var searchOrbPressed by remember { mutableStateOf(false) }
             var searchOrbDragOffsetPx by remember { mutableStateOf(Offset.Zero) }
             val motionBoost = if (appearance.animationsEnabled) lg.animationIntensity.coerceIn(0f, 1f) else 0f
@@ -182,10 +183,10 @@ internal actual fun FloatingNavigationBar(
                 label = "search_orb_glow",
             )
 
-            val selectedAllIndex = items.indexOfFirst { it.selected }
-            val visualAllSelected = visualNavIndex(selectedAllIndex, items.size, isRtl)
-            val unifiedMotion = remember(items.size, isRtl) { JellyMotion(visualAllSelected, items.size) }
-            val currentAllItems by rememberUpdatedState(items)
+            val selectedAllIndex = orderedItems.indexOfFirst { it.selected }
+            val visualAllSelected = visualNavIndex(selectedAllIndex, orderedItems.size, isRtl)
+            val unifiedMotion = remember(orderedItems.size, isRtl) { JellyMotion(visualAllSelected, orderedItems.size) }
+            val currentAllItems by rememberUpdatedState(orderedItems)
             val currentAllIsRtl by rememberUpdatedState(isRtl)
             val isLightModeOuter = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
@@ -194,7 +195,7 @@ internal actual fun FloatingNavigationBar(
                 lensMovementSmoothness = lg.lensMovementSmoothness,
                 animationIntensity = if (appearance.animationsEnabled) lg.animationIntensity else 0f,
             )
-            LaunchedEffect(visualAllSelected, items.size) {
+            LaunchedEffect(visualAllSelected, orderedItems.size) {
                 unifiedMotion.select(visualAllSelected)
             }
             LaunchedEffect(unifiedMotion.running) {
@@ -214,9 +215,19 @@ internal actual fun FloatingNavigationBar(
                     .fillMaxWidth()
                     .height(expandedTrackHeight)
                     .onSizeChanged {
-                        unifiedMotion.resize(it.width / density.density, it.height / density.density, items.size)
+                        val wDp = it.width / density.density
+                        val hDp = it.height / density.density
+                        unifiedMotion.resize(wDp, hDp, orderedItems.size)
+                        val t = expandFractionState.value.coerceIn(0f, 1f)
+                        val sideInsetDp = (collapseShrinkInsetPx / density.density) * (1f - t)
+                        val topInsetDp = (hDp - collapsedTrackHeight.value).coerceAtLeast(0f) * (1f - t)
+                        val currentHDp = (hDp - topInsetDp).coerceAtLeast(1f)
+                        val innerWDp = (wDp - 2f * sideInsetDp).coerceAtLeast(currentHDp)
+                        val mergedSlotWDp = innerWDp / orderedItems.size
+                        val detachedWDp = currentHDp * t + mergedSlotWDp * (1f - t)
+                        unifiedMotion.configureSplit(10f * t, detachedWDp, isRtl)
                     }
-                    .pointerInput(unifiedMotion, density, items.size, isRtl) {
+                    .pointerInput(unifiedMotion, density, orderedItems.size, isRtl) {
                         detectJellyTabGestures(unifiedMotion, density.density, { currentAllItems }, { currentAllIsRtl })
                     }
                     .drawBehind {
@@ -252,7 +263,7 @@ internal actual fun FloatingNavigationBar(
                 GlassBarSurface(
                     hazeState = hazeState,
                     modifier = Modifier.matchParentSize(),
-                    glowStrength = if (useGlass) lg.edgeGlow else 0f,
+                    glowStrength = if (useGlass) 1f else 0f,
                     cornerRadiusDp = navCornerRadiusDp,
                     material = GlassMaterialMode.CLEAR,
                     tintAlpha = capsuleTintAlpha,
@@ -317,6 +328,61 @@ internal actual fun FloatingNavigationBar(
                 Layout(
                     modifier = Modifier
                         .matchParentSize()
+                        .activeLiquidLensEffect(
+                            enabled = useGlass && selectedAllIndex >= 0 && orderedItems.size > 1,
+                            lensRectProvider = { widthPx, heightPx, d ->
+                                val t = expandFractionState.value.coerceIn(0f, 1f)
+                                val topInset = (heightPx - collapsedHeightPx).coerceAtLeast(0f) * (1f - t)
+                                val sideInset = collapseShrinkInsetPx * (1f - t)
+                                val availHeight = (heightPx - topInset).coerceAtLeast(1f)
+                                val availWidth = (widthPx - sideInset * 2f).coerceAtLeast(1f)
+                                val mergedSlotW = availWidth / orderedItems.size
+                                val detachedW = availHeight * t + mergedSlotW * (1f - t)
+                                val detachedGap = maxSplitGapPx * t
+                                val inset = 4f * d
+                                val itemH = (availHeight - 2f * inset).coerceAtLeast(1f)
+                                val verticalOutset = jellyLensVerticalOutsetDp(unifiedMotion.frame, useGlass, lg.activeLensIntensity)
+                                val f = unifiedMotion.frame
+                                val halfH = (itemH * f.pillScaleY * 0.5f + verticalOutset * d).coerceAtLeast(1f)
+                                val cy = topInset + availHeight * 0.5f
+                                val mainCount = orderedItems.size - 1
+                                val mainW = (availWidth - detachedW - detachedGap).coerceAtLeast(1f)
+                                val mainTabW = ((mainW - 2f * inset) / mainCount).coerceAtLeast(1f)
+                                fun slotCenter(slot: Int): Float = if (!isRtl) {
+                                    if (slot < mainCount) sideInset + inset + (slot + 0.5f) * mainTabW
+                                    else (widthPx - sideInset) - detachedW * 0.5f
+                                } else {
+                                    if (slot == 0) sideInset + detachedW * 0.5f
+                                    else sideInset + detachedW + detachedGap + inset + ((slot - 1) + 0.5f) * mainTabW
+                                }
+                                fun slotHalfWidth(slot: Int): Float = if (!isRtl) {
+                                    if (slot < mainCount) mainTabW * 0.5f + 2f * d
+                                    else detachedW * 0.5f - 2f * d
+                                } else {
+                                    if (slot == 0) detachedW * 0.5f - 2f * d
+                                    else mainTabW * 0.5f + 2f * d
+                                }
+                                val pos = f.position.coerceIn(0f, (orderedItems.size - 1).toFloat())
+                                val idx0 = pos.toInt().coerceIn(0, orderedItems.size - 1)
+                                val idx1 = (idx0 + 1).coerceIn(0, orderedItems.size - 1)
+                                val frac = (pos - idx0).coerceIn(0f, 1f)
+                                val cx = slotCenter(idx0) + (slotCenter(idx1) - slotCenter(idx0)) * frac
+                                val baseHalfW = slotHalfWidth(idx0) + (slotHalfWidth(idx1) - slotHalfWidth(idx0)) * frac
+                                val hw = (baseHalfW * f.pillScaleX).coerceAtLeast(1f)
+                                Rect(cx - hw, cy - halfH, cx + hw, cy + halfH)
+                            },
+                            cornerRadiusPxProvider = { rect, d ->
+                                val maxR = kotlin.math.min(rect.width, rect.height) * 0.5f
+                                val minR = kotlin.math.min(10f * d, maxR)
+                                minR + (maxR - minR) * lg.navbarCornerRadius.coerceIn(0f, 1f)
+                            },
+                            liftAmountProvider = { unifiedMotion.frame.lensLift },
+                            travelSpeedProvider = { unifiedMotion.frame.travelSpeed },
+                            refractionStrength = lg.refraction,
+                            specStrength = lg.edgeGlow,
+                            glowColor = accentColor.copy(alpha = accentColor.alpha * glowStrength),
+                            isLightMode = isLightModeOuter,
+                        )
                         .drawBehind {
                             if (selectedAllIndex >= 0) {
                                 val t = expandFractionState.value.coerceIn(0f, 1f)
@@ -363,6 +429,9 @@ internal actual fun FloatingNavigationBar(
                             suppressActivePill = true,
                             suppressLiquidLens = true,
                             gesturesEnabled = false,
+                            externalMotion = unifiedMotion,
+                            totalCount = orderedItems.size,
+                            slotOffset = 0,
                         )
                         JellyFloatingBarPill(
                             items = listOf(detachedItem),
@@ -408,6 +477,9 @@ internal actual fun FloatingNavigationBar(
                             suppressActivePill = true,
                             suppressLiquidLens = true,
                             gesturesEnabled = false,
+                            externalMotion = unifiedMotion,
+                            totalCount = orderedItems.size,
+                            slotOffset = mainItems.size,
                         )
                     },
                 ) { measurables, constraints ->
@@ -450,7 +522,7 @@ internal actual fun FloatingNavigationBar(
                 GlassBarSurface(
                     hazeState = hazeState,
                     modifier = Modifier.matchParentSize(),
-                    glowStrength = if (useGlass) lg.edgeGlow else 0f,
+                    glowStrength = if (useGlass) 1f else 0f,
                     cornerRadiusDp = navCornerRadiusDp,
                     material = GlassMaterialMode.CLEAR,
                     tintAlpha = capsuleTintAlpha,
@@ -526,6 +598,9 @@ private fun JellyFloatingBarPill(
     suppressActivePill: Boolean = false,
     suppressLiquidLens: Boolean = false,
     gesturesEnabled: Boolean = true,
+    externalMotion: JellyMotion? = null,
+    totalCount: Int = items.size,
+    slotOffset: Int = 0,
 ) {
     val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
     val lg = appearance.liquidGlass
@@ -535,7 +610,7 @@ private fun JellyFloatingBarPill(
     val isRtl = layoutDirection == LayoutDirection.Rtl
     val selectedIndex = items.indexOfFirst { it.selected }
     val visualSelectedIndex = visualNavIndex(selectedIndex, items.size, isRtl)
-    val motion = remember(items.size, isRtl) { JellyMotion(visualSelectedIndex, items.size) }
+    val motion = externalMotion ?: remember(items.size, isRtl) { JellyMotion(visualSelectedIndex, items.size) }
     val currentItems by rememberUpdatedState(items)
     val currentIsRtl by rememberUpdatedState(isRtl)
     val density = LocalDensity.current
@@ -735,6 +810,8 @@ private fun JellyFloatingBarPill(
                         compactSize = compactSize,
                         modifier = Modifier.matchParentSize(),
                         labelFractionProvider = labelFractionProvider,
+                        totalCount = totalCount,
+                        slotOffset = slotOffset,
                     )
                 }
             }

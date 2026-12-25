@@ -99,6 +99,66 @@ class LiquidGlassNavbarUiTest {
     }
 
     @Test
+    fun dynamicIslandNavbarHandlesMiddleSearchTabWithoutShiftingLensSelection() {
+        var selectedIndex by mutableIntStateOf(0)
+        val labels = listOf("Home", "Search", "Cricket", "Downloads", "My Space")
+        val icons = listOf(
+            Icons.Filled.Home,
+            Icons.Rounded.Search,
+            Icons.Rounded.LiveTv,
+            Icons.Rounded.Download,
+            Icons.Filled.Person,
+        )
+
+        compose.setContent {
+            val hazeState = rememberHazeState()
+            val appearance = AppearanceSettings(
+                glassEnabled = true,
+                navBarDynamicIslandEnabled = true,
+                liquidGlass = LiquidGlassSettings(
+                    enabled = true,
+                    glassStrength = 0f,
+                    navbarGlassOpacity = 0f,
+                    edgeGlow = 0f,
+                ),
+            )
+            val items = labels.mapIndexed { index, label ->
+                FloatingNavigationItem(
+                    label = label,
+                    selected = selectedIndex == index,
+                    onClick = { selectedIndex = index },
+                    icon = icons[index],
+                    isSearch = label == "Search",
+                )
+            }
+            NuvioTheme(appearance = appearance) {
+                Box(Modifier.fillMaxSize()) {
+                    FloatingNavigationBar(
+                        items = items,
+                        hazeState = hazeState,
+                    )
+                }
+            }
+        }
+
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Cricket").performClick()
+        compose.waitForIdle()
+        assertEquals(2, selectedIndex)
+        compose.onNodeWithContentDescription("Cricket").assertIsSelected()
+
+        compose.onNodeWithContentDescription("Downloads").performClick()
+        compose.waitForIdle()
+        assertEquals(3, selectedIndex)
+        compose.onNodeWithContentDescription("Downloads").assertIsSelected()
+
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.waitForIdle()
+        assertEquals(1, selectedIndex)
+        compose.onNodeWithContentDescription("Search").assertIsSelected()
+    }
+
+    @Test
     fun liquidGlassSliderRendersLabelAndValue() {
         var sliderVal by mutableStateOf(0.70f)
         compose.setContent {

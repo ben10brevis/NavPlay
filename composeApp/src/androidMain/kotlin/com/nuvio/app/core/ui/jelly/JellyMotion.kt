@@ -55,8 +55,17 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
     private var height = 64.0
     private var tabCount = count
     private var motionIntensity = 0.70
+    private var detachedGapDp = 0.0
+    private var detachedWidthDp = 0.0
+    private var splitIsRtl = false
     private val maxIndex get() = (tabCount - 1).coerceAtLeast(0)
     private val tabWidth get() = ((width - 8) / tabCount.coerceAtLeast(1)).coerceAtLeast(0.0)
+
+    fun configureSplit(detachedGapDp: Float, detachedWidthDp: Float, isRtl: Boolean) {
+        this.detachedGapDp = detachedGapDp.coerceAtLeast(0f).toDouble()
+        this.detachedWidthDp = detachedWidthDp.coerceAtLeast(0f).toDouble()
+        this.splitIsRtl = isRtl
+    }
 
     var dragging = false
         private set
@@ -141,7 +150,7 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         if (!dragging || tabWidth <= 0) return
         val dx = x.toDouble()
         val dy = y.toDouble()
-        target = (dragStartTarget + dx / tabWidth).coerceIn(0.0, maxIndex.toDouble())
+        target = targetAt(downX + dx, dx)
         panel.snapTo(dragStartPanel + dx)
         trackY.snapTo(dragStartY + jellyRubberBand(dy, height) * 0.25 * motionIntensity)
         trackX.snapTo(1 - (abs(dy) / 700).coerceAtMost(1.0) * 0.08 * motionIntensity)
@@ -198,7 +207,47 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
             !trackPress.isAtRest(1.0) || !glow.isAtRest(0.0)
     }
 
-    private fun indexAt(x: Double): Int = floor((x - 4) / tabWidth).toInt().coerceIn(0, maxIndex)
+    private fun targetAt(pointerX: Double, dx: Double): Double {
+        if (detachedWidthDp > 1.0 && tabCount >= 2 && width > detachedWidthDp + detachedGapDp + 8.0) {
+            val mainCount = tabCount - 1
+            val mainW = (width - detachedWidthDp - detachedGapDp).coerceAtLeast(1.0)
+            val mainTabW = ((mainW - 8.0) / mainCount).coerceAtLeast(1.0)
+            val px = pointerX.coerceIn(0.0, width)
+            if (!splitIsRtl) {
+                val orbStart = width - detachedWidthDp
+                if (px >= orbStart - detachedGapDp * 0.5) {
+                    val gapT = ((px - (mainW - mainTabW * 0.5)) / (orbStart + detachedWidthDp * 0.5 - (mainW - mainTabW * 0.5))).coerceIn(0.0, 1.0)
+                    return ((mainCount - 1) + gapT).coerceIn(0.0, maxIndex.toDouble())
+                }
+                return ((px - 4.0) / mainTabW - 0.5).coerceIn(0.0, (mainCount - 1).toDouble())
+            } else {
+                val mainStart = detachedWidthDp + detachedGapDp
+                if (px <= mainStart - detachedGapDp * 0.5) {
+                    val gapT = ((px - detachedWidthDp * 0.5) / (mainStart + mainTabW * 0.5 - detachedWidthDp * 0.5)).coerceIn(0.0, 1.0)
+                    return gapT.coerceIn(0.0, maxIndex.toDouble())
+                }
+                return (1.0 + ((px - mainStart - 4.0) / mainTabW - 0.5).coerceIn(0.0, (mainCount - 1).toDouble())).coerceIn(0.0, maxIndex.toDouble())
+            }
+        }
+        return (dragStartTarget + dx / tabWidth).coerceIn(0.0, maxIndex.toDouble())
+    }
+
+    private fun indexAt(x: Double): Int {
+        if (detachedWidthDp > 1.0 && tabCount >= 2 && width > detachedWidthDp + detachedGapDp + 8.0) {
+            val mainCount = tabCount - 1
+            val mainW = (width - detachedWidthDp - detachedGapDp).coerceAtLeast(1.0)
+            val mainTabW = ((mainW - 8.0) / mainCount).coerceAtLeast(1.0)
+            if (!splitIsRtl) {
+                if (x >= width - detachedWidthDp - detachedGapDp * 0.5) return maxIndex
+                return floor((x - 4.0) / mainTabW).toInt().coerceIn(0, mainCount - 1)
+            } else {
+                if (x <= detachedWidthDp + detachedGapDp * 0.5) return 0
+                val mainStart = detachedWidthDp + detachedGapDp
+                return (1 + floor((x - mainStart - 4.0) / mainTabW).toInt().coerceIn(0, mainCount - 1)).coerceIn(1, maxIndex)
+            }
+        }
+        return floor((x - 4) / tabWidth).toInt().coerceIn(0, maxIndex)
+    }
 
     private fun publish() {
         val speed = (velocity.value / 10.0) * (0.35 + 0.65 * motionIntensity)

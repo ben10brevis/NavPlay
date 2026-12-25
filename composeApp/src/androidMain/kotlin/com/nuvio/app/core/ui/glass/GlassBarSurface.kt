@@ -132,9 +132,9 @@ internal fun GlassBarSurface(
     } else {
         val fillAlpha = when {
             !useGlass -> if (isDark) 0.94f else 0.96f
-            material == GlassMaterialMode.CLEAR -> resolvedTintAlpha.coerceIn(0.06f, 0.85f)
+            material == GlassMaterialMode.CLEAR -> resolvedTintAlpha.coerceIn(0.10f, 0.85f)
             !isDark -> resolvedTintAlpha.coerceIn(0.18f, 0.92f)
-            else -> resolvedTintAlpha.coerceIn(0.08f, 0.88f)
+            else -> resolvedTintAlpha.coerceIn(0.10f, 0.88f)
         }
         val baseColor = when {
             material == GlassMaterialMode.CLEAR && useGlass -> Color.Black
@@ -142,7 +142,7 @@ internal fun GlassBarSurface(
             else -> LightGlassSurfaceColor
         }
         val fill = baseColor.copy(alpha = fillAlpha)
-        val strokeAlpha = if (!useGlass) 0.25f else effectiveGlow.coerceIn(0f, 1f)
+        val strokeAlpha = if (!useGlass) 0.25f else effectiveGlow.coerceIn(0.38f, 1f)
         val edge = if (!useGlass) {
             Brush.linearGradient(
                 listOf(
@@ -153,9 +153,9 @@ internal fun GlassBarSurface(
         } else if (isDark || material == GlassMaterialMode.CLEAR) {
             Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = (0.48f * (0.5f + 0.5f * lg.glassStrength)).coerceAtMost(0.75f)),
-                    Color.White.copy(alpha = 0.06f),
-                    Color.White.copy(alpha = (0.28f * (0.5f + 0.5f * lg.glassStrength)).coerceAtMost(0.50f)),
+                    Color.White.copy(alpha = (0.55f * (0.6f + 0.4f * lg.glassStrength)).coerceAtMost(0.78f)),
+                    Color.White.copy(alpha = 0.22f),
+                    Color.White.copy(alpha = (0.36f * (0.6f + 0.4f * lg.glassStrength)).coerceAtMost(0.56f)),
                 ),
             )
         } else {

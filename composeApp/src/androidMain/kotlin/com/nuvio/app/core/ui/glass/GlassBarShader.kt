@@ -126,7 +126,12 @@ half4 main(float2 coord) {
     }
     col = col * (1.0 - clamp(dimAmount, 0.0, 0.88));
 
-    // iOS 27 directional specular rim lighting (symmetric internal reflection + lit glow)
+    // Subtle clear-glass top Fresnel sheen so the navbar remains distinguishable even at 0% strength/opacity
+    float fresnelRim = clamp(1.0 - (-d) / max(bevel * 0.55, 1.0), 0.0, 1.0);
+    float topSheen = clamp(-n.y * 0.5 + 0.5, 0.0, 1.0) * 0.065;
+    col = clamp(col + float3(topSheen + fresnelRim * 0.045), float3(0.0), float3(1.0));
+
+    // iOS 27 directional specular rim lighting + continuous 360-degree optical edge definition
     float2 lightDir = normalize(float2(-0.6, -0.8));
     float facing = dot(n, -lightDir);
     float lobeF = pow(max(facing, 0.0), 4.5);
@@ -136,10 +141,13 @@ half4 main(float2 coord) {
     float glowIn = clamp((-d - 1.0 * density) / (2.0 * density), 0.0, 1.0);
     float glow = glowIn * pow(clamp(1.0 - (-d - 3.0 * density) / bandW, 0.0, 1.0), 1.5) * cov;
     float hair = clamp(1.0 - abs(d + 1.0 * density) / (2.0 * density), 0.0, 1.0) * cov;
-    float spec = (hair * 0.75 * (lobeF + lobeB) + glow * 0.14 * lobeF) * specStrength * (0.4 + 0.6 * clamp(glassStrength, 0.0, 1.0));
+    float effectiveSpec = max(specStrength, 0.34);
+    float strengthScale = 0.48 + 0.52 * clamp(glassStrength, 0.0, 1.0);
+    float baseRim = hair * 0.26;
+    float spec = (baseRim + hair * 0.76 * (lobeF + lobeB) + glow * 0.18 * lobeF) * effectiveSpec * strengthScale;
 
     if (isLightMode > 0.5 && adaptiveTint > 0.5) {
-        float edgeShade = hair * (1.0 - max(lobeF, lobeB)) * 0.07 * specStrength;
+        float edgeShade = hair * (1.0 - max(lobeF, lobeB)) * 0.09 * effectiveSpec;
         col = clamp(col - float3(edgeShade) + float3(spec), float3(0.0), float3(1.0));
     } else {
         col = clamp(col + float3(spec), float3(0.0), float3(1.0));
@@ -201,15 +209,16 @@ half4 main(float2 coord) {
     float t = clamp(-d / max(bevel, 1.0), 0.0, 1.0);
     float slope = (pow(1.0 + 4.0 * t, -2.0) - 0.04) / 0.96;
 
-    // Convex magnification + gravitational rim warp
+    // Convex water-droplet magnification + gravitational rim warp
     float2 rel = coord - lensRect.xy;
-    float magFactor = 1.0 - (0.065 * liftAmount * (0.35 + 0.65 * t));
+    float magStrength = 0.22 + 0.78 * liftAmount;
+    float magFactor = 1.0 - (0.115 * magStrength * (0.35 + 0.65 * t));
     float2 magCoord = lensRect.xy + rel * magFactor;
-    float refr = min(shortSide * 0.30, bevel * 0.24) * clamp(refractionStrength, 0.0, 1.5) * (0.35 + 0.85 * liftAmount);
+    float refr = min(shortSide * 0.32, bevel * 0.28) * clamp(refractionStrength, 0.0, 1.5) * (0.32 + 0.92 * liftAmount);
     float2 offset = n * (-slope * refr);
 
-    // iOS 27 RGB chromatic dispersion along the curved glass droplet edge
-    float disp = (0.18 + 0.28 * liftAmount) * clamp(refractionStrength, 0.0, 1.5);
+    // iOS 27 RGB chromatic dispersion along the curved water droplet edge
+    float disp = (0.20 + 0.32 * liftAmount) * clamp(refractionStrength, 0.0, 1.5);
     float2 lo = float2(1.0, 1.0);
     float2 hi = max(resolution - float2(1.0, 1.0), lo);
     float2 cR = clamp(magCoord + offset * (1.0 - disp * slope), lo, hi);
@@ -226,27 +235,36 @@ half4 main(float2 coord) {
     );
     half alpha = max(max(sR.a, sG.a), sB.a);
 
+    // True water droplet brightness & vibrancy inside the lens
+    float lumR = dot(float3(refracted), float3(0.2126, 0.7152, 0.0722));
+    refracted = clamp(mix(half3(half(lumR)), refracted, half(1.18 + 0.16 * liftAmount)) * half(1.05 + 0.07 * liftAmount), half3(0.0), half3(1.0));
+
     // Directional optical specular rim (top + bottom crescent + travel-shifted sheen)
     float2 lightDir = normalize(float2(-0.45 - 0.35 * travelSpeed, -0.85));
     float facing = dot(n, -lightDir);
     float lobeF = pow(max(facing, 0.0), 3.6);
     float lobeB = pow(max(-facing, 0.0), 3.6);
     float hair = clamp(1.0 - abs(d + 1.0 * density) / (2.0 * density), 0.0, 1.0) * cov;
-    float innerRim = clamp(1.0 - (-d) / (3.8 * density), 0.0, 1.0) * cov;
-    float spec = (hair * 0.85 * (lobeF + lobeB * 0.85) + innerRim * 0.16 * lobeF) *
-        specStrength * (0.45 + 0.55 * liftAmount);
+    float innerRim = clamp(1.0 - (-d) / (4.2 * density), 0.0, 1.0) * cov;
+    float effSpec = max(specStrength, 0.42);
+    float spec = (hair * (0.28 + 0.78 * (lobeF + lobeB * 0.85)) + innerRim * 0.20 * lobeF) *
+        effSpec * (0.48 + 0.52 * liftAmount);
+
+    // Top-center convex water dome specular highlight
+    float2 domeDelta = float2(rel.x / max(lensRect.z, 1.0), (rel.y + lensRect.w * 0.48) / max(lensRect.w * 0.72, 1.0));
+    float dome = exp(-dot(domeDelta, domeDelta) * 2.6) * (0.08 + 0.16 * liftAmount) * cov;
 
     // Chromatic lens rim matching iOS 27 preview: blue left, pink right, mint bottom, white top
     half3 sidePrism = mix(half3(0.275, 0.627, 1.0), half3(1.0, 0.314, 0.510), clamp(0.5 + 0.5 * n.x, 0.0, 1.0));
     half3 vertPrism = mix(half3(1.0, 1.0, 1.0), half3(0.431, 1.0, 0.745), clamp(0.5 + 0.5 * n.y, 0.0, 1.0));
     half3 prismTint = mix(sidePrism, vertPrism, abs(n.y));
-    half3 rimColor = mix(half3(1.0), prismTint, half(0.52 * liftAmount * max(refractionStrength, 0.6)));
+    half3 rimColor = mix(half3(1.0), prismTint, half((0.28 + 0.52 * liftAmount) * max(refractionStrength, 0.65)));
 
-    // Glass droplet body tint
-    half bodyBoost = half((0.06 + 0.08 * liftAmount) * (1.0 - 0.35 * t));
+    // Water droplet body tint + dome sheen
+    half bodyBoost = half((0.05 + 0.07 * liftAmount) * (1.0 - 0.35 * t));
     half3 glassBody = mix(refracted, isLightMode > 0.5 ? half3(1.0) : half3(0.88, 0.94, 1.0), bodyBoost);
-    half3 finalRgb = clamp(glassBody + rimColor * half(spec), half3(0.0), half3(1.0));
-    half outA = max(alpha, half(clamp(cov * (0.14 + 0.14 * liftAmount) + spec, 0.0, 1.0)));
+    half3 finalRgb = clamp(glassBody + half3(half(dome)) + rimColor * half(spec), half3(0.0), half3(1.0));
+    half outA = max(alpha, half(clamp(cov * (0.14 + 0.14 * liftAmount) + spec + dome, 0.0, 1.0)));
 
     return half4(finalRgb * outA, outA);
 }

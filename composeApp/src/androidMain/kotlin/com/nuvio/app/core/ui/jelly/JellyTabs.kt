@@ -171,12 +171,14 @@ internal fun JellyTabTargets(
     compactSize: Boolean,
     modifier: Modifier,
     labelFractionProvider: (() -> Float)? = null,
+    totalCount: Int = items.size,
+    slotOffset: Int = 0,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val resolveLabelFraction: () -> Float = labelFractionProvider ?: { labelFraction }
     Row(modifier.padding(horizontal = 4.dp).selectableGroup()) {
         items.forEachIndexed { index, item ->
-            val visualIndex = visualNavIndex(index, items.size, isRtl)
+            val visualIndex = visualNavIndex(slotOffset + index, totalCount, isRtl)
             val onClick = {
                 motion.select(visualIndex)
                 item.onClick()
