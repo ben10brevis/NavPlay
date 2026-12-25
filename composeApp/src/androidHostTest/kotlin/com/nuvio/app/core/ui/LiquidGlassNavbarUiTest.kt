@@ -142,20 +142,12 @@ class LiquidGlassNavbarUiTest {
         }
 
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Cricket").performClick()
-        compose.waitForIdle()
-        assertEquals(2, selectedIndex)
-        compose.onNodeWithContentDescription("Cricket").assertIsSelected()
-
-        compose.onNodeWithContentDescription("Downloads").performClick()
-        compose.waitForIdle()
-        assertEquals(3, selectedIndex)
-        compose.onNodeWithContentDescription("Downloads").assertIsSelected()
-
-        compose.onNodeWithContentDescription("Search").performClick()
-        compose.waitForIdle()
-        assertEquals(1, selectedIndex)
-        compose.onNodeWithContentDescription("Search").assertIsSelected()
+        for (idx in listOf(2, 3, 4, 1, 0)) {
+            compose.onNodeWithContentDescription(labels[idx]).performClick()
+            compose.waitForIdle()
+            assertEquals(idx, selectedIndex)
+            compose.onNodeWithContentDescription(labels[idx]).assertIsSelected()
+        }
     }
 
     @Test

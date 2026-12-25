@@ -209,23 +209,30 @@ internal actual fun FloatingNavigationBar(
                 }
             }
 
+            var outerBoxSizePx by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+            LaunchedEffect(outerBoxSizePx, expandFractionState.value, isRtl, orderedItems.size) {
+                if (outerBoxSizePx.width > 0 && outerBoxSizePx.height > 0) {
+                    val wDp = outerBoxSizePx.width / density.density
+                    val hDp = outerBoxSizePx.height / density.density
+                    val t = expandFractionState.value.coerceIn(0f, 1f)
+                    val sideInsetDp = (collapseShrinkInsetPx / density.density) * (1f - t)
+                    val topInsetDp = (hDp - collapsedTrackHeight.value).coerceAtLeast(0f) * (1f - t)
+                    val currentHDp = (hDp - topInsetDp).coerceAtLeast(1f)
+                    val innerWDp = (wDp - 2f * sideInsetDp).coerceAtLeast(currentHDp)
+                    val mergedSlotWDp = innerWDp / orderedItems.size
+                    val detachedWDp = currentHDp * t + mergedSlotWDp * (1f - t)
+                    unifiedMotion.configureSplit(10f * t, detachedWDp, isRtl)
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .widthIn(max = maxBarWidth)
                     .fillMaxWidth()
                     .height(expandedTrackHeight)
                     .onSizeChanged {
-                        val wDp = it.width / density.density
-                        val hDp = it.height / density.density
-                        unifiedMotion.resize(wDp, hDp, orderedItems.size)
-                        val t = expandFractionState.value.coerceIn(0f, 1f)
-                        val sideInsetDp = (collapseShrinkInsetPx / density.density) * (1f - t)
-                        val topInsetDp = (hDp - collapsedTrackHeight.value).coerceAtLeast(0f) * (1f - t)
-                        val currentHDp = (hDp - topInsetDp).coerceAtLeast(1f)
-                        val innerWDp = (wDp - 2f * sideInsetDp).coerceAtLeast(currentHDp)
-                        val mergedSlotWDp = innerWDp / orderedItems.size
-                        val detachedWDp = currentHDp * t + mergedSlotWDp * (1f - t)
-                        unifiedMotion.configureSplit(10f * t, detachedWDp, isRtl)
+                        outerBoxSizePx = it
+                        unifiedMotion.resize(it.width / density.density, it.height / density.density, orderedItems.size)
                     }
                     .pointerInput(unifiedMotion, density, orderedItems.size, isRtl) {
                         detectJellyTabGestures(unifiedMotion, density.density, { currentAllItems }, { currentAllIsRtl })
