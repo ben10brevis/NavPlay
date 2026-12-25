@@ -37,7 +37,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -109,7 +108,6 @@ internal fun SportsHubScreen(
     var selectedMatchFormat by rememberSaveable { mutableStateOf<CricketMatchFormat?>(null) }
     var selectedMatchForNetwork by remember { mutableStateOf<LiveCricketMatch?>(null) }
     var favouritesOnly by rememberSaveable { mutableStateOf(false) }
-    var announcementDismissed by rememberSaveable(uiState.announcement) { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
@@ -306,49 +304,6 @@ internal fun SportsHubScreen(
                                     selectedLanguage = if (selectedLanguage == lang) null else lang
                                 },
                             )
-                        }
-                    }
-                }
-
-                // Announcement Banner
-                val announcement = uiState.announcement
-                if (!announcement.isNullOrBlank() && !announcementDismissed) {
-                    item(key = "sports_announcement") {
-                        LiquidGlassSurface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = horizontalPad),
-                            shape = RoundedCornerShape(16.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Campaign,
-                                    contentDescription = null,
-                                    tint = NavPlayOttColors.BrandCyan,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    text = announcement,
-                                    color = Color.White.copy(alpha = 0.92f),
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Dismiss announcement",
-                                    tint = NavPlayOttColors.TextMuted,
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .liquidTouch { announcementDismissed = true },
-                                )
-                            }
                         }
                     }
                 }
