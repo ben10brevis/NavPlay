@@ -44,8 +44,8 @@ internal fun jellyLensVerticalOutsetDp(
 ): Float {
     if (!glassEnabled) return 0f
     val clamped = lensIntensity.coerceIn(0f, 1f)
-    // Flush inside dock at rest; swells above/below the dock like a water droplet while lifting or traveling.
-    return (0.6f * clamped) + (frame.lensLift * 8.5f * clamped) + (abs(frame.travelSpeed) * 3.2f * clamped)
+    // Sleekly nestled inside the outer dock at rest; subtle swell during lift/travel like the reference fluid lens.
+    return (frame.lensLift * 1.6f * clamped) + (abs(frame.travelSpeed) * 0.8f * clamped)
 }
 
 internal fun DrawScope.jellyPillRect(
@@ -59,7 +59,7 @@ internal fun DrawScope.jellyPillRect(
     sideInsetPx: Float = 0f,
 ): Rect {
     val safeCount = count.coerceAtLeast(1)
-    val inset = 4.dp.toPx()
+    val inset = 3.dp.toPx()
     val availHeight = (size.height - topInsetPx).coerceAtLeast(1f)
     val availWidth = (size.width - sideInsetPx * 2f).coerceAtLeast(1f)
     val itemHeight = (availHeight - 2f * inset).coerceAtLeast(1f)
@@ -106,7 +106,7 @@ internal fun DrawScope.jellyPillRect(
 
     val tabWidth = ((availWidth - 2f * inset) / safeCount).coerceAtLeast(1f)
     val centerX = sideInsetPx + inset + (frame.position + 0.5f) * tabWidth
-    val halfWidth = (tabWidth * frame.pillScaleX * 0.5f + 2.dp.toPx()).coerceAtLeast(1f)
+    val halfWidth = (tabWidth * frame.pillScaleX * 0.5f + 3.dp.toPx()).coerceAtLeast(1f)
     return Rect(
         left = centerX - halfWidth,
         top = centerY - halfHeight,
@@ -184,45 +184,44 @@ internal fun DrawScope.drawJellyPill(
 
     val lift = frame.lensLift.coerceIn(0f, 1f)
     val li = lensIntensity.coerceIn(0f, 1f)
-    val motionDispersion = (0.10f + 0.90f * lift).coerceIn(0f, 1f)
 
-    // 1. Soft drop shadow beneath the 3D water droplet (subtle at rest, deep on lift)
+    // 1. Subtle soft drop shadow beneath the optical glass lens
     drawRoundRect(
-        color = Color.Black.copy(alpha = 0.10f + 0.42f * lift),
-        topLeft = Offset(lensRect.left, lensRect.top + (1f + 2.5f * lift).dp.toPx()),
+        color = Color.Black.copy(alpha = 0.08f + 0.16f * lift),
+        topLeft = Offset(lensRect.left, lensRect.top + (0.75f + 1.5f * lift).dp.toPx()),
         size = lensRect.size,
         cornerRadius = CornerRadius(r, r),
     )
 
-    // 2. Resting frosted water capsule -> crystal-clear magnifying iOS 27 water droplet on lift/travel
+    // 2. Clean frosted optical glass capsule with top specular dome & subtle meniscus
     clipPath(lensPath) {
-        val restingFillAlpha = (0.09f * (1f - lift * 0.72f)).coerceAtLeast(0.02f)
+        val bodyFillAlpha = (0.09f + 0.04f * lift) * (0.65f + 0.35f * li)
         drawRect(
-            color = Color.White.copy(alpha = restingFillAlpha),
+            color = Color.White.copy(alpha = bodyFillAlpha.coerceIn(0.04f, 0.16f)),
             topLeft = lensRect.topLeft,
             size = lensRect.size,
         )
 
-        // Convex water-droplet top dome highlight (radial specular sheen matching iOS 27 water lens)
+        // Convex top-center specular sheen
         drawRect(
             brush = Brush.radialGradient(
-                0f to Color.White.copy(alpha = (0.12f + 0.24f * lift) * li),
-                0.55f to Color.White.copy(alpha = (0.04f + 0.06f * lift) * li),
+                0f to Color.White.copy(alpha = (0.14f + 0.14f * lift) * li),
+                0.55f to Color.White.copy(alpha = (0.04f + 0.04f * lift) * li),
                 1f to Color.Transparent,
-                center = Offset(lensRect.center.x, lensRect.top + lensRect.height * 0.20f),
-                radius = (max(lensRect.width, lensRect.height) * 0.62f).coerceAtLeast(1f),
+                center = Offset(lensRect.center.x, lensRect.top + lensRect.height * 0.22f),
+                radius = (max(lensRect.width, lensRect.height) * 0.60f).coerceAtLeast(1f),
             ),
             topLeft = lensRect.topLeft,
             size = lensRect.size,
         )
 
-        // Edge-hugging Fresnel rim inside the droplet
+        // Edge-hugging Fresnel rim inside the lens
         drawRect(
             brush = Brush.radialGradient(
                 0f to Color.Transparent,
-                0.66f to Color.Transparent,
-                0.88f to Color.White.copy(alpha = (0.05f + 0.12f * lift) * li),
-                1f to Color.White.copy(alpha = (0.12f + 0.26f * lift) * li),
+                0.68f to Color.Transparent,
+                0.90f to Color.White.copy(alpha = (0.05f + 0.08f * lift) * li),
+                1f to Color.White.copy(alpha = (0.10f + 0.14f * lift) * li),
                 center = lensRect.center,
                 radius = (max(lensRect.width, lensRect.height) * 0.54f).coerceAtLeast(1f),
             ),
@@ -230,13 +229,12 @@ internal fun DrawScope.drawJellyPill(
             size = lensRect.size,
         )
 
-        // Top & bottom optical water meniscus + prismatic chromatic dispersion (cyan/magenta/mint)
-        val bevelH = (lensRect.height * (0.16f + 0.08f * lift)).coerceAtLeast(4.dp.toPx())
+        // Clean white top & bottom optical meniscus bevels (no rainbow tint)
+        val bevelH = (lensRect.height * (0.14f + 0.06f * lift)).coerceAtLeast(3.dp.toPx())
         drawRect(
             brush = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = (0.22f + 0.56f * lift) * li),
-                0.28f to Color(0xFF46A0FF).copy(alpha = (0.06f + 0.44f * lift) * li),
-                0.62f to Color(0xFFFF5082).copy(alpha = (0.03f + 0.28f * lift) * li),
+                0f to Color.White.copy(alpha = (0.18f + 0.22f * lift) * li),
+                0.45f to Color.White.copy(alpha = (0.05f + 0.07f * lift) * li),
                 1f to Color.Transparent,
                 startY = lensRect.top,
                 endY = lensRect.top + bevelH,
@@ -247,9 +245,8 @@ internal fun DrawScope.drawJellyPill(
         drawRect(
             brush = Brush.verticalGradient(
                 0f to Color.Transparent,
-                0.35f to Color(0xFF2F9BFF).copy(alpha = (0.03f + 0.28f * lift) * li),
-                0.70f to Color(0xFF6EFFBE).copy(alpha = (0.05f + 0.36f * lift) * li),
-                1f to Color.White.copy(alpha = (0.14f + 0.44f * lift) * li),
+                0.55f to Color.White.copy(alpha = (0.03f + 0.05f * lift) * li),
+                1f to Color.White.copy(alpha = (0.10f + 0.14f * lift) * li),
                 startY = lensRect.bottom - bevelH,
                 endY = lensRect.bottom,
             ),
@@ -260,23 +257,20 @@ internal fun DrawScope.drawJellyPill(
         content()
     }
 
-    // 3. Directional iOS 27 optical specular glass rim + chromatic edge dispersion
-    val motionGlow = (frame.lensLift * 0.72f + abs(frame.travelSpeed) * 0.65f).coerceIn(0f, 1f)
-    val rimAlpha = (((0.50f * edgeGlow + 0.32f * lensGlow + 0.22f * motionGlow) * (0.4f + 0.6f * lensIntensity)) * (0.28f + 0.72f * lift)).coerceIn(0f, 0.98f)
+    // 3. Crisp, clean white/silver directional specular glass rim
+    val motionGlow = (frame.lensLift * 0.65f + abs(frame.travelSpeed) * 0.55f).coerceIn(0f, 1f)
+    val rimAlpha = (((0.45f * edgeGlow + 0.22f * lensGlow + 0.22f * motionGlow) * (0.5f + 0.5f * lensIntensity)) * (0.58f + 0.42f * lift)).coerceIn(0f, 0.85f)
     if (rimAlpha > 0.02f) {
-        val strokePx = (0.9f + 0.65f * refraction + 0.55f * motionGlow).dp.toPx()
+        val strokePx = (0.85f + 0.35f * refraction + 0.25f * motionGlow).dp.toPx()
         val halfStroke = strokePx * 0.5f
-        val highlightOffset = lensRect.width * 0.22f * frame.travelSpeed
-        val cyanFringe = Color(0xFF38E4FF).copy(alpha = (rimAlpha * (0.18f + 0.68f * motionDispersion) * refraction).coerceIn(0f, 0.78f))
-        val warmFringe = Color(0xFFFFB86B).copy(alpha = (rimAlpha * (0.14f + 0.52f * motionDispersion) * refraction).coerceIn(0f, 0.62f))
+        val highlightOffset = lensRect.width * 0.18f * frame.travelSpeed
         val rimBrush = Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = (rimAlpha * 0.98f).coerceAtMost(0.96f)),
-                cyanFringe,
-                Color.White.copy(alpha = (rimAlpha * 0.16f).coerceAtMost(0.32f)),
-                glowColor.copy(alpha = (rimAlpha * 0.36f * lensGlow).coerceAtMost(0.48f)),
-                warmFringe,
-                Color.White.copy(alpha = (rimAlpha * 0.72f).coerceAtMost(0.84f)),
+                Color.White.copy(alpha = (rimAlpha * 0.88f).coerceAtMost(0.78f)),
+                Color.White.copy(alpha = (rimAlpha * 0.34f).coerceAtMost(0.38f)),
+                Color.White.copy(alpha = (rimAlpha * 0.14f).coerceAtMost(0.22f)),
+                Color.White.copy(alpha = (rimAlpha * 0.42f).coerceAtMost(0.45f)),
+                Color.White.copy(alpha = (rimAlpha * 0.72f).coerceAtMost(0.68f)),
             ),
             start = Offset(lensRect.left + highlightOffset, lensRect.top),
             end = Offset(lensRect.right + highlightOffset, lensRect.bottom),

@@ -718,12 +718,12 @@ private fun JellyFloatingBarPill(
                                 enabled = !suppressLiquidLens && useGlass && selectedIndex >= 0 && items.size > 1,
                                 lensRectProvider = { widthPx, heightPx, d ->
                                     val count = items.size.coerceAtLeast(1)
-                                    val inset = 4f * d
+                                    val inset = 3f * d
                                     val tabW = ((widthPx - 2f * inset) / count).coerceAtLeast(1f)
                                     val itemH = (heightPx - 2f * inset).coerceAtLeast(1f)
                                     val f = motion.frame
                                     val cx = inset + (f.position + 0.5f) * tabW
-                                    val hw = (tabW * f.pillScaleX * 0.5f + 2f * d).coerceAtLeast(1f)
+                                    val hw = (tabW * f.pillScaleX * 0.5f + 3f * d).coerceAtLeast(1f)
                                     val hh = (itemH * f.pillScaleY * 0.5f + verticalOutsetProvider() * d).coerceAtLeast(1f)
                                     val cy = heightPx * 0.5f
                                     Rect(cx - hw, cy - hh, cx + hw, cy + hh)

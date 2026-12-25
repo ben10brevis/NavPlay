@@ -116,11 +116,11 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
         if (index >= 0) target = nextTarget
         releasePending = true
         pressTarget = 0.0
-        // Fluid iOS 27 optical lens swell & lift when jumping across tabs (peaks during travel, settles back cleanly)
+        // Fluid optical lens swell & horizontal stretch when jumping across tabs
         val travelFraction = (distance.coerceIn(0.5, 2.0) / 1.5).coerceIn(0.45, 1.0)
         if (distance > 0.15 && motionIntensity > 0.05) {
-            shapeTarget = 1.0 + (0.26 * motionIntensity * travelFraction)
-            liftTarget = (0.95 * motionIntensity * travelFraction).coerceIn(0.0, 1.0)
+            shapeTarget = 1.0 + (0.12 * motionIntensity * travelFraction)
+            liftTarget = (0.85 * motionIntensity * travelFraction).coerceIn(0.0, 1.0)
         } else {
             shapeTarget = 1.0
             liftTarget = 0.0
@@ -252,13 +252,13 @@ internal class JellyMotion(initialIndex: Int, count: Int) {
     private fun publish() {
         val speed = (velocity.value / 10.0) * (0.35 + 0.65 * motionIntensity)
         val travelMagnitude = abs(position.velocity).coerceIn(0.0, 12.0) / 12.0
-        val travelStretch = travelMagnitude * 0.14 * motionIntensity
-        val activeLift = (lift.value + travelMagnitude * 0.24 * motionIntensity).coerceIn(0.0, 1.25).toFloat()
+        val travelStretch = travelMagnitude * 0.22 * motionIntensity
+        val activeLift = (lift.value + travelMagnitude * 0.22 * motionIntensity).coerceIn(0.0, 1.0).toFloat()
         frame = JellyFrame(
             position = position.value.toFloat(),
-            pillScaleX = (scaleX.value * (1.0 + travelStretch) / (1 - (speed * 0.55).coerceIn(-0.18, 0.18))).toFloat(),
-            pillScaleY = (scaleY.value * (1.0 + travelStretch * 0.35) * (1 - (speed * 0.18).coerceIn(-0.14, 0.14))).toFloat(),
-            contentScale = (1 + (0.16 * motionIntensity) * press.value + (0.08 * motionIntensity) * activeLift.coerceIn(0f, 1f)).toFloat(),
+            pillScaleX = (scaleX.value * (1.0 + travelStretch) / (1 - (speed * 0.45).coerceIn(-0.15, 0.15))).toFloat(),
+            pillScaleY = (1.0 + (scaleY.value - 1.0) * 0.30 + travelStretch * 0.10).toFloat(),
+            contentScale = (1 + (0.04 * motionIntensity) * press.value + (0.03 * motionIntensity) * activeLift.coerceIn(0f, 1f)).toFloat(),
             panelOffset = jellyPanelOffset(panel.value, width) * motionIntensity.toFloat(),
             trackScale = trackPress.value.toFloat(),
             trackScaleX = trackX.value.toFloat(),

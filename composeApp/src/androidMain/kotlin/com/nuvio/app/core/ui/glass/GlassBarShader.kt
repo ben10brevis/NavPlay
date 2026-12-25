@@ -211,14 +211,14 @@ half4 main(float2 coord) {
 
     // Convex water-droplet magnification + gravitational rim warp
     float2 rel = coord - lensRect.xy;
-    float magStrength = 0.22 + 0.78 * liftAmount;
-    float magFactor = 1.0 - (0.115 * magStrength * (0.35 + 0.65 * t));
+    float magStrength = 0.28 + 0.72 * liftAmount;
+    float magFactor = 1.0 - (0.095 * magStrength * (0.35 + 0.65 * t));
     float2 magCoord = lensRect.xy + rel * magFactor;
-    float refr = min(shortSide * 0.32, bevel * 0.28) * clamp(refractionStrength, 0.0, 1.5) * (0.32 + 0.92 * liftAmount);
+    float refr = min(shortSide * 0.28, bevel * 0.24) * clamp(refractionStrength, 0.0, 1.5) * (0.28 + 0.72 * liftAmount);
     float2 offset = n * (-slope * refr);
 
-    // iOS 27 RGB chromatic dispersion along the curved water droplet edge
-    float disp = (0.20 + 0.32 * liftAmount) * clamp(refractionStrength, 0.0, 1.5);
+    // Subtle optical RGB dispersion along the curved glass edge (clean, no neon fringe)
+    float disp = (0.05 + 0.09 * liftAmount) * clamp(refractionStrength, 0.0, 1.5);
     float2 lo = float2(1.0, 1.0);
     float2 hi = max(resolution - float2(1.0, 1.0), lo);
     float2 cR = clamp(magCoord + offset * (1.0 - disp * slope), lo, hi);
@@ -235,36 +235,33 @@ half4 main(float2 coord) {
     );
     half alpha = max(max(sR.a, sG.a), sB.a);
 
-    // True water droplet brightness & vibrancy inside the lens
+    // Clean optical glass brightness & vibrancy inside the lens
     float lumR = dot(float3(refracted), float3(0.2126, 0.7152, 0.0722));
-    refracted = clamp(mix(half3(half(lumR)), refracted, half(1.18 + 0.16 * liftAmount)) * half(1.05 + 0.07 * liftAmount), half3(0.0), half3(1.0));
+    refracted = clamp(mix(half3(half(lumR)), refracted, half(1.08 + 0.10 * liftAmount)) * half(1.04 + 0.05 * liftAmount), half3(0.0), half3(1.0));
 
     // Directional optical specular rim (top + bottom crescent + travel-shifted sheen)
-    float2 lightDir = normalize(float2(-0.45 - 0.35 * travelSpeed, -0.85));
+    float2 lightDir = normalize(float2(-0.40 - 0.30 * travelSpeed, -0.88));
     float facing = dot(n, -lightDir);
     float lobeF = pow(max(facing, 0.0), 3.6);
     float lobeB = pow(max(-facing, 0.0), 3.6);
     float hair = clamp(1.0 - abs(d + 1.0 * density) / (2.0 * density), 0.0, 1.0) * cov;
-    float innerRim = clamp(1.0 - (-d) / (4.2 * density), 0.0, 1.0) * cov;
-    float effSpec = max(specStrength, 0.42);
-    float spec = (hair * (0.28 + 0.78 * (lobeF + lobeB * 0.85)) + innerRim * 0.20 * lobeF) *
-        effSpec * (0.48 + 0.52 * liftAmount);
+    float innerRim = clamp(1.0 - (-d) / (4.0 * density), 0.0, 1.0) * cov;
+    float effSpec = max(specStrength, 0.38);
+    float spec = (hair * (0.24 + 0.68 * (lobeF + lobeB * 0.80)) + innerRim * 0.16 * lobeF) *
+        effSpec * (0.50 + 0.50 * liftAmount);
 
     // Top-center convex water dome specular highlight
     float2 domeDelta = float2(rel.x / max(lensRect.z, 1.0), (rel.y + lensRect.w * 0.48) / max(lensRect.w * 0.72, 1.0));
-    float dome = exp(-dot(domeDelta, domeDelta) * 2.6) * (0.08 + 0.16 * liftAmount) * cov;
+    float dome = exp(-dot(domeDelta, domeDelta) * 2.6) * (0.07 + 0.12 * liftAmount) * cov;
 
-    // Chromatic lens rim matching iOS 27 preview: blue left, pink right, mint bottom, white top
-    half3 sidePrism = mix(half3(0.275, 0.627, 1.0), half3(1.0, 0.314, 0.510), clamp(0.5 + 0.5 * n.x, 0.0, 1.0));
-    half3 vertPrism = mix(half3(1.0, 1.0, 1.0), half3(0.431, 1.0, 0.745), clamp(0.5 + 0.5 * n.y, 0.0, 1.0));
-    half3 prismTint = mix(sidePrism, vertPrism, abs(n.y));
-    half3 rimColor = mix(half3(1.0), prismTint, half((0.28 + 0.52 * liftAmount) * max(refractionStrength, 0.65)));
+    // Pure clean white/silver optical glass rim matching reference fluid lens
+    half3 rimColor = half3(0.98, 0.99, 1.0);
 
-    // Water droplet body tint + dome sheen
-    half bodyBoost = half((0.05 + 0.07 * liftAmount) * (1.0 - 0.35 * t));
-    half3 glassBody = mix(refracted, isLightMode > 0.5 ? half3(1.0) : half3(0.88, 0.94, 1.0), bodyBoost);
+    // Frosted optical glass body tint + dome sheen
+    half bodyBoost = half((0.06 + 0.06 * liftAmount) * (1.0 - 0.35 * t));
+    half3 glassBody = mix(refracted, isLightMode > 0.5 ? half3(1.0) : half3(0.94, 0.96, 1.0), bodyBoost);
     half3 finalRgb = clamp(glassBody + half3(half(dome)) + rimColor * half(spec), half3(0.0), half3(1.0));
-    half outA = max(alpha, half(clamp(cov * (0.14 + 0.14 * liftAmount) + spec + dome, 0.0, 1.0)));
+    half outA = max(alpha, half(clamp(cov * (0.12 + 0.10 * liftAmount) + spec + dome, 0.0, 1.0)));
 
     return half4(finalRgb * outA, outA);
 }

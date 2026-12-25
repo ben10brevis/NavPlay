@@ -290,7 +290,7 @@ data class AppearanceSettings(
     val navBarCornerRadiusDp: Int = 34,
     val navBarWidthFraction: Float = 1.0f,
     val navBarPosition: NavPlayNavBarPosition = NavPlayNavBarPosition.BOTTOM,
-    val navBarDynamicIslandEnabled: Boolean = true,
+    val navBarDynamicIslandEnabled: Boolean = false,
     val posterDepthEffectEnabled: Boolean = false,
     val posterDepthStrength: Float = 0.6f,
     val homePosterTransitionsEnabled: Boolean = true,

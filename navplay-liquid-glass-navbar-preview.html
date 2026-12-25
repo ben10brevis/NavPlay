@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NavPlay — Exact Liquid Glass Navbar Preview</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+    background: radial-gradient(circle at 25% 15%, #2a1812 0%, #120d16 48%, #07080d 100%);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 24px 16px;
+  }
+
+  .header {
+    text-align: center;
+    max-width: 440px;
+  }
+  .header h1 {
+    margin: 0 0 6px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .header p {
+    margin: 0;
+    font-size: 13px;
+    color: rgba(255,255,255,0.68);
+  }
+
+  .phone {
+    width: 390px;
+    height: 760px;
+    border-radius: 50px;
+    background: #0a0b10;
+    position: relative;
+    overflow: hidden;
+    border: 3px solid rgba(255,255,255,0.20);
+    box-shadow: 0 34px 90px rgba(0,0,0,0.85), inset 0 0 0 1px rgba(255,255,255,0.10);
+  }
+
+  /* Scrollable colorful media grid behind the navbar to showcase real glass refraction & blur */
+  .media-scroll {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    padding: 54px 10px 120px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    scrollbar-width: none;
+  }
+  .media-scroll::-webkit-scrollbar { display: none; }
+
+  .tile {
+    height: 158px;
+    border-radius: 14px;
+    position: relative;
+    overflow: hidden;
+    background-size: cover;
+    background-position: center;
+  }
+  .tile::after {
+    content: attr(data-title);
+    position: absolute;
+    left: 10px;
+    bottom: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.88);
+    text-shadow: 0 2px 8px rgba(0,0,0,0.85);
+  }
+
+  .t1 { background: linear-gradient(135deg, #f59e0b 0%, #b45309 45%, #1c1917 100%); }
+  .t2 { background: linear-gradient(135deg, #fbbf24 0%, #d97706 40%, #451a03 100%); }
+  .t3 { background: linear-gradient(135deg, #ef4444 0%, #991b1b 50%, #1e1b4b 100%); }
+  .t4 { background: linear-gradient(135deg, #fde047 0%, #ca8a04 45%, #09090b 100%); }
+  .t5 { background: linear-gradient(135deg, #eab308 0%, #713f12 50%, #09090b 100%); }
+  .t6 { background: linear-gradient(135deg, #facc15 0%, #4d7c0f 55%, #0f172a 100%); }
+  .t7 { background: linear-gradient(135deg, #38bdf8 0%, #1d4ed8 55%, #09090b 100%); }
+  .t8 { background: linear-gradient(135deg, #fb7185 0%, #be185d 55%, #18181b 100%); }
+  .t9 { background: linear-gradient(135deg, #a855f7 0%, #4c1d95 55%, #09090b 100%); }
+  .t10 { background: linear-gradient(135deg, #34d399 0%, #065f46 55%, #09090b 100%); }
+
+  /* Decorative bright shapes inside tiles so backdrop blur & lens magnification are clearly visible */
+  .tile .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(2px);
+    opacity: 0.72;
+  }
+
+  .statusbar {
+    position: absolute;
+    top: 14px;
+    left: 26px;
+    right: 26px;
+    z-index: 40;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+  .island {
+    width: 112px;
+    height: 30px;
+    border-radius: 15px;
+    background: #000;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.08);
+  }
+
+  /* ===========================================================
+     EXACT LIQUID GLASS FLOATING NAVBAR (Matches video + Kotlin)
+     =========================================================== */
+  .navbar-wrap {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 20px;
+    height: 68px;
+    z-index: 50;
+  }
+
+  .navbar-shell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: rgba(14, 16, 22, 0.42);
+    backdrop-filter: blur(18px) saturate(1.35);
+    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow:
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.26),
+      inset 0 -1px 0.5px rgba(255, 255, 255, 0.08),
+      0 14px 36px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+    touch-action: none;
+    cursor: pointer;
+  }
+
+  .tab-layer {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    padding: 3px;
+    pointer-events: none;
+  }
+
+  .tab-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .tab-item svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* Inactive white layer */
+  .tab-layer.inactive {
+    color: rgba(255, 255, 255, 0.94);
+    z-index: 2;
+  }
+
+  /* Active accent layer clipped to exact lens pill */
+  .tab-layer.active {
+    color: var(--accent, #F5C518);
+    z-index: 4;
+    will-change: clip-path;
+  }
+
+  /* The moving optical glass lens pill */
+  .active-lens {
+    position: absolute;
+    top: 3px;
+    height: calc(100% - 6px);
+    border-radius: 999px;
+    z-index: 3;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 20%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.05) 58%, transparent 100%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 50%, rgba(255, 255, 255, 0.10) 100%);
+    backdrop-filter: blur(4px) brightness(1.12) contrast(1.04);
+    -webkit-backdrop-filter: blur(4px) brightness(1.12) contrast(1.04);
+    box-shadow:
+      inset 0 1.25px 1px rgba(255, 255, 255, 0.62),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.28),
+      inset 1px 0 1px rgba(255, 255, 255, 0.16),
+      inset -1px 0 1px rgba(255, 255, 255, 0.16),
+      0 4px 14px rgba(0, 0, 0, 0.22);
+    will-change: left, width, transform;
+  }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .chip {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.16);
+    color: #fff;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chip.active {
+    background: rgba(255,255,255,0.22);
+    border-color: rgba(255,255,255,0.45);
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>NavPlay — Liquid Glass Navbar Preview</h1>
+    <p>Tap or drag across tabs. Notice the unified frosted pill, clean white/silver optical lens, horizontal fluid stretch, and split-color clipping.</p>
+  </div>
+
+  <div class="controls">
+    <button class="chip active" onclick="setAccent('#F5C518', this)">Gold (Video Reference)</button>
+    <button class="chip" onclick="setAccent('#38BDF8', this)">Icy Blue (NavPlay Default)</button>
+    <button class="chip" onclick="setAccent('#9D4EDD', this)">Electric Violet</button>
+  </div>
+
+  <div class="phone" id="phone" style="--accent: #F5C518;">
+    <div class="statusbar">
+      <span>18:49</span>
+      <div class="island"></div>
+      <span>5G</span>
+    </div>
+
+    <div class="media-scroll">
+      <div class="tile t1" data-title="Trending"><div class="blob" style="width:90px;height:90px;right:14px;top:16px;background:#fde047;"></div></div>
+      <div class="tile t2" data-title="Cinema"><div class="blob" style="width:110px;height:70px;left:20px;top:30px;background:#fb923c;"></div></div>
+      <div class="tile t3" data-title="Action"><div class="blob" style="width:80px;height:80px;left:45px;top:25px;background:#f87171;"></div></div>
+      <div class="tile t4" data-title="Golden Hour"><div class="blob" style="width:100px;height:100px;right:-10px;top:10px;background:#fef08a;"></div></div>
+      <div class="tile t5" data-title="Botanical"><div class="blob" style="width:95px;height:95px;left:30px;top:35px;background:#facc15;"></div></div>
+      <div class="tile t6" data-title="Nature"><div class="blob" style="width:110px;height:80px;right:10px;bottom:20px;background:#fde047;"></div></div>
+      <div class="tile t7" data-title="Sci-Fi"><div class="blob" style="width:95px;height:95px;left:25px;top:25px;background:#7dd3fc;"></div></div>
+      <div class="tile t8" data-title="Drama"><div class="blob" style="width:90px;height:90px;right:20px;top:20px;background:#fda4af;"></div></div>
+      <div class="tile t9" data-title="Anime"><div class="blob" style="width:100px;height:100px;left:20px;top:20px;background:#d8b4fe;"></div></div>
+      <div class="tile t10" data-title="Live Sports"><div class="blob" style="width:90px;height:90px;right:15px;top:30px;background:#6ee7b7;"></div></div>
+    </div>
+
+    <div class="navbar-wrap">
+      <div class="navbar-shell" id="navShell">
+        <div class="active-lens" id="lens"></div>
+        <div class="tab-layer inactive" id="inactiveLayer"></div>
+        <div class="tab-layer active" id="activeLayer"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const tabs = [
+    {
+      label: 'Home',
+      svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2 3 10.7V20a1 1 0 0 0 1 1h5.5v-6h5v6H20a1 1 0 0 0 1-1v-9.3L12 3.2z"/></svg>'
+    },
+    {
+      label: 'Search',
+      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.2 4.2"/></svg>'
+    },
+    {
+      label: 'Live',
+      svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zm5 14h6v1.5H9V20z"/></svg>'
+    },
+    {
+      label: 'Downloads',
+      svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a1 1 0 0 1 1 1v8.6l2.8-2.8a1 1 0 1 1 1.4 1.4l-4.5 4.5a1 1 0 0 1-1.4 0l-4.5-4.5a1 1 0 1 1 1.4-1.4L11 12.6V4a1 1 0 0 1 1-1zM5 19a1 1 0 0 1 1-1h12a1 1 0 1 1 0 2H6a1 1 0 0 1-1-1z"/></svg>'
+    },
+    {
+      label: 'My Space',
+      svg: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4.5 19.5c0-3.3 3.4-5.5 7.5-5.5s7.5 2.2 7.5 5.5v.5h-15v-.5z"/></svg>'
+    }
+  ];
+
+  const shell = document.getElementById('navShell');
+  const lens = document.getElementById('lens');
+  const inactiveLayer = document.getElementById('inactiveLayer');
+  const activeLayer = document.getElementById('activeLayer');
+
+  function renderTabs(container) {
+    container.innerHTML = tabs.map(t => `<div class="tab-item">${t.svg}<span>${t.label}</span></div>`).join('');
+  }
+  renderTabs(inactiveLayer);
+  renderTabs(activeLayer);
+
+  let pos = 0, vel = 0, target = 0;
+  let scaleX = 1, scaleXVel = 0, scaleTarget = 1;
+  let dragging = false, dragStartX = 0, dragStartPos = 0, moved = 0;
+  let rafId = null, lastTime = performance.now();
+
+  function setAccent(hex, btn) {
+    document.getElementById('phone').style.setProperty('--accent', hex);
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function stepSpring(val, v, tgt, stiffness, damping, dt) {
+    const omega = Math.sqrt(stiffness);
+    const f = -stiffness * (val - tgt) - 2 * damping * omega * v;
+    const nv = v + f * dt;
+    return [val + nv * dt, nv];
+  }
+
+  function updateVisuals() {
+    const rect = shell.getBoundingClientRect();
+    const w = rect.width;
+    const h = rect.height;
+    const inset = 3;
+    const tabW = (w - inset * 2) / tabs.length;
+    const travelMag = Math.min(Math.abs(vel), 12) / 12;
+    const dynamicScaleX = scaleX * (1 + travelMag * 0.22);
+    const pillW = tabW * dynamicScaleX + 6;
+    const cx = inset + (pos + 0.5) * tabW;
+    const left = cx - pillW * 0.5;
+    const rightInset = Math.max(0, w - (left + pillW));
+    const leftInset = Math.max(0, left);
+
+    lens.style.left = `${left}px`;
+    lens.style.width = `${pillW}px`;
+    lens.style.transform = `scaleY(${1 + travelMag * 0.04})`;
+
+    activeLayer.style.clipPath = `inset(3px ${rightInset}px 3px ${leftInset}px round 999px)`;
+  }
+
+  function tick(now) {
+    const dt = Math.min((now - lastTime) / 1000, 0.032);
+    lastTime = now;
+
+    [pos, vel] = stepSpring(pos, vel, target, 520, 0.84, dt);
+    if (!dragging && Math.abs(pos - target) < 0.08) scaleTarget = 1;
+    [scaleX, scaleXVel] = stepSpring(scaleX, scaleXVel, scaleTarget, 340, 0.72, dt);
+
+    updateVisuals();
+
+    if (dragging || Math.abs(pos - target) > 0.001 || Math.abs(vel) > 0.005 || Math.abs(scaleX - 1) > 0.002) {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      pos = target; vel = 0; scaleX = 1; scaleXVel = 0;
+      updateVisuals();
+      rafId = null;
+    }
+  }
+
+  function startLoop() {
+    if (!rafId) {
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+
+  shell.addEventListener('pointerdown', (e) => {
+    shell.setPointerCapture(e.pointerId);
+    const rect = shell.getBoundingClientRect();
+    const tabW = (rect.width - 6) / tabs.length;
+    const localX = e.clientX - rect.left - 3;
+    dragging = true;
+    dragStartX = e.clientX;
+    dragStartPos = Math.max(0, Math.min(tabs.length - 1, Math.floor(localX / tabW)));
+    moved = 0;
+    target = dragStartPos;
+    scaleTarget = 1.12;
+    startLoop();
+  });
+
+  shell.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const rect = shell.getBoundingClientRect();
+    const tabW = (rect.width - 6) / tabs.length;
+    const dx = e.clientX - dragStartX;
+    moved = Math.max(moved, Math.abs(dx));
+    target = Math.max(0, Math.min(tabs.length - 1, dragStartPos + dx / tabW));
+  });
+
+  function endDrag(e) {
+    if (!dragging) return;
+    dragging = false;
+    const rect = shell.getBoundingClientRect();
+    const tabW = (rect.width - 6) / tabs.length;
+    if (moved < 6) {
+      const idx = Math.max(0, Math.min(tabs.length - 1, Math.floor((e.clientX - rect.left - 3) / tabW)));
+      if (Math.abs(idx - pos) > 0.15) scaleTarget = 1.14;
+      target = idx;
+    } else {
+      target = Math.max(0, Math.min(tabs.length - 1, Math.round(target)));
+    }
+    startLoop();
+  }
+
+  shell.addEventListener('pointerup', endDrag);
+  shell.addEventListener('pointercancel', endDrag);
+
+  window.addEventListener('resize', updateVisuals);
+  updateVisuals();
+</script>
+</body>
+</html>

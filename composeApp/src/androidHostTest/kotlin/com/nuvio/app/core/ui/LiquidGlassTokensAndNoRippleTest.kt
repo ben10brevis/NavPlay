@@ -6,6 +6,7 @@ import com.nuvio.app.core.ui.appearance.AppearanceSettings
 import com.nuvio.app.core.ui.appearance.NavPlayThemeMode
 import com.nuvio.app.core.ui.glass.LiquidTokens
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -34,7 +35,7 @@ class LiquidGlassTokensAndNoRippleTest {
     fun amoledBlackIsDefaultThemeMode() {
         val defaults = AppearanceSettings()
         assertEquals(NavPlayThemeMode.AMOLED_BLACK, defaults.themeMode)
-        assertTrue(defaults.navBarDynamicIslandEnabled)
+        assertFalse(defaults.navBarDynamicIslandEnabled)
         assertEquals(68, defaults.navBarHeightDp)
         assertEquals(34, defaults.navBarCornerRadiusDp)
     }
