@@ -98,6 +98,12 @@ internal object StreamSearchAndLanguageMatcher {
     )
 
     private val sizeRegex = Regex("""(\d+(?:\.\d+)?)\s*(TB|GB|MB|KB)\b""", RegexOption.IGNORE_CASE)
+    private val quality4kRegex = Regex("""\b4k\b|\buhd\b""")
+    private val quality2kRegex = Regex("""\b2k\b""")
+    private val qualityFhdRegex = Regex("""\bfhd\b""")
+    private val qualityHdRegex = Regex("""\bhd\b""")
+    private val qualitySdRegex = Regex("""\bsd\b""")
+    private val whitespaceRegex = Regex("""\s+""")
 
     fun searchableText(stream: StreamItem): String = buildString {
         stream.name?.let { append(it).append(' ') }
@@ -117,19 +123,19 @@ internal object StreamSearchAndLanguageMatcher {
         }
     }
 
-    fun qualityBucket(stream: StreamItem): String? {
-        val text = searchableText(stream).lowercase()
-        return when {
-            text.contains("2160") || Regex("""\b4k\b|\buhd\b""").containsMatchIn(text) -> "4K"
-            text.contains("1440") || Regex("""\b2k\b""").containsMatchIn(text) -> "1440p"
-            text.contains("1080") || Regex("""\bfhd\b""").containsMatchIn(text) -> "1080p"
-            text.contains("720") || Regex("""\bhd\b""").containsMatchIn(text) -> "720p"
-            text.contains("480") || text.contains("576") || text.contains("360") || Regex("""\bsd\b""").containsMatchIn(text) -> "480p"
-            else -> null
-        }
+    fun qualityBucket(stream: StreamItem): String? =
+        qualityBucketFromLowerText(searchableText(stream).lowercase())
+
+    private fun qualityBucketFromLowerText(text: String): String? = when {
+        text.contains("2160") || quality4kRegex.containsMatchIn(text) -> "4K"
+        text.contains("1440") || quality2kRegex.containsMatchIn(text) -> "1440p"
+        text.contains("1080") || qualityFhdRegex.containsMatchIn(text) -> "1080p"
+        text.contains("720") || qualityHdRegex.containsMatchIn(text) -> "720p"
+        text.contains("480") || text.contains("576") || text.contains("360") || qualitySdRegex.containsMatchIn(text) -> "480p"
+        else -> null
     }
 
-    fun qualityRank(stream: StreamItem): Int = when (qualityBucket(stream)) {
+    private fun qualityRankFromBucket(bucket: String?): Int = when (bucket) {
         "4K" -> 5
         "1440p" -> 4
         "1080p" -> 3
@@ -138,9 +144,15 @@ internal object StreamSearchAndLanguageMatcher {
         else -> 0
     }
 
+    fun qualityRank(stream: StreamItem): Int = qualityRankFromBucket(qualityBucket(stream))
+
     fun streamSizeBytes(stream: StreamItem): Long {
         stream.behaviorHints.videoSize?.takeIf { it > 0L }?.let { return it }
-        val match = sizeRegex.find(searchableText(stream)) ?: return 0L
+        return streamSizeBytesFromText(searchableText(stream))
+    }
+
+    private fun streamSizeBytesFromText(text: String): Long {
+        val match = sizeRegex.find(text) ?: return 0L
         val value = match.groupValues[1].toDoubleOrNull() ?: return 0L
         val multiplier = when (match.groupValues[2].uppercase()) {
             "TB" -> 1024.0 * 1024.0 * 1024.0 * 1024.0
@@ -156,7 +168,7 @@ internal object StreamSearchAndLanguageMatcher {
         val trimmed = query.trim().lowercase()
         if (trimmed.isBlank()) return true
         val haystack = searchableText(stream).lowercase()
-        val tokens = trimmed.split(Regex("\\s+")).filter { it.isNotBlank() }
+        val tokens = trimmed.split(whitespaceRegex).filter { it.isNotBlank() }
         return tokens.all { token -> haystack.contains(token) }
     }
 
@@ -166,11 +178,7 @@ internal object StreamSearchAndLanguageMatcher {
         return qualityBucket(stream).equals(q, ignoreCase = true)
     }
 
-    fun languageMatchRank(stream: StreamItem, selectedLanguage: String?): StreamLanguageMatchRank {
-        val lang = selectedLanguage?.trim()?.lowercase()?.takeIf { it.isNotBlank() && it != "all" }
-            ?: return StreamLanguageMatchRank.EXACT_LANGUAGE
-        val haystack = searchableText(stream)
-
+    private fun languageMatchRankFromText(haystack: String, lang: String): StreamLanguageMatchRank {
         if (lang == "multi") {
             return if (multiAudioRegex.containsMatchIn(haystack)) {
                 StreamLanguageMatchRank.EXACT_LANGUAGE
@@ -190,12 +198,25 @@ internal object StreamSearchAndLanguageMatcher {
         return StreamLanguageMatchRank.NONE
     }
 
+    fun languageMatchRank(stream: StreamItem, selectedLanguage: String?): StreamLanguageMatchRank {
+        val lang = selectedLanguage?.trim()?.lowercase()?.takeIf { it.isNotBlank() && it != "all" }
+            ?: return StreamLanguageMatchRank.EXACT_LANGUAGE
+        return languageMatchRankFromText(searchableText(stream), lang)
+    }
+
     fun buildAvailableLanguages(streams: List<StreamItem>): List<Pair<String, Int>> {
         if (streams.isEmpty()) return emptyList()
+        val texts = streams.map { searchableText(it) }
         val result = mutableListOf("All" to streams.size)
         for (option in StreamLanguageFilterOptions) {
             if (option == "All") continue
-            val count = streams.count { languageMatchRank(it, option) != StreamLanguageMatchRank.NONE }
+            val lang = option.lowercase()
+            var count = 0
+            for (text in texts) {
+                if (languageMatchRankFromText(text, lang) != StreamLanguageMatchRank.NONE) {
+                    count++
+                }
+            }
             if (count > 0) {
                 result.add(option to count)
             }
@@ -205,10 +226,15 @@ internal object StreamSearchAndLanguageMatcher {
 
     fun buildAvailableQualities(streams: List<StreamItem>): List<Pair<String, Int>> {
         if (streams.isEmpty()) return emptyList()
+        val counts = HashMap<String, Int>(8)
+        for (stream in streams) {
+            val bucket = qualityBucketFromLowerText(searchableText(stream).lowercase()) ?: continue
+            counts[bucket] = (counts[bucket] ?: 0) + 1
+        }
         val result = mutableListOf("All" to streams.size)
         for (option in StreamQualityFilterOptions) {
             if (option == "All") continue
-            val count = streams.count { matchesQuality(it, option) }
+            val count = counts[option] ?: 0
             if (count > 0) {
                 result.add(option to count)
             }
@@ -216,37 +242,57 @@ internal object StreamSearchAndLanguageMatcher {
         return if (result.size <= 2) emptyList() else result
     }
 
+    private data class SortMeta(
+        val stream: StreamItem,
+        val qualityRank: Int,
+        val sizeBytes: Long,
+        val langScore: Int,
+    )
+
     fun sortStreams(
         streams: List<StreamItem>,
         selectedLanguage: String? = null,
         selectedSort: StreamSortOption = StreamSortOption.BEST_MATCH,
-    ): List<StreamItem> = when (selectedSort) {
-        StreamSortOption.BEST_MATCH -> streams
-        StreamSortOption.QUALITY_DESC -> streams.sortedWith(
-            compareByDescending<StreamItem> { qualityRank(it) }
-                .thenByDescending { streamSizeBytes(it) },
-        )
-        StreamSortOption.SIZE_DESC -> streams.sortedWith(
-            compareByDescending<StreamItem> { streamSizeBytes(it) }
-                .thenByDescending { qualityRank(it) },
-        )
-        StreamSortOption.SIZE_ASC -> streams.sortedWith(
-            compareBy<StreamItem> {
-                val bytes = streamSizeBytes(it)
-                if (bytes <= 0L) Long.MAX_VALUE else bytes
-            }.thenByDescending { qualityRank(it) },
-        )
-        StreamSortOption.LANGUAGE_MATCH -> streams.sortedWith(
-            compareByDescending<StreamItem> { stream ->
-                val lang = selectedLanguage?.takeIf { it.isNotBlank() } ?: return@compareByDescending 0
-                when (languageMatchRank(stream, lang)) {
+    ): List<StreamItem> {
+        if (selectedSort == StreamSortOption.BEST_MATCH || streams.size <= 1) return streams
+        val lang = selectedLanguage?.trim()?.lowercase()?.takeIf { it.isNotBlank() && it != "all" }
+        val metas = streams.map { stream ->
+            val rawText = searchableText(stream)
+            val qRank = qualityRankFromBucket(qualityBucketFromLowerText(rawText.lowercase()))
+            val sBytes = stream.behaviorHints.videoSize?.takeIf { it > 0L } ?: streamSizeBytesFromText(rawText)
+            val lScore = if (selectedSort == StreamSortOption.LANGUAGE_MATCH && lang != null) {
+                when (languageMatchRankFromText(rawText, lang)) {
                     StreamLanguageMatchRank.EXACT_LANGUAGE -> 2
                     StreamLanguageMatchRank.MULTI_AUDIO -> 1
                     StreamLanguageMatchRank.NONE -> 0
                 }
-            }.thenByDescending { qualityRank(it) }
-                .thenByDescending { streamSizeBytes(it) },
-        )
+            } else {
+                0
+            }
+            SortMeta(stream, qRank, sBytes, lScore)
+        }
+        val sorted = when (selectedSort) {
+            StreamSortOption.BEST_MATCH -> metas
+            StreamSortOption.QUALITY_DESC -> metas.sortedWith(
+                compareByDescending<SortMeta> { it.qualityRank }
+                    .thenByDescending { it.sizeBytes },
+            )
+            StreamSortOption.SIZE_DESC -> metas.sortedWith(
+                compareByDescending<SortMeta> { it.sizeBytes }
+                    .thenByDescending { it.qualityRank },
+            )
+            StreamSortOption.SIZE_ASC -> metas.sortedWith(
+                compareBy<SortMeta> {
+                    if (it.sizeBytes <= 0L) Long.MAX_VALUE else it.sizeBytes
+                }.thenByDescending { it.qualityRank },
+            )
+            StreamSortOption.LANGUAGE_MATCH -> metas.sortedWith(
+                compareByDescending<SortMeta> { it.langScore }
+                    .thenByDescending { it.qualityRank }
+                    .thenByDescending { it.sizeBytes },
+            )
+        }
+        return sorted.map { it.stream }
     }
 
     fun filterAndSortStreams(

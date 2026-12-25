@@ -582,12 +582,15 @@ private fun MobileStreamsLayout(
                     onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
                     onRefresh = onRefresh,
                 )
+                val availableStreams = remember(uiState.groups) {
+                    uiState.groups.flatMap { it.streams }
+                }
                 StreamSearchAndLanguageBar(
                     searchQuery = uiState.searchQuery,
                     selectedLanguage = uiState.selectedLanguage,
                     onSearchQueryChange = StreamsRepository::setSearchQuery,
                     onLanguageSelected = StreamsRepository::selectLanguageFilter,
-                    availableStreams = uiState.groups.flatMap { it.streams },
+                    availableStreams = availableStreams,
                     selectedQuality = uiState.selectedQuality,
                     onQualitySelected = StreamsRepository::selectQualityFilter,
                     selectedSort = uiState.selectedSort,
@@ -826,14 +829,26 @@ internal fun StreamList(
     resumeProgressFraction: Float?,
     modifier: Modifier = Modifier,
 ) {
-    val filteredGroups = uiState.filteredGroups
+    val filteredGroups = remember(
+        uiState.groups,
+        uiState.selectedFilter,
+        uiState.searchQuery,
+        uiState.selectedLanguage,
+        uiState.selectedQuality,
+        uiState.selectedSort,
+    ) {
+        uiState.filteredGroups
+    }
     var sortMode by remember(uiState.requestToken) { mutableStateOf(StreamSortMode.DEFAULT) }
     val displayGroups = remember(filteredGroups, sortMode) {
         when (sortMode) {
             StreamSortMode.DEFAULT -> filteredGroups
             StreamSortMode.QUALITY_HIGH -> filteredGroups.map { group ->
                 group.copy(
-                    streams = group.streams.sortedByDescending { StreamNameFormatter.qualityRank(it) },
+                    streams = group.streams
+                        .map { it to StreamNameFormatter.qualityRank(it) }
+                        .sortedByDescending { it.second }
+                        .map { it.first },
                 )
             }
             StreamSortMode.INSTANT_FIRST -> filteredGroups.map { group ->

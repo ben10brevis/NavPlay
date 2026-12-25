@@ -228,7 +228,7 @@ private fun FilterChip(
             TrueLiquidGlassSurface(
                 modifier = Modifier.matchParentSize(),
                 shape = chipShape,
-                hazeState = hazeState,
+                hazeState = null,
                 tintAlpha = 0.42f,
                 glowStrength = 0.85f,
                 material = GlassMaterialMode.CLEAR,

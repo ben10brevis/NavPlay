@@ -106,45 +106,47 @@ internal fun StreamCard(
     val useGlass = appearance.glassEnabled && glassStyle.enabled && !appearance.reduceTransparency
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val cardShape = RoundedCornerShape(14.dp)
-    val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
-    val labelBadges = stream.badges.filter { it.isLabelBadge() }
+    val badgeImages = remember(stream.badges) { stream.badges.filter { it.imageURL.isNotBlank() } }
+    val labelBadges = remember(stream.badges) { stream.badges.filter { it.isLabelBadge() } }
     val showFallbackTechTags = labelBadges.isEmpty() && formatted.techTags.isNotEmpty()
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() || showFallbackTechTags ||
         (showFileSizeBadges && stream.behaviorHints.videoSize != null)
-    val cardContainerBrush = when {
-        !isDark -> if (isCurrent) {
-            Brush.verticalGradient(
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val cardContainerBrush = remember(isDark, isCurrent, primaryColor) {
+        when {
+            !isDark -> if (isCurrent) {
+                Brush.verticalGradient(
+                    listOf(
+                        primaryColor.copy(alpha = 0.16f),
+                        primaryColor.copy(alpha = 0.08f),
+                    ),
+                )
+            } else {
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.94f),
+                        Color(0xFFF1F5F9).copy(alpha = 0.86f),
+                    ),
+                )
+            }
+            isCurrent -> Brush.verticalGradient(
                 listOf(
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    Color(0xFF1A2540),
+                    Color(0xFF131929),
                 ),
             )
-        } else {
-            Brush.verticalGradient(
+            else -> Brush.verticalGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.94f),
-                    Color(0xFFF1F5F9).copy(alpha = 0.86f),
+                    com.nuvio.app.core.ui.ott.NavPlayOttColors.Card,
+                    com.nuvio.app.core.ui.ott.NavPlayOttColors.Card,
                 ),
             )
         }
-        isCurrent -> Brush.verticalGradient(
-            listOf(
-                Color(0xFF1A2540),
-                Color(0xFF131929),
-            ),
-        )
-        else -> Brush.verticalGradient(
-            listOf(
-                com.nuvio.app.core.ui.ott.NavPlayOttColors.Card,
-                com.nuvio.app.core.ui.ott.NavPlayOttColors.Card,
-            ),
-        )
     }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
-            .liquidGlassInteractive(maxOffsetDp = 3f, pressScale = 0.985f, maxTiltDegrees = 1.2f)
             .clip(cardShape)
             .background(cardContainerBrush)
             .then(
@@ -172,7 +174,15 @@ internal fun StreamCard(
                     else -> Modifier
                 },
             )
-            .liquidTouch(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
+            .liquidTouch(
+                enabled = enabled,
+                clipShape = cardShape,
+                maxTiltDegrees = 0f,
+                maxShiftPx = 0f,
+                pressScale = 0.982f,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

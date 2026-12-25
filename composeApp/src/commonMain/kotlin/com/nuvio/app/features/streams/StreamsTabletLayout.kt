@@ -214,12 +214,15 @@ internal fun TabletStreamsLayout(
                                 onRefresh = onRefresh,
                             )
 
+                            val availableStreams = remember(uiState.groups) {
+                                uiState.groups.flatMap { it.streams }
+                            }
                             StreamSearchAndLanguageBar(
                                 searchQuery = uiState.searchQuery,
                                 selectedLanguage = uiState.selectedLanguage,
                                 onSearchQueryChange = StreamsRepository::setSearchQuery,
                                 onLanguageSelected = StreamsRepository::selectLanguageFilter,
-                                availableStreams = uiState.groups.flatMap { it.streams },
+                                availableStreams = availableStreams,
                                 selectedQuality = uiState.selectedQuality,
                                 onQualitySelected = StreamsRepository::selectQualityFilter,
                                 selectedSort = uiState.selectedSort,
