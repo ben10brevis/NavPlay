@@ -5,8 +5,11 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -51,6 +54,7 @@ fun DetailCastSection(
     showHeader: Boolean = true,
     horizontalScrollPadding: Dp = 0.dp,
     onCastClick: ((MetaPerson, String?) -> Unit)? = null,
+    onCastLongClick: ((MetaPerson) -> Unit)? = null,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
@@ -89,6 +93,11 @@ fun DetailCastSection(
                         } else {
                             null
                         },
+                        onLongClick = if (onCastLongClick != null) {
+                            { onCastLongClick(person) }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -106,7 +115,9 @@ private fun CastItem(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
+    val haptic = LocalHapticFeedback.current
     val avatarCacheKey = sharedTransitionKey
     val platformContext = LocalPlatformContext.current
     val avatarRequest = if (!person.photo.isNullOrBlank() && !avatarCacheKey.isNullOrBlank()) {
@@ -142,7 +153,21 @@ private fun CastItem(
     Column(
         modifier = modifier
             .width(sizing.itemWidth)
-            .then(if (onClick != null) Modifier.liquidTouch(onClick = onClick) else Modifier),
+            .then(
+                if (onClick != null || onLongClick != null) {
+                    Modifier.liquidTouch(
+                        onClick = onClick ?: {},
+                        onLongClick = onLongClick?.let { lc ->
+                            {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                lc()
+                            }
+                        },
+                    )
+                } else {
+                    Modifier
+                },
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -155,6 +180,7 @@ private fun CastItem(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = CircleShape,
                 )
+                .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
                 .nuvioCardDepth(
                     shape = CircleShape,
                     surface = NuvioCardDepthSurface.Cast,

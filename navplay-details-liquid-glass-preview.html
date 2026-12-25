@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NavPlay — Liquid Glass Movie Details & IMDb Cast Preview</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+    background: radial-gradient(circle at 20% 10%, #1c1b29 0%, #0b0c12 52%, #050609 100%);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 20px 16px;
+  }
+  .header { text-align: center; max-width: 440px; }
+  .header h1 { margin: 0 0 6px; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+  .header p { margin: 0; font-size: 13px; color: rgba(255,255,255,0.68); }
+
+  .phone {
+    width: 390px;
+    height: 820px;
+    border-radius: 50px;
+    background: #08090e;
+    position: relative;
+    overflow: hidden;
+    border: 3px solid rgba(255,255,255,0.20);
+    box-shadow: 0 34px 90px rgba(0,0,0,0.88), inset 0 0 0 1px rgba(255,255,255,0.08);
+  }
+
+  .statusbar {
+    position: absolute; top: 14px; left: 26px; right: 26px; z-index: 40;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px; font-weight: 700; pointer-events: none;
+  }
+  .island { width: 112px; height: 30px; border-radius: 15px; background: #000; box-shadow: 0 0 0 1px rgba(255,255,255,0.08); }
+
+  .scroll-body {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding-bottom: 40px;
+  }
+  .scroll-body::-webkit-scrollbar { display: none; }
+
+  /* Hero backdrop */
+  .hero {
+    position: relative;
+    height: 360px;
+    background:
+      radial-gradient(circle at 65% 28%, rgba(245, 158, 11, 0.55) 0%, transparent 45%),
+      radial-gradient(circle at 25% 45%, rgba(56, 189, 248, 0.35) 0%, transparent 50%),
+      linear-gradient(160deg, #1e293b 0%, #0f172a 45%, #08090e 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 20px 18px 18px;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(8,9,14,0.15) 0%, rgba(8,9,14,0.45) 60%, #08090e 100%);
+    pointer-events: none;
+  }
+  .hero-content { position: relative; z-index: 2; }
+  .movie-title { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; margin: 0 0 6px; }
+  .meta-line { font-size: 12.5px; color: rgba(255,255,255,0.78); display: flex; gap: 10px; align-items: center; }
+  .imdb-pill {
+    background: #F5C518; color: #0a0a0a; font-weight: 800; font-size: 10.5px;
+    padding: 2px 6px; border-radius: 5px;
+  }
+
+  .content { padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 18px; }
+
+  /* Optical Liquid Glass Surface */
+  .lg-surface {
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 15%, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.04) 60%, transparent 100%),
+      rgba(22, 26, 36, 0.46);
+    backdrop-filter: blur(18px) saturate(1.35);
+    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    border: 1px solid rgba(255,255,255,0.22);
+    box-shadow:
+      inset 0 1px 0.5px rgba(255,255,255,0.34),
+      inset 0 -1px 0.5px rgba(255,255,255,0.08),
+      0 10px 26px rgba(0,0,0,0.35);
+  }
+
+  /* Luminous Watch Now Pill */
+  .play-btn {
+    width: 100%;
+    height: 50px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.92);
+    background: linear-gradient(180deg, rgba(255,255,255,0.96) 0%, rgba(234,240,250,0.88) 100%);
+    color: #08090d;
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: inset 0 1px 1px #fff, 0 10px 24px rgba(255,255,255,0.12);
+    transition: transform 0.16s ease;
+  }
+  .play-btn:active { transform: scale(0.97); }
+
+  /* Secondary Liquid Glass Action Tiles */
+  .action-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .action-tile {
+    border-radius: 16px;
+    padding: 10px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: transform 0.16s ease, border-color 0.16s ease;
+  }
+  .action-tile:active { transform: scale(0.94); }
+  .action-tile.active { color: #38BDF8; border-color: rgba(56,189,248,0.55); }
+  .action-tile span { font-size: 11px; font-weight: 600; }
+
+  /* Quick Feature Chips (Rate, Trailer, IMDb, Share) */
+  .quick-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .quick-row::-webkit-scrollbar { display: none; }
+  .quick-chip {
+    border-radius: 999px;
+    padding: 8px 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+  .quick-chip:active { transform: scale(0.94); }
+  .quick-chip.active { color: #F5C518; border-color: rgba(245,197,24,0.55); }
+
+  .desc { font-size: 13px; line-height: 1.48; color: rgba(255,255,255,0.76); margin: 0; }
+
+  /* Cast Section */
+  .sec-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .sec-title { font-size: 16px; font-weight: 700; }
+  .sec-hint { font-size: 11px; color: rgba(255,255,255,0.52); }
+  .cast-row { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; }
+  .cast-row::-webkit-scrollbar { display: none; }
+  .cast-card {
+    width: 86px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    cursor: pointer; text-align: center;
+  }
+  .cast-avatar {
+    width: 78px; height: 78px; border-radius: 50%;
+    border: 1.25px solid rgba(255,255,255,0.28);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 700; color: #fff;
+    box-shadow: 0 8px 18px rgba(0,0,0,0.4);
+    transition: transform 0.16s ease;
+  }
+  .cast-card:active .cast-avatar { transform: scale(0.93); }
+  .cast-name { font-size: 12px; font-weight: 600; color: #fff; }
+  .cast-role { font-size: 11px; color: rgba(255,255,255,0.60); }
+
+  /* IMDb-Style Liquid Glass Cast Sheet */
+  .sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.58);
+    z-index: 80;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 14px;
+  }
+  .sheet-backdrop.open { display: flex; }
+  .imdb-sheet {
+    width: 100%;
+    max-height: 76%;
+    border-radius: 28px;
+    padding: 18px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    animation: slideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .imdb-sheet::-webkit-scrollbar { display: none; }
+  @keyframes slideUp {
+    from { transform: translateY(36px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .sheet-top { display: flex; align-items: center; gap: 12px; }
+  .sheet-avatar {
+    width: 66px; height: 66px; border-radius: 50%; flex-shrink: 0;
+    border: 1.5px solid rgba(255,255,255,0.36);
+    display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800;
+  }
+  .close-btn {
+    width: 34px; height: 34px; border-radius: 50%; margin-left: auto;
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22);
+    color: #fff; font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .meta-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .meta-pill {
+    font-size: 11px; padding: 5px 10px; border-radius: 999px;
+    background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.18);
+  }
+  .sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .imdb-cta {
+    border-radius: 999px; padding: 10px 12px; border: none;
+    background: linear-gradient(180deg, #F5C518 0%, #E0B010 100%);
+    color: #0a0a0a; font-size: 12.5px; font-weight: 800; cursor: pointer;
+  }
+  .full-cta {
+    border-radius: 999px; padding: 10px 12px;
+    background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.26);
+    color: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .known-row { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; }
+  .known-card {
+    width: 90px; flex-shrink: 0; border-radius: 14px; padding: 6px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
+  }
+  .known-poster {
+    height: 110px; border-radius: 10px; margin-bottom: 5px;
+    background: linear-gradient(135deg, #334155, #0f172a);
+  }
+  .toast {
+    position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%);
+    background: rgba(20,24,34,0.92); border: 1px solid rgba(255,255,255,0.22);
+    padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    z-index: 95; display: none; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>NavPlay — Liquid Glass Movie Details</h1>
+    <p>Tap action pills, rate the movie, or <b>long-press (or click) any cast member</b> to open their IMDb-style Liquid Glass card.</p>
+  </div>
+
+  <div class="phone">
+    <div class="statusbar"><span>18:57</span><div class="island"></div><span>5G</span></div>
+
+    <div class="scroll-body">
+      <div class="hero">
+        <div class="hero-content">
+          <h2 class="movie-title">Interstellar</h2>
+          <div class="meta-line">
+            <span class="imdb-pill">IMDb 8.7</span>
+            <span>2014</span>
+            <span>2h 49m</span>
+            <span>Sci-Fi · Drama</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <button class="play-btn" onclick="showToast('Starting playback...')">▶ Watch Now</button>
+
+        <div class="action-row">
+          <div class="action-tile lg-surface" id="btnWatchlist" onclick="toggleTile(this, 'Watchlist')">
+            <span>＋</span><span>Watchlist</span>
+          </div>
+          <div class="action-tile lg-surface" onclick="showToast('Queued for download')">
+            <span>⬇</span><span>Download</span>
+          </div>
+          <div class="action-tile lg-surface" id="btnWatched" onclick="toggleTile(this, 'Watched')">
+            <span>✓</span><span>Watched</span>
+          </div>
+        </div>
+
+        <div class="quick-row">
+          <div class="quick-chip lg-surface" id="chipRate" onclick="cycleRating()">★ Rate</div>
+          <div class="quick-chip lg-surface" onclick="showToast('Opening Trailer...')">🎬 Trailer</div>
+          <div class="quick-chip lg-surface" onclick="showToast('Copied title details')">⤴ Share</div>
+        </div>
+
+        <p class="desc">
+          When Earth becomes uninhabitable in the future, a farmer and ex-NASA pilot, Joseph Cooper, is tasked to pilot a spacecraft, along with a team of researchers, to find a new planet for humans.
+        </p>
+
+        <div>
+          <div class="sec-head">
+            <span class="sec-title">Cast</span>
+            <span class="sec-hint">Long-press for IMDb card</span>
+          </div>
+          <div class="cast-row" id="castRow"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- IMDb-style Liquid Glass Cast Sheet -->
+    <div class="sheet-backdrop" id="sheetBackdrop" onclick="closeSheet(event)">
+      <div class="imdb-sheet lg-surface" onclick="event.stopPropagation()">
+        <div class="sheet-top">
+          <div class="sheet-avatar" id="sAvatar"></div>
+          <div>
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
+              <span class="imdb-pill">IMDb</span>
+              <span style="font-size:11px;color:rgba(255,255,255,0.7);" id="sDept">Acting</span>
+            </div>
+            <div style="font-size:18px;font-weight:800;" id="sName"></div>
+            <div style="font-size:12.5px;color:#F5C518;font-weight:600;" id="sRole"></div>
+          </div>
+          <button class="close-btn" onclick="closeSheet()">✕</button>
+        </div>
+
+        <div class="meta-pills" id="sMeta"></div>
+
+        <div class="sheet-actions" style="grid-template-columns:1fr;">
+          <button class="full-cta" onclick="showToast('Opening full filmography...')">Full Filmography</button>
+        </div>
+
+        <div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Biography</div>
+          <div style="font-size:12px;line-height:1.48;color:rgba(255,255,255,0.78);" id="sBio"></div>
+        </div>
+
+        <div>
+          <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Known For</div>
+          <div class="known-row" id="sKnown"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+<script>
+  const castData = [
+    {
+      initials: 'MM', name: 'Matthew McConaughey', role: 'Cooper', color: 'linear-gradient(135deg,#f59e0b,#92400e)',
+      born: 'Born 1969-11-04', place: 'Uvalde, Texas, USA', imdb: 'nm0000190',
+      bio: 'Academy Award-winning American actor known for Dallas Buyers Club, Interstellar, True Detective, and The Gentlemen.',
+      credits: ['Dallas Buyers Club', 'True Detective', 'The Gentlemen', 'Mud']
+    },
+    {
+      initials: 'AH', name: 'Anne Hathaway', role: 'Brand', color: 'linear-gradient(135deg,#ec4899,#831843)',
+      born: 'Born 1982-11-12', place: 'Brooklyn, New York, USA', imdb: 'nm0004266',
+      bio: 'Academy Award-winning actress celebrated for Les Misérables, The Devil Wears Prada, Interstellar, and The Dark Knight Rises.',
+      credits: ['Les Misérables', 'The Devil Wears Prada', 'The Dark Knight Rises', 'Ocean\'s 8']
+    },
+    {
+      initials: 'JC', name: 'Jessica Chastain', role: 'Murph', color: 'linear-gradient(135deg,#38bdf8,#1e3a8a)',
+      born: 'Born 1977-03-24', place: 'Sacramento, California, USA', imdb: 'nm1567113',
+      bio: 'Academy Award-winning actress acclaimed for Zero Dark Thirty, The Eyes of Tammy Faye, Interstellar, and Molly\'s Game.',
+      credits: ['Zero Dark Thirty', 'The Martian', 'Molly\'s Game', 'Arrival']
+    },
+    {
+      initials: 'MC', name: 'Michael Caine', role: 'Prof. Brand', color: 'linear-gradient(135deg,#10b981,#064e3b)',
+      born: 'Born 1933-03-14', place: 'London, England, UK', imdb: 'nm0000323',
+      bio: 'Legendary two-time Academy Award-winning English actor with over six decades of iconic performances.',
+      credits: ['The Prestige', 'Inception', 'The Dark Knight', 'The Cider House Rules']
+    }
+  ];
+
+  const castRow = document.getElementById('castRow');
+  castData.forEach((p, idx) => {
+    const card = document.createElement('div');
+    card.className = 'cast-card';
+    card.innerHTML = `
+      <div class="cast-avatar" style="background:${p.color}">${p.initials}</div>
+      <div class="cast-name">${p.name}</div>
+      <div class="cast-role">${p.role}</div>
+    `;
+    let pressTimer = null;
+    card.addEventListener('pointerdown', () => {
+      pressTimer = setTimeout(() => { openSheet(idx); pressTimer = null; }, 280);
+    });
+    card.addEventListener('pointerup', () => {
+      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; openSheet(idx); }
+    });
+    card.addEventListener('pointerleave', () => { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } });
+    castRow.appendChild(card);
+  });
+
+  function openSheet(idx) {
+    const p = castData[idx];
+    const av = document.getElementById('sAvatar');
+    av.style.background = p.color;
+    av.textContent = p.initials;
+    document.getElementById('sName').textContent = p.name;
+    document.getElementById('sRole').textContent = `as ${p.role}`;
+    document.getElementById('sMeta').innerHTML = `<span class="meta-pill">${p.born}</span><span class="meta-pill">${p.place}</span>`;
+    document.getElementById('sBio').textContent = p.bio;
+    document.getElementById('sKnown').innerHTML = p.credits.map(c => `
+      <div class="known-card" onclick="showToast('Opening ${c.replace(/'/g, '')}...')">
+        <div class="known-poster"></div>
+        <div style="font-size:11px;font-weight:600;line-height:1.25;">${c}</div>
+      </div>
+    `).join('');
+    document.getElementById('sheetBackdrop').classList.add('open');
+  }
+
+  function closeSheet() {
+    document.getElementById('sheetBackdrop').classList.remove('open');
+  }
+
+  function toggleTile(el, name) {
+    el.classList.toggle('active');
+    showToast(el.classList.contains('active') ? `Added to ${name}` : `Removed from ${name}`);
+  }
+
+  let rating = 0;
+  function cycleRating() {
+    rating = rating === 0 ? 9 : rating === 9 ? 10 : 0;
+    const chip = document.getElementById('chipRate');
+    chip.classList.toggle('active', rating > 0);
+    chip.textContent = rating > 0 ? `★ ${rating}/10` : '★ Rate';
+    showToast(rating > 0 ? `Rated ${rating}/10` : 'Rating cleared');
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.display = 'none'; }, 1800);
+  }
+</script>
+</body>
+</html>

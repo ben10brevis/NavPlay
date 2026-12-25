@@ -260,6 +260,7 @@ object TmdbMetadataService {
                 placeOfBirth = person.placeOfBirth?.takeIf { it.isNotBlank() },
                 profilePhoto = buildImageUrl(person.profilePath, "w500"),
                 knownFor = person.knownForDepartment?.takeIf { it.isNotBlank() },
+                imdbId = person.imdbId?.takeIf { it.isNotBlank() },
                 movieCredits = selectPreferredCredits(
                     preferCrew = preferCrew,
                     castCredits = castMovieCredits,
@@ -2157,6 +2158,7 @@ private data class TmdbPersonResponse(
     @SerialName("place_of_birth") val placeOfBirth: String? = null,
     @SerialName("profile_path") val profilePath: String? = null,
     @SerialName("known_for_department") val knownForDepartment: String? = null,
+    @SerialName("imdb_id") val imdbId: String? = null,
 )
 
 @Serializable

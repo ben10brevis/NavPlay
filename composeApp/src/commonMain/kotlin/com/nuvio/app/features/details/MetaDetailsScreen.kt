@@ -69,8 +69,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,6 +105,7 @@ import com.nuvio.app.core.ui.rememberHeroStretchState
 import com.nuvio.app.core.ui.glass.LocalNavPlayHazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import com.nuvio.app.features.details.components.CastImdbQuickSheet
 import com.nuvio.app.features.details.components.DetailActions
 import com.nuvio.app.features.details.components.CommentDetailSheet
 import com.nuvio.app.features.details.components.DetailAdditionalInfoSection
@@ -287,6 +290,8 @@ fun MetaDetailsScreen(
         mutableStateOf<PendingTrackingMembershipRemoval?>(null)
     }
     val trackingListsUpdateFailedMessage = stringResource(Res.string.tracking_lists_update_failed)
+    var selectedCastForImdbSheet by remember(type, id) { mutableStateOf<MetaPerson?>(null) }
+    var showTitleRatingSheet by remember(type, id) { mutableStateOf(false) }
     var episodeImdbRatings by remember(type, id) { mutableStateOf<Map<Pair<Int, Int>, Double>>(emptyMap()) }
     var deferredMetaWorkAllowed by remember(type, id) { mutableStateOf(false) }
 
@@ -787,6 +792,17 @@ fun MetaDetailsScreen(
                     heroTrailerFinished = true
                     onBack()
                 }
+                val clipboardManager = LocalClipboardManager.current
+                val titleRatingMedia = remember(meta.id, meta.type) { meta.ratingReference() }
+                val titleRatingState by rememberRatingState(titleRatingMedia)
+                val userRatingLabel = titleRatingState.rating?.let { "$it/10" }
+                val onRateClick: () -> Unit = { showTitleRatingSheet = true }
+                val onShareClick: () -> Unit = {
+                    val yearPart = meta.releaseInfo?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+                    clipboardManager.setText(AnnotatedString("${meta.name}$yearPart"))
+                    NuvioToastController.show("Copied details to clipboard")
+                }
+
                 val resolveTrailer: (MetaTrailer) -> Unit = remember(meta.id, inAppTrailerPlaybackEnabled, uriHandler) {
                     { trailer ->
                         val youtubeUrl = trailer.youtubePlaybackUrl()
@@ -821,6 +837,15 @@ fun MetaDetailsScreen(
                                 trailerLoading = false
                             }
                         }
+                    }
+                }
+                val onQuickTrailerClick: () -> Unit = {
+                    val firstTrailer = meta.trailers.firstOrNull()
+                    if (firstTrailer != null) {
+                        resolveTrailer(firstTrailer)
+                    } else {
+                        val query = meta.name.trim().replace(" ", "+")
+                        runCatching { uriHandler.openUri("https://www.youtube.com/results?search_query=$query+trailer") }
                     }
                 }
                 val primaryVideoId = seriesStreamVideoId ?: seriesAction?.videoId ?: meta.id
@@ -1264,6 +1289,10 @@ fun MetaDetailsScreen(
                                                             onSaveClick = toggleSaved,
                                                             onSaveLongClick = openLibraryListPicker,
                                                             onDownloadClick = onPrimaryDownloadClick,
+                                                            onRateClick = onRateClick,
+                                                            userRatingLabel = userRatingLabel,
+                                                            onTrailerClick = onQuickTrailerClick,
+                                                            onShareClick = onShareClick,
                                                         )
                                                     }
                                                 } else {
@@ -1319,6 +1348,10 @@ fun MetaDetailsScreen(
                                         onSaveLongClick = openLibraryListPicker,
                                         onDownloadClick = onPrimaryDownloadClick,
                                         onWatchedClick = toggleWatched,
+                                        onRateClick = onRateClick,
+                                        userRatingLabel = userRatingLabel,
+                                        onQuickTrailerClick = onQuickTrailerClick,
+                                        onShareClick = onShareClick,
                                         showManualPlayOption = showManualPlayOption,
                                         preferredEpisodeSeasonNumber = seriesAction?.seasonNumber,
                                         preferredEpisodeNumber = seriesAction?.episodeNumber,
@@ -1388,6 +1421,7 @@ fun MetaDetailsScreen(
                                         onSeasonLongPress = { season -> selectedSeasonForActions = season },
                                         onOpenMeta = onOpenMeta,
                                         onCastClick = onCastClick,
+                                        onCastLongClick = { person -> selectedCastForImdbSheet = person },
                                         onCompanyClick = onCompanyClick,
                                         sharedTransitionScope = sharedTransitionScope,
                                         animatedVisibilityScope = animatedVisibilityScope,
@@ -1906,6 +1940,32 @@ fun MetaDetailsScreen(
             )
         }
 
+        val castForSheet = selectedCastForImdbSheet
+        if (castForSheet != null) {
+            CastImdbQuickSheet(
+                person = castForSheet,
+                onDismiss = { selectedCastForImdbSheet = null },
+                onOpenFullProfile = { person ->
+                    onCastClick?.invoke(person, null)
+                },
+                onOpenCredit = { credit ->
+                    onOpenMeta?.invoke(credit)
+                },
+            )
+        }
+
+        if (meta != null && showTitleRatingSheet) {
+            val titleRatingMedia = remember(meta.id, meta.type) { meta.ratingReference() }
+            val titleRatingState by rememberRatingState(titleRatingMedia)
+            RatingSheet(
+                media = titleRatingMedia,
+                title = meta.name,
+                subtitle = meta.releaseInfo,
+                state = titleRatingState,
+                onDismiss = { showTitleRatingSheet = false },
+            )
+        }
+
         val ratedEpisode = episodeToRate
         if (meta != null && ratedEpisode != null) {
             val ratingMedia = remember(meta, ratedEpisode) { meta.ratingReference(ratedEpisode) }
@@ -2070,6 +2130,10 @@ private fun LazyListScope.configuredMetaSectionItems(
     onSaveLongClick: (() -> Unit)?,
     onDownloadClick: (() -> Unit)?,
     onWatchedClick: () -> Unit,
+    onRateClick: (() -> Unit)? = null,
+    userRatingLabel: String? = null,
+    onQuickTrailerClick: (() -> Unit)? = null,
+    onShareClick: (() -> Unit)? = null,
     showManualPlayOption: Boolean,
     preferredEpisodeSeasonNumber: Int?,
     preferredEpisodeNumber: Int?,
@@ -2104,6 +2168,7 @@ private fun LazyListScope.configuredMetaSectionItems(
     onSeasonLongPress: (Int) -> Unit,
     onOpenMeta: ((MetaPreview) -> Unit)?,
     onCastClick: ((MetaPerson, String?) -> Unit)?,
+    onCastLongClick: ((MetaPerson) -> Unit)? = null,
     onCompanyClick: ((MetaCompany, String) -> Unit)?,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?,
@@ -2156,6 +2221,10 @@ private fun LazyListScope.configuredMetaSectionItems(
                     onSaveLongClick = onSaveLongClick,
                     onDownloadClick = onDownloadClick,
                     onWatchedClick = onWatchedClick,
+                    onRateClick = onRateClick,
+                    userRatingLabel = userRatingLabel,
+                    onQuickTrailerClick = onQuickTrailerClick,
+                    onShareClick = onShareClick,
                     showManualPlayOption = showManualPlayOption,
                     preferredEpisodeSeasonNumber = preferredEpisodeSeasonNumber,
                     preferredEpisodeNumber = preferredEpisodeNumber,
@@ -2186,6 +2255,7 @@ private fun LazyListScope.configuredMetaSectionItems(
                     onSeasonLongPress = onSeasonLongPress,
                     onOpenMeta = onOpenMeta,
                     onCastClick = onCastClick,
+                    onCastLongClick = onCastLongClick,
                     onCompanyClick = onCompanyClick,
                     sharedTransitionScope = sharedTransitionScope,
                     animatedVisibilityScope = animatedVisibilityScope,
@@ -2386,6 +2456,10 @@ private fun ConfiguredMetaSections(
     onSaveLongClick: (() -> Unit)?,
     onDownloadClick: (() -> Unit)?,
     onWatchedClick: () -> Unit,
+    onRateClick: (() -> Unit)? = null,
+    userRatingLabel: String? = null,
+    onQuickTrailerClick: (() -> Unit)? = null,
+    onShareClick: (() -> Unit)? = null,
     showManualPlayOption: Boolean,
     preferredEpisodeSeasonNumber: Int?,
     preferredEpisodeNumber: Int?,
@@ -2416,6 +2490,7 @@ private fun ConfiguredMetaSections(
     onSeasonLongPress: (Int) -> Unit,
     onOpenMeta: ((MetaPreview) -> Unit)?,
     onCastClick: ((MetaPerson, String?) -> Unit)?,
+    onCastLongClick: ((MetaPerson) -> Unit)? = null,
     onCompanyClick: ((MetaCompany, String) -> Unit)?,
     sharedTransitionScope: SharedTransitionScope?,
     animatedVisibilityScope: AnimatedVisibilityScope?,
@@ -2456,6 +2531,10 @@ private fun ConfiguredMetaSections(
                     onSaveClick = onSaveClick,
                     onSaveLongClick = onSaveLongClick,
                     onDownloadClick = onDownloadClick,
+                    onRateClick = onRateClick,
+                    userRatingLabel = userRatingLabel,
+                    onTrailerClick = onQuickTrailerClick,
+                    onShareClick = onShareClick,
                 )
             }
             MetaScreenSectionKey.OVERVIEW -> {
@@ -2477,6 +2556,7 @@ private fun ConfiguredMetaSections(
                     showHeader = showHeader,
                     horizontalScrollPadding = horizontalScrollPadding,
                     onCastClick = onCastClick,
+                    onCastLongClick = onCastLongClick,
                     sharedTransitionScope = sharedTransitionScope,
                     animatedVisibilityScope = animatedVisibilityScope,
                 )
