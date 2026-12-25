@@ -1122,10 +1122,22 @@ fun HomeScreen(
 
         val screenMaxWidth = maxWidth
         val screenMaxHeight = maxHeight
+        var isUserPullRefreshing by remember { mutableStateOf(false) }
+        LaunchedEffect(isUserPullRefreshing, homeUiState.isLoading) {
+            if (!isUserPullRefreshing) return@LaunchedEffect
+            if (!homeUiState.isLoading) {
+                isUserPullRefreshing = false
+                return@LaunchedEffect
+            }
+            kotlinx.coroutines.delay(6_000L)
+            isUserPullRefreshing = false
+        }
+
         @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
         androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-            isRefreshing = homeUiState.isLoading && homeUiState.sections.isNotEmpty(),
+            isRefreshing = isUserPullRefreshing,
             onRefresh = {
+                isUserPullRefreshing = true
                 HomeRepository.refresh(addons = addonsListState.addons, force = true)
             },
             modifier = Modifier.fillMaxSize().then(heroStretchModifier),
@@ -1135,6 +1147,7 @@ fun HomeScreen(
             horizontalPadding = 0.dp,
             topPadding = if (showHeroSlot) 0.dp else null,
             listState = homeListState,
+            allowTopOverscroll = false,
         ) {
             // When mobile hero is visible, the hero artwork bleeds top-to-middle from y=0 behind
             // the floating header overlay; otherwise keep the header as a scrolled list item.

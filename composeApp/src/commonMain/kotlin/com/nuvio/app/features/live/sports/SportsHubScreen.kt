@@ -191,9 +191,23 @@ internal fun SportsHubScreen(
                 .background(NavPlayOttColors.CosmicHeaderWash),
         )
 
+        var isUserPullRefreshing by remember { mutableStateOf(false) }
+        LaunchedEffect(isUserPullRefreshing, uiState.isRefreshing) {
+            if (!isUserPullRefreshing) return@LaunchedEffect
+            if (!uiState.isRefreshing) {
+                isUserPullRefreshing = false
+                return@LaunchedEffect
+            }
+            kotlinx.coroutines.delay(6_000L)
+            isUserPullRefreshing = false
+        }
+
         PullToRefreshBox(
-            isRefreshing = uiState.isRefreshing,
-            onRefresh = { SportsHubRepository.refresh(isPullToRefresh = true) },
+            isRefreshing = isUserPullRefreshing,
+            onRefresh = {
+                isUserPullRefreshing = true
+                SportsHubRepository.refresh(isPullToRefresh = true)
+            },
             modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(

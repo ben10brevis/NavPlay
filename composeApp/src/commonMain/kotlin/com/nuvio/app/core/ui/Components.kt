@@ -94,6 +94,7 @@ fun NuvioScreen(
     horizontalPadding: Dp = MaterialTheme.nuvio.spacing.screenHorizontal,
     topPadding: Dp? = null,
     listState: LazyListState = rememberLazyListState(),
+    allowTopOverscroll: Boolean = true,
     onReorder: ((fromKey: Any, toKey: Any) -> Boolean)? = null,
     content: LazyListScope.() -> Unit,
 ) {
@@ -110,7 +111,7 @@ fun NuvioScreen(
         itemSpacing = tokens.spacing.listGap,
         modifier = modifier
             .fillMaxSize()
-            .liquidOverscroll()
+            .liquidOverscroll(allowPositiveOverscroll = allowTopOverscroll)
             .background(if (hasCustomBgImage || hasRootGlassBackdrop) Color.Transparent else tokens.colors.background),
         contentPadding = PaddingValues(
             start = horizontalPadding,

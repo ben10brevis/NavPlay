@@ -26,6 +26,7 @@ fun Modifier.liquidOverscroll(
     orientationVertical: Boolean = true,
     maxOverscrollPx: Float = 140f,
     resistance: Float = 0.52f,
+    allowPositiveOverscroll: Boolean = true,
 ): Modifier = composed {
     val appearance = LocalAppearanceSettings.current
     if (!appearance.animationsEnabled) return@composed this
@@ -33,7 +34,7 @@ fun Modifier.liquidOverscroll(
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f) }
 
-    val connection = remember(orientationVertical, maxOverscrollPx, resistance) {
+    val connection = remember(orientationVertical, maxOverscrollPx, resistance, allowPositiveOverscroll) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val delta = if (orientationVertical) available.y else available.x
@@ -55,8 +56,14 @@ fun Modifier.liquidOverscroll(
                 val delta = if (orientationVertical) available.y else available.x
                 if (delta == 0f) return Offset.Zero
                 val cur = offset.value
+                if (!allowPositiveOverscroll && delta > 0f && cur <= 0f) {
+                    return Offset.Zero
+                }
                 val damping = (1f - abs(cur) / maxOverscrollPx).coerceIn(0.15f, 1f)
-                val next = (cur + delta * resistance * damping).coerceIn(-maxOverscrollPx, maxOverscrollPx)
+                val next = (cur + delta * resistance * damping).coerceIn(
+                    if (allowPositiveOverscroll) -maxOverscrollPx else -maxOverscrollPx,
+                    if (allowPositiveOverscroll) maxOverscrollPx else 0f,
+                )
                 scope.launch { offset.snapTo(next) }
                 return if (orientationVertical) Offset(0f, delta) else Offset(delta, 0f)
             }

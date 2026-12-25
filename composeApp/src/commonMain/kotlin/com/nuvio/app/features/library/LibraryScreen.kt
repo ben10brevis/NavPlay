@@ -341,6 +341,7 @@ fun LibraryScreen(
             modifier = Modifier.fillMaxSize(),
             horizontalPadding = 0.dp,
             listState = listState,
+            allowTopOverscroll = false,
         ) {
             stickyHeader {
                 Box(
