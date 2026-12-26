@@ -1,0 +1,72 @@
+name: NavPlay Rust Desktop Preview
+
+on:
+  push:
+    branches:
+      - feat/navplay-rust-glass-desktop-rewrite
+    paths:
+      - "desktop-rs/**"
+      - ".github/workflows/navplay-rust-desktop-preview.yml"
+  pull_request:
+    paths:
+      - "desktop-rs/**"
+      - ".github/workflows/navplay-rust-desktop-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: navplay-rust-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows Rust tests and EXE
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.92.0
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop-rs
+
+      - name: Check formatting
+        working-directory: desktop-rs
+        run: cargo fmt --all -- --check
+
+      - name: Run unit tests
+        working-directory: desktop-rs
+        run: cargo test --all-targets
+
+      - name: Clippy
+        working-directory: desktop-rs
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Build release EXE
+        working-directory: desktop-rs
+        run: cargo build --release
+
+      - name: Stage portable preview
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item desktop-rs/target/release/NavPlay-Rust-Preview.exe dist/
+          Copy-Item desktop-rs/README.md dist/README-Rust-Preview.md
+          Compress-Archive -Path dist/* -DestinationPath NavPlay-Rust-Desktop-Preview-Windows-x64.zip -Force
+
+      - name: Upload Windows preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NavPlay-Rust-Desktop-Preview-Windows-x64
+          path: NavPlay-Rust-Desktop-Preview-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
