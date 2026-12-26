@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.appearance.LocalAppearanceSettings
 import com.nuvio.app.core.ui.appearance.NavPlayPosterRatio
 import com.nuvio.app.core.ui.appearance.NavPlayPosterSize
@@ -126,12 +128,12 @@ fun <T> NuvioShelfSection(
                         val viewportCenter = (info.viewportStartOffset + info.viewportEndOffset) * 0.5f
                         val itemCenter = itemInfo.offset + itemInfo.size * 0.5f
                         val normX = ((itemCenter - viewportCenter) / (info.viewportSize.width * 0.58f)).coerceIn(-1f, 1f)
-                        rotationY = -normX * 14f * depthIntensity
-                        val s = 1f - abs(normX) * 0.08f * depthIntensity
+                        rotationY = -normX * 18f * depthIntensity
+                        val s = 1f - abs(normX) * 0.10f * depthIntensity
                         scaleX = s
                         scaleY = s
-                        translationY = abs(normX) * 5.dp.toPx() * depthIntensity
-                        cameraDistance = 11f * density
+                        translationY = abs(normX) * 6.dp.toPx() * depthIntensity
+                        cameraDistance = 10f * density
                     }
                 }
             }
@@ -204,6 +206,10 @@ fun NuvioPosterCard(
     isWatched: Boolean = false,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    topLeftBadge: String? = null,
+    topRightBadge: String? = null,
+    bottomSubtitle: String? = null,
+    bottomOverlayTitle: String? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val appearance = LocalAppearanceSettings.current
@@ -331,7 +337,87 @@ fun NuvioPosterCard(
                 )
             }
 
-            if (!bottomLeftLogoUrl.isNullOrBlank() || !bottomLeftText.isNullOrBlank()) {
+            if (!topLeftBadge.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0x9E0A0C14))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = topLeftBadge,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (!topRightBadge.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0x9E0A0C14))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = topRightBadge,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            if (!bottomOverlayTitle.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .drawWithCache {
+                            val gradient = Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Transparent,
+                                    0.52f to Color.Transparent,
+                                    1.0f to Color.Black.copy(alpha = 0.88f),
+                                ),
+                            )
+                            onDrawBehind { drawRect(gradient) }
+                        },
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (!bottomSubtitle.isNullOrBlank()) {
+                        Text(
+                            text = bottomSubtitle,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = bottomOverlayTitle,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else if (!bottomLeftLogoUrl.isNullOrBlank() || !bottomLeftText.isNullOrBlank()) {
                 // Gradient scrim for readability — matching NuvioTV Modern Home style
                 Box(
                     modifier = Modifier

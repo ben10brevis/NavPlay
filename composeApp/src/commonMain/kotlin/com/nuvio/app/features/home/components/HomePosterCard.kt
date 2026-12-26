@@ -33,14 +33,19 @@ fun HomePosterCard(
         item.rawPosterUrl
     }
 
+    val showInlineOverlay = !isLandscapeMode && !posterCardStyle.hideLabelsEnabled
+    val topLeftRating = item.imdbRating?.takeIf { it.isNotBlank() }?.let { "★ $it" }
+    val topRightYear = item.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }
+    val inlineGenre = item.genres.firstOrNull()?.takeIf { it.isNotBlank() }?.uppercase()
+
     NuvioPosterCard(
         title = item.name,
         imageUrl = imageUrl,
         modifier = modifier,
         fallbackImageUrl = fallbackImageUrl,
         shape = if (isLandscapeMode) NuvioPosterShape.Landscape else item.posterShape.toNuvioPosterShape(),
-        detailLine = if (isLandscapeMode || posterCardStyle.hideLabelsEnabled) null else item.releaseInfo?.let { formatReleaseDateForDisplay(it) },
-        showTitleBelow = !posterCardStyle.hideLabelsEnabled,
+        detailLine = if (isLandscapeMode || posterCardStyle.hideLabelsEnabled || showInlineOverlay) null else item.releaseInfo?.let { formatReleaseDateForDisplay(it) },
+        showTitleBelow = !posterCardStyle.hideLabelsEnabled && !showInlineOverlay,
         bottomLeftLogoUrl = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank()) item.logo else null,
         bottomLeftText = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank() && item.logo.isNullOrBlank() && !posterCardStyle.hideLabelsEnabled) item.name else null,
         imageContentScale = ContentScale.Crop,
@@ -48,6 +53,10 @@ fun HomePosterCard(
         isWatched = isWatched,
         onClick = onClick,
         onLongClick = onLongClick,
+        topLeftBadge = if (showInlineOverlay) topLeftRating else null,
+        topRightBadge = if (showInlineOverlay) topRightYear else null,
+        bottomSubtitle = if (showInlineOverlay) inlineGenre else null,
+        bottomOverlayTitle = if (showInlineOverlay) item.name else null,
     )
 }
 

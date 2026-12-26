@@ -2371,6 +2371,11 @@ internal fun MainAppContent(
                             selectedPosterAnchor = null
                         },
                         onSwipeSibling = onSwipeSibling,
+                        imdbRating = preview.imdbRating,
+                        genres = preview.genres,
+                        description = preview.description,
+                        onPlayClick = { navController.openPreview(preview) },
+                        onInfoClick = { navController.openPreview(preview) },
                     )
                 }
             }

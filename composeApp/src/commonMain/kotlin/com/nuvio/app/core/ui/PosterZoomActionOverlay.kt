@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -24,7 +25,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -70,6 +76,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.glass.GlassSurface
 import com.nuvio.app.core.ui.glass.LiquidGlassPhysics
@@ -181,6 +188,11 @@ fun NuvioPosterZoomActionOverlay(
     onDismissed: () -> Unit,
     modifier: Modifier = Modifier,
     onSwipeSibling: ((delta: Int) -> Unit)? = null,
+    imdbRating: String? = null,
+    genres: List<String> = emptyList(),
+    description: String? = null,
+    onPlayClick: (() -> Unit)? = null,
+    onInfoClick: (() -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     val previewShape = RoundedCornerShape(PosterZoomFinalCornerRadius)
@@ -279,6 +291,7 @@ fun NuvioPosterZoomActionOverlay(
         val posterHeight = min(maxPosterWidth / aspect, maxHeight * 0.44f)
         val posterWidth = posterHeight * aspect
         val menuWidth = min(280.dp, maxWidth - NuvioTokens.Space.s48)
+        val infoWidth = min(332.dp, maxWidth - NuvioTokens.Space.s24)
         val columnWidth = max(posterWidth, menuWidth)
 
         val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
@@ -335,50 +348,228 @@ fun NuvioPosterZoomActionOverlay(
 
             Spacer(modifier = Modifier.height(NuvioTokens.Space.s18))
 
-            Column(
-                modifier = Modifier
-                    .width(columnWidth)
-                    .graphicsLayer {
-                        val progress = menu.value.coerceIn(0f, 1f)
-                        alpha = progress
-                        translationY = (1f - progress) * NuvioTokens.Space.s10.toPx()
-                    },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = tokens.colors.textPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = NuvioTokens.Space.s12),
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(NuvioTokens.Space.s4))
+            val useRichPreviewCard = onPlayClick != null || onInfoClick != null || !imdbRating.isNullOrBlank() || !description.isNullOrBlank()
+            var showAllActions by remember(title, imageUrl) { mutableStateOf(false) }
+
+            if (useRichPreviewCard && !showAllActions) {
+                val cardShape = RoundedCornerShape(22.dp)
+                val primaryListAction = frozenActions.firstOrNull()
+                Column(
+                    modifier = Modifier
+                        .width(infoWidth)
+                        .graphicsLayer {
+                            val progress = menu.value.coerceIn(0f, 1f)
+                            alpha = progress
+                            translationY = (1f - progress) * NuvioTokens.Space.s10.toPx()
+                        }
+                        .clip(cardShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.14f),
+                                    Color(0xD90E111A),
+                                ),
+                            ),
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.24f), cardShape)
+                        .clickable(enabled = false) {}
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = tokens.colors.textMuted,
+                        text = title,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        imdbRating?.takeIf { it.isNotBlank() }?.let { rating ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xFFF5C518))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = "IMDb $rating",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF0A0A0F),
+                                )
+                            }
+                        }
+                        val metaLine = buildList {
+                            subtitle?.takeIf { it.isNotBlank() }?.let { add(it) }
+                            genres.take(2).forEach { g -> if (g.isNotBlank()) add(g) }
+                        }.joinToString(" · ")
+                        if (metaLine.isNotEmpty()) {
+                            Text(
+                                text = metaLine,
+                                fontSize = 12.sp,
+                                color = Color.White.copy(alpha = 0.78f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    description?.takeIf { it.isNotBlank() }?.let { desc ->
+                        Text(
+                            text = desc,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            color = Color.White.copy(alpha = 0.72f),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (onPlayClick != null) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1.2f)
+                                    .height(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .clickable(enabled = phase == PosterZoomPhase.Open) {
+                                        close(afterClose = onPlayClick)
+                                    },
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = "Play",
+                                    tint = Color(0xFF0A0E17),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Play",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF0A0E17),
+                                )
+                            }
+                        }
+                        if (primaryListAction != null) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .border(0.85.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                                    .clickable(enabled = phase == PosterZoomPhase.Open) {
+                                        select(primaryListAction)
+                                    },
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = if (primaryListAction.isDestructive) "✓ Saved" else "+ List",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                )
+                            }
+                        }
+                        if (onInfoClick != null) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(0.9f)
+                                    .height(40.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .border(0.85.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                                    .clickable(enabled = phase == PosterZoomPhase.Open) {
+                                        close(afterClose = onInfoClick)
+                                    },
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "ⓘ Info",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.12f))
+                                .border(0.85.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                                .clickable(enabled = phase == PosterZoomPhase.Open) {
+                                    showAllActions = true
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreHoriz,
+                                contentDescription = "More",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .width(columnWidth)
+                        .graphicsLayer {
+                            val progress = menu.value.coerceIn(0f, 1f)
+                            alpha = progress
+                            translationY = (1f - progress) * NuvioTokens.Space.s10.toPx()
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = tokens.colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = NuvioTokens.Space.s12),
                     )
+                    if (!subtitle.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(NuvioTokens.Space.s4))
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.colors.textMuted,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = NuvioTokens.Space.s12),
+                        )
+                    }
                 }
+
+                Spacer(modifier = Modifier.height(NuvioTokens.Space.s14))
+
+                PosterZoomLiquidGlassMenu(
+                    actions = frozenActions,
+                    menuProgress = menu.value,
+                    enabled = phase == PosterZoomPhase.Open,
+                    menuWidth = menuWidth,
+                    hazeState = hazeState,
+                    onSelectAction = { select(it) },
+                )
             }
-
-            Spacer(modifier = Modifier.height(NuvioTokens.Space.s14))
-
-            PosterZoomLiquidGlassMenu(
-                actions = frozenActions,
-                menuProgress = menu.value,
-                enabled = phase == PosterZoomPhase.Open,
-                menuWidth = menuWidth,
-                hazeState = hazeState,
-                onSelectAction = { select(it) },
-            )
         }
 
         // The travelling poster itself, drawn above the slot column.
