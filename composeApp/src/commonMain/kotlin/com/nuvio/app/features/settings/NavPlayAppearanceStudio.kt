@@ -738,6 +738,48 @@ internal fun LazyListScope.navPlayAppearanceStudioSections(
                         AppearanceSettingsRepository.update { it.copy(posterDepthStrength = strength) }
                     },
                 )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "3D Long-Press Swipe",
+                    description = "Tilt and swipe left/right between posters in 3D when long-pressing.",
+                    checked = settings.posterMenu3dSwipeEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.update { it.copy(posterMenu3dSwipeEnabled = enabled) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                StudioSliderRow(
+                    title = "Long-Press 3D Tilt Angle",
+                    valueLabel = "${settings.posterMenu3dTiltDegrees.roundToInt()}°",
+                    value = settings.posterMenu3dTiltDegrees,
+                    valueRange = 8f..40f,
+                    isTablet = isTablet,
+                    onValueChange = { deg ->
+                        AppearanceSettingsRepository.update { it.copy(posterMenu3dTiltDegrees = deg) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "Long-Press Background Blur",
+                    description = "Blur the Home screen behind the long-pressed poster overlay.",
+                    checked = settings.posterMenuBlurEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.update { it.copy(posterMenuBlurEnabled = enabled) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                StudioSliderRow(
+                    title = "Long-Press Backdrop Dim",
+                    valueLabel = "${(settings.posterMenuDimOpacity * 100).roundToInt()}%",
+                    value = settings.posterMenuDimOpacity,
+                    valueRange = 0.15f..0.90f,
+                    isTablet = isTablet,
+                    onValueChange = { dim ->
+                        AppearanceSettingsRepository.update { it.copy(posterMenuDimOpacity = dim) }
+                    },
+                )
                 if (settings.hiddenHomeSections.isNotEmpty()) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(

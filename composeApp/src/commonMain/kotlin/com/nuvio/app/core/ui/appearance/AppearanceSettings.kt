@@ -260,6 +260,8 @@ data class AppearanceSettings(
     val posterMenuBlurEnabled: Boolean = true,
     val posterMenuBlurRadiusDp: Int = 36,
     val posterMenuDimOpacity: Float = 0.65f,
+    val posterMenu3dSwipeEnabled: Boolean = true,
+    val posterMenu3dTiltDegrees: Float = 24f,
     val liquidGlass: LiquidGlassSettings = LiquidGlassSettings.Default,
 
     // Animation & Motion
@@ -365,6 +367,8 @@ data class AppearanceSettings(
         navBarWidthFraction = navBarWidthFraction.coerceIn(0.72f, 1.0f),
         posterDepthStrength = posterDepthStrength.coerceIn(0f, 1f),
         home3dScrollIntensity = home3dScrollIntensity.coerceIn(0f, 1.5f),
+        posterMenuDimOpacity = posterMenuDimOpacity.coerceIn(0.10f, 0.95f),
+        posterMenu3dTiltDegrees = posterMenu3dTiltDegrees.coerceIn(8f, 40f),
         cardBorderWidthDp = cardBorderWidthDp.coerceIn(0f, 2.5f),
         cardElevationDp = cardElevationDp.coerceIn(0, 16),
         uiDensityScale = uiDensityScale.coerceIn(0.85f, 1.15f),

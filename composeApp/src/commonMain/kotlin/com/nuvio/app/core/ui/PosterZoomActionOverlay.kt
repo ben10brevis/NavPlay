@@ -377,8 +377,8 @@ fun NuvioPosterZoomActionOverlay(
             modifier = Modifier
                 .align(AbsoluteAlignment.TopLeft)
                 .size(width = posterWidth, height = posterHeight)
-                .pointerInput(posterWidthPx, phase) {
-                    if (phase != PosterZoomPhase.Open) return@pointerInput
+                .pointerInput(posterWidthPx, phase, appearance.posterMenu3dSwipeEnabled) {
+                    if (phase != PosterZoomPhase.Open || !appearance.posterMenu3dSwipeEnabled) return@pointerInput
                     detectHorizontalDragGestures(
                         onDragEnd = {
                             val threshold = posterWidthPx * 0.28f
@@ -425,7 +425,11 @@ fun NuvioPosterZoomActionOverlay(
                     val progress = zoom.value
                     val clamped = progress.coerceIn(0f, 1f)
                     val start = returnBounds ?: posterStartBounds(anchor = anchor, slot = slot)
-                    val dragNorm = (swipeOffsetX.value / posterWidthPx).coerceIn(-1.2f, 1.2f)
+                    val dragNorm = if (appearance.posterMenu3dSwipeEnabled) {
+                        (swipeOffsetX.value / posterWidthPx).coerceIn(-1.2f, 1.2f)
+                    } else {
+                        0f
+                    }
                     val depthScale = 1f - abs(dragNorm).coerceAtMost(1f) * 0.08f
                     val scale = lerp(start.width / slot.width, 1f, progress) * depthScale
                     scaleX = scale
@@ -433,7 +437,7 @@ fun NuvioPosterZoomActionOverlay(
                     transformOrigin = TransformOrigin(0f, 0f)
                     translationX = lerp(start.left, slot.left, progress) - rootOrigin.x + swipeOffsetX.value
                     translationY = lerp(start.top, slot.top, progress) - rootOrigin.y
-                    rotationY = -dragNorm * 24f
+                    rotationY = -dragNorm * appearance.posterMenu3dTiltDegrees.coerceIn(8f, 40f)
                     cameraDistance = 16f * density
                     alpha = when {
                         lifted -> 1f
