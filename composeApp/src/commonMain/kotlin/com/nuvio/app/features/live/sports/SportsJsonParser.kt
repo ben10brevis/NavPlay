@@ -69,6 +69,19 @@ internal object SportsJsonParser {
         val keyId = obj.stringOrNull("key_id")
         val key = obj.stringOrNull("key")
         val (sonuxsClearKeys, customToken) = parseSonuxsField(obj["sonuxs"])
+        val userAgent = customToken
+            ?: obj.stringOrNull("user_agent")
+            ?: obj.stringOrNull("userAgent")
+            ?: obj.stringOrNull("ua")
+        val referer = obj.stringOrNull("referer") ?: obj.stringOrNull("referrer")
+        val origin = obj.stringOrNull("origin")
+        val extraHeaders = (obj["headers"] as? JsonObject)?.entries
+            ?.mapNotNull { (k, v) ->
+                val value = (v as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+                if (value != null) k to value else null
+            }
+            ?.toMap()
+            .orEmpty()
 
         val combinedClearKeys = buildList {
             buildClearKeyPair(keyId, key)?.let(::add)
@@ -82,7 +95,10 @@ internal object SportsJsonParser {
             cookieExpireEpochSeconds = cookieExpireSeconds,
             cookieExpireDisplay = cookieExpireIst,
             clearKeyPairs = combinedClearKeys,
-            customHeaderToken = customToken,
+            customHeaderToken = userAgent,
+            referer = referer,
+            origin = origin,
+            extraHeaders = extraHeaders,
         )
 
         val resolvedLogoUrl = logoUrl?.takeIf { isValidHttpUrl(it) }

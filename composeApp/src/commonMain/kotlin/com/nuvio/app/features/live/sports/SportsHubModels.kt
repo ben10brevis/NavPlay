@@ -31,6 +31,9 @@ class SportsChannelAuthConfig(
     val cookieExpireDisplay: String? = null,
     val clearKeyPairs: String? = null,
     val customHeaderToken: String? = null,
+    val referer: String? = null,
+    val origin: String? = null,
+    val extraHeaders: Map<String, String> = emptyMap(),
 ) {
     val hasClearKey: Boolean
         get() = !clearKeyPairs.isNullOrBlank()

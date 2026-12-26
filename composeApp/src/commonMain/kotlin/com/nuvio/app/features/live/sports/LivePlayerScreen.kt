@@ -208,11 +208,16 @@ internal fun LivePlayerScreen(
     }
 
     // Clear stale error when channel credentials/URL refresh in the background
+    var playbackEngine by remember(activeChannel?.id) { mutableStateOf(AndroidPlaybackEngine.ExoPlayer) }
+    var autoRefreshedForError by remember(activeChannel?.id) { mutableStateOf(false) }
+    var triedLibmpvFallback by remember(activeChannel?.id) { mutableStateOf(false) }
+
     LaunchedEffect(
         activeChannel?.id,
         activeChannel?.streamUrl,
         activeChannel?.authConfig?.clearKeyPairs,
         activeChannel?.authConfig?.cookie,
+        playbackEngine,
     ) {
         rawPlayerError = null
     }
@@ -315,7 +320,7 @@ internal fun LivePlayerScreen(
             modifier = Modifier.fillMaxSize(),
             playWhenReady = playWhenReady,
             resizeMode = resizeMode,
-            playbackEngine = AndroidPlaybackEngine.ExoPlayer,
+            playbackEngine = playbackEngine,
             useNativeController = false,
             onControllerReady = { readyController ->
                 controller = readyController
@@ -325,7 +330,30 @@ internal fun LivePlayerScreen(
                 snapshot = nextSnapshot
             },
             onError = { message ->
-                rawPlayerError = message
+                val err = message.orEmpty()
+                if (isAuthorizationOrDrmError(err) && !autoRefreshedForError) {
+                    autoRefreshedForError = true
+                    coroutineScope.launch {
+                        val refreshed = SportsHubRepository.refreshAndAwait()
+                        if (refreshed.isFailure && !triedLibmpvFallback) {
+                            triedLibmpvFallback = true
+                            playbackEngine = AndroidPlaybackEngine.Libmpv
+                        } else if (refreshed.isSuccess) {
+                            rawPlayerError = null
+                            val nextChannel = SportsHubRepository.uiState.value.channels
+                                .firstOrNull { c -> c.id == activeChannel.id } ?: activeChannel
+                            if (nextChannel.authConfig.cookie == activeChannel.authConfig.cookie && !triedLibmpvFallback) {
+                                triedLibmpvFallback = true
+                                playbackEngine = AndroidPlaybackEngine.Libmpv
+                            }
+                        }
+                    }
+                } else if (isAuthorizationOrDrmError(err) && !triedLibmpvFallback) {
+                    triedLibmpvFallback = true
+                    playbackEngine = AndroidPlaybackEngine.Libmpv
+                } else {
+                    rawPlayerError = message
+                }
             },
         )
 
@@ -1231,12 +1259,24 @@ internal fun ChannelBadgeAvatar(
 
 private fun buildAuthorizedRequestHeaders(channel: SportsChannel): Map<String, String> {
     val headers = LinkedHashMap<String, String>()
+    channel.authConfig.extraHeaders.forEach { (key, value) ->
+        if (key.isNotBlank() && value.isNotBlank()) {
+            headers[key] = value
+        }
+    }
     channel.authConfig.cookie?.takeIf { it.isNotBlank() }?.let { cookie ->
         headers["Cookie"] = cookie
     }
-    channel.authConfig.customHeaderToken?.takeIf { it.isNotBlank() }?.let { token ->
-        headers["User-Agent"] = token
+    channel.authConfig.referer?.takeIf { it.isNotBlank() }?.let { referer ->
+        headers["Referer"] = referer
     }
+    channel.authConfig.origin?.takeIf { it.isNotBlank() }?.let { origin ->
+        headers["Origin"] = origin
+    }
+    val userAgent = channel.authConfig.customHeaderToken?.takeIf { it.isNotBlank() }
+        ?: headers["User-Agent"]?.takeIf { it.isNotBlank() }
+        ?: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+    headers["User-Agent"] = userAgent
     return headers
 }
 
