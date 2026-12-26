@@ -1,0 +1,16 @@
+[package]
+name = "navplay-desktop-rs"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+description = "Experimental Rust/rust-glass desktop runtime for NavPlay"
+
+[[bin]]
+name = "NavPlay-Rust-Preview"
+path = "src/main.rs"
+
+[dependencies]
+# Pin to the upstream v0.5.0 release commit so an upstream breaking change
+# cannot silently change the desktop renderer.
+rust-glass = { git = "https://github.com/MasterKPG/rust-glass", rev = "a78cf8ddbeeaf3081851a874dc2c3fa1b2b5f2d9" }
