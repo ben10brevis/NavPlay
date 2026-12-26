@@ -45,8 +45,6 @@ internal actual object PlatformLocalAccountDataCleaner {
         "app_icon_settings",
         "nuvio_sync_client_identity",
         "nuvio_search_history",
-        "nuvio_downloads",
-        "nuvio_download_settings",
         "nuvio_server_configuration",
         "nuvio_servers",
         "nuvio_usenet",

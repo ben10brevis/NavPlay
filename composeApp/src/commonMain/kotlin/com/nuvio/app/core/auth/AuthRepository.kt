@@ -214,6 +214,22 @@ object AuthRepository {
         }
         if (recovered) return
 
+        // Do NOT wipe local auth/account data on transient NotAuthenticated(isSignOut = false)
+        // emitted during OS process recreation or background-to-foreground session restoration.
+        // Only explicit sign-out or confirmed remote token invalidation should clear local state.
+        val cachedUserId = AuthStorage.loadString(KEY_CACHED_ACCOUNT_USER_ID)?.trim().orEmpty()
+        if (cachedUserId.isNotEmpty()) {
+            if (_state.value !is AuthState.Authenticated) {
+                _state.value = AuthState.Authenticated(
+                    userId = cachedUserId,
+                    email = AuthStorage.loadString(KEY_CACHED_ACCOUNT_EMAIL),
+                    isAnonymous = false,
+                )
+            }
+            log.w { "Preserving cached authenticated session during transient NotAuthenticated state" }
+            return
+        }
+
         if (SupabaseProvider.client.auth.currentSessionOrNull() == null) {
             resetAfterLostSession()
         }
