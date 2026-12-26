@@ -199,17 +199,20 @@ object AccountSyncStore {
             }
 
             if (prefs.settings) {
-                bundle.appearanceSettings?.let { remoteAppearance ->
-                    AppearanceSettingsRepository.update { remoteAppearance }
+                val localAppearanceEmpty = AppearanceSettingsStorage.loadPayload(profileId).isNullOrBlank()
+                if (!onlyIfLocalEmpty || localAppearanceEmpty) {
+                    bundle.appearanceSettings?.let { remoteAppearance ->
+                        AppearanceSettingsRepository.replace(remoteAppearance)
+                    }
+                    bundle.selectedTheme?.let { themeName ->
+                        ThemeSettingsStorage.saveSelectedTheme(themeName)
+                        ThemeSettingsRepository.onProfileChanged()
+                    }
+                    bundle.amoledEnabled?.let { amoled ->
+                        ThemeSettingsRepository.setAmoled(amoled)
+                    }
+                    PlayerSettingsRepository.onProfileChanged()
                 }
-                bundle.selectedTheme?.let { themeName ->
-                    ThemeSettingsStorage.saveSelectedTheme(themeName)
-                    ThemeSettingsRepository.onProfileChanged()
-                }
-                bundle.amoledEnabled?.let { amoled ->
-                    ThemeSettingsRepository.setAmoled(amoled)
-                }
-                PlayerSettingsRepository.onProfileChanged()
             }
 
             if (prefs.plugins) {

@@ -123,16 +123,8 @@ object AppearanceSettingsRepository {
     private fun persist(value: AppearanceSettings, immediate: Boolean = false) {
         val profileId = ProfileRepository.activeProfileId
         persistJob?.cancel()
-        if (immediate) {
-            val encoded = json.encodeToString(value)
-            AppearanceSettingsStorage.savePayload(encoded, profileId)
-            return
-        }
-        persistJob = persistScope.launch {
-            delay(250L)
-            val encoded = json.encodeToString(value)
-            AppearanceSettingsStorage.savePayload(encoded, profileId)
-        }
+        val encoded = json.encodeToString(value)
+        AppearanceSettingsStorage.savePayload(encoded, profileId)
     }
 
     private fun publishNativeAccent(settings: AppearanceSettings) {
