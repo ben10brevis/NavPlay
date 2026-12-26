@@ -509,6 +509,7 @@ object AddonRepository {
             currentProfileId,
             dedupeManifestUrls(addons.map { it.manifestUrl }),
         )
+        com.nuvio.app.core.sync.AccountSyncStore.schedulePush(currentProfileId)
         AddonStorage.saveAddonEnabledStates(
             currentProfileId,
             addons.associate { it.manifestUrl to it.enabled },

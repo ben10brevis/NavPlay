@@ -342,6 +342,7 @@ object SyncManager {
     fun requestForegroundPull(profileId: Int, force: Boolean = false) {
         val authState = AuthRepository.state.value
         if (authState !is AuthState.Authenticated || authState.isAnonymous) return
+        AccountSyncStore.pullFromGoogleAccount(profileId = profileId, onlyIfLocalEmpty = true)
 
         if (!force && hasRecentActivityPull(profileId)) {
             return

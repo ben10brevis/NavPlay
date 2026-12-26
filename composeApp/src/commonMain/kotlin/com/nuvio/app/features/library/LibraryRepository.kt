@@ -702,6 +702,7 @@ object LibraryRepository {
             localState.runIfCurrent(snapshot) {
                 LibraryStorage.savePayload(profileId, payload)
                 lastPersistedRevisionByProfile[profileId] = snapshot.revision
+                com.nuvio.app.core.sync.AccountSyncStore.schedulePush(profileId)
             }
         }
     }

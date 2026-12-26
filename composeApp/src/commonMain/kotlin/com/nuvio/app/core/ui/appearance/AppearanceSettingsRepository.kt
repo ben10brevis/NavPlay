@@ -125,6 +125,7 @@ object AppearanceSettingsRepository {
         persistJob?.cancel()
         val encoded = json.encodeToString(value)
         AppearanceSettingsStorage.savePayload(encoded, profileId)
+        com.nuvio.app.core.sync.AccountSyncStore.schedulePush(profileId)
     }
 
     private fun publishNativeAccent(settings: AppearanceSettings) {

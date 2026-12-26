@@ -1557,6 +1557,7 @@ object WatchProgressRepository {
                 if (pending.sequence <= persistedSequence) return@synchronized
                 persistedSequence = pending.sequence
                 WatchProgressStorage.savePayload(profileId, payload)
+                com.nuvio.app.core.sync.AccountSyncStore.schedulePush(profileId)
                 if (pendingPersists[profileId]?.sequence == pending.sequence) {
                     pendingPersists.remove(profileId)
                 }

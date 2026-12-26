@@ -93,6 +93,8 @@ object AccountSyncStore {
     val uiState: StateFlow<AccountSyncUiState> = _uiState.asStateFlow()
 
     private var lastAutoPulledUserId: String? = null
+    private var scheduledPushJob: kotlinx.coroutines.Job? = null
+    private var isApplyingRemotePull = false
 
     init {
         scope.launch {
@@ -116,6 +118,24 @@ object AccountSyncStore {
         _preferences.value = next
         runCatching {
             AuthStorage.saveString(KEY_SYNC_PREFS, json.encodeToString(next))
+        }
+    }
+
+    fun schedulePush(profileId: Int = ProfileRepository.activeProfileId) {
+        if (isApplyingRemotePull) return
+        val auth = AuthRepository.state.value
+        if (auth !is AuthState.Authenticated || auth.isAnonymous) return
+        scheduledPushJob?.cancel()
+        scheduledPushJob = scope.launch {
+            kotlinx.coroutines.delay(2_500L)
+            val currentAuth = AuthRepository.state.value
+            if (currentAuth !is AuthState.Authenticated || currentAuth.isAnonymous) return@launch
+            val ok = mutex.withLock {
+                pushInternal(profileId = profileId)
+            }
+            if (ok) {
+                _uiState.update { it.copy(statusText = "Synced just now") }
+            }
         }
     }
 
@@ -152,8 +172,10 @@ object AccountSyncStore {
         }
     }
 
-    private suspend fun pullInternal(profileId: Int, onlyIfLocalEmpty: Boolean): Boolean =
-        runCatching {
+    private suspend fun pullInternal(profileId: Int, onlyIfLocalEmpty: Boolean): Boolean {
+        isApplyingRemotePull = true
+        return try {
+            runCatching {
             val user = runCatching { SupabaseProvider.client.auth.retrieveUserForCurrentSession() }
                 .getOrNull() ?: SupabaseProvider.client.auth.currentUserOrNull()
                 ?: return@runCatching false
@@ -232,6 +254,10 @@ object AccountSyncStore {
         }.onFailure { error ->
             log.w(error) { "Cloud pull failed" }
         }.getOrDefault(false)
+        } finally {
+            isApplyingRemotePull = false
+        }
+    }
 
     private suspend fun pushInternal(profileId: Int): Boolean =
         runCatching {
