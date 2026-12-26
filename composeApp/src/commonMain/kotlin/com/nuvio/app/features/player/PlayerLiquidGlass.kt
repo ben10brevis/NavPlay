@@ -77,6 +77,7 @@ internal fun LiquidGlassCapsule(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val glassStyle = com.nuvio.app.core.ui.glass.LocalGlassStyle.current
+    val appearance = com.nuvio.app.core.ui.appearance.LocalAppearanceSettings.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val animFactor = if (glassStyle.enabled) (0.35f + 0.65f * glassStyle.animationIntensity) else 0.5f
@@ -85,33 +86,39 @@ internal fun LiquidGlassCapsule(
         animationSpec = spring(dampingRatio = 0.68f, stiffness = 500f),
         label = "liquidGlassScale",
     )
-    val baseHighlight = if (glassStyle.enabled) (0.14f * glassStyle.glassStrength).coerceIn(0.02f, 0.20f) else 0f
+    val clarity = appearance.playerGlassClarity.coerceIn(0.04f, 0.40f)
+    val rimPref = appearance.playerGlassRimIntensity.coerceIn(0.15f, 0.90f)
+    val dragFactor = appearance.playerGlassDragIntensity.coerceIn(0.0f, 1.50f)
+
+    val baseHighlight = if (glassStyle.enabled) ((clarity + 0.06f) * glassStyle.glassStrength).coerceIn(0.04f, 0.40f) else 0f
     val highlightAlpha by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null && enabled) (baseHighlight + 0.09f).coerceAtMost(0.28f) else baseHighlight,
+        targetValue = if (isPressed && onClick != null && enabled) (baseHighlight + 0.10f).coerceAtMost(0.46f) else baseHighlight,
         animationSpec = tween(120),
         label = "liquidGlassHighlight",
     )
 
-    val rimAlpha = if (glassStyle.enabled) (0.28f * glassStyle.borderIntensity).coerceIn(0.02f, 0.42f) else 0.14f
+    val rimAlpha = if (glassStyle.enabled) (rimPref * (0.65f + 0.35f * glassStyle.borderIntensity)).coerceIn(0.12f, 0.85f) else 0.18f
     val borderBrush = remember(rimAlpha) {
         Brush.linearGradient(
             colors = listOf(
                 Color.White.copy(alpha = rimAlpha),
-                Color.White.copy(alpha = rimAlpha * 0.45f),
-                Color.White.copy(alpha = rimAlpha * 0.85f),
+                Color.White.copy(alpha = rimAlpha * 0.36f),
+                Color.White.copy(alpha = rimAlpha * 0.78f),
             ),
         )
     }
 
-    val darkBodyAlpha = if (glassStyle.enabled) (0.06f + (1f - glassStyle.transparency) * 0.44f).coerceIn(0.06f, 0.54f) else 0.78f
-    val bodyBrush = remember(isPressed, glassStyle.enabled, darkBodyAlpha, glassStyle.glassStrength) {
+    val tintFloor = if (glassStyle.enabled) ((1f - glassStyle.transparency) * 0.16f).coerceIn(0.02f, 0.22f) else 0.72f
+    val bodyBrush = remember(isPressed, glassStyle.enabled, tintFloor, glassStyle.glassStrength, clarity) {
         if (!glassStyle.enabled) {
-            Brush.verticalGradient(listOf(Color(0xFF141822).copy(alpha = darkBodyAlpha.coerceAtLeast(0.72f)), Color(0xFF0A0C12).copy(alpha = darkBodyAlpha.coerceAtLeast(0.80f))))
+            Brush.verticalGradient(listOf(Color(0xFF141822).copy(alpha = 0.78f), Color(0xFF0A0C12).copy(alpha = 0.84f)))
         } else {
+            val strength = glassStyle.glassStrength.coerceIn(0.25f, 1f)
             Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = if (isPressed) 0.16f else (0.10f * glassStyle.glassStrength).coerceIn(0.03f, 0.16f)),
-                    Color.Black.copy(alpha = darkBodyAlpha),
+                    Color.White.copy(alpha = if (isPressed) (clarity + 0.10f).coerceAtMost(0.45f) else (clarity * strength).coerceIn(0.04f, 0.36f)),
+                    Color.White.copy(alpha = (clarity * 0.35f * strength).coerceIn(0.01f, 0.14f)),
+                    Color.Black.copy(alpha = tintFloor),
                 ),
             )
         }
@@ -120,11 +127,11 @@ internal fun LiquidGlassCapsule(
     Box(
         modifier = modifier
             .then(
-                if (dragMotionEnabled && enabled) {
+                if (dragMotionEnabled && enabled && dragFactor > 0.01f) {
                     Modifier.liquidGlassInteractive(
-                        maxOffsetDp = 7f,
+                        maxOffsetDp = 7f * dragFactor,
                         pressScale = 0.94f,
-                        maxTiltDegrees = 3.5f,
+                        maxTiltDegrees = 3.5f * dragFactor,
                     )
                 } else {
                     Modifier

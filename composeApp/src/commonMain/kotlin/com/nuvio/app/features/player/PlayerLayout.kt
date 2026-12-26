@@ -4,9 +4,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeContent
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -44,14 +44,14 @@ internal data class PlayerLayoutMetrics(
         fun fromWidth(width: Dp): PlayerLayoutMetrics =
             when {
                 width >= 1440.dp -> PlayerLayoutMetrics(
-                    horizontalPadding = 28.dp,
-                    verticalPadding = 24.dp,
+                    horizontalPadding = 16.dp,
+                    verticalPadding = 16.dp,
                     titleSize = 28.dp.value.sp,
                     episodeInfoSize = 16.dp.value.sp,
                     metadataSize = 14.dp.value.sp,
                     centerGap = 112.dp,
                     centerLift = 24.dp,
-                    sliderBottomOffset = 28.dp,
+                    sliderBottomOffset = 18.dp,
                     sliderTouchHeight = 28.dp,
                     sliderScaleY = 0.72f,
                     timeSize = 14.dp.value.sp,
@@ -62,14 +62,14 @@ internal data class PlayerLayoutMetrics(
                     playIconSize = 44.dp,
                 )
                 width >= 1024.dp -> PlayerLayoutMetrics(
-                    horizontalPadding = 24.dp,
-                    verticalPadding = 20.dp,
+                    horizontalPadding = 14.dp,
+                    verticalPadding = 14.dp,
                     titleSize = 24.dp.value.sp,
                     episodeInfoSize = 15.dp.value.sp,
                     metadataSize = 13.dp.value.sp,
                     centerGap = 88.dp,
                     centerLift = 18.dp,
-                    sliderBottomOffset = 24.dp,
+                    sliderBottomOffset = 14.dp,
                     sliderTouchHeight = 26.dp,
                     sliderScaleY = 0.74f,
                     timeSize = 13.dp.value.sp,
@@ -80,14 +80,14 @@ internal data class PlayerLayoutMetrics(
                     playIconSize = 42.dp,
                 )
                 width >= 768.dp -> PlayerLayoutMetrics(
-                    horizontalPadding = 20.dp,
-                    verticalPadding = 16.dp,
+                    horizontalPadding = 12.dp,
+                    verticalPadding = 12.dp,
                     titleSize = 22.dp.value.sp,
                     episodeInfoSize = 14.dp.value.sp,
                     metadataSize = 12.dp.value.sp,
                     centerGap = 72.dp,
                     centerLift = 14.dp,
-                    sliderBottomOffset = 20.dp,
+                    sliderBottomOffset = 12.dp,
                     sliderTouchHeight = 24.dp,
                     sliderScaleY = 0.78f,
                     timeSize = 12.dp.value.sp,
@@ -98,14 +98,14 @@ internal data class PlayerLayoutMetrics(
                     playIconSize = 38.dp,
                 )
                 else -> PlayerLayoutMetrics(
-                    horizontalPadding = 20.dp,
-                    verticalPadding = 16.dp,
+                    horizontalPadding = 10.dp,
+                    verticalPadding = 10.dp,
                     titleSize = 18.dp.value.sp,
                     episodeInfoSize = 14.dp.value.sp,
                     metadataSize = 12.dp.value.sp,
                     centerGap = 56.dp,
                     centerLift = 10.dp,
-                    sliderBottomOffset = 16.dp,
+                    sliderBottomOffset = 10.dp,
                     sliderTouchHeight = 22.dp,
                     sliderScaleY = 0.82f,
                     timeSize = 12.dp.value.sp,
@@ -122,9 +122,9 @@ internal data class PlayerLayoutMetrics(
 @Composable
 internal fun playerHorizontalSafePadding(): Dp {
     val layoutDirection = LocalLayoutDirection.current
-    val safePadding = WindowInsets.safeContent.asPaddingValues()
-    val left = safePadding.calculateLeftPadding(layoutDirection)
-    val right = safePadding.calculateRightPadding(layoutDirection)
+    val cutoutPadding = WindowInsets.displayCutout.asPaddingValues()
+    val left = cutoutPadding.calculateLeftPadding(layoutDirection)
+    val right = cutoutPadding.calculateRightPadding(layoutDirection)
     return if (left > right) left else right
 }
 
@@ -134,7 +134,7 @@ internal fun playerTimelineBottomInsets(metrics: PlayerLayoutMetrics): WindowIns
     return if (isIos) {
         WindowInsets.safeContent.only(WindowInsetsSides.Bottom).union(contentInsets)
     } else {
-        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).add(contentInsets)
+        WindowInsets.displayCutout.only(WindowInsetsSides.Bottom).add(contentInsets)
     }
 }
 

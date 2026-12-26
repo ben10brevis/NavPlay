@@ -754,6 +754,50 @@ internal fun LazyListScope.navPlayAppearanceStudioSections(
                     },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
+                StudioSliderRow(
+                    title = "Player Glass Clarity",
+                    valueLabel = "${(settings.playerGlassClarity * 100).roundToInt()}%",
+                    value = settings.playerGlassClarity,
+                    valueRange = 0.04f..0.40f,
+                    isTablet = isTablet,
+                    onValueChange = { clarity ->
+                        AppearanceSettingsRepository.update { it.copy(playerGlassClarity = clarity) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                StudioSliderRow(
+                    title = "Player Rim Specular",
+                    valueLabel = "${(settings.playerGlassRimIntensity * 100).roundToInt()}%",
+                    value = settings.playerGlassRimIntensity,
+                    valueRange = 0.15f..0.90f,
+                    isTablet = isTablet,
+                    onValueChange = { rim ->
+                        AppearanceSettingsRepository.update { it.copy(playerGlassRimIntensity = rim) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                StudioSliderRow(
+                    title = "Player Drag & Spring Physics",
+                    valueLabel = "${(settings.playerGlassDragIntensity * 100).roundToInt()}%",
+                    value = settings.playerGlassDragIntensity,
+                    valueRange = 0.0f..1.50f,
+                    isTablet = isTablet,
+                    onValueChange = { drag ->
+                        AppearanceSettingsRepository.update { it.copy(playerGlassDragIntensity = drag) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                StudioSliderRow(
+                    title = "Player Edge Margin",
+                    valueLabel = "${settings.playerEdgeMarginDp} dp",
+                    value = settings.playerEdgeMarginDp.toFloat(),
+                    valueRange = 6f..32f,
+                    isTablet = isTablet,
+                    onValueChange = { margin ->
+                        AppearanceSettingsRepository.update { it.copy(playerEdgeMarginDp = margin.roundToInt()) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = "Show Skip +/- Seek Buttons",
                     description = "Display quick backward/forward buttons beside Play/Pause.",

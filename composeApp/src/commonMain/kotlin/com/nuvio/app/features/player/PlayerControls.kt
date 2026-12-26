@@ -323,7 +323,10 @@ internal fun PlayerControlsShell(
                             .align(Alignment.TopStart)
                             .fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
-                            .padding(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding / 4),
+                            .padding(
+                                horizontal = LocalAppearanceSettings.current.playerEdgeMarginDp.dp,
+                                vertical = metrics.verticalPadding / 4,
+                            ),
                     )
                 }
                 ParentalGuideOverlay(
@@ -404,7 +407,7 @@ internal fun PlayerControlsShell(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .windowInsetsPadding(playerTimelineBottomInsets(metrics))
-                        .padding(horizontal = metrics.horizontalPadding),
+                        .padding(horizontal = LocalAppearanceSettings.current.playerEdgeMarginDp.dp),
                 ) {
                     QualityGlassMenu(
                         visible = showQualityMenu,

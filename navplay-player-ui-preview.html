@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NavPlay — iOS 26 Crystal Liquid Glass Media Player Preview</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --glass-body-top: 0.18;
+    --glass-body-mid: 0.06;
+    --glass-body-bot: 0.12;
+    --glass-rim: 0.54;
+    --glass-blur: 6px;
+    --edge-pad: 14px;
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+    background: #040508;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 20px 16px;
+  }
+
+  .header { text-align: center; max-width: 760px; }
+  .header h1 { margin: 0 0 6px; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+  .header p { margin: 0; font-size: 13px; color: rgba(255,255,255,0.68); }
+
+  .mode-bar { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .mode-btn {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #fff;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mode-btn.active { background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.55); color: #fff; }
+
+  /* Full-Screen Edge-to-Edge Mobile Phone Frame */
+  .phone-frame {
+    width: 820px;
+    height: 390px;
+    border-radius: 44px;
+    background: #000;
+    position: relative;
+    overflow: hidden;
+    border: 3px solid rgba(255,255,255,0.22);
+    box-shadow: 0 34px 90px rgba(0,0,0,0.88), inset 0 0 0 1px rgba(255,255,255,0.10);
+    transition: width 0.3s ease, height 0.3s ease;
+  }
+  .phone-frame.portrait {
+    width: 390px;
+    height: 800px;
+  }
+
+  .dynamic-island {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 102px;
+    border-radius: 14px;
+    background: #000;
+    z-index: 60;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.08);
+  }
+  .phone-frame.portrait .dynamic-island {
+    left: 50%;
+    top: 12px;
+    transform: translateX(-50%);
+    width: 108px;
+    height: 28px;
+  }
+
+  /* Brighter Cinematic Video Frame Underneath so Crystal Clear Glass is Visible */
+  .video-stage {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 68% 36%, rgba(251, 146, 60, 0.72) 0%, transparent 44%),
+      radial-gradient(circle at 26% 58%, rgba(56, 189, 248, 0.48) 0%, transparent 50%),
+      radial-gradient(circle at 50% 82%, rgba(226, 232, 240, 0.28) 0%, transparent 45%),
+      linear-gradient(135deg, #1e293b 0%, #312e81 42%, #0f172a 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .video-planet {
+    width: 230px;
+    height: 230px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fef3c7 0%, #f59e0b 45%, #78350f 100%);
+    box-shadow: 0 0 90px rgba(245, 158, 11, 0.45);
+    opacity: 0.92;
+  }
+
+  .top-scrim {
+    position: absolute; top: 0; left: 0; right: 0; height: 96px;
+    background: linear-gradient(180deg, rgba(0,0,0,0.28) 0%, transparent 100%);
+    pointer-events: none;
+  }
+  .bottom-scrim {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 150px;
+    background: linear-gradient(0deg, rgba(0,0,0,0.36) 0%, transparent 100%);
+    pointer-events: none;
+  }
+
+  /* iOS 26 Crystal-Clear Optical Water Glass (No Dark Murkiness) */
+  .ios26-glass {
+    background:
+      radial-gradient(ellipse 85% 55% at 50% 18%, rgba(255,255,255,var(--glass-body-top)) 0%, rgba(255,255,255,var(--glass-body-mid)) 60%, rgba(255,255,255,var(--glass-body-bot)) 100%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.25) brightness(1.08);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.25) brightness(1.08);
+    border: 1px solid rgba(255,255,255,var(--glass-rim));
+    box-shadow:
+      inset 0 1.25px 1px rgba(255,255,255,0.52),
+      inset 0 -1px 1px rgba(255,255,255,0.18),
+      0 6px 20px rgba(0,0,0,0.20);
+    color: #fff;
+  }
+
+  .lg-capsule {
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .lg-circle {
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.14s ease;
+  }
+  .lg-circle:active { transform: scale(0.92); }
+  .physics-item {
+    touch-action: none;
+    will-change: transform;
+  }
+
+  /* Edge-to-Edge Full-Screen Controls Overlay */
+  .controls-overlay {
+    position: absolute;
+    inset: 0;
+    padding: 14px var(--edge-pad) 12px calc(var(--edge-pad) + 28px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    z-index: 20;
+  }
+  .phone-frame.portrait .controls-overlay {
+    padding: 48px var(--edge-pad) 20px var(--edge-pad);
+  }
+
+  .top-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .top-left { display: flex; align-items: center; gap: 10px; }
+  .icon-btn {
+    width: 38px; height: 38px;
+    background: none; border: none; color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; border-radius: 50%;
+    font-size: 15px;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.45);
+  }
+  .icon-btn:hover { background: rgba(255,255,255,0.14); }
+
+  .volume-capsule { height: 42px; width: 164px; padding: 0 8px 0 14px; gap: 8px; }
+  .vol-slider {
+    flex: 1; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.28);
+    position: relative; cursor: pointer; overflow: hidden;
+  }
+  .vol-fill { width: 72%; height: 100%; border-radius: 999px; background: #fff; }
+
+  .center-controls { display: flex; align-items: center; justify-content: center; gap: 36px; }
+  .seek-btn { width: 58px; height: 58px; font-size: 13px; font-weight: 700; flex-direction: column; gap: 1px; }
+  .play-btn { width: 86px; height: 86px; font-size: 28px; }
+
+  .bottom-section { display: flex; flex-direction: column; gap: 9px; position: relative; }
+  .bottom-meta-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .phone-frame.portrait .bottom-meta-row { flex-direction: column; align-items: stretch; }
+  .media-info { display: flex; flex-direction: column; gap: 4px; }
+  .media-title { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; text-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+  .badges-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .badge {
+    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
+    background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
+  }
+  .bottom-toolbar { height: 42px; padding: 0 6px; gap: 2px; align-self: flex-end; }
+  .quality-pill {
+    height: 28px; padding: 0 10px; border-radius: 999px;
+    background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.26);
+    color: #fff; font-size: 11px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+
+  /* iOS 26 Glass Pill Timeline */
+  .timeline-pill {
+    height: 34px;
+    padding: 0 14px;
+    gap: 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .scrub-track {
+    flex: 1; height: 6px; border-radius: 999px;
+    background: rgba(255,255,255,0.28); position: relative; cursor: pointer;
+    overflow: hidden;
+  }
+  .scrub-prog {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 62%;
+    background: #fff; border-radius: 999px;
+  }
+
+  .popover-menu {
+    position: absolute; right: 0; bottom: 86px; width: 236px; border-radius: 20px;
+    padding: 12px; display: none; flex-direction: column; gap: 7px; z-index: 50;
+  }
+  .popover-menu.open { display: flex; }
+  .menu-title { font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.78); }
+  .menu-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 10px; border-radius: 12px; font-size: 12.5px; font-weight: 600;
+    background: rgba(255,255,255,0.10); cursor: pointer;
+  }
+  .menu-item:hover { background: rgba(255,255,255,0.20); }
+
+  /* Live Glass Customizer Panel */
+  .customizer {
+    max-width: 820px; width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 18px;
+    padding: 14px 18px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 14px;
+  }
+  .ctrl { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .ctrl label { display: flex; justify-content: space-between; color: rgba(255,255,255,0.82); font-weight: 600; }
+  .ctrl input[type=range] { width: 100%; accent-color: #fff; cursor: pointer; }
+
+  .toast {
+    position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
+    background: rgba(20,24,34,0.85); border: 1px solid rgba(255,255,255,0.28);
+    padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    display: none; z-index: 80;
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>NavPlay — iOS 26 Crystal Liquid Glass Media Player</h1>
+    <p>Exact NavPlay buttons adapted to crystal-clear optical glass with edge-to-edge margins, elastic drag-and-spring-back physics, and live glass customization.</p>
+  </div>
+
+  <div class="mode-bar">
+    <button class="mode-btn active" onclick="setOrientation('landscape', this)">Landscape Full-Screen</button>
+    <button class="mode-btn" onclick="setOrientation('portrait', this)">Portrait Mobile</button>
+    <button class="mode-btn" onclick="resetGlass()">Reset iOS 26 Glass</button>
+  </div>
+
+  <div class="phone-frame" id="phoneFrame">
+    <div class="dynamic-island"></div>
+    <div class="video-stage"><div class="video-planet"></div></div>
+    <div class="top-scrim"></div>
+    <div class="bottom-scrim"></div>
+    <div class="toast" id="toast"></div>
+
+    <div class="controls-overlay" id="controlsOverlay">
+      <!-- TOP TOOLBAR -->
+      <div class="top-toolbar">
+        <div class="top-left">
+          <button class="lg-circle ios26-glass" style="width:42px;height:42px;" title="Close" onclick="showToast('Close Player')">✕</button>
+          <div class="lg-capsule ios26-glass" style="height:42px;padding:0 5px;">
+            <button class="icon-btn" title="PiP / Aspect Fit" onclick="showToast('PiP / Resize Fit')">⧉</button>
+            <button class="icon-btn" title="Cast / Switch Engine" onclick="showToast('Cast / Switch Engine')">📺</button>
+            <button class="icon-btn" title="Share" onclick="showToast('Share Media Link')">⤴</button>
+          </div>
+        </div>
+
+        <div class="lg-capsule ios26-glass volume-capsule">
+          <div class="vol-slider" onclick="setVol(event, this)">
+            <div class="vol-fill" id="volFill"></div>
+          </div>
+          <button class="icon-btn" style="width:30px;height:30px;" title="Mute / Unmute" onclick="toggleMute()">🔊</button>
+        </div>
+      </div>
+
+      <!-- CENTER TRANSPORT CONTROLS -->
+      <div class="center-controls">
+        <button class="lg-circle ios26-glass seek-btn" onclick="showToast('Seek -10s')">↺<span>10</span></button>
+        <button class="lg-circle ios26-glass play-btn" id="playBtn" onclick="togglePlay()">⏸</button>
+        <button class="lg-circle ios26-glass seek-btn" onclick="showToast('Seek +10s')">↻<span>10</span></button>
+      </div>
+
+      <!-- BOTTOM INFO + TOOLBAR + GLASS TIMELINE PILL -->
+      <div class="bottom-section">
+        <div class="popover-menu ios26-glass" id="popoverMenu"></div>
+
+        <div class="bottom-meta-row">
+          <div class="media-info">
+            <div class="media-title">Interstellar</div>
+            <div class="badges-row">
+              <span style="font-size:11.5px;color:rgba(255,255,255,0.82);">2014</span>
+              <span class="badge">4K UHD</span>
+              <span class="badge">DV</span>
+              <span class="badge">ATMOS</span>
+            </div>
+          </div>
+
+          <div class="lg-capsule ios26-glass bottom-toolbar">
+            <button class="icon-btn" title="Subtitles" onclick="showToast('Subtitles Modal')">CC</button>
+            <button class="icon-btn" title="Audio Tracks" onclick="showToast('Audio Tracks Modal')">🎧</button>
+            <button class="icon-btn" title="Zoom & Aspect" onclick="openMenu('zoom')">🔍</button>
+            <button class="quality-pill" onclick="openMenu('quality')">2160p ▾</button>
+            <button class="icon-btn" title="Watch Party" onclick="showToast('Watch Party')">👥</button>
+            <button class="icon-btn" title="Speed & Settings" onclick="openMenu('settings')">⚙</button>
+          </div>
+        </div>
+
+        <div class="lg-capsule ios26-glass timeline-pill">
+          <span>3:58</span>
+          <div class="scrub-track" onclick="scrubTo(event, this)">
+            <div class="scrub-prog" id="scrubProg"></div>
+          </div>
+          <span>-0:36</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Glass Customization Sliders -->
+  <div class="customizer">
+    <div class="ctrl">
+      <label><span>Glass Clarity</span><span id="vClarity">18%</span></label>
+      <input type="range" id="rClarity" min="4" max="36" value="18" oninput="updateGlass()">
+    </div>
+    <div class="ctrl">
+      <label><span>Rim Specular</span><span id="vRim">54%</span></label>
+      <input type="range" id="rRim" min="15" max="90" value="54" oninput="updateGlass()">
+    </div>
+    <div class="ctrl">
+      <label><span>Frost Blur</span><span id="vBlur">6px</span></label>
+      <input type="range" id="rBlur" min="0" max="20" value="6" oninput="updateGlass()">
+    </div>
+    <div class="ctrl">
+      <label><span>Edge Margin</span><span id="vEdge">14px</span></label>
+      <input type="range" id="rEdge" min="6" max="36" value="14" oninput="updateGlass()">
+    </div>
+    <div class="ctrl">
+      <label><span>Drag &amp; Spring</span><span id="vDrag">100%</span></label>
+      <input type="range" id="rDrag" min="0" max="150" value="100" oninput="updateGlass()">
+    </div>
+  </div>
+
+<script>
+  let playing = true, muted = false, activeMenu = null;
+
+  let dragIntensity = 1.0;
+
+  function updateGlass() {
+    const c = document.getElementById('rClarity').value;
+    const r = document.getElementById('rRim').value;
+    const b = document.getElementById('rBlur').value;
+    const e = document.getElementById('rEdge').value;
+    const d = document.getElementById('rDrag').value;
+    document.getElementById('vClarity').textContent = c + '%';
+    document.getElementById('vRim').textContent = r + '%';
+    document.getElementById('vBlur').textContent = b + 'px';
+    document.getElementById('vEdge').textContent = e + 'px';
+    document.getElementById('vDrag').textContent = d + '%';
+    dragIntensity = d / 100;
+    const root = document.documentElement.style;
+    root.setProperty('--glass-body-top', (c / 100).toFixed(2));
+    root.setProperty('--glass-body-mid', (c / 300).toFixed(2));
+    root.setProperty('--glass-body-bot', (c / 150).toFixed(2));
+    root.setProperty('--glass-rim', (r / 100).toFixed(2));
+    root.setProperty('--glass-blur', b + 'px');
+    root.setProperty('--edge-pad', e + 'px');
+  }
+
+  function resetGlass() {
+    document.getElementById('rClarity').value = 18;
+    document.getElementById('rRim').value = 54;
+    document.getElementById('rBlur').value = 6;
+    document.getElementById('rEdge').value = 14;
+    document.getElementById('rDrag').value = 100;
+    updateGlass();
+  }
+
+  // Elastic Drag & Spring-Back Physics (matches Modifier.liquidGlassInteractive)
+  function attachLiquidDragPhysics(el) {
+    el.classList.add('physics-item');
+    let dragging = false, startX = 0, startY = 0;
+    let x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0, scale = 1, raf = null;
+
+    function step() {
+      const k = 340, damp = 0.70, dt = 0.016;
+      const omega = Math.sqrt(k);
+      vx += (-k * (x - tx) - 2 * damp * omega * vx) * dt;
+      vy += (-k * (y - ty) - 2 * damp * omega * vy) * dt;
+      x += vx * dt;
+      y += vy * dt;
+
+      const stretchX = 1 + Math.min(Math.abs(x) * 0.004, 0.08);
+      const stretchY = 1 + Math.min(Math.abs(y) * 0.004, 0.08);
+      el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${(scale * stretchX).toFixed(3)}, ${(scale * stretchY).toFixed(3)})`;
+
+      if (dragging || Math.abs(x) > 0.08 || Math.abs(y) > 0.08 || Math.abs(vx) > 0.2 || Math.abs(vy) > 0.2) {
+        raf = requestAnimationFrame(step);
+      } else {
+        x = y = vx = vy = 0;
+        el.style.transform = '';
+        raf = null;
+      }
+    }
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.vol-slider, .scrub-track')) return;
+      dragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      scale = 0.94;
+      if (!raf) raf = requestAnimationFrame(step);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const maxOff = 14 * dragIntensity;
+      const dx = (e.clientX - startX) * 0.42 * dragIntensity;
+      const dy = (e.clientY - startY) * 0.42 * dragIntensity;
+      tx = Math.max(-maxOff, Math.min(maxOff, dx));
+      ty = Math.max(-maxOff, Math.min(maxOff, dy));
+    });
+
+    const release = () => {
+      if (!dragging) return;
+      dragging = false;
+      tx = 0;
+      ty = 0;
+      scale = 1;
+      if (!raf) raf = requestAnimationFrame(step);
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+  }
+
+  document.querySelectorAll('.ios26-glass').forEach(attachLiquidDragPhysics);
+
+  function setOrientation(mode, btn) {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('phoneFrame').classList.toggle('portrait', mode === 'portrait');
+  }
+
+  function togglePlay() {
+    playing = !playing;
+    document.getElementById('playBtn').textContent = playing ? '⏸' : '▶';
+    showToast(playing ? 'Playing' : 'Paused');
+  }
+
+  function setVol(e, el) {
+    const rect = el.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    document.getElementById('volFill').style.width = `${pct}%`;
+    muted = pct < 2;
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    document.getElementById('volFill').style.width = muted ? '0%' : '72%';
+    showToast(muted ? 'Muted' : 'Volume 72%');
+  }
+
+  function scrubTo(e, el) {
+    const rect = el.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    document.getElementById('scrubProg').style.width = `${pct}%`;
+  }
+
+  function openMenu(type) {
+    const menu = document.getElementById('popoverMenu');
+    if (activeMenu === type) { menu.classList.remove('open'); activeMenu = null; return; }
+    activeMenu = type;
+    menu.innerHTML = type === 'quality'
+      ? `<div class="menu-title">Video Quality</div><div class="menu-item" onclick="closeMenu('Auto 2160p')"><span>Auto</span><span>2160p</span></div><div class="menu-item" onclick="closeMenu('1080p')"><span>1080p</span><span>FHD</span></div>`
+      : type === 'zoom'
+      ? `<div class="menu-title">Zoom & Fit</div><div class="menu-item" onclick="closeMenu('Fit')"><span>Fit</span><span>Default</span></div><div class="menu-item" onclick="closeMenu('Fill')"><span>Fill</span><span>1.15x</span></div>`
+      : `<div class="menu-title">Playback & Controls</div><div class="menu-item" onclick="closeMenu('Speed: 1.0x')"><span>Speed</span><span>1.0x</span></div><div class="menu-item" onclick="closeMenu('Sources')"><span>Sources</span><span>›</span></div><div class="menu-item" onclick="closeMenu('Sleep Timer')"><span>Sleep Timer</span><span>Off</span></div>`;
+    menu.classList.add('open');
+  }
+
+  function closeMenu(msg) {
+    document.getElementById('popoverMenu').classList.remove('open');
+    activeMenu = null;
+    if (msg) showToast(msg);
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.display = 'none'; }, 1500);
+  }
+</script>
+</body>
+</html>
