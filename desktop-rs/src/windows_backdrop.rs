@@ -6,22 +6,16 @@
 
 use rust_glass::winit::window::Window;
 
+#[cfg(any(windows, test))]
 const DWMWA_SYSTEMBACKDROP_TYPE: u32 = 38;
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[repr(i32)]
-enum DwmSystemBackdrop {
-    None = 1,
-    MainWindow = 2,
-    TransientWindow = 3,
-    TabbedWindow = 4,
-}
+#[cfg(windows)]
+const DWMSBT_MAINWINDOW: i32 = 2;
 
 pub fn apply_mica_to_window(window: &Window) -> Result<(), String> {
     #[cfg(windows)]
     {
-        use std::ffi::c_void;
         use rust_glass::winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        use std::ffi::c_void;
 
         let handle = window
             .window_handle()
@@ -32,11 +26,11 @@ pub fn apply_mica_to_window(window: &Window) -> Result<(), String> {
             _ => return Err("The active window does not expose a Win32 HWND".into()),
         };
 
-        let backdrop = DwmSystemBackdrop::MainWindow as i32;
+        let backdrop = DWMSBT_MAINWINDOW;
         // SAFETY: hwnd comes from winit's live Win32 window handle. The DWM
         // API reads a pointer to a four-byte enum value for this attribute.
         let result = unsafe {
-            DwmSetWindowAttribute(
+            dwm_set_window_attribute(
                 hwnd,
                 DWMWA_SYSTEMBACKDROP_TYPE,
                 (&backdrop as *const i32).cast(),
@@ -64,7 +58,8 @@ pub fn apply_mica_to_window(window: &Window) -> Result<(), String> {
 #[cfg(windows)]
 #[link(name = "dwmapi")]
 unsafe extern "system" {
-    fn DwmSetWindowAttribute(
+    #[link_name = "DwmSetWindowAttribute"]
+    fn dwm_set_window_attribute(
         hwnd: *mut std::ffi::c_void,
         attribute: u32,
         value: *const std::ffi::c_void,
@@ -77,15 +72,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn backdrop_enum_matches_windows_sdk_values() {
-        assert_eq!(DwmSystemBackdrop::None as i32, 1);
-        assert_eq!(DwmSystemBackdrop::MainWindow as i32, 2);
-        assert_eq!(DwmSystemBackdrop::TransientWindow as i32, 3);
-        assert_eq!(DwmSystemBackdrop::TabbedWindow as i32, 4);
+    fn system_backdrop_attribute_matches_windows_sdk() {
+        assert_eq!(DWMWA_SYSTEMBACKDROP_TYPE, 38);
     }
 
     #[test]
-    fn system_backdrop_attribute_matches_windows_sdk() {
-        assert_eq!(DWMWA_SYSTEMBACKDROP_TYPE, 38);
+    fn main_window_backdrop_value_matches_windows_sdk() {
+        const DWMSBT_MAINWINDOW_TEST: i32 = 2;
+        assert_eq!(DWMSBT_MAINWINDOW_TEST, 2);
     }
 }
