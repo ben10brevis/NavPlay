@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
@@ -349,6 +350,10 @@ fun HomeHeroSection(
                                             scaleY = cardScaleY
                                             alpha = cardAlpha
                                             rotationZ = cardRotation
+                                            if (heroAppearance.home3dScrollDepthEnabled && heroAppearance.animationsEnabled) {
+                                                rotationY = (-rel * 12f).coerceIn(-18f, 18f)
+                                                cameraDistance = 12f * density.density
+                                            }
                                         }
                                         .clip(cardShape)
                                     .background(NavPlayOttColors.Card)
@@ -368,46 +373,45 @@ fun HomeHeroSection(
                                     modifier = Modifier.fillMaxSize(),
                                 )
 
-                                // Top-left real metadata pill (Rating / Year / Type)
-                                val topPillText = buildString {
-                                    val rating = item.imdbRating?.takeIf { it.isNotBlank() && appearance.showRatings }
-                                    val year = item.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }
-                                    when {
-                                        rating != null -> append("★ $rating")
-                                        year != null -> append(year)
-                                        else -> append(item.type.replaceFirstChar { it.uppercase() })
-                                    }
-                                }
-                                Box(
+                                // Top-left Liquid Glass IMDb + Genre badges (matching renovated preview)
+                                Row(
                                     modifier = Modifier
                                         .align(Alignment.TopStart)
-                                        .padding(14.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(
-                                                    Color.White.copy(alpha = 0.18f),
-                                                    Color.Black.copy(alpha = 0.42f),
-                                                ),
-                                            ),
-                                        )
-                                        .border(0.8.dp, Color.White.copy(alpha = 0.28f), CircleShape)
-                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                        .padding(14.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    val rating = item.imdbRating?.takeIf { it.isNotBlank() && appearance.showRatings }
+                                    if (rating != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(Color(0xFFF5C518))
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        ) {
+                                            Text(
+                                                text = "IMDb $rating",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFF0A0A0F),
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                    val badgeLabel = item.genres.firstOrNull()?.takeIf { it.isNotBlank() }
+                                        ?: item.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }
+                                        ?: item.type.replaceFirstChar { it.uppercase() }
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(Color.Black.copy(alpha = 0.42f))
+                                            .border(0.8.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.LocalFireDepartment,
-                                            contentDescription = null,
-                                            tint = NavPlayOttColors.BrandCyan,
-                                            modifier = Modifier.size(13.dp),
-                                        )
                                         Text(
-                                            text = topPillText,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            text = badgeLabel.uppercase(),
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
                                             color = Color.White,
                                             maxLines = 1,
                                         )
@@ -442,93 +446,102 @@ fun HomeHeroSection(
                                 )
 
                                 if (isFront) {
-                                    Row(
+                                    Column(
                                         modifier = Modifier
                                             .align(Alignment.BottomCenter)
                                             .fillMaxWidth()
-                                            .padding(horizontal = 10.dp, vertical = 10.dp)
-                                            .clip(RoundedCornerShape(22.dp))
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    listOf(
-                                                        Color.White.copy(alpha = 0.14f),
-                                                        Color.Black.copy(alpha = 0.50f),
-                                                    ),
-                                                ),
-                                            )
-                                            .border(0.85.dp, Color.White.copy(alpha = 0.26f), RoundedCornerShape(22.dp))
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.Bottom,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        // Bottom-left Logo/Title + metadata line
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(end = 12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            var logoFailed by remember(item.stableKey()) { mutableStateOf(false) }
-                                            val logoUrl = item.logo?.takeIf { it.isNotBlank() }
-                                            if (logoUrl != null && !logoFailed) {
-                                                AsyncImage(
-                                                    model = logoUrl,
-                                                    contentDescription = item.name,
-                                                    contentScale = ContentScale.Fit,
-                                                    alignment = Alignment.CenterStart,
-                                                    modifier = Modifier
-                                                        .fillMaxWidth(0.76f)
-                                                        .height(54.dp),
-                                                    onError = { logoFailed = true },
-                                                )
-                                            } else {
-                                                Text(
-                                                    text = item.name,
-                                                    fontSize = 24.sp,
-                                                    lineHeight = 27.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = Color.White,
-                                                    maxLines = 2,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-
-                                            val metaParts = buildList {
-                                                item.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }?.let { add(it) }
-                                                add(item.type.replaceFirstChar { it.uppercase() })
-                                                item.genres.firstOrNull()?.takeIf { it.isNotBlank() }?.let { add(it) }
-                                            }
+                                        var logoFailed by remember(item.stableKey()) { mutableStateOf(false) }
+                                        val logoUrl = item.logo?.takeIf { it.isNotBlank() }
+                                        if (logoUrl != null && !logoFailed) {
+                                            AsyncImage(
+                                                model = logoUrl,
+                                                contentDescription = item.name,
+                                                contentScale = ContentScale.Fit,
+                                                alignment = Alignment.CenterStart,
+                                                modifier = Modifier
+                                                    .fillMaxWidth(0.76f)
+                                                    .height(50.dp),
+                                                onError = { logoFailed = true },
+                                            )
+                                        } else {
                                             Text(
-                                                text = metaParts.joinToString(" • "),
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = Color.White.copy(alpha = 0.85f),
-                                                maxLines = 1,
+                                                text = item.name,
+                                                fontSize = 25.sp,
+                                                lineHeight = 28.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White,
+                                                maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                         }
 
-                                        // Bottom-right stacked circular Watchlist + Play buttons (exact JioHotstar signature!)
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        val metaParts = buildList {
+                                            item.releaseInfo?.take(4)?.takeIf { it.isNotBlank() }?.let { add(it) }
+                                            add(item.type.replaceFirstChar { it.uppercase() })
+                                            item.genres.firstOrNull()?.takeIf { it.isNotBlank() }?.let { add(it) }
+                                        }
+                                        Text(
+                                            text = metaParts.joinToString(" · "),
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Color.White.copy(alpha = 0.82f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
                                         ) {
+                                            // Primary White Crystal Pill: Watch Now
+                                            Row(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(44.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        Brush.verticalGradient(
+                                                            listOf(
+                                                                Color.White,
+                                                                Color(0xFFE6F4FF),
+                                                            ),
+                                                        ),
+                                                    )
+                                                    .border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                                                    .liquidTouch(enabled = onItemClick != null) {
+                                                        onItemClick?.invoke(item)
+                                                    },
+                                                horizontalArrangement = Arrangement.Center,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.PlayArrow,
+                                                    contentDescription = "Watch Now",
+                                                    tint = Color(0xFF0A0E17),
+                                                    modifier = Modifier.size(22.dp),
+                                                )
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    text = "Watch Now",
+                                                    fontSize = 13.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFF0A0E17),
+                                                )
+                                            }
+
+                                            // Watchlist Liquid Glass Orb
                                             Box(
                                                 modifier = Modifier
                                                     .size(44.dp)
                                                     .clip(CircleShape)
-                                                    .background(
-                                                        Brush.radialGradient(
-                                                            listOf(
-                                                                Color.White.copy(alpha = 0.24f),
-                                                                Color.White.copy(alpha = 0.08f),
-                                                                Color.Black.copy(alpha = 0.35f),
-                                                            ),
-                                                        ),
-                                                    )
+                                                    .background(Color.White.copy(alpha = 0.14f))
                                                     .border(
                                                         1.dp,
-                                                        if (isSaved) NavPlayOttColors.BrandCyan else Color.White.copy(alpha = 0.34f),
+                                                        if (isSaved) NavPlayOttColors.BrandCyan else Color.White.copy(alpha = 0.30f),
                                                         CircleShape,
                                                     )
                                                     .liquidTouch(enabled = onAddClick != null || onItemClick != null) {
@@ -540,33 +553,27 @@ fun HomeHeroSection(
                                                     imageVector = if (isSaved) Icons.Rounded.Check else Icons.Rounded.Add,
                                                     contentDescription = if (isSaved) "In Watchlist" else "Add to Watchlist",
                                                     tint = if (isSaved) NavPlayOttColors.BrandCyan else Color.White,
-                                                    modifier = Modifier.size(22.dp),
+                                                    modifier = Modifier.size(20.dp),
                                                 )
                                             }
+
+                                            // Info Liquid Glass Orb
                                             Box(
                                                 modifier = Modifier
-                                                    .size(52.dp)
+                                                    .size(44.dp)
                                                     .clip(CircleShape)
-                                                    .background(
-                                                        Brush.radialGradient(
-                                                            listOf(
-                                                                Color.White.copy(alpha = 0.98f),
-                                                                Color(0xFFEAF5FF).copy(alpha = 0.88f),
-                                                                Color(0xFFD7EEFF).copy(alpha = 0.92f),
-                                                            ),
-                                                        ),
-                                                    )
-                                                    .border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                                                    .background(Color.White.copy(alpha = 0.14f))
+                                                    .border(1.dp, Color.White.copy(alpha = 0.30f), CircleShape)
                                                     .liquidTouch(enabled = onItemClick != null) {
                                                         onItemClick?.invoke(item)
                                                     },
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Rounded.PlayArrow,
-                                                    contentDescription = "Watch Now",
-                                                    tint = Color(0xFF0A0C12),
-                                                    modifier = Modifier.size(30.dp),
+                                                    imageVector = Icons.Rounded.Info,
+                                                    contentDescription = "Details",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(19.dp),
                                                 )
                                             }
                                         }
