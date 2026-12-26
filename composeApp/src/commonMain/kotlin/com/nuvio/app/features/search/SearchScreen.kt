@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -335,40 +336,40 @@ fun SearchScreen(
 
         CompositionLocalProvider(LocalNavPlayHazeState provides searchHazeState) {
             Box(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.background,
+                                    MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
+                                ),
+                            ),
+                        )
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 10.dp, bottom = 8.dp),
+                ) {
+                    com.nuvio.app.core.ui.ott.OttSearchField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = stringResource(Res.string.compose_search_placeholder),
+                        focusRequester = focusRequester,
+                        onFocusChanged = { isSearchFocused = it },
+                    )
+                }
             NuvioScreen(
                 horizontalPadding = 0.dp,
+                topPadding = 4.dp,
                 listState = listState,
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .imePadding()
                     .hazeSource(state = searchHazeState),
             ) {
-        stickyHeader {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.background,
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
-                                Color.Transparent,
-                            ),
-                        ),
-                    )
-                    .nuvioConsumePointerEvents()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 6.dp, bottom = 12.dp),
-            ) {
-                com.nuvio.app.core.ui.ott.OttSearchField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = stringResource(Res.string.compose_search_placeholder),
-                    focusRequester = focusRequester,
-                    onFocusChanged = { isSearchFocused = it },
-                )
-            }
-        }
 
         if (query.isBlank()) {
             if (recentSearches.isNotEmpty()) {
@@ -488,6 +489,7 @@ fun SearchScreen(
                         }
                     }
                 }
+            }
             }
             }
             com.nuvio.app.core.ui.glass.LiquidKeyboardAccessoryBar(

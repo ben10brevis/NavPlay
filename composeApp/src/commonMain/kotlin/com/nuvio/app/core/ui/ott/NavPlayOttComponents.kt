@@ -692,6 +692,7 @@ fun OttSearchField(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val resolvedFocusRequester = focusRequester ?: remember { FocusRequester() }
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val glassStyle = LocalGlassStyle.current
     val borderColor by animateColorAsState(
         targetValue = if (isFocused) NavPlayOttColors.BrandCyan.copy(alpha = 0.80f) else Color.White.copy(alpha = (0.28f * glassStyle.borderIntensity).coerceIn(0.10f, 0.36f)),
@@ -718,7 +719,17 @@ fun OttSearchField(
             .focusRequester(resolvedFocusRequester)
             .onFocusChanged { state ->
                 isFocused = state.isFocused
+                if (state.isFocused) {
+                    keyboardController?.show()
+                }
                 onFocusChanged?.invoke(state.isFocused)
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                resolvedFocusRequester.requestFocus()
+                keyboardController?.show()
             },
         decorationBox = { innerTextField ->
             Row(
