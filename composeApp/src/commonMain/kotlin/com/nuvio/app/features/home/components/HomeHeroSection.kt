@@ -172,8 +172,28 @@ fun HomeHeroSection(
 
     val statusBarTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
+    val heroAppearance = LocalAppearanceSettings.current
     BoxWithConstraints(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                if (heroAppearance.homeHeroParallaxEnabled && heroAppearance.animationsEnabled) {
+                    val itemHeight = size.height.coerceAtLeast(1f)
+                    val offsetPx = when {
+                        listState == null -> 0f
+                        listState.firstVisibleItemIndex > 0 -> itemHeight
+                        else -> listState.firstVisibleItemScrollOffset.toFloat()
+                    }
+                    val progress = (offsetPx / itemHeight).coerceIn(0f, 1f)
+                    val intensity = heroAppearance.home3dScrollIntensity.coerceIn(0f, 1.5f)
+                    translationY = -offsetPx * 0.18f * intensity
+                    val s = 1f - progress * 0.07f * intensity
+                    scaleX = s
+                    scaleY = s
+                    rotationX = progress * 6.5f * intensity
+                    cameraDistance = 11f * density
+                }
+            },
     ) {
         val containerMaxWidth = maxWidth
         val layout = homeHeroLayout(

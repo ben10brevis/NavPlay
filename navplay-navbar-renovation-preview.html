@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NavPlay — Renovated Liquid Glass Navbar Previews</title>
+<style>
+  :root {
+    --bg: #05060b;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --text: #f8fafc;
+    --muted: rgba(248, 250, 252, 0.64);
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.14), transparent 36%),
+      radial-gradient(circle at 82% 20%, rgba(168, 85, 247, 0.12), transparent 38%),
+      radial-gradient(circle at 50% 85%, rgba(14, 165, 233, 0.10), transparent 45%),
+      var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+    padding: 28px 18px 44px;
+  }
+
+  .header {
+    text-align: center;
+    max-width: 780px;
+    margin: 0 auto 28px;
+  }
+  .header h1 {
+    margin: 0 0 8px;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .header p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 26px;
+    max-width: 1180px;
+    margin: 0 auto;
+    justify-items: center;
+  }
+
+  .option-card {
+    width: 100%;
+    max-width: 372px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .option-meta {
+    text-align: center;
+  }
+  .option-badge {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.15);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    color: #7dd3fc;
+    margin-bottom: 6px;
+  }
+  .option-meta h2 {
+    margin: 0 0 4px;
+    font-size: 16.5px;
+    font-weight: 750;
+  }
+  .option-meta p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  /* Phone viewport showing real Home Page bottom half + Navbar */
+  .phone-preview {
+    position: relative;
+    width: 356px;
+    height: 360px;
+    border-radius: 38px;
+    overflow: hidden;
+    background: #080a10;
+    border: 2px solid rgba(255, 255, 255, 0.16);
+    box-shadow:
+      0 26px 70px rgba(0, 0, 0, 0.72),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+
+  /* Rich colorful backdrop + poster cards behind navbar to show real glass refraction */
+  .scene-bg {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 22% 35%, rgba(245, 158, 11, 0.42), transparent 46%),
+      radial-gradient(circle at 75% 42%, rgba(56, 189, 248, 0.40), transparent 48%),
+      radial-gradient(circle at 48% 82%, rgba(168, 85, 247, 0.42), transparent 52%),
+      linear-gradient(180deg, #0b1120 0%, #06080e 100%);
+  }
+
+  .mock-posters {
+    position: absolute;
+    top: 22px;
+    left: 16px;
+    right: 16px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .mock-poster {
+    height: 158px;
+    border-radius: 16px;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: flex-end;
+    padding: 10px;
+    font-size: 11.5px;
+    font-weight: 750;
+  }
+  .mp1 { background: linear-gradient(155deg, #f59e0b, #92400e 65%, #1e1b4b); }
+  .mp2 { background: linear-gradient(155deg, #38bdf8, #1d4ed8 65%, #090d16); }
+  .mp3 { background: linear-gradient(155deg, #ec4899, #7e22ce 65%, #090d16); }
+
+  .mock-rail-row {
+    position: absolute;
+    top: 196px;
+    left: 16px;
+    right: 16px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .mock-wide {
+    height: 110px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 10px;
+    display: flex;
+    align-items: flex-end;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .mw1 { background: linear-gradient(135deg, #10b981, #065f46 70%, #061814); }
+  .mw2 { background: linear-gradient(135deg, #f43f5e, #881337 70%, #1a060e); }
+
+  .bottom-scrim {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 120px;
+    background: linear-gradient(180deg, rgba(5, 6, 11, 0) 0%, rgba(5, 6, 11, 0.85) 100%);
+    pointer-events: none;
+  }
+
+  .active-tab-readout {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    z-index: 10;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    font-size: 10.5px;
+    font-weight: 650;
+    color: #bae6fd;
+  }
+
+  /* =========================================================
+     OPTION A: iOS 26 Optical Lens Dock (Unified 5-Tab)
+     ========================================================= */
+  .nav-a-wrap {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 16px;
+    height: 64px;
+    z-index: 20;
+  }
+  .nav-a-shell {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    padding: 4px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(16, 20, 30, 0.54) 100%);
+    backdrop-filter: blur(24px) saturate(1.65);
+    -webkit-backdrop-filter: blur(24px) saturate(1.65);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow:
+      inset 0 1.2px 0.8px rgba(255, 255, 255, 0.42),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.12),
+      0 18px 38px rgba(0, 0, 0, 0.58);
+    touch-action: none;
+    cursor: pointer;
+  }
+  .nav-a-lens {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 5);
+    height: calc(100% - 8px);
+    border-radius: 999px;
+    background:
+      radial-gradient(ellipse 85% 55% at 50% 18%, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.08) 70%),
+      linear-gradient(180deg, rgba(56, 189, 248, 0.18), rgba(255, 255, 255, 0.06));
+    border: 1px solid rgba(255, 255, 255, 0.42);
+    box-shadow:
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.65),
+      inset 0 -1.5px 2px rgba(56, 189, 248, 0.24),
+      0 6px 18px rgba(0, 0, 0, 0.28);
+    transition: transform 0.36s cubic-bezier(0.22, 1.24, 0.36, 1);
+    pointer-events: none;
+  }
+  .nav-a-shell.dragging .nav-a-lens {
+    transition: none;
+    transform: scale(1.06, 0.96);
+  }
+  .nav-item {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: rgba(248, 250, 252, 0.72);
+    font-size: 10px;
+    font-weight: 620;
+    transition: color 0.2s ease, transform 0.22s ease;
+  }
+  .nav-item svg {
+    width: 20px;
+    height: 20px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .nav-item.active {
+    color: #ffffff;
+    transform: translateY(-1px);
+    text-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+  }
+  .nav-item.active svg {
+    stroke: #7dd3fc;
+    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.55));
+  }
+
+  /* =========================================================
+     OPTION B: Split Liquid Capsule (4 Tabs) + Search Orb
+     ========================================================= */
+  .nav-b-wrap {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 16px;
+    height: 60px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .nav-b-capsule {
+    flex: 1;
+    height: 100%;
+    position: relative;
+    border-radius: 999px;
+    padding: 4px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(14, 18, 28, 0.56) 100%);
+    backdrop-filter: blur(22px) saturate(1.55);
+    -webkit-backdrop-filter: blur(22px) saturate(1.55);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    box-shadow:
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.38),
+      0 16px 34px rgba(0, 0, 0, 0.55);
+    cursor: pointer;
+  }
+  .nav-b-lens {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 4);
+    height: calc(100% - 8px);
+    border-radius: 999px;
+    background: radial-gradient(ellipse 88% 60% at 50% 18%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.08));
+    border: 1px solid rgba(255, 255, 255, 0.40);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), 0 4px 14px rgba(0, 0, 0, 0.28);
+    transition: transform 0.34s cubic-bezier(0.22, 1.22, 0.36, 1);
+    pointer-events: none;
+  }
+  .nav-b-orb {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.22), rgba(56, 189, 248, 0.16) 55%, rgba(14, 18, 28, 0.58));
+    backdrop-filter: blur(22px) saturate(1.65);
+    -webkit-backdrop-filter: blur(22px) saturate(1.65);
+    border: 1px solid rgba(255, 255, 255, 0.36);
+    box-shadow:
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.52),
+      0 14px 28px rgba(0, 0, 0, 0.52);
+    color: #fff;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .nav-b-orb:active { transform: scale(0.92); }
+  .nav-b-orb.active {
+    border-color: rgba(125, 211, 252, 0.85);
+    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.7), 0 0 22px rgba(56, 189, 248, 0.45);
+    color: #7dd3fc;
+  }
+  .nav-b-orb svg {
+    width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round;
+  }
+
+  /* =========================================================
+     OPTION C: Slim Auto-Expanding Crystal Pill Bar
+     ========================================================= */
+  .nav-c-wrap {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 18px;
+    height: 54px;
+    z-index: 20;
+  }
+  .nav-c-shell {
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    padding: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(12, 15, 24, 0.62) 100%);
+    backdrop-filter: blur(24px) saturate(1.55);
+    -webkit-backdrop-filter: blur(24px) saturate(1.55);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow:
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
+      0 14px 32px rgba(0, 0, 0, 0.55);
+  }
+  .nav-c-btn {
+    height: 100%;
+    border-radius: 999px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: rgba(248, 250, 252, 0.66);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.28s cubic-bezier(0.22, 1.18, 0.36, 1);
+    white-space: nowrap;
+  }
+  .nav-c-btn svg {
+    width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0;
+  }
+  .nav-c-btn span {
+    max-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: max-width 0.28s ease, opacity 0.2s ease;
+  }
+  .nav-c-btn.active {
+    padding: 0 15px;
+    color: #fff;
+    background: radial-gradient(ellipse 90% 65% at 50% 20%, rgba(255, 255, 255, 0.32), rgba(56, 189, 248, 0.18));
+    border: 1px solid rgba(255, 255, 255, 0.38);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.55), 0 4px 14px rgba(0, 0, 0, 0.25);
+  }
+  .nav-c-btn.active svg { stroke: #7dd3fc; }
+  .nav-c-btn.active span {
+    max-width: 84px;
+    opacity: 1;
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>NavPlay — Renovated Liquid Glass Navbar Previews</h1>
+    <p>3 interactive concepts rendered over NavPlay's Home screen. Tap or drag across the tabs to test the optical glass refraction, SVG icons, and spring lens physics, then pick the style you want.</p>
+  </div>
+
+  <div class="grid">
+    <!-- OPTION A -->
+    <div class="option-card">
+      <div class="option-meta">
+        <span class="option-badge">Option A · Recommended</span>
+        <h2>iOS 26 Optical Lens Dock</h2>
+        <p>Unified 5-tab Liquid Glass pill with draggable refractive water-drop lens, specular top rim, and crisp SVG icons.</p>
+      </div>
+      <div class="phone-preview">
+        <div class="scene-bg"></div>
+        <div class="active-tab-readout" id="readoutA">Tab: Home</div>
+        <div class="mock-posters">
+          <div class="mock-poster mp1">Dune: Part Two</div>
+          <div class="mock-poster mp2">Interstellar</div>
+          <div class="mock-poster mp3">Spider-Verse</div>
+        </div>
+        <div class="mock-rail-row">
+          <div class="mock-wide mw1">IPL Live · 4K</div>
+          <div class="mock-wide mw2">Severance S2</div>
+        </div>
+        <div class="bottom-scrim"></div>
+
+        <div class="nav-a-wrap">
+          <div class="nav-a-shell" id="navAShell">
+            <div class="nav-a-lens" id="navALens"></div>
+            <div class="nav-item active" data-idx="0" data-label="Home">
+              <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"/></svg>
+              <span>Home</span>
+            </div>
+            <div class="nav-item" data-idx="1" data-label="Search">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <span>Search</span>
+            </div>
+            <div class="nav-item" data-idx="2" data-label="Live">
+              <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="8" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 10h5M12 14h3"/></svg>
+              <span>Live</span>
+            </div>
+            <div class="nav-item" data-idx="3" data-label="Downloads">
+              <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>
+              <span>Downloads</span>
+            </div>
+            <div class="nav-item" data-idx="4" data-label="My Space">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+              <span>My Space</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTION B -->
+    <div class="option-card">
+      <div class="option-meta">
+        <span class="option-badge">Option B · Detached Search</span>
+        <h2>Split Capsule + Search Orb</h2>
+        <p>4-tab Liquid Glass capsule paired with a detached floating Search Orb for instant one-tap search access.</p>
+      </div>
+      <div class="phone-preview">
+        <div class="scene-bg"></div>
+        <div class="active-tab-readout" id="readoutB">Tab: Home</div>
+        <div class="mock-posters">
+          <div class="mock-poster mp1">Dune: Part Two</div>
+          <div class="mock-poster mp2">Interstellar</div>
+          <div class="mock-poster mp3">Spider-Verse</div>
+        </div>
+        <div class="mock-rail-row">
+          <div class="mock-wide mw1">IPL Live · 4K</div>
+          <div class="mock-wide mw2">Severance S2</div>
+        </div>
+        <div class="bottom-scrim"></div>
+
+        <div class="nav-b-wrap">
+          <div class="nav-b-capsule" id="navBCapsule">
+            <div class="nav-b-lens" id="navBLens"></div>
+            <div class="nav-item active" data-idx="0" data-label="Home">
+              <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"/></svg>
+              <span>Home</span>
+            </div>
+            <div class="nav-item" data-idx="1" data-label="Live">
+              <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="8" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 10h5M12 14h3"/></svg>
+              <span>Live</span>
+            </div>
+            <div class="nav-item" data-idx="2" data-label="Downloads">
+              <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>
+              <span>Downloads</span>
+            </div>
+            <div class="nav-item" data-idx="3" data-label="My Space">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+              <span>My Space</span>
+            </div>
+          </div>
+          <button class="nav-b-orb" id="navBOrb" title="Search">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTION C -->
+    <div class="option-card">
+      <div class="option-meta">
+        <span class="option-badge">Option C · Ultra Minimal</span>
+        <h2>Slim Auto-Expand Crystal Bar</h2>
+        <p>Compact translucent bar where only the active tab expands to show its pill + label, maximizing poster view.</p>
+      </div>
+      <div class="phone-preview">
+        <div class="scene-bg"></div>
+        <div class="active-tab-readout" id="readoutC">Tab: Home</div>
+        <div class="mock-posters">
+          <div class="mock-poster mp1">Dune: Part Two</div>
+          <div class="mock-poster mp2">Interstellar</div>
+          <div class="mock-poster mp3">Spider-Verse</div>
+        </div>
+        <div class="mock-rail-row">
+          <div class="mock-wide mw1">IPL Live · 4K</div>
+          <div class="mock-wide mw2">Severance S2</div>
+        </div>
+        <div class="bottom-scrim"></div>
+
+        <div class="nav-c-wrap">
+          <div class="nav-c-shell" id="navCShell">
+            <div class="nav-c-btn active" data-label="Home">
+              <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"/></svg>
+              <span>Home</span>
+            </div>
+            <div class="nav-c-btn" data-label="Search">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <span>Search</span>
+            </div>
+            <div class="nav-c-btn" data-label="Live">
+              <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="8" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="M12 10h5M12 14h3"/></svg>
+              <span>Live</span>
+            </div>
+            <div class="nav-c-btn" data-label="Downloads">
+              <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>
+              <span>Downloads</span>
+            </div>
+            <div class="nav-c-btn" data-label="My Space">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+              <span>My Space</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // Option A: Draggable & Tappable Optical Lens
+  (function() {
+    const shell = document.getElementById('navAShell');
+    const lens = document.getElementById('navALens');
+    const items = Array.from(shell.querySelectorAll('.nav-item'));
+    const readout = document.getElementById('readoutA');
+    let activeIdx = 0;
+    let dragging = false;
+
+    function setTabA(idx) {
+      activeIdx = Math.max(0, Math.min(4, idx));
+      items.forEach((el, i) => el.classList.toggle('active', i === activeIdx));
+      lens.style.transform = `translateX(${activeIdx * 100}%)`;
+      readout.textContent = 'Tab: ' + items[activeIdx].dataset.label;
+    }
+
+    function idxFromPointer(clientX) {
+      const rect = shell.getBoundingClientRect();
+      const rel = Math.max(0, Math.min(rect.width - 1, clientX - rect.left - 4));
+      const slotW = (rect.width - 8) / 5;
+      return { idx: Math.min(4, Math.floor(rel / slotW)), pct: (rel / slotW) - 0.5 };
+    }
+
+    shell.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      shell.classList.add('dragging');
+      shell.setPointerCapture(e.pointerId);
+      const { idx } = idxFromPointer(e.clientX);
+      setTabA(idx);
+    });
+    shell.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const { idx, pct } = idxFromPointer(e.clientX);
+      const clamped = Math.max(0, Math.min(4, pct));
+      lens.style.transform = `translateX(${clamped * 100}%) scale(1.06, 0.96)`;
+      items.forEach((el, i) => el.classList.toggle('active', i === idx));
+      readout.textContent = 'Tab: ' + items[idx].dataset.label;
+    });
+    shell.addEventListener('pointerup', (e) => {
+      if (!dragging) return;
+      dragging = false;
+      shell.classList.remove('dragging');
+      const { idx } = idxFromPointer(e.clientX);
+      setTabA(idx);
+    });
+  })();
+
+  // Option B: Split Capsule + Search Orb
+  (function() {
+    const capsule = document.getElementById('navBCapsule');
+    const lens = document.getElementById('navBLens');
+    const items = Array.from(capsule.querySelectorAll('.nav-item'));
+    const orb = document.getElementById('navBOrb');
+    const readout = document.getElementById('readoutB');
+
+    items.forEach((el, i) => {
+      el.addEventListener('click', () => {
+        orb.classList.remove('active');
+        lens.style.opacity = '1';
+        lens.style.transform = `translateX(${i * 100}%)`;
+        items.forEach((item, j) => item.classList.toggle('active', i === j));
+        readout.textContent = 'Tab: ' + el.dataset.label;
+      });
+    });
+
+    orb.addEventListener('click', () => {
+      items.forEach(item => item.classList.remove('active'));
+      lens.style.opacity = '0.22';
+      orb.classList.add('active');
+      readout.textContent = 'Tab: Search (Orb)';
+    });
+  })();
+
+  // Option C: Slim Auto-Expand Crystal Bar
+  (function() {
+    const shell = document.getElementById('navCShell');
+    const btns = Array.from(shell.querySelectorAll('.nav-c-btn'));
+    const readout = document.getElementById('readoutC');
+
+    btns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        btns.forEach(b => b.classList.toggle('active', b === btn));
+        readout.textContent = 'Tab: ' + btn.dataset.label;
+      });
+    });
+  })();
+</script>
+</body>
+</html>

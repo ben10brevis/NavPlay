@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NavPlay — 3D Long-Press Poster Carousel Preview</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+    background: radial-gradient(circle at 25% 15%, #181f32 0%, #07090f 55%, #030407 100%);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 20px 16px;
+  }
+  .header { text-align: center; max-width: 520px; }
+  .header h1 { margin: 0 0 6px; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+  .header p { margin: 0; font-size: 13px; color: rgba(255,255,255,0.68); }
+
+  .phone {
+    width: 392px;
+    height: 820px;
+    border-radius: 52px;
+    background: #07080d;
+    position: relative;
+    overflow: hidden;
+    border: 3px solid rgba(255,255,255,0.22);
+    box-shadow: 0 36px 96px rgba(0,0,0,0.9), inset 0 0 0 1px rgba(255,255,255,0.08);
+  }
+  .statusbar {
+    position: absolute; top: 14px; left: 28px; right: 28px; z-index: 60;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px; font-weight: 700; pointer-events: none;
+  }
+  .island { width: 112px; height: 30px; border-radius: 15px; background: #000; box-shadow: 0 0 0 1px rgba(255,255,255,0.08); }
+
+  /* Blurred Home Background */
+  .home-bg {
+    position: absolute; inset: 0; padding: 66px 16px 24px;
+    display: flex; flex-direction: column; gap: 18px;
+    filter: blur(18px) brightness(0.45) saturate(1.25);
+    transform: scale(1.06);
+  }
+  .bg-hero {
+    height: 240px; border-radius: 22px;
+    background: linear-gradient(135deg, #f59e0b, #1e1b4b);
+  }
+  .bg-row { display: flex; gap: 12px; }
+  .bg-card { flex: 1; height: 155px; border-radius: 16px; background: linear-gradient(145deg, #38bdf8, #0f172a); }
+
+  /* Long-Press 3D Overlay */
+  .overlay {
+    position: absolute; inset: 0; z-index: 40;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 58px 0 30px;
+    background: radial-gradient(circle at 50% 42%, rgba(255,255,255,0.05) 0%, rgba(5,6,11,0.72) 72%);
+  }
+
+  .top-hint {
+    text-align: center; font-size: 11.5px; font-weight: 600; color: rgba(255,255,255,0.65);
+    letter-spacing: 0.02em;
+  }
+
+  /* 3D CoverFlow Carousel Stage */
+  .stage-wrap {
+    position: relative;
+    height: 360px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 1000px;
+    touch-action: pan-y;
+    cursor: grab;
+  }
+  .stage-wrap:active { cursor: grabbing; }
+
+  .poster-3d {
+    position: absolute;
+    width: 214px;
+    height: 316px;
+    border-radius: 24px;
+    border: 1.5px solid rgba(255,255,255,0.34);
+    box-shadow: 0 28px 60px rgba(0,0,0,0.72), inset 0 1px 1px rgba(255,255,255,0.45);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 14px;
+    will-change: transform, opacity;
+    transform-style: preserve-3d;
+    overflow: hidden;
+  }
+  .poster-3d::before {
+    content: "";
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 85% 45% at 50% 10%, rgba(255,255,255,0.28) 0%, transparent 65%);
+    pointer-events: none;
+  }
+  .poster-top { display: flex; justify-content: space-between; align-items: center; z-index: 2; }
+  .glass-badge {
+    font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 999px;
+    background: rgba(10,12,18,0.62); border: 1px solid rgba(255,255,255,0.26);
+    backdrop-filter: blur(10px);
+  }
+  .poster-bottom { z-index: 2; }
+  .poster-tag { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255,255,255,0.78); }
+  .poster-name { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; margin-top: 2px; text-shadow: 0 2px 10px rgba(0,0,0,0.65); }
+
+  /* Liquid Glass Info & Actions Card */
+  .lg-card {
+    margin: 0 18px;
+    border-radius: 26px;
+    padding: 16px;
+    background:
+      radial-gradient(ellipse 90% 55% at 50% 12%, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.04) 65%, rgba(255,255,255,0.08) 100%);
+    backdrop-filter: blur(20px) saturate(1.35);
+    -webkit-backdrop-filter: blur(20px) saturate(1.35);
+    border: 1px solid rgba(255,255,255,0.24);
+    box-shadow: inset 0 1px 0.5px rgba(255,255,255,0.42), 0 18px 40px rgba(0,0,0,0.45);
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .info-title { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+  .info-meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: rgba(255,255,255,0.78); }
+  .imdb-pill { background: #F5C518; color: #09090b; font-weight: 800; font-size: 10.5px; padding: 2px 6px; border-radius: 5px; }
+  .info-desc { font-size: 12px; line-height: 1.42; color: rgba(255,255,255,0.72); margin: 0; }
+
+  .actions-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 8px; }
+  .act-play {
+    height: 42px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.95);
+    background: linear-gradient(180deg, #fff 0%, #e5ecf6 100%);
+    color: #07080d; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .act-glass {
+    height: 42px; border-radius: 999px;
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.24);
+    color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .nav-arrows { display: flex; justify-content: center; gap: 14px; margin-top: 2px; }
+  .arrow-btn {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.24);
+    color: #fff; font-size: 15px; cursor: pointer;
+  }
+  .toast {
+    position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
+    background: rgba(15,18,28,0.88); border: 1px solid rgba(255,255,255,0.24);
+    padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    display: none; z-index: 80;
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>NavPlay — 3D Long-Press Poster Preview</h1>
+    <p>Only the selected poster is shown at rest. Swipe left or right directly on the poster to flip between movies in 3D.</p>
+  </div>
+
+  <div class="phone">
+    <div class="statusbar"><span>17:46</span><div class="island"></div><span>5G</span></div>
+    <div class="home-bg">
+      <div class="bg-hero"></div>
+      <div class="bg-row"><div class="bg-card"></div><div class="bg-card"></div><div class="bg-card"></div></div>
+      <div class="bg-row"><div class="bg-card"></div><div class="bg-card"></div><div class="bg-card"></div></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <div class="overlay">
+      <div class="top-hint">Swipe Left / Right to Browse Row in 3D</div>
+
+      <div class="stage-wrap" id="stage"></div>
+
+      <div class="lg-card">
+        <div class="info-title" id="iTitle"></div>
+        <div class="info-meta">
+          <span class="imdb-pill" id="iImdb"></span>
+          <span id="iYear"></span>
+          <span id="iGenre"></span>
+        </div>
+        <p class="info-desc" id="iDesc"></p>
+        <div class="actions-grid">
+          <button class="act-play" onclick="showToast('Playing ' + movies[Math.round(pos)].title)">▶ Play</button>
+          <button class="act-glass" onclick="showToast('Added to Watchlist')">＋ List</button>
+          <button class="act-glass" onclick="showToast('Opening Details')">ⓘ Info</button>
+          <button class="act-glass" onclick="showToast('Share link copied')">⤴</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const movies = [
+    { title: 'Dune: Part Two', imdb: 'IMDb 8.6', year: '2024', genre: 'Sci-Fi · 4K DV', color: 'linear-gradient(155deg,#f59e0b,#451a03)', desc: 'Paul Atreides unites with the Fremen while on a warpath of revenge against the conspirators who destroyed his family.' },
+    { title: 'Interstellar', imdb: 'IMDb 8.7', year: '2014', genre: 'Sci-Fi · Atmos', color: 'linear-gradient(155deg,#38bdf8,#1e1b4b)', desc: 'A team of explorers travel through a wormhole in space in an attempt to ensure humanity\'s survival.' },
+    { title: 'Oppenheimer', imdb: 'IMDb 8.3', year: '2023', genre: 'Drama · IMAX', color: 'linear-gradient(155deg,#ef4444,#450a0a)', desc: 'The story of American scientist J. Robert Oppenheimer and his role in the development of the atomic bomb.' },
+    { title: 'Arcane', imdb: 'IMDb 9.0', year: '2024', genre: 'Animation · HDR', color: 'linear-gradient(155deg,#ec4899,#4c0519)', desc: 'Amid the stark discord of twin cities Piltover and Zaun, two sisters fight on rival sides of a war.' },
+    { title: 'Kalki 2898 AD', imdb: 'IMDb 7.8', year: '2024', genre: 'Action · 4K', color: 'linear-gradient(155deg,#10b981,#064e3b)', desc: 'A modern-day avatar of Vishnu descends to Earth to protect the world from evil forces in a dystopian future.' }
+  ];
+
+  const stage = document.getElementById('stage');
+  const cards = movies.map((m, i) => {
+    const el = document.createElement('div');
+    el.className = 'poster-3d';
+    el.style.background = m.color;
+    el.innerHTML = `
+      <div class="poster-top">
+        <span class="glass-badge">★ ${m.imdb.replace('IMDb ', '')}</span>
+        <span class="glass-badge">${m.year}</span>
+      </div>
+      <div class="poster-bottom">
+        <div class="poster-tag">${m.genre}</div>
+        <div class="poster-name">${m.title}</div>
+      </div>
+    `;
+    el.addEventListener('click', () => {
+      if (Math.abs(pos - i) > 0.2) { target = i; startAnim(); }
+    });
+    stage.appendChild(el);
+    return el;
+  });
+
+  let pos = 1, vel = 0, target = 1, dragging = false, startX = 0, startPos = 1, raf = null;
+
+  function render() {
+    cards.forEach((el, i) => {
+      const d = i - pos;
+      const absD = Math.abs(d);
+      const isActiveOrTransitioning = absD < 1.0;
+      const tx = d * 240;
+      const tz = -absD * 180;
+      const rotY = Math.max(-55, Math.min(55, -d * 46));
+      const scale = Math.max(0.76, 1 - absD * 0.22);
+      // Only show the active poster at rest; neighboring posters appear strictly during swipe/flip
+      const op = absD <= 0.02 ? 1 : (isActiveOrTransitioning ? Math.max(0, 1 - absD * 1.15) : 0);
+      el.style.transform = `translate3d(${tx.toFixed(1)}px, 0, ${tz.toFixed(1)}px) rotateY(${rotY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+      el.style.opacity = op.toFixed(2);
+      el.style.pointerEvents = absD < 0.4 ? 'auto' : 'none';
+      el.style.zIndex = Math.round(50 - absD * 10);
+    });
+
+    const idx = Math.max(0, Math.min(movies.length - 1, Math.round(pos)));
+    const m = movies[idx];
+    document.getElementById('iTitle').textContent = m.title;
+    document.getElementById('iImdb').textContent = m.imdb;
+    document.getElementById('iYear').textContent = m.year;
+    document.getElementById('iGenre').textContent = '· ' + m.genre;
+    document.getElementById('iDesc').textContent = m.desc;
+  }
+
+  function tick() {
+    const k = 320, damp = 0.78, dt = 0.016;
+    const omega = Math.sqrt(k);
+    vel += (-k * (pos - target) - 2 * damp * omega * vel) * dt;
+    pos += vel * dt;
+    render();
+    if (dragging || Math.abs(pos - target) > 0.002 || Math.abs(vel) > 0.01) {
+      raf = requestAnimationFrame(tick);
+    } else {
+      pos = target; vel = 0; render(); raf = null;
+    }
+  }
+
+  function startAnim() { if (!raf) raf = requestAnimationFrame(tick); }
+  function step(delta) {
+    target = Math.max(0, Math.min(movies.length - 1, Math.round(target + delta)));
+    startAnim();
+  }
+
+  stage.addEventListener('pointerdown', (e) => {
+    dragging = true; startX = e.clientX; startPos = pos;
+    stage.setPointerCapture(e.pointerId);
+    startAnim();
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    target = Math.max(-0.3, Math.min(movies.length - 0.7, startPos - dx / 170));
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    target = Math.max(0, Math.min(movies.length - 1, Math.round(target)));
+    startAnim();
+  };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.display = 'none'; }, 1500);
+  }
+
+  render();
+</script>
+</body>
+</html>

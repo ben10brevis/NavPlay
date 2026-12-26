@@ -294,6 +294,9 @@ data class AppearanceSettings(
     val posterDepthEffectEnabled: Boolean = false,
     val posterDepthStrength: Float = 0.6f,
     val homePosterTransitionsEnabled: Boolean = true,
+    val home3dScrollDepthEnabled: Boolean = true,
+    val home3dScrollIntensity: Float = 0.75f,
+    val homeHeroParallaxEnabled: Boolean = true,
 
     // Developer UI geometry & overrides
     val cardBorderWidthDp: Float = 0.75f,
@@ -361,6 +364,7 @@ data class AppearanceSettings(
         navBarCornerRadiusDp = navBarCornerRadiusDp.coerceIn(0, 36),
         navBarWidthFraction = navBarWidthFraction.coerceIn(0.72f, 1.0f),
         posterDepthStrength = posterDepthStrength.coerceIn(0f, 1f),
+        home3dScrollIntensity = home3dScrollIntensity.coerceIn(0f, 1.5f),
         cardBorderWidthDp = cardBorderWidthDp.coerceIn(0f, 2.5f),
         cardElevationDp = cardElevationDp.coerceIn(0, 16),
         uiDensityScale = uiDensityScale.coerceIn(0.85f, 1.15f),

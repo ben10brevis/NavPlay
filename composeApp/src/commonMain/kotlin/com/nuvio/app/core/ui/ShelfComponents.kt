@@ -27,8 +27,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlin.math.abs
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -113,14 +114,36 @@ fun <T> NuvioShelfSection(
             horizontalArrangement = Arrangement.spacedBy(itemSpacing),
         ) {
             val useItemAnimation = animatePlacement || (appearance.homePosterTransitionsEnabled && appearance.animationsEnabled)
+            val use3dDepth = appearance.home3dScrollDepthEnabled && appearance.animationsEnabled && appearance.home3dScrollIntensity > 0.01f
+            val depthIntensity = appearance.home3dScrollIntensity.coerceIn(0f, 1.5f)
+            fun Modifier.shelf3dDepth(itemIndex: Int): Modifier = if (!use3dDepth) {
+                this
+            } else {
+                this.graphicsLayer {
+                    val info = state.layoutInfo
+                    val itemInfo = info.visibleItemsInfo.firstOrNull { it.index == itemIndex }
+                    if (itemInfo != null && info.viewportSize.width > 0) {
+                        val viewportCenter = (info.viewportStartOffset + info.viewportEndOffset) * 0.5f
+                        val itemCenter = itemInfo.offset + itemInfo.size * 0.5f
+                        val normX = ((itemCenter - viewportCenter) / (info.viewportSize.width * 0.58f)).coerceIn(-1f, 1f)
+                        rotationY = -normX * 14f * depthIntensity
+                        val s = 1f - abs(normX) * 0.08f * depthIntensity
+                        scaleX = s
+                        scaleY = s
+                        translationY = abs(normX) * 5.dp.toPx() * depthIntensity
+                        cameraDistance = 11f * density
+                    }
+                }
+            }
             if (key != null) {
-                items(
+                itemsIndexed(
                     items = entries.withDuplicateSafeLazyKeys(key),
-                    key = { entry -> entry.lazyKey },
-                ) { keyedEntry ->
+                    key = { _, entry -> entry.lazyKey },
+                ) { index, keyedEntry ->
+                    val depthMod = Modifier.shelf3dDepth(index)
                     if (useItemAnimation) {
                         Box(
-                            modifier = Modifier.animateItem(
+                            modifier = depthMod.animateItem(
                                 fadeInSpec = tween(220),
                                 fadeOutSpec = tween(180),
                                 placementSpec = spring(stiffness = 340f, dampingRatio = 0.82f),
@@ -128,23 +151,32 @@ fun <T> NuvioShelfSection(
                         ) {
                             itemContent(keyedEntry.value)
                         }
+                    } else if (use3dDepth) {
+                        Box(modifier = depthMod) {
+                            itemContent(keyedEntry.value)
+                        }
                     } else {
                         itemContent(keyedEntry.value)
                     }
                 }
             } else {
-                items(
+                itemsIndexed(
                     items = entries.withDuplicateSafeLazyKeys { it.toString() },
-                    key = { entry -> entry.lazyKey },
-                ) { keyedEntry ->
+                    key = { _, entry -> entry.lazyKey },
+                ) { index, keyedEntry ->
+                    val depthMod = Modifier.shelf3dDepth(index)
                     if (useItemAnimation) {
                         Box(
-                            modifier = Modifier.animateItem(
+                            modifier = depthMod.animateItem(
                                 fadeInSpec = tween(220),
                                 fadeOutSpec = tween(180),
                                 placementSpec = spring(stiffness = 340f, dampingRatio = 0.82f),
                             ),
                         ) {
+                            itemContent(keyedEntry.value)
+                        }
+                    } else if (use3dDepth) {
+                        Box(modifier = depthMod) {
                             itemContent(keyedEntry.value)
                         }
                     } else {

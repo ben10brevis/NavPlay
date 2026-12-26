@@ -119,7 +119,7 @@ internal fun NavPlayHomeTopHeader(
                 ) {
                     IplCricketLogoMark(size = 18.dp)
                     Text(
-                        text = "Cricket",
+                        text = "Live TV",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
@@ -352,7 +352,7 @@ internal fun NavPlayMobileHomeHeader(
                 IplCricketLogoMark(size = 22.dp)
                 Spacer(modifier = Modifier.size(7.dp))
                 Text(
-                    text = "Cricket",
+                    text = "Live TV",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,

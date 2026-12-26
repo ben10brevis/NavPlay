@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -169,6 +170,7 @@ fun NuvioPosterZoomActionOverlay(
     hazeState: HazeState,
     onDismissed: () -> Unit,
     modifier: Modifier = Modifier,
+    onSwipeSibling: ((delta: Int) -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     val previewShape = RoundedCornerShape(PosterZoomFinalCornerRadius)
@@ -176,15 +178,17 @@ fun NuvioPosterZoomActionOverlay(
     val scope = rememberCoroutineScope()
     val source = remember(anchor) { anchor?.source }
     val currentOnDismissed by rememberUpdatedState(onDismissed)
+    val currentOnSwipeSibling by rememberUpdatedState(onSwipeSibling)
 
     // A context menu shows a snapshot of the moment it was invoked; don't let
     // repository updates mid-animation relabel or reorder the rows.
-    val frozenActions = remember { actions }
+    val frozenActions = remember(title, imageUrl) { actions }
 
     val zoom = remember { Animatable(0f) }
     val scrim = remember { Animatable(0f) }
     val menu = remember { Animatable(0f) }
     val shadowFade = remember { Animatable(1f) }
+    val swipeOffsetX = remember { Animatable(0f) }
     var phase by remember { mutableStateOf(PosterZoomPhase.Open) }
     var destructiveAction by remember { mutableStateOf<PosterZoomOverlayAction?>(null) }
     var returnBounds by remember { mutableStateOf<Rect?>(null) }
@@ -291,6 +295,21 @@ fun NuvioPosterZoomActionOverlay(
                 ),
         )
 
+        if (phase == PosterZoomPhase.Open) {
+            Text(
+                text = if (currentOnSwipeSibling != null) {
+                    "Swipe Left / Right · Tap Outside to Close"
+                } else {
+                    "Drag for 3D · Tap Outside to Close"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.72f * scrim.value.coerceIn(0f, 1f)),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 54.dp),
+            )
+        }
+
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -353,10 +372,50 @@ fun NuvioPosterZoomActionOverlay(
         }
 
         // The travelling poster itself, drawn above the slot column.
+        val posterWidthPx = with(LocalDensity.current) { posterWidth.toPx() }.coerceAtLeast(1f)
         Box(
             modifier = Modifier
                 .align(AbsoluteAlignment.TopLeft)
                 .size(width = posterWidth, height = posterHeight)
+                .pointerInput(posterWidthPx, phase) {
+                    if (phase != PosterZoomPhase.Open) return@pointerInput
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            val threshold = posterWidthPx * 0.28f
+                            val dx = swipeOffsetX.value
+                            val switcher = currentOnSwipeSibling
+                            if (switcher != null && abs(dx) >= threshold) {
+                                val delta = if (dx < 0f) 1 else -1
+                                val exitTarget = if (dx < 0f) -posterWidthPx * 1.15f else posterWidthPx * 1.15f
+                                scope.launch {
+                                    swipeOffsetX.animateTo(exitTarget, tween(150))
+                                    showFallback = true
+                                    lifted = false
+                                    switcher(delta)
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    swipeOffsetX.snapTo(-exitTarget * 0.85f)
+                                    swipeOffsetX.animateTo(0f, spring(dampingRatio = 0.74f, stiffness = 360f))
+                                }
+                            } else {
+                                scope.launch {
+                                    swipeOffsetX.animateTo(0f, spring(dampingRatio = 0.68f, stiffness = 380f))
+                                }
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch {
+                                swipeOffsetX.animateTo(0f, spring(dampingRatio = 0.68f, stiffness = 380f))
+                            }
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            scope.launch {
+                                val next = (swipeOffsetX.value + dragAmount).coerceIn(-posterWidthPx * 1.1f, posterWidthPx * 1.1f)
+                                swipeOffsetX.snapTo(next)
+                            }
+                        },
+                    )
+                }
                 .graphicsLayer {
                     val slot = slotBounds
                     if (slot == null || slot.width <= 0f) {
@@ -366,18 +425,22 @@ fun NuvioPosterZoomActionOverlay(
                     val progress = zoom.value
                     val clamped = progress.coerceIn(0f, 1f)
                     val start = returnBounds ?: posterStartBounds(anchor = anchor, slot = slot)
-                    val scale = lerp(start.width / slot.width, 1f, progress)
+                    val dragNorm = (swipeOffsetX.value / posterWidthPx).coerceIn(-1.2f, 1.2f)
+                    val depthScale = 1f - abs(dragNorm).coerceAtMost(1f) * 0.08f
+                    val scale = lerp(start.width / slot.width, 1f, progress) * depthScale
                     scaleX = scale
-                    scaleY = lerp(start.height / slot.height, 1f, progress)
+                    scaleY = lerp(start.height / slot.height, 1f, progress) * depthScale
                     transformOrigin = TransformOrigin(0f, 0f)
-                    translationX = lerp(start.left, slot.left, progress) - rootOrigin.x
+                    translationX = lerp(start.left, slot.left, progress) - rootOrigin.x + swipeOffsetX.value
                     translationY = lerp(start.top, slot.top, progress) - rootOrigin.y
+                    rotationY = -dragNorm * 24f
+                    cameraDistance = 16f * density
                     alpha = when {
                         lifted -> 1f
                         !showFallback -> 0f
                         anchor == null -> clamped
                         else -> (clamped / 0.08f).coerceIn(0f, 1f)
-                    }
+                    } * (1f - abs(dragNorm).coerceIn(0f, 1f) * 0.35f)
                     shape = RoundedCornerShape(
                         if (lifted && anchor != null) {
                             anchor.cornerRadius.toPx() * slot.width / anchor.boundsInRoot.width

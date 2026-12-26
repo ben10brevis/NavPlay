@@ -161,7 +161,7 @@ internal fun HomeBrowseSheet(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             BrowseTile(
-                                title = "Cricket",
+                                title = "Live TV",
                                 icon = Icons.Rounded.SportsCricket,
                                 selected = false,
                                 accentGradient = listOf(Color(0xFF3A1828), Color(0xFF141520)),

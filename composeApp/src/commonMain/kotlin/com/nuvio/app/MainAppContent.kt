@@ -754,6 +754,7 @@ internal fun MainAppContent(
     }
 
     LaunchedEffect(currentRoute) {
+        com.nuvio.app.core.diagnostics.DiagnosticsLogStore.recordRoute(currentRoute?.let { it::class.simpleName })
         val inPlaybackFlow = currentRoute is StreamRoute || currentRoute is PlayerRoute || currentRoute is PartyRoute
         if (inPlaybackFlow) {
             resumePromptItem = null
@@ -2153,8 +2154,30 @@ internal fun MainAppContent(
                     selectedPosterActionTarget = null
                     selectedPosterAnchor = null
                 }
-                key(posterActionTarget) {
+                run {
                     val preview = posterActionTarget.preview
+                    val homeStateSnapshot = com.nuvio.app.features.home.HomeRepository.uiState.value
+                    val siblingList = remember(preview.id, preview.type, homeStateSnapshot.sections, homeStateSnapshot.heroItems) {
+                        homeStateSnapshot.sections
+                            .firstOrNull { section -> section.items.any { it.id == preview.id && it.type == preview.type } }
+                            ?.items
+                            ?: homeStateSnapshot.heroItems.takeIf { items ->
+                                items.any { it.id == preview.id && it.type == preview.type }
+                            }
+                    }
+                    val onSwipeSibling: ((Int) -> Unit)? = if (posterActionTarget.libraryItem == null && siblingList != null && siblingList.size > 1) {
+                        { delta ->
+                            val idx = siblingList.indexOfFirst { it.id == preview.id && it.type == preview.type }
+                            if (idx >= 0) {
+                                val nextIdx = (idx + delta + siblingList.size) % siblingList.size
+                                val nextPreview = siblingList[nextIdx]
+                                selectedPosterAnchor = null
+                                selectedPosterActionTarget = PosterActionTarget(preview = nextPreview)
+                            }
+                        }
+                    } else {
+                        null
+                    }
                     val isSaved = LibraryRepository.isSaved(preview.id, preview.type)
                     val isWatched = WatchingState.isPosterWatched(
                         watchedKeys = watchedUiState.watchedKeys,
@@ -2333,6 +2356,7 @@ internal fun MainAppContent(
                             selectedPosterActionTarget = null
                             selectedPosterAnchor = null
                         },
+                        onSwipeSibling = onSwipeSibling,
                     )
                 }
             }

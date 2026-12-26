@@ -74,6 +74,7 @@ open class NuvioApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         val appContext = applicationContext
+        com.nuvio.app.core.diagnostics.AndroidDiagnosticsContextHolder.initialize(appContext)
         SentrySettingsStorage.initialize(appContext)
         SentryInitializer.start(this)
         appInitScope.launch {

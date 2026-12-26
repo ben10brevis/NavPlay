@@ -22,7 +22,7 @@ import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 
 internal object SportsHubRepository {
-    private const val SPORTS_CATALOG_URL = "https://sonujson-v7.pages.dev/Data/sports.json"
+    private const val SPORTS_CATALOG_URL = "https://giotv-6op.pages.dev/jstr4web.json"
     private const val REQUEST_TIMEOUT_MS = 15_000L
     private const val MAX_RECENTLY_WATCHED = 12
 

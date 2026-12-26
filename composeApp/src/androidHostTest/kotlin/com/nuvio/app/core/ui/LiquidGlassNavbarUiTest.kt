@@ -101,7 +101,7 @@ class LiquidGlassNavbarUiTest {
     @Test
     fun dynamicIslandNavbarHandlesMiddleSearchTabWithoutShiftingLensSelection() {
         var selectedIndex by mutableIntStateOf(0)
-        val labels = listOf("Home", "Search", "Cricket", "Downloads", "My Space")
+        val labels = listOf("Home", "Search", "Live TV", "Downloads", "My Space")
         val icons = listOf(
             Icons.Filled.Home,
             Icons.Rounded.Search,

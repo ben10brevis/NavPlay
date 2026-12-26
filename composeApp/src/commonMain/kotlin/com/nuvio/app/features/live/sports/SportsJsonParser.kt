@@ -20,11 +20,15 @@ internal object SportsJsonParser {
     private val sdWordRegex = Regex("(?i)\\bSD\\b")
 
     fun parseCatalog(rawJson: String, fetchedAtEpochMs: Long): Result<SportsCatalogPayload> = runCatching {
-        val root = lenientJson.parseToJsonElement(rawJson).jsonObject
-        val lastUpdated = root.stringOrNull("last_updated")
-        val announcement = root.stringOrNull("announcement")
-        val channelsArray = root["channels"] as? JsonArray
-            ?: error("Missing or invalid 'channels' array in sports catalog")
+        val parsed = lenientJson.parseToJsonElement(rawJson)
+        val root = parsed as? JsonObject
+        val lastUpdated = root?.stringOrNull("last_updated")
+        val announcement = root?.stringOrNull("announcement")
+        val channelsArray = when (parsed) {
+            is JsonArray -> parsed
+            is JsonObject -> parsed["channels"] as? JsonArray
+            else -> null
+        } ?: error("Missing or invalid channels array in live catalog")
 
         val seenIds = LinkedHashSet<String>()
         val channels = ArrayList<SportsChannel>(channelsArray.size)
@@ -48,7 +52,9 @@ internal object SportsJsonParser {
     private fun parseChannel(obj: JsonObject): SportsChannel? {
         val id = obj.stringOrNull("id") ?: return null
         val name = obj.stringOrNull("name") ?: return null
-        val streamUrl = obj.stringOrNull("stream_url") ?: return null
+        val streamUrl = obj.stringOrNull("stream_url")
+            ?: obj.stringOrNull("url")
+            ?: return null
         if (!isValidStreamUrl(streamUrl)) return null
 
         val logoUrl = obj.stringOrNull("logo")
@@ -66,9 +72,10 @@ internal object SportsJsonParser {
             if (value > 10_000_000_000L) value / 1000L else value
         }
         val cookieExpireIst = obj.stringOrNull("cookie_expire_ist")
-        val keyId = obj.stringOrNull("key_id")
+        val keyId = obj.stringOrNull("key_id") ?: obj.stringOrNull("keyId")
         val key = obj.stringOrNull("key")
         val (sonuxsClearKeys, customToken) = parseSonuxsField(obj["sonuxs"])
+        val (keysArrayClearKeys, _) = parseSonuxsField(obj["keys"])
         val userAgent = customToken
             ?: obj.stringOrNull("user_agent")
             ?: obj.stringOrNull("userAgent")
@@ -86,6 +93,9 @@ internal object SportsJsonParser {
         val combinedClearKeys = buildList {
             buildClearKeyPair(keyId, key)?.let(::add)
             sonuxsClearKeys?.split(',')?.forEach { pair ->
+                if (pair.isNotBlank()) add(pair)
+            }
+            keysArrayClearKeys?.split(',')?.forEach { pair ->
                 if (pair.isNotBlank()) add(pair)
             }
         }.distinct().joinToString(",").ifEmpty { null }
@@ -137,7 +147,9 @@ internal object SportsJsonParser {
                         is JsonPrimitive -> parseClearKeyPairsFromText(item.contentOrNull)
                         is JsonObject -> listOfNotNull(
                             buildClearKeyPair(
-                                item.stringOrNull("kid") ?: item.stringOrNull("key_id"),
+                                item.stringOrNull("kid")
+                                    ?: item.stringOrNull("key_id")
+                                    ?: item.stringOrNull("keyId"),
                                 item.stringOrNull("k") ?: item.stringOrNull("key"),
                             ),
                         )

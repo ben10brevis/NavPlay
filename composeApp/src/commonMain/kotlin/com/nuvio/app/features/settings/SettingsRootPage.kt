@@ -252,7 +252,7 @@ internal fun LazyListScope.settingsRootContent(
                 )
                 OttSettingsRow(
                     title = "Privacy",
-                    subtitle = "Diagnostics, search history & security",
+                    subtitle = "Bug reports, crash logs, diagnostics & security",
                     icon = Icons.Outlined.Lock,
                     onClick = { onPageClick(SettingsPage.Privacy) },
                 )

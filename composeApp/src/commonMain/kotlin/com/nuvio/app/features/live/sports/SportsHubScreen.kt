@@ -556,7 +556,7 @@ private fun LiveTopBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Cricket",
+                    text = "Live TV",
                     color = Color.White,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Black,

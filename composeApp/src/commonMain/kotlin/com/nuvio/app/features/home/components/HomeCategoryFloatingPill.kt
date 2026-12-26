@@ -107,7 +107,7 @@ internal fun HomeCategoryFloatingPill(
                     if (showLiveShortcut) {
                         PillDivider()
                         PillSegmentLabel(
-                            text = "Cricket",
+                            text = "Live TV",
                             onClick = onLiveClick,
                         )
                     }

@@ -79,7 +79,15 @@ internal fun resolveOnlineChannelLogoUrl(channelId: String, channelName: String)
             else -> "star-sports-1-in.png"
         }
 
-        else -> return null
+        else -> {
+            val slug = channelName
+                .lowercase()
+                .replace("&", "and")
+                .replace(Regex("[^a-z0-9]+"), "-")
+                .trim('-')
+            if (slug.isBlank()) return null
+            "$slug-in.png"
+        }
     }
     return "$TV_LOGOS_INDIA_BASE$filename"
 }
@@ -182,10 +190,20 @@ internal fun ChannelPosterArtwork(
     val visual = remember(channel.id, channel.name, channel.networkGroup) {
         resolveChannelBrandVisual(channel)
     }
-    val effectiveLogoUrl = remember(channel.id, channel.name, channel.logoUrl) {
+    val primaryLogoUrl = remember(channel.id, channel.name, channel.logoUrl) {
         channel.logoUrl ?: resolveOnlineChannelLogoUrl(channel.id, channel.name)
     }
-    var imageFailed by remember(effectiveLogoUrl) { mutableStateOf(false) }
+    val fallbackOnlineUrl = remember(channel.id, channel.name, primaryLogoUrl) {
+        resolveOnlineChannelLogoUrl(channel.id, channel.name)?.takeIf { it != primaryLogoUrl }
+    }
+    var primaryFailed by remember(primaryLogoUrl) { mutableStateOf(false) }
+    var fallbackFailed by remember(fallbackOnlineUrl) { mutableStateOf(false) }
+    val effectiveLogoUrl = when {
+        !primaryLogoUrl.isNullOrBlank() && !primaryFailed -> primaryLogoUrl
+        !fallbackOnlineUrl.isNullOrBlank() && !fallbackFailed -> fallbackOnlineUrl
+        else -> null
+    }
+    val imageFailed = effectiveLogoUrl == null
 
     Box(
         modifier = modifier
@@ -253,7 +271,13 @@ internal fun ChannelPosterArtwork(
                     model = effectiveLogoUrl,
                     contentDescription = channel.name,
                     contentScale = ContentScale.Fit,
-                    onError = { imageFailed = true },
+                    onError = {
+                        if (!primaryFailed && effectiveLogoUrl == primaryLogoUrl) {
+                            primaryFailed = true
+                        } else {
+                            fallbackFailed = true
+                        }
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
             }

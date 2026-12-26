@@ -3,9 +3,13 @@ package com.nuvio.app.features.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
@@ -13,16 +17,23 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.diagnostics.DiagnosticsLogStore
+import kotlinx.coroutines.launch
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.glass.GlassButton
 import com.nuvio.app.core.ui.glass.GlassButtonStyle
@@ -128,6 +139,126 @@ internal fun LazyListScope.privacySettingsContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = tokens.colors.textSecondary,
                 )
+            }
+        }
+    }
+
+    item(key = "privacy_bug_report_group") {
+        val diagState by remember {
+            DiagnosticsLogStore.ensureLoaded()
+            DiagnosticsLogStore.uiState
+        }.collectAsStateWithLifecycle()
+        val coroutineScope = rememberCoroutineScope()
+        val clipboardManager = LocalClipboardManager.current
+        val horizontalPad = if (isTablet) 20.dp else 16.dp
+        val tokens = MaterialTheme.nuvio
+        var userNote by remember { mutableStateOf("") }
+        var showLogPreview by remember { mutableStateOf(false) }
+
+        SettingsSection(
+            title = "Automated Bug & Crash Gatherer",
+            isTablet = isTablet,
+            footer = "Automatically captures crash stack traces, active route, and error logs so you can send them directly from the app.",
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                NativeStyleSettingsRow(
+                    title = if (diagState.lastCrash != null) "Crash Log Captured" else "Automatic Crash & Log Gatherer",
+                    subtitle = diagState.lastCrash?.let { crash ->
+                        "Route: ${crash.route} · ${crash.exceptionTitle}"
+                    } ?: "Active · ${diagState.recentEvents.size} diagnostic event(s) recorded",
+                    icon = Icons.Rounded.BugReport,
+                    iconColor = if (diagState.lastCrash != null) Color(0xFFEF4444) else Color(0xFF38BDF8),
+                    showChevron = true,
+                    horizontalPadding = horizontalPad,
+                    onClick = { showLogPreview = !showLogPreview },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPad, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedTextField(
+                        value = userNote,
+                        onValueChange = { userNote = it },
+                        label = { Text("Describe what happened (optional)") },
+                        placeholder = { Text("e.g. App closed when tapping Cricket channel or poster") },
+                        singleLine = false,
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (showLogPreview) {
+                        val previewText = remember(diagState, userNote) {
+                            DiagnosticsLogStore.buildBugReport(userNote)
+                        }
+                        Text(
+                            text = previewText.take(1800),
+                            color = tokens.colors.textSecondary,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                        )
+                    }
+                    diagState.lastSendStatus?.let { status ->
+                        Text(
+                            text = status,
+                            color = Color(0xFF38BDF8),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        GlassButton(
+                            onClick = {
+                                if (!diagState.isSending) {
+                                    coroutineScope.launch {
+                                        val result = DiagnosticsLogStore.sendBugReport(userNote)
+                                        clipboardManager.setText(AnnotatedString(result.fullReport))
+                                        NuvioToastController.show(
+                                            if (result.sentToBackend) {
+                                                "Bug report sent & copied to clipboard"
+                                            } else {
+                                                "Bug log copied to clipboard"
+                                            },
+                                        )
+                                    }
+                                }
+                            },
+                            variant = GlassButtonStyle.ACCENT_GRADIENT,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = if (diagState.isSending) "Sending..." else "Send Bug Report",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        GlassButton(
+                            onClick = {
+                                val report = DiagnosticsLogStore.buildBugReport(userNote)
+                                clipboardManager.setText(AnnotatedString(report))
+                                NuvioToastController.show("Full crash log copied")
+                            },
+                            variant = GlassButtonStyle.SUBTLE,
+                        ) {
+                            Text("Copy", color = tokens.colors.textPrimary)
+                        }
+                        if (diagState.lastCrash != null || diagState.recentEvents.isNotEmpty()) {
+                            GlassButton(
+                                onClick = {
+                                    DiagnosticsLogStore.clearLogs()
+                                    NuvioToastController.show("Diagnostics cleared")
+                                },
+                                variant = GlassButtonStyle.SUBTLE,
+                            ) {
+                                Text("Clear", color = tokens.colors.textSecondary)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

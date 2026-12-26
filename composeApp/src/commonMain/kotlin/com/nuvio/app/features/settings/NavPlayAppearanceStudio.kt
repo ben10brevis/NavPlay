@@ -686,6 +686,58 @@ internal fun LazyListScope.navPlayAppearanceStudioSections(
                         AppearanceSettingsRepository.update { it.copy(showContinueWatchingSection = show) }
                     },
                 )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "3D Scroll Depth Effects",
+                    description = "Apply subtle 3D CoverFlow perspective tilt to home rails while scrolling.",
+                    checked = settings.home3dScrollDepthEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.update { it.copy(home3dScrollDepthEnabled = enabled) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                StudioSliderRow(
+                    title = "3D Scroll Depth Intensity",
+                    valueLabel = "${(settings.home3dScrollIntensity * 100).roundToInt()}%",
+                    value = settings.home3dScrollIntensity,
+                    valueRange = 0.0f..1.50f,
+                    isTablet = isTablet,
+                    onValueChange = { intensity ->
+                        AppearanceSettingsRepository.update { it.copy(home3dScrollIntensity = intensity) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "3D Hero Parallax",
+                    description = "Recede and tilt the spotlight hero banner in 3D as you scroll down.",
+                    checked = settings.homeHeroParallaxEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.update { it.copy(homeHeroParallaxEnabled = enabled) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = "3D Poster Card Depth",
+                    description = "Add 3D foreground/background separation to poster artwork.",
+                    checked = settings.posterDepthEffectEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = { enabled ->
+                        AppearanceSettingsRepository.update { it.copy(posterDepthEffectEnabled = enabled) }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                StudioSliderRow(
+                    title = "Poster Depth Strength",
+                    valueLabel = "${(settings.posterDepthStrength * 100).roundToInt()}%",
+                    value = settings.posterDepthStrength,
+                    valueRange = 0.0f..1.0f,
+                    isTablet = isTablet,
+                    onValueChange = { strength ->
+                        AppearanceSettingsRepository.update { it.copy(posterDepthStrength = strength) }
+                    },
+                )
                 if (settings.hiddenHomeSections.isNotEmpty()) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
