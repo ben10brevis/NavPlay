@@ -1381,7 +1381,12 @@ fun HomeScreen(
                                 watchedKeys = watchedUiState.watchedKeys,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                                 onPosterClick = onPosterClick,
-                                onPosterLongClick = onPosterLongClick,
+                                onPosterLongClick = onPosterLongClick?.let { handler ->
+                                    { meta ->
+                                        com.nuvio.app.core.ui.PosterZoomSiblingHolder.stash(top10Source)
+                                        handler(meta)
+                                    }
+                                },
                                 modifier = Modifier.padding(bottom = sectionBottomPadding),
                             )
                         }
@@ -1402,7 +1407,12 @@ fun HomeScreen(
                                     watchedKeys = watchedUiState.watchedKeys,
                                     fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                                     onPosterClick = onPosterClick,
-                                    onPosterLongClick = onPosterLongClick,
+                                    onPosterLongClick = onPosterLongClick?.let { handler ->
+                                        { meta ->
+                                            com.nuvio.app.core.ui.PosterZoomSiblingHolder.stash(filteredRegional)
+                                            handler(meta)
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -1442,7 +1452,12 @@ fun HomeScreen(
                                             watchedKeys = watchedUiState.watchedKeys,
                                             fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                                             onPosterClick = onPosterClick,
-                                            onPosterLongClick = onPosterLongClick,
+                                            onPosterLongClick = onPosterLongClick?.let { handler ->
+                                                { meta ->
+                                                    com.nuvio.app.core.ui.PosterZoomSiblingHolder.stash(filteredEntries)
+                                                    handler(meta)
+                                                }
+                                            },
                                         )
                                     }
                                 }

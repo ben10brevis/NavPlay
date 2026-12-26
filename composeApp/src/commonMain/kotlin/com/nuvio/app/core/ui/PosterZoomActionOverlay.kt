@@ -111,6 +111,16 @@ object PosterZoomAnchorHolder {
     fun consume(): PosterZoomAnchor? = pending.also { pending = null }
 }
 
+object PosterZoomSiblingHolder {
+    private var pending: List<Any>? = null
+
+    fun stash(items: List<Any>) {
+        pending = items
+    }
+
+    fun consume(): List<Any>? = pending.also { pending = null }
+}
+
 enum class PosterZoomOverlayExitAnimation {
     COLLAPSE,
     DISINTEGRATE,

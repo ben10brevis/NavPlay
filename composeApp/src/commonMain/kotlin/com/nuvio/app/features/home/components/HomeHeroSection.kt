@@ -245,8 +245,8 @@ fun HomeHeroSection(
 
         if (!layout.isTablet) {
             // === MOBILE: JioHotstar-inspired Stacked Vertical Rounded Card-Deck Hero ===
-            val cardHeight = layout.heroHeight.coerceIn(390.dp, 490.dp)
-            val topHeaderClearance = statusBarTopPadding + 106.dp
+            val cardHeight = layout.heroHeight.coerceIn(400.dp, 500.dp)
+            val topHeaderClearance = statusBarTopPadding + 62.dp
             val appearance = LocalAppearanceSettings.current
 
             Box(
@@ -298,20 +298,24 @@ fun HomeHeroSection(
                         .padding(top = topHeaderClearance),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Stacked rounded vertical card deck (primary card + 2 peeking cards on the right!)
-                    val primaryCardWidth = containerMaxWidth - 52.dp
+                    // Full-width centered Liquid Glass Hero card (matching renovated Home preview)
+                    val primaryCardWidth = containerMaxWidth - 28.dp
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 14.dp, end = 8.dp)
+                            .padding(horizontal = 14.dp)
                             .height(cardHeight),
                     ) {
                         val anchorPage = pagerState.currentPage
                         val offsetFraction = pagerState.currentPageOffsetFraction
                         val maxPage = (pagerState.pageCount - 1).coerceAtLeast(0)
-                        val visibleDeckPages = (2 downTo -1)
-                            .map { delta -> (anchorPage + delta).coerceIn(0, maxPage) }
-                            .distinct()
+                        val visibleDeckPages = if (abs(offsetFraction) < 0.005f) {
+                            listOf(anchorPage.coerceIn(0, maxPage))
+                        } else {
+                            listOf(1, -1, 0)
+                                .map { delta -> (anchorPage + delta).coerceIn(0, maxPage) }
+                                .distinct()
+                        }
 
                         visibleDeckPages.forEach { targetPage ->
                             key(targetPage) {

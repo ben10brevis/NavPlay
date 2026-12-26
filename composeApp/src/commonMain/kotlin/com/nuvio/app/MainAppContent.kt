@@ -313,6 +313,7 @@ internal fun MainAppContent(
         var showExitConfirmation by rememberSaveable { mutableStateOf(false) }
         var selectedPosterActionTarget by remember { mutableStateOf<PosterActionTarget?>(null) }
         var selectedPosterAnchor by remember { mutableStateOf<PosterZoomAnchor?>(null) }
+        var selectedPosterSiblings by remember { mutableStateOf<List<com.nuvio.app.features.home.MetaPreview>>(emptyList()) }
         val posterOverlayHazeState = rememberHazeState()
         var selectedContinueWatchingForActions by remember { mutableStateOf<ContinueWatchingItem?>(null) }
         var selectedContinueWatchingZoomAnchor by remember { mutableStateOf<PosterZoomAnchor?>(null) }
@@ -338,6 +339,10 @@ internal fun MainAppContent(
             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
             focusManager.clearFocus(force = true)
             selectedPosterAnchor = PosterZoomAnchorHolder.consume()
+            val stashedSiblings = com.nuvio.app.core.ui.PosterZoomSiblingHolder.consume()
+                ?.filterIsInstance<com.nuvio.app.features.home.MetaPreview>()
+                .orEmpty()
+            selectedPosterSiblings = stashedSiblings
             coroutineScope.launch {
                 withFrameNanos { }
                 selectedPosterActionTarget = target
@@ -2157,10 +2162,19 @@ internal fun MainAppContent(
                 run {
                     val preview = posterActionTarget.preview
                     val homeStateSnapshot = com.nuvio.app.features.home.HomeRepository.uiState.value
-                    val siblingList = remember(preview.id, preview.type, homeStateSnapshot.sections, homeStateSnapshot.heroItems) {
-                        homeStateSnapshot.sections
-                            .firstOrNull { section -> section.items.any { it.id == preview.id && it.type == preview.type } }
-                            ?.items
+                    val siblingList = remember(
+                        preview.id,
+                        preview.type,
+                        selectedPosterSiblings,
+                        homeStateSnapshot.sections,
+                        homeStateSnapshot.heroItems,
+                    ) {
+                        selectedPosterSiblings.takeIf { items ->
+                            items.size > 1 && items.any { it.id == preview.id && it.type == preview.type }
+                        }
+                            ?: homeStateSnapshot.sections
+                                .firstOrNull { section -> section.items.any { it.id == preview.id && it.type == preview.type } }
+                                ?.items
                             ?: homeStateSnapshot.heroItems.takeIf { items ->
                                 items.any { it.id == preview.id && it.type == preview.type }
                             }

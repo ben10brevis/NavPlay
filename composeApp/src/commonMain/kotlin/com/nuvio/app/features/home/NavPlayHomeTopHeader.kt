@@ -290,117 +290,81 @@ internal fun NavPlayMobileHomeHeader(
         )
     }
 
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .background(headerBg)
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Twin top pills: NavPlay | Live TV
+        // Left Liquid Glass NavPlay brand pill (matching renovated Home preview)
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .height(38.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.12f))
+                .border(BorderStroke(0.95.dp, Color.White.copy(alpha = 0.28f)), CircleShape)
+                .padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val pillShape = RoundedCornerShape(14.dp)
-
-            // Left NavPlay brand pill
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(44.dp)
-                    .clip(pillShape)
-                    .background(Color.White.copy(alpha = 0.12f))
-                    .border(BorderStroke(0.95.dp, Color.White.copy(alpha = 0.30f)), pillShape),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OttBrandLogoMark(size = 24.dp, cornerRadius = 6.dp)
-                Spacer(modifier = Modifier.size(8.dp))
-                Text(
-                    text = "Nav",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    letterSpacing = (-0.3).sp,
-                )
-                Text(
-                    text = "Play",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = NavPlayOttColors.BrandCyan,
-                    letterSpacing = (-0.3).sp,
-                )
-            }
-
-            // Right Cricket pill (with IPL-style emblem)
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(44.dp)
-                    .clip(pillShape)
-                    .background(Color.White.copy(alpha = 0.05f))
-                    .border(BorderStroke(0.95.dp, Color.White.copy(alpha = 0.14f)), pillShape)
-                    .liquidTouch(enabled = (onLiveClick ?: onSearchClick) != null) {
-                        (onLiveClick ?: onSearchClick)?.invoke()
-                    },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IplCricketLogoMark(size = 22.dp)
-                Spacer(modifier = Modifier.size(7.dp))
-                Text(
-                    text = "Live TV",
-                    fontSize = 14.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    letterSpacing = 0.2.sp,
-                )
-            }
+            OttBrandLogoMark(size = 20.dp, cornerRadius = 5.dp)
+            Spacer(modifier = Modifier.size(7.dp))
+            Text(
+                text = "Nav",
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                letterSpacing = (-0.3).sp,
+            )
+            Text(
+                text = "Play",
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = NavPlayOttColors.BrandCyan,
+                letterSpacing = (-0.3).sp,
+            )
         }
 
-        // "For You" sub-header row matching t_19s.png
-        if (!scrolled && showSubHeader) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "For You",
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    letterSpacing = (-0.2).sp,
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+        // Right floating Liquid Glass Search + Live TV + Profile orbs
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onLiveClick != null) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .border(BorderStroke(0.85.dp, Color.White.copy(alpha = 0.24f)), CircleShape)
+                        .liquidTouch(onClick = onLiveClick),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    if (onSearchClick != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.10f))
-                                .liquidTouch(onClick = onSearchClick),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = "Search",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                    NavPlayHomeProfilePill()
+                    IplCricketLogoMark(size = 18.dp)
                 }
             }
+            if (onSearchClick != null) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .border(BorderStroke(0.85.dp, Color.White.copy(alpha = 0.24f)), CircleShape)
+                        .liquidTouch(onClick = onSearchClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = "Search",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            NavPlayHomeProfilePill()
         }
     }
 }
